@@ -94,8 +94,8 @@ jobs:
             # No Developer ID: ad-hoc sign so the app runs on Apple Silicon
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             EXTRA="$EXTRA -c.mac.identity=-"
-            # notarize.js skips itself when APPLE_* are empty; unset to be explicit
-            unset APPLE_ID APPLE_ID_PASS APPLE_TEAM_ID
+            # empty secrets still export empty vars; electron-builder would treat CSC_LINK="" as a path
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_ID_PASS APPLE_TEAM_ID
           fi
           pnpm exec electron-builder --publish never --mac dmg --arm64 --x64 $EXTRA
       - uses: actions/upload-artifact@v4
