@@ -20,7 +20,7 @@ files:
 
 beforePack: .erb/scripts/ensure-app-deps.cjs
 afterSign: .erb/scripts/notarize.js
-afterPack: .erb/scripts/patch-libsql.cjs
+afterPack: .erb/scripts/after-pack.cjs
 
 # releaseInfo:
 #   releaseNotes: See the changelog for details
