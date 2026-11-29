@@ -15,7 +15,7 @@ overrides:
 
 patchedDependencies:
   '@ai-sdk/deepseek@2.0.17':
-    hash: 38ca8fe1e6bf5a471413f4cbe6d1fe49d0cd4e74e9494fe802c3a7036497eb41
+    hash: cd6691d610b93a50e867d1071a794cdf09c7e283dcd3b9d01a1d3f91d37729db
     path: patches/@ai-sdk__deepseek@2.0.17.patch
   libsql@0.5.22:
     hash: 1cd6cac4cce1855ac60c054495f98b9ba467098185ea666dff300e0245a4c75f
@@ -118,7 +118,7 @@ importers:
         version: 3.0.26(zod@4.3.6)
       '@ai-sdk/deepseek':
         specifier: ^2.0.3
-        version: 2.0.17(patch_hash=38ca8fe1e6bf5a471413f4cbe6d1fe49d0cd4e74e9494fe802c3a7036497eb41)(zod@4.3.6)
+        version: 2.0.17(patch_hash=cd6691d610b93a50e867d1071a794cdf09c7e283dcd3b9d01a1d3f91d37729db)(zod@4.3.6)
       '@ai-sdk/gateway':
         specifier: ^3.0.32
         version: 3.0.32(zod@4.3.6)
@@ -13562,7 +13562,7 @@ snapshots:
       '@ai-sdk/provider-utils': 4.0.13(zod@4.3.6)
       zod: 4.3.6
 
-  '@ai-sdk/deepseek@2.0.17(patch_hash=38ca8fe1e6bf5a471413f4cbe6d1fe49d0cd4e74e9494fe802c3a7036497eb41)(zod@4.3.6)':
+  '@ai-sdk/deepseek@2.0.17(patch_hash=cd6691d610b93a50e867d1071a794cdf09c7e283dcd3b9d01a1d3f91d37729db)(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 3.0.7
       '@ai-sdk/provider-utils': 4.0.13(zod@4.3.6)

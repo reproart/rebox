@@ -1,8 +1,21 @@
 diff --git a/dist/index.js b/dist/index.js
-index cb422ca7fcb77592cc66e43bd7ab526f0119afea..34380442ee86173839c759aac5dd3b694935c000 100644
+index cb422ca7fcb77592cc66e43bd7ab526f0119afea..b8402674909a89c68bc25e16dc6a95f8dca2d875 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -37,9 +37,11 @@ var import_provider_utils2 = require("@ai-sdk/provider-utils");
+@@ -34,12 +34,24 @@ var import_provider_utils3 = require("@ai-sdk/provider-utils");
+ var import_provider = require("@ai-sdk/provider");
+ var import_provider_utils2 = require("@ai-sdk/provider-utils");
+ 
++// Rebox: DeepSeek's API accepts OpenAI-style image_url parts (deepseek-flash has vision);
++// the SDK used to drop images silently.
++function reboxDeepSeekToBase64(data) {
++  if (typeof data === "string") return data;
++  let binary = "";
++  for (let i = 0; i < data.length; i += 32768) {
++    binary += String.fromCharCode.apply(null, data.subarray(i, i + 32768));
++  }
++  return btoa(binary);
++}
  // src/chat/convert-to-deepseek-chat-messages.ts
  function convertToDeepSeekChatMessages({
    prompt,
@@ -15,7 +28,38 @@ index cb422ca7fcb77592cc66e43bd7ab526f0119afea..34380442ee86173839c759aac5dd3b69
    const messages = [];
    const warnings = [];
    if ((responseFormat == null ? void 0 : responseFormat.type) === "json") {
-@@ -104,7 +106,7 @@ function convertToDeepSeekChatMessages({
+@@ -77,9 +89,21 @@ function convertToDeepSeekChatMessages({
+       }
+       case "user": {
+         let userContent = "";
++        const userParts = [];
++        let hasImage = false;
+         for (const part of content) {
+           if (part.type === "text") {
+             userContent += part.text;
++            userParts.push({ type: "text", text: part.text });
++          } else if (part.type === "file" && typeof part.mediaType === "string" && part.mediaType.startsWith("image/")) {
++            hasImage = true;
++            const mediaType = part.mediaType === "image/*" ? "image/jpeg" : part.mediaType;
++            userParts.push({
++              type: "image_url",
++              image_url: {
++                url: part.data instanceof URL ? part.data.toString() : `data:${mediaType};base64,${reboxDeepSeekToBase64(part.data)}`
++              }
++            });
+           } else {
+             warnings.push({
+               type: "unsupported",
+@@ -89,7 +113,7 @@ function convertToDeepSeekChatMessages({
+         }
+         messages.push({
+           role: "user",
+-          content: userContent
++          content: hasImage ? userParts : userContent
+         });
+         break;
+       }
+@@ -104,7 +128,7 @@ function convertToDeepSeekChatMessages({
                break;
              }
              case "reasoning": {
@@ -24,7 +68,7 @@ index cb422ca7fcb77592cc66e43bd7ab526f0119afea..34380442ee86173839c759aac5dd3b69
                  break;
                }
                if (reasoning == null) {
-@@ -130,7 +132,7 @@ function convertToDeepSeekChatMessages({
+@@ -130,7 +154,7 @@ function convertToDeepSeekChatMessages({
          messages.push({
            role: "assistant",
            content: text,
@@ -33,7 +77,7 @@ index cb422ca7fcb77592cc66e43bd7ab526f0119afea..34380442ee86173839c759aac5dd3b69
            tool_calls: toolCalls.length > 0 ? toolCalls : void 0
          });
          break;
-@@ -441,7 +443,8 @@ var DeepSeekChatLanguageModel = class {
+@@ -441,7 +465,8 @@ var DeepSeekChatLanguageModel = class {
      })) != null ? _a : {};
      const { messages, warnings } = convertToDeepSeekChatMessages({
        prompt,
@@ -44,10 +88,23 @@ index cb422ca7fcb77592cc66e43bd7ab526f0119afea..34380442ee86173839c759aac5dd3b69
      if (topK != null) {
        warnings.push({ type: "unsupported", feature: "topK" });
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 291e915aa210df10946a6a83985c9a522f55cb8c..b28b83090f6039d16fc60af7ec51490af87d8dc5 100644
+index 291e915aa210df10946a6a83985c9a522f55cb8c..0710f2d0f157665eb90235a8b0ffe74ab1c8bfe7 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -26,9 +26,11 @@ import {
+@@ -23,12 +23,24 @@ import {
+   postJsonToApi
+ } from "@ai-sdk/provider-utils";
+ 
++// Rebox: DeepSeek's API accepts OpenAI-style image_url parts (deepseek-flash has vision);
++// the SDK used to drop images silently.
++function reboxDeepSeekToBase64(data) {
++  if (typeof data === "string") return data;
++  let binary = "";
++  for (let i = 0; i < data.length; i += 32768) {
++    binary += String.fromCharCode.apply(null, data.subarray(i, i + 32768));
++  }
++  return btoa(binary);
++}
  // src/chat/convert-to-deepseek-chat-messages.ts
  function convertToDeepSeekChatMessages({
    prompt,
@@ -60,7 +117,38 @@ index 291e915aa210df10946a6a83985c9a522f55cb8c..b28b83090f6039d16fc60af7ec51490a
    const messages = [];
    const warnings = [];
    if ((responseFormat == null ? void 0 : responseFormat.type) === "json") {
-@@ -93,7 +95,7 @@ function convertToDeepSeekChatMessages({
+@@ -66,9 +78,21 @@ function convertToDeepSeekChatMessages({
+       }
+       case "user": {
+         let userContent = "";
++        const userParts = [];
++        let hasImage = false;
+         for (const part of content) {
+           if (part.type === "text") {
+             userContent += part.text;
++            userParts.push({ type: "text", text: part.text });
++          } else if (part.type === "file" && typeof part.mediaType === "string" && part.mediaType.startsWith("image/")) {
++            hasImage = true;
++            const mediaType = part.mediaType === "image/*" ? "image/jpeg" : part.mediaType;
++            userParts.push({
++              type: "image_url",
++              image_url: {
++                url: part.data instanceof URL ? part.data.toString() : `data:${mediaType};base64,${reboxDeepSeekToBase64(part.data)}`
++              }
++            });
+           } else {
+             warnings.push({
+               type: "unsupported",
+@@ -78,7 +102,7 @@ function convertToDeepSeekChatMessages({
+         }
+         messages.push({
+           role: "user",
+-          content: userContent
++          content: hasImage ? userParts : userContent
+         });
+         break;
+       }
+@@ -93,7 +117,7 @@ function convertToDeepSeekChatMessages({
                break;
              }
              case "reasoning": {
@@ -69,7 +157,7 @@ index 291e915aa210df10946a6a83985c9a522f55cb8c..b28b83090f6039d16fc60af7ec51490a
                  break;
                }
                if (reasoning == null) {
-@@ -119,7 +121,7 @@ function convertToDeepSeekChatMessages({
+@@ -119,7 +143,7 @@ function convertToDeepSeekChatMessages({
          messages.push({
            role: "assistant",
            content: text,
@@ -78,7 +166,7 @@ index 291e915aa210df10946a6a83985c9a522f55cb8c..b28b83090f6039d16fc60af7ec51490a
            tool_calls: toolCalls.length > 0 ? toolCalls : void 0
          });
          break;
-@@ -430,7 +432,8 @@ var DeepSeekChatLanguageModel = class {
+@@ -430,7 +454,8 @@ var DeepSeekChatLanguageModel = class {
      })) != null ? _a : {};
      const { messages, warnings } = convertToDeepSeekChatMessages({
        prompt,
