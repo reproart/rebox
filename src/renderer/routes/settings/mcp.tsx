@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { BuiltinServersSection } from '@/components/settings/mcp/BuiltinServersSection'
 import CustomServersSection from '@/components/settings/mcp/CustomServersSection'
+import { ToolPermissionsSection } from '@/components/settings/mcp/ToolPermissionsSection'
 import { parseServerFromJson } from '@/components/settings/mcp/utils'
 import type { MCPServerConfig } from '@/packages/mcp/types'
 import { decodeBase64 } from '@/utils/base64'
@@ -51,6 +52,9 @@ export function RouteComponent() {
       </Box>
       <Box className="mt-8">
         <CustomServersSection installConfig={installConfig} />
+      </Box>
+      <Box className="mt-8">
+        <ToolPermissionsSection />
       </Box>
     </Box>
   )

@@ -991,5 +991,20 @@
   "Reply Font": "Шрифт ответов",
   "Sans-serif": "Без засечек",
   "Serif": "С засечками",
-  "Serif is easier to read in long replies.": "С засечками легче читать длинные ответы."
+  "Serif is easier to read in long replies.": "С засечками легче читать длинные ответы.",
+  "Allow tool call?": "Разрешить вызов инструмента?",
+  "{{server}} wants to run": "{{server}} хочет выполнить",
+  "Deny": "Отклонить",
+  "Always allow": "Всегда разрешать",
+  "Allow once": "Разрешить один раз",
+  "Tool Permissions": "Разрешения инструментов",
+  "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox спрашивает перед запуском инструментов MCP, чтобы модель не могла менять файлы или данные без вашего согласия.",
+  "Run read-only tools without asking": "Запускать инструменты только для чтения без вопроса",
+  "Applies to tools the server marks as read-only.": "Относится к инструментам, которые сервер помечает как «только чтение».",
+  "Max tool steps per reply": "Максимум шагов с инструментами на ответ",
+  "Stops a reply after this many rounds of tool calls.": "Ответ остановится после стольких раундов вызова инструментов.",
+  "Always allowed tools": "Всегда разрешённые инструменты",
+  "None yet. Choose \"Always allow\" when a tool asks for permission.": "Пока нет. Выберите «Всегда разрешать», когда инструмент запросит разрешение.",
+  "Revoke": "Отозвать",
+  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Остановлено: достигнут лимит шагов с инструментами ({{count}}). Напишите «продолжай», чтобы модель продолжила, или увеличьте лимит в Настройки → MCP."
 }

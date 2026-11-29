@@ -282,7 +282,15 @@ const MCPServerConfigSchema = z.object({
 const MCPSettingsSchema = z.object({
   servers: z.array(MCPServerConfigSchema),
   enabledBuiltinServers: z.array(z.string()),
+  // Tool permissions: tools the user chose to "always allow", keyed by server id
+  allowedTools: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
+  // Run tools the server marks as read-only (readOnlyHint) without asking. Default: true
+  autoApproveReadOnly: z.boolean().optional().catch(undefined),
+  // Max model steps (tool call rounds) per reply. Default: DEFAULT_MAX_TOOL_STEPS
+  maxToolSteps: z.number().int().min(1).max(500).optional().catch(undefined),
 })
+
+export const DEFAULT_MAX_TOOL_STEPS = 30
 
 export enum Theme {
   Dark,

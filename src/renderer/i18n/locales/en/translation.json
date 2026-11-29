@@ -991,5 +991,20 @@
   "Reply Font": "Reply Font",
   "Sans-serif": "Sans-serif",
   "Serif": "Serif",
-  "Serif is easier to read in long replies.": "Serif is easier to read in long replies."
+  "Serif is easier to read in long replies.": "Serif is easier to read in long replies.",
+  "Allow tool call?": "Allow tool call?",
+  "{{server}} wants to run": "{{server}} wants to run",
+  "Deny": "Deny",
+  "Always allow": "Always allow",
+  "Allow once": "Allow once",
+  "Tool Permissions": "Tool Permissions",
+  "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.",
+  "Run read-only tools without asking": "Run read-only tools without asking",
+  "Applies to tools the server marks as read-only.": "Applies to tools the server marks as read-only.",
+  "Max tool steps per reply": "Max tool steps per reply",
+  "Stops a reply after this many rounds of tool calls.": "Stops a reply after this many rounds of tool calls.",
+  "Always allowed tools": "Always allowed tools",
+  "None yet. Choose \"Always allow\" when a tool asks for permission.": "None yet. Choose \"Always allow\" when a tool asks for permission.",
+  "Revoke": "Revoke",
+  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP."
 }

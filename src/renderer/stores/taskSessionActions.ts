@@ -1,6 +1,6 @@
 import * as defaults from '@shared/defaults'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
-import { ModelProviderEnum, createMessage, type Message, type TaskSession } from '@shared/types'
+import { createMessage, type Message, ModelProviderEnum, type TaskSession } from '@shared/types'
 import { getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { createModel, createModelDependencies } from '@/adapters'
@@ -11,6 +11,7 @@ import { featureFlags } from '@/utils/feature-flags'
 import { lastUsedModelStore } from './lastUsedModelStore'
 import { queryClient } from './queryClient'
 import { createInitialState, processStreamChunk } from './session/stream-chunk-processor'
+import { getMaxToolSteps } from './session/tool-steps'
 import { buildToolsForSession } from './session/tools-builder'
 import { settingsStore } from './settingsStore'
 import { TASK_SESSION_QUERY_KEY, updateTaskSession } from './taskSessionStore'
@@ -222,6 +223,7 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
     const chatOptions: ChatStreamOptions = {
       sessionId: taskId,
       signal: abortController.signal,
+      maxSteps: getMaxToolSteps(),
     }
 
     if (Object.keys(tools).length > 0) {

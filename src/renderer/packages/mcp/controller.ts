@@ -3,6 +3,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { ToolSet } from 'ai'
 import Emittery from 'emittery'
 import { isEqual } from 'lodash'
+import { requestToolApproval, toolDeniedResult } from './approval'
 import { IPCStdioTransport } from './ipc-stdio-transport'
 import type { MCPServerConfig, MCPServerStatus } from './types'
 
@@ -65,6 +66,8 @@ export class MCPServer extends Emittery<{ status: MCPServerStatus }> {
   private _status: MCPServerStatus = { state: 'idle' }
   private client?: MCPClient
   private tools?: ToolSet
+  /** Tools the server annotates with readOnlyHint (MCP tool annotations) */
+  readOnlyTools = new Set<string>()
 
   constructor(private readonly transportConfig: TransportConfig) {
     super()
@@ -87,6 +90,7 @@ export class MCPServer extends Emittery<{ status: MCPServerStatus }> {
     try {
       this.client = await createClient(this.transportConfig)
       this.tools = await this.client.tools()
+      this.readOnlyTools = await loadReadOnlyTools(this.client)
     } catch (err) {
       console.error('mcp:client:start', err)
       this.status = { state: 'idle', error: (err as Error).message }
@@ -102,6 +106,7 @@ export class MCPServer extends Emittery<{ status: MCPServerStatus }> {
     this.status = { state: 'stopping' }
     await this.client?.close()
     this.tools = undefined
+    this.readOnlyTools = new Set()
     this.status = { state: 'idle' }
   }
 
@@ -203,6 +208,18 @@ export const mcpController = {
         toolSet[normalizeToolName(config.name, toolName)] = {
           ...tool,
           execute: async (args, options) => {
+            const decision = await requestToolApproval({
+              serverId: config.id,
+              serverName: config.name,
+              toolName,
+              toolTitle: tool.title,
+              args,
+              readOnly: instance.readOnlyTools.has(toolName),
+              abortSignal: options?.abortSignal,
+            })
+            if (decision === 'deny') {
+              return toolDeniedResult()
+            }
             try {
               return await rawExecute?.(args, options)
             } catch (err) {
@@ -216,6 +233,24 @@ export const mcpController = {
     return toolSet
   },
 }
+
+/**
+ * MCP tool annotations aren't exposed by the AI SDK's tools(); read them via listTools().
+ * listTools() isn't part of the public client type, so this is best-effort.
+ */
+async function loadReadOnlyTools(client: MCPClient): Promise<Set<string>> {
+  try {
+    const listTools = (client as unknown as { listTools?: () => Promise<{ tools: McpToolInfo[] }> }).listTools
+    if (typeof listTools !== 'function') return new Set()
+    const { tools } = await listTools.call(client)
+    return new Set(tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name))
+  } catch (err) {
+    console.warn('mcp:client:listTools annotations unavailable', err)
+    return new Set()
+  }
+}
+
+type McpToolInfo = { name: string; annotations?: { readOnlyHint?: boolean } }
 
 const SERVER_NAME_REGEX = /^[A-Za-z0-9_-]+$/
 

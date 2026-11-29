@@ -24,6 +24,7 @@ import { applyLegacyToolFallback } from './legacy-tool-fallback'
 import { persistStreamingMessage, updateStreamingCache } from './messages'
 import { getOCRModel, ocrImagesInMessages } from './ocr-helper'
 import { createInitialState, processStreamChunk } from './stream-chunk-processor'
+import { getMaxToolSteps, getStepLimitInfoPart } from './tool-steps'
 import { disableModelToolUse } from './tool-support'
 import { buildToolsForSession } from './tools-builder'
 import {
@@ -218,10 +219,12 @@ export async function orchestrateGeneration(
     }
     updateStreamingCache(sessionId, targetMsg)
 
+    const maxSteps = getMaxToolSteps()
     const chatOptions: ChatStreamOptions = {
       sessionId: session.id,
       signal: controller.signal,
       providerOptions: settings.providerOptions,
+      maxSteps,
     }
 
     if (Object.keys(tools).length > 0) {
@@ -293,7 +296,11 @@ export async function orchestrateGeneration(
       ...targetMsg,
       generating: false,
       cancel: undefined,
-      contentParts: [...infoParts, ...processorState.contentParts],
+      contentParts: [
+        ...infoParts,
+        ...processorState.contentParts,
+        ...getStepLimitInfoPart(processorState.finishReason, maxSteps),
+      ],
       tokensUsed: targetMsg.tokensUsed ?? estimateTokensFromMessages([...promptMsgs, targetMsg]),
       status: [],
       finishReason: processorState.finishReason,

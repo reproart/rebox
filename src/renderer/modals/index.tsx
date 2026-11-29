@@ -1,4 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
+import CopilotSettingsModal from '../routes/copilots/-components/CopilotSettingsModal'
 import AppStoreRating from './AppStoreRating'
 import ArtifactPreview from './ArtifactPreview'
 import AttachLink from './AttachLink'
@@ -8,13 +9,13 @@ import EdgeOneDeploySuccess from './EdgeOneDeploySuccess'
 import ExportChat from './ExportChat'
 import FileParseError from './FileParseError'
 import JsonViewer from './JsonViewer'
+import MCPToolApproval from './MCPToolApproval'
 import MessageEdit from './MessageEdit'
 import ModelEdit from './ModelEdit'
 import ReportContent from './ReportContent'
 import SessionSettings from './SessionSettings'
 import ThreadNameEdit from './ThreadNameEdit'
 import Welcome from './Welcome'
-import CopilotSettingsModal from '../routes/copilots/-components/CopilotSettingsModal'
 
 NiceModal.register('welcome', Welcome)
 NiceModal.register('file-parse-error', FileParseError)
@@ -26,6 +27,7 @@ NiceModal.register('clear-session-list', ClearSessionList)
 NiceModal.register('export-chat', ExportChat)
 NiceModal.register('message-edit', MessageEdit)
 NiceModal.register('json-viewer', JsonViewer)
+NiceModal.register('mcp-tool-approval', MCPToolApproval)
 NiceModal.register('attach-link', AttachLink)
 NiceModal.register('report-content', ReportContent)
 NiceModal.register('model-edit', ModelEdit)
