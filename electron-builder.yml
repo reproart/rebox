@@ -56,11 +56,9 @@ win:
         - x64
         - arm64
   verifyUpdateCodeSignature: false
-  artifactName: rebox-${version}-Setup.${ext}
-  signtoolOptions:
-    sign: ./custom_win_sign.js
-    signingHashAlgorithms:
-      - sha256
+  # Rebox: x64 and arm64 installers must have different names
+  artifactName: rebox-${version}-win-${arch}-Setup.${ext}
+  # Unsigned by default. To sign, add CSC_LINK / CSC_KEY_PASSWORD (a .pfx) as repo secrets.
 
 nsis:
   oneClick: false

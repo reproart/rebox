@@ -104,9 +104,41 @@ jobs:
           path: release/build/*.dmg
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Package NSIS installer (x64, arm64)
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          EXTRA=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then EXTRA="-c.extraMetadata.version=${GITHUB_REF_NAME#v}"; fi
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          pnpm exec electron-builder --publish never --win nsis --x64 --arm64 $EXTRA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebox-windows
+          path: release/build/*-Setup.exe
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, linux, macos]
+    needs: [test, linux, macos, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
