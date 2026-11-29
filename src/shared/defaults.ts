@@ -129,6 +129,8 @@ export function settings(): Settings {
         tavilyApiKey: '',
         bochaApiKey: '',
         queritApiKey: '',
+        deepseekApiKey: '',
+        braveApiKey: '',
         queritMaxResults: 5,
         queritTimeRange: 'none',
       },

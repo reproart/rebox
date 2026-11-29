@@ -4,13 +4,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ofetch } from 'ofetch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AdaptiveSelect } from '@/components/AdaptiveSelect'
-import { PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
-import { BochaSearch } from '@/packages/web-search/bocha'
-import { QUERIT_SEARCH_URL } from '@/packages/web-search/querit'
-import platform from '@/platform'
 import { trackJkClickEvent } from '@/analytics/jk'
 import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
+import { AdaptiveSelect } from '@/components/AdaptiveSelect'
+import { getDeepSeekSearchApiKey, PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
+import type WebSearch from '@/packages/web-search/base'
+import { BochaSearch } from '@/packages/web-search/bocha'
+import { BraveSearch } from '@/packages/web-search/brave'
+import { DeepSeekSearch } from '@/packages/web-search/deepseek'
+import { QUERIT_SEARCH_URL } from '@/packages/web-search/querit'
+import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
 
 export const Route = createFileRoute('/settings/web-search')({
@@ -105,6 +108,8 @@ export function RouteComponent() {
           { value: 'tavily', label: 'Tavily' },
           { value: 'bocha', label: 'BoCha' },
           { value: 'querit', label: 'Querit' },
+          { value: 'deepseek', label: 'DeepSeek' },
+          { value: 'brave', label: 'Brave Search' },
         ]}
         value={extension.webSearch.provider}
         onChange={(e) =>
@@ -114,7 +119,7 @@ export function RouteComponent() {
               ...extension,
               webSearch: {
                 ...extension.webSearch,
-                provider: e as 'build-in' | 'bing' | 'tavily' | 'bocha' | 'querit',
+                provider: e as typeof extension.webSearch.provider,
               },
             },
           })
@@ -410,6 +415,36 @@ export function RouteComponent() {
           </Stack>
         </Stack>
       )}
+      {extension.webSearch.provider === 'deepseek' && (
+        <ApiKeySection
+          title={t('DeepSeek API Key')}
+          value={extension.webSearch.deepseekApiKey}
+          placeholder={t('Leave empty to use the key from the DeepSeek model provider')}
+          description={t('DeepSeek Search API is billed per request on your DeepSeek account.')}
+          getKeyUrl="https://platform.deepseek.com/api_keys"
+          onChange={(value) =>
+            setSettings({ extension: { ...extension, webSearch: { ...extension.webSearch, deepseekApiKey: value } } })
+          }
+          createSearch={() => {
+            const apiKey = getDeepSeekSearchApiKey()
+            return apiKey ? new DeepSeekSearch(apiKey, 1) : null
+          }}
+        />
+      )}
+      {extension.webSearch.provider === 'brave' && (
+        <ApiKeySection
+          title={t('Brave Search API Key')}
+          value={extension.webSearch.braveApiKey}
+          getKeyUrl="https://api-dashboard.search.brave.com/app/keys"
+          onChange={(value) =>
+            setSettings({ extension: { ...extension, webSearch: { ...extension.webSearch, braveApiKey: value } } })
+          }
+          createSearch={() => {
+            const apiKey = extension.webSearch.braveApiKey?.trim()
+            return apiKey ? new BraveSearch(apiKey, 1) : null
+          }}
+        />
+      )}
       {extension.webSearch.provider !== 'build-in' && !licenseKey && (
         <Tooltip
           label={t(
@@ -443,6 +478,84 @@ export function RouteComponent() {
           </Text>
         </Tooltip>
       )}
+    </Stack>
+  )
+}
+
+function ApiKeySection(props: {
+  title: string
+  value?: string
+  placeholder?: string | null
+  description?: string | null
+  getKeyUrl: string
+  onChange: (value: string) => void
+  /** Returns a provider for the connection check, or null when no key is available. */
+  createSearch: () => WebSearch | null
+}) {
+  const { t } = useTranslation()
+  const [checking, setChecking] = useState(false)
+  const [available, setAvailable] = useState<boolean>()
+  const canCheck = !!props.createSearch()
+
+  const check = async () => {
+    const search = props.createSearch()
+    if (!search) return
+    setChecking(true)
+    setAvailable(undefined)
+    try {
+      await search.search('Rebox')
+      setAvailable(true)
+    } catch {
+      setAvailable(false)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <Stack gap="xs">
+      <Text fw="600">{props.title}</Text>
+      <Flex align="center" gap="xs">
+        <PasswordInput
+          flex={1}
+          maw={320}
+          value={props.value ?? ''}
+          placeholder={props.placeholder ?? undefined}
+          onChange={(e) => {
+            setAvailable(undefined)
+            props.onChange(e.currentTarget.value)
+          }}
+          error={available === false}
+        />
+        <Button color="blue" variant="light" onClick={check} loading={checking} disabled={!canCheck}>
+          {t('Check')}
+        </Button>
+      </Flex>
+      {typeof available === 'boolean' ? (
+        available ? (
+          <Text size="xs" c="chatbox-success">
+            {t('Connection successful!')}
+          </Text>
+        ) : (
+          <Text size="xs" c="chatbox-error">
+            {t('API key invalid!')}
+          </Text>
+        )
+      ) : null}
+      {props.description && (
+        <Text size="xs" c="chatbox-gray">
+          {props.description}
+        </Text>
+      )}
+      <Button
+        variant="transparent"
+        size="compact-xs"
+        px={0}
+        className="self-start"
+        onClick={() => platform.openLink(props.getKeyUrl)}
+      >
+        {t('Get API Key')}
+      </Button>
     </Stack>
   )
 }

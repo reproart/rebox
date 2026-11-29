@@ -297,6 +297,18 @@ export class ChatboxAIAPIError extends BaseError {
       code: 20037,
       i18nKey: 'Failed to read webpage content. Please try again later or use a different URL.',
     },
+    deepseek_search_api_key_required: {
+      name: 'deepseek_search_api_key_required',
+      code: 20039,
+      i18nKey:
+        'You have selected DeepSeek as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.',
+    },
+    brave_api_key_required: {
+      name: 'brave_api_key_required',
+      code: 20040,
+      i18nKey:
+        'You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.',
+    },
     parse_link_not_supported: {
       name: 'parse_link_not_supported',
       code: 20038,

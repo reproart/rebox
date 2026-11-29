@@ -981,5 +981,11 @@
   "Your license has expired. Please check your subscription or purchase a new one.": "Ваша лицензия истекла. Пожалуйста, проверьте подписку или приобретите новую.",
   "Your license has expired. You can continue using your expansion pack.": "Ваша лицензия истекла. Вы можете продолжать использовать ваш пакет расширения.",
   "Your rating on the App Store would help make Chatbox even better!": "Ваш рейтинг в App Store поможет сделать Rebox еще лучше!",
-  "Model {{modelName}} does not support tool use, so it has been turned off for this model. You can turn it back on in the model settings.": "Модель {{modelName}} не поддерживает инструменты, поэтому для неё они отключены. Включить обратно можно в настройках модели."
+  "Model {{modelName}} does not support tool use, so it has been turned off for this model. You can turn it back on in the model settings.": "Модель {{modelName}} не поддерживает инструменты, поэтому для неё они отключены. Включить обратно можно в настройках модели.",
+  "DeepSeek API Key": "API ключ DeepSeek",
+  "Brave Search API Key": "API ключ Brave Search",
+  "Leave empty to use the key from the DeepSeek model provider": "Оставьте пустым, чтобы использовать ключ провайдера моделей DeepSeek",
+  "DeepSeek Search API is billed per request on your DeepSeek account.": "DeepSeek Search API оплачивается за каждый запрос с вашего аккаунта DeepSeek.",
+  "You have selected DeepSeek as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.": "Вы выбрали DeepSeek в качестве поискового провайдера, но API ключ еще не введен. Пожалуйста, <OpenExtensionSettingButton>нажмите здесь, чтобы открыть настройки</OpenExtensionSettingButton> и введите свой API ключ или выберите другого поискового провайдера.",
+  "You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.": "Вы выбрали Brave Search в качестве поискового провайдера, но API ключ еще не введен. Пожалуйста, <OpenExtensionSettingButton>нажмите здесь, чтобы открыть настройки</OpenExtensionSettingButton> и введите свой API ключ или выберите другого поискового провайдера."
 }

@@ -1,18 +1,31 @@
 import { cachified } from '@epic-web/cachified'
-import type { SearchResultItem } from '@shared/types'
+import { ModelProviderEnum, type SearchResultItem } from '@shared/types'
 import { truncate } from 'lodash'
 import platform from '@/platform'
 import { getExtensionSettings, getLanguage, getLicenseKey } from '@/stores/settingActions'
+import { settingsStore } from '@/stores/settingsStore'
 import { ChatboxAIAPIError } from '../../../shared/models/errors'
 import type WebSearch from './base'
 import { BingSearch } from './bing'
 import { BingNewsSearch } from './bing-news'
 import { BochaSearch } from './bocha'
+import { BraveSearch } from './brave'
 import { ChatboxSearch } from './chatbox-search'
+import { DeepSeekSearch } from './deepseek'
 import { QueritSearch } from './querit'
 import { TavilySearch } from './tavily'
 
 const MAX_CONTEXT_ITEMS = 10
+
+/**
+ * DeepSeek search uses the regular DeepSeek API key: prefer the one entered in web search
+ * settings, otherwise reuse the key of the configured DeepSeek model provider.
+ */
+export function getDeepSeekSearchApiKey(): string {
+  const own = getExtensionSettings().webSearch.deepseekApiKey?.trim()
+  if (own) return own
+  return settingsStore.getState().providers?.[ModelProviderEnum.DeepSeek]?.apiKey?.trim() || ''
+}
 
 // 根据配置的搜索提供方来选择搜索服务
 function getSearchProviders() {
@@ -62,6 +75,20 @@ function getSearchProviders() {
           settings.webSearch.queritTimeRange
         )
       )
+      break
+    case 'deepseek': {
+      const apiKey = getDeepSeekSearchApiKey()
+      if (!apiKey) {
+        throw ChatboxAIAPIError.fromCodeName('deepseek_search_api_key_required', 'deepseek_search_api_key_required')
+      }
+      selectedProviders.push(new DeepSeekSearch(apiKey, MAX_CONTEXT_ITEMS))
+      break
+    }
+    case 'brave':
+      if (!settings.webSearch.braveApiKey) {
+        throw ChatboxAIAPIError.fromCodeName('brave_api_key_required', 'brave_api_key_required')
+      }
+      selectedProviders.push(new BraveSearch(settings.webSearch.braveApiKey, MAX_CONTEXT_ITEMS))
       break
     default:
       throw new Error(`Unsupported search provider: ${provider}`)
@@ -131,7 +158,7 @@ export const webSearchExecutor = async (
  * Single source of truth: which configured providers offer the parse_link tool.
  * Keep in sync with the provider classes' `supportsParseLink` flags.
  */
-export const PROVIDERS_WITH_PARSE_LINK: ReadonlySet<string> = new Set(['build-in', 'tavily'])
+export const PROVIDERS_WITH_PARSE_LINK: ReadonlySet<string> = new Set(['build-in', 'tavily', 'deepseek'])
 
 /**
  * Returns the first configured search provider that supports parseLink.
