@@ -47,6 +47,8 @@ Download from [Releases](https://github.com/reproart/rebox/releases):
 | Any Linux (portable) | `rebox-<version>-x86_64.AppImage`, `rebox-<version>-arm64.AppImage` |
 | macOS Apple Silicon | `rebox-<version>-mac-arm64.dmg` |
 | macOS Intel | `rebox-<version>-mac-x64.dmg` |
+| Windows 10/11 x64 | `rebox-<version>-win-x64-Setup.exe` |
+| Windows 11 ARM | `rebox-<version>-win-arm64-Setup.exe` (no Knowledge Base: libsql has no Windows ARM build — use the x64 installer under emulation if you need it) |
 
 ```bash
 sudo apt install ./rebox-<version>-amd64.deb
@@ -56,7 +58,12 @@ AppImage on Ubuntu 24.04 needs `sudo apt install libfuse2t64`.
 
 macOS builds are only ad-hoc signed (no Apple Developer ID). macOS will say the app "is damaged" or
 "cannot be verified"; after copying it to Applications run `xattr -cr /Applications/Rebox.app`
-(or right-click → Open). Real signing + notarization works automatically once the secrets
+(or right-click → Open).
+
+Windows installers are not code-signed: SmartScreen shows "Windows protected your PC" → More info → Run anyway.
+To sign, add a .pfx as `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` repo secrets.
+
+Real signing + notarization works automatically once the secrets
 `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_ID_PASS`, `APPLE_TEAM_ID` are added to the repo.
 
 ## Build from source
@@ -77,7 +84,7 @@ Development: `pnpm dev`.
 
 ## Releasing
 
-Push a tag `v*` (e.g. `v0.1.0`). GitHub Actions builds Linux (amd64, arm64) and macOS (arm64, x64)
+Push a tag `v*` (e.g. `v0.1.0`). GitHub Actions builds Linux (amd64, arm64), macOS (arm64, x64) and Windows (x64, arm64)
 and attaches the files to a draft release. Every push to `main` also builds the packages as workflow artifacts.
 
 ## License
