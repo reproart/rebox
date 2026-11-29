@@ -63,7 +63,7 @@ macOS builds are only ad-hoc signed (no Apple Developer ID). macOS will say the 
 Windows installers are not code-signed: SmartScreen shows "Windows protected your PC" → More info → Run anyway.
 To sign, add a .pfx as `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` repo secrets.
 
-Real signing + notarization works automatically once the secrets
+For macOS, real signing + notarization works automatically once the secrets
 `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_ID_PASS`, `APPLE_TEAM_ID` are added to the repo.
 
 ## Build from source
