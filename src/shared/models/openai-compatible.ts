@@ -160,6 +160,17 @@ export async function fetchRemoteModels(
       modelInfo.contextWindow = item.context_length
     }
 
+    // Image generation models (OpenRouter reports output modalities). Mixed text+image
+    // models count as image models only when the id says so (e.g. gemini-*-image),
+    // so chat models that can also emit images stay chat models.
+    const outputModalities = item.architecture?.output_modalities ?? []
+    if (
+      outputModalities.includes('image') &&
+      (!outputModalities.includes('text') || item.id.toLowerCase().includes('image'))
+    ) {
+      modelInfo.type = 'image'
+    }
+
     // Add capabilities based on architecture
     if (item.architecture) {
       const capabilities: ProviderModelInfo['capabilities'] = []
