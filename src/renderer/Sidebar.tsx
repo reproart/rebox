@@ -28,12 +28,12 @@ import useVersion from './hooks/useVersion'
 import { navigateToSettings } from './modals/Settings'
 import { trackingEvent } from './packages/event'
 import platform from './platform'
-import { featureFlags } from './utils/feature-flags'
 import icon from './static/icon.png'
 import { settingsStore, useLanguage } from './stores/settingsStore'
 import { taskSessionStore } from './stores/taskSessionStore'
 import { useUIStore } from './stores/uiStore'
 import { installUpdate, useUpdateStore } from './stores/updateStore'
+import { featureFlags } from './utils/feature-flags'
 import { CHATBOX_BUILD_PLATFORM, CHATBOX_BUILD_TARGET } from './variables'
 
 export default function Sidebar() {
@@ -230,120 +230,93 @@ export default function Sidebar() {
                 {t('New Task')}
               </Button>
             ) : (
-              <>
-                <Button variant="light" fullWidth data-testid="new-chat-button" onClick={handleCreateNewSession}>
+              <Flex gap="xs">
+                <Button variant="light" flex={1} data-testid="new-chat-button" onClick={handleCreateNewSession}>
                   <ScalableIcon icon={IconCirclePlus} className="mr-2" />
                   {t('New Chat')}
                 </Button>
-                <Button
-                  variant="light"
-                  fullWidth
-                  data-testid="new-image-button"
-                  onClick={handleCreateNewPictureSession}
-                >
-                  <ScalableIcon icon={IconPhotoPlus} className="mr-2" />
-                  {t('Create Image')}
-                </Button>
-              </>
+                <Tooltip label={t('Create Image')} openDelay={300}>
+                  <ActionIcon
+                    variant="light"
+                    size="input-sm"
+                    aria-label={t('Create Image') ?? 'Create Image'}
+                    data-testid="new-image-button"
+                    onClick={handleCreateNewPictureSession}
+                  >
+                    <ScalableIcon icon={IconPhotoPlus} size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              </Flex>
             )}
           </Stack>
 
-          {isSmallScreen ? (
-            <Flex gap="md" align="center">
-              <NavLink
-                c="chatbox-secondary"
-                className="rounded"
-                label={t('My Copilots')}
-                leftSection={<ScalableIcon icon={IconMessageChatbot} size={20} />}
+          {/* One compact row instead of a list of links: Settings + icon shortcuts */}
+          <Flex align="center" gap={2}>
+            <NavLink
+              c="chatbox-secondary"
+              className="rounded"
+              label={t('Settings')}
+              leftSection={<ScalableIcon icon={IconSettingsFilled} size={20} />}
+              onClick={() => {
+                navigateToSettings()
+                if (isSmallScreen) setShowSidebar(false)
+              }}
+              variant="light"
+              p="xs"
+              style={{ flex: 1 }}
+            />
+            <Tooltip label={t('My Copilots')} openDelay={300}>
+              <ActionIcon
+                variant="subtle"
+                color="chatbox-secondary"
+                size={32}
+                aria-label={t('My Copilots') ?? 'My Copilots'}
                 onClick={() => {
-                  navigate({
-                    to: '/copilots',
-                  })
-                  setShowSidebar(false)
+                  navigate({ to: '/copilots' })
+                  if (isSmallScreen) setShowSidebar(false)
                 }}
-                variant="light"
-                p="xs"
-              />
-
-              {!versionHook.isExceeded && (
+              >
+                <ScalableIcon icon={IconMessageChatbot} size={20} />
+              </ActionIcon>
+            </Tooltip>
+            {!versionHook.isExceeded && (
+              <Tooltip label={t('Help')} openDelay={300}>
                 <ActionIcon
-                  variant="transparent"
+                  variant="subtle"
                   color="chatbox-secondary"
-                  size={24}
+                  size={32}
+                  aria-label={t('Help') ?? 'Help'}
                   onClick={() => {
                     platform.openLink('https://github.com/reproart/rebox#readme')
-                    setShowSidebar(false)
+                    if (isSmallScreen) setShowSidebar(false)
                   }}
                 >
                   <ScalableIcon icon={IconHelpCircle} size={20} />
                 </ActionIcon>
-              )}
-              <ActionIcon
-                variant="transparent"
-                color="chatbox-secondary"
-                size={24}
-                onClick={() => {
-                  navigateToSettings()
-                  setShowSidebar(false)
-                }}
-              >
-                <ScalableIcon icon={IconSettingsFilled} size={20} />
-              </ActionIcon>
-
-              <SmallScreenAboutIcon versionHook={versionHook} navigate={navigate} setShowSidebar={setShowSidebar} />
-            </Flex>
-          ) : (
-            <>
-              <NavLink
-                c="chatbox-secondary"
-                className="rounded"
-                label={t('My Copilots')}
-                leftSection={<ScalableIcon icon={IconMessageChatbot} size={20} />}
-                onClick={() => {
-                  navigate({
-                    to: '/copilots',
-                  })
-                  if (isSmallScreen) {
-                    setShowSidebar(false)
-                  }
-                }}
-                variant="light"
-                p="xs"
-              />
-              <NavLink
-                c="chatbox-secondary"
-                className="rounded"
-                label={t('Settings')}
-                leftSection={<ScalableIcon icon={IconSettingsFilled} size={20} />}
-                onClick={() => navigateToSettings()}
-                variant="light"
-                p="xs"
-              />
-              {!versionHook.isExceeded && (
-                <NavLink
-                  c="chatbox-secondary"
-                  className="rounded"
-                  label={t('Help')}
-                  leftSection={<ScalableIcon icon={IconHelpCircle} size={20} />}
-                  onClick={() => platform.openLink('https://github.com/reproart/rebox#readme')}
-                  variant="light"
-                  p="xs"
-                />
-              )}
-              {FORCE_ENABLE_DEV_PAGES && (
-                <NavLink
-                  c="chatbox-secondary"
-                  className="rounded"
-                  label="Dev Tools"
-                  leftSection={<ScalableIcon icon={IconCode} size={20} />}
+              </Tooltip>
+            )}
+            {FORCE_ENABLE_DEV_PAGES && (
+              <Tooltip label="Dev Tools" openDelay={300}>
+                <ActionIcon
+                  variant="subtle"
+                  color="chatbox-secondary"
+                  size={32}
+                  aria-label="Dev Tools"
                   onClick={() => navigate({ to: '/dev' })}
-                  variant="light"
-                  p="xs"
-                />
-              )}
-              <AboutNavLink versionHook={versionHook} navigate={navigate} />
-            </>
-          )}
+                >
+                  <ScalableIcon icon={IconCode} size={20} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            <Tooltip
+              label={`${t('About')}${/\d/.test(versionHook.version) ? ` (${versionHook.version})` : ''}`}
+              openDelay={300}
+            >
+              <div>
+                <AboutIcon versionHook={versionHook} navigate={navigate} setShowSidebar={setShowSidebar} />
+              </div>
+            </Tooltip>
+          </Flex>
         </Stack>
         {!isSmallScreen && (
           <Box
@@ -421,38 +394,10 @@ function useShowUpdateDot(versionHook: ReturnType<typeof useVersion>) {
   return isMobile ? versionHook.needCheckUpdate : updateStatus === 'downloaded'
 }
 
-function AboutNavLink({
-  versionHook,
-  navigate,
-}: {
-  versionHook: ReturnType<typeof useVersion>
-  navigate: ReturnType<typeof useNavigate>
-}) {
-  const { t } = useTranslation()
-  const showDot = useShowUpdateDot(versionHook)
-
-  return (
-    <NavLink
-      c="chatbox-tertiary"
-      className="rounded"
-      label={
-        <Flex align="center" gap={6}>
-          <span>{`${t('About')} ${/\d/.test(versionHook.version) ? `(${versionHook.version})` : ''}`}</span>
-          {showDot && <Box w={8} h={8} miw={8} bg="chatbox-brand" style={{ borderRadius: '50%' }} />}
-        </Flex>
-      }
-      leftSection={<ScalableIcon icon={IconInfoCircle} size={20} />}
-      onClick={() => navigate({ to: '/about' })}
-      variant="light"
-      p="xs"
-    />
-  )
-}
-
 /**
- * Small screen About icon with dot indicator for mobile.
+ * About icon with the update dot indicator.
  */
-function SmallScreenAboutIcon({
+function AboutIcon({
   versionHook,
   navigate,
   setShowSidebar,
@@ -462,16 +407,18 @@ function SmallScreenAboutIcon({
   setShowSidebar: (v: boolean) => void
 }) {
   const showDot = useShowUpdateDot(versionHook)
+  const isSmallScreen = useIsSmallScreen()
 
   return (
     <Box className="relative">
       <ActionIcon
-        variant="transparent"
+        variant="subtle"
         color="chatbox-secondary"
-        size={24}
+        size={32}
+        aria-label="About"
         onClick={() => {
           navigate({ to: '/about' })
-          setShowSidebar(false)
+          if (isSmallScreen) setShowSidebar(false)
         }}
       >
         <ScalableIcon icon={IconInfoCircle} size={20} />

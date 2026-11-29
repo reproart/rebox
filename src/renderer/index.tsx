@@ -88,6 +88,9 @@ async function initializeApp() {
 
   // 启动mcp服务器
   import('./setup/mcp_bootstrap')
+
+  // Remove example chats from earlier versions that the user never used (once)
+  import('./setup/demo_cleanup')
 }
 
 // ==========渲染节点==============
