@@ -62,6 +62,8 @@ win:
 
 nsis:
   oneClick: false
+  # separate x64 / arm64 installers only (no combined ~250 MB one)
+  buildUniversalInstaller: false
   allowToChangeInstallationDirectory: true
   include: assets/installer.nsh
 

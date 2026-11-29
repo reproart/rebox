@@ -130,6 +130,11 @@ jobs:
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
           pnpm exec electron-builder --publish never --win nsis --x64 --arm64 $EXTRA
+      - name: List native modules per package
+        run: |
+          for d in release/build/win-unpacked release/build/win-arm64-unpacked; do
+            echo "== $d"; find "$d" -name '*.node' | sed 's#.*/node_modules/##'
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: rebox-windows
