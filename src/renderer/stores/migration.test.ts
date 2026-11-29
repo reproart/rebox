@@ -417,8 +417,8 @@ describe('migrateStorage test', () => {
     const migration = await import('@/stores/migration')
     await migration._migrateStorageForTest()
 
-    // Should set current version (15) to IPC file storage (Desktop platform)
-    expect(ipcFileData[StorageKey.ConfigVersion]).toBe(JSON.stringify(15))
+    // Should set current version (16) to IPC file storage (Desktop platform)
+    expect(ipcFileData[StorageKey.ConfigVersion]).toBe(JSON.stringify(16))
     expect(initData).toHaveBeenCalled()
   })
 
@@ -868,5 +868,59 @@ describe('migrateStorage test', () => {
     expect(localforageData['session:old-session']).toBeUndefined()
 
     expect(initData).not.toHaveBeenCalled()
+  })
+})
+
+describe('migrate_15_to_16 (default tool_use for unknown models)', () => {
+  function memoryStore(initial: Record<string, unknown>) {
+    const data: Record<string, unknown> = structuredClone(initial)
+    return {
+      data,
+      getData: async <T>(key: string, defaultValue: T) => (key in data ? (data[key] as T) : defaultValue),
+      setData: async <T>(key: string, value: T) => {
+        data[key] = value
+      },
+      setAll: async () => {},
+    }
+  }
+
+  it('adds tool_use only to unknown chat models without capabilities', async () => {
+    const migration = await import('@/stores/migration')
+    const store = memoryStore({
+      [StorageKey.Settings]: {
+        providers: {
+          'custom-provider-1': {
+            models: [
+              { modelId: 'qwen-local' },
+              { modelId: 'qwen-empty', capabilities: [] },
+              { modelId: 'qwen-vision', capabilities: ['vision'] },
+              { modelId: 'bge-m3', type: 'embedding' },
+            ],
+          },
+          'minimax-cn': {
+            models: [{ modelId: 'MiniMax-M2.5' }],
+          },
+        },
+      },
+    })
+
+    await migration.migrate_15_to_16(store)
+
+    const providers = (store.data[StorageKey.Settings] as any).providers
+    expect(providers['custom-provider-1'].models).toEqual([
+      { modelId: 'qwen-local', capabilities: ['tool_use'] },
+      { modelId: 'qwen-empty', capabilities: ['tool_use'] },
+      { modelId: 'qwen-vision', capabilities: ['vision'] },
+      { modelId: 'bge-m3', type: 'embedding' },
+    ])
+    // Registry-known model keeps registry-driven capabilities
+    expect(providers['minimax-cn'].models).toEqual([{ modelId: 'MiniMax-M2.5' }])
+  })
+
+  it('is a no-op without settings', async () => {
+    const migration = await import('@/stores/migration')
+    const store = memoryStore({})
+    await expect(migration.migrate_15_to_16(store)).resolves.toBe(false)
+    expect(store.data).toEqual({})
   })
 })

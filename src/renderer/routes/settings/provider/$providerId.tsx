@@ -14,6 +14,7 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
+import { applyDefaultModelCapabilities } from '@shared/model-registry'
 import { type OAuthProviderInfo, toOAuthProviderId, toOAuthSettingsProviderId } from '@shared/oauth'
 import { getProviderDefinition } from '@shared/providers'
 import {
@@ -995,7 +996,11 @@ function ProviderSettings({ providerId }: { providerId: string }) {
             showActions={true}
             showSearch={true}
             displayedModelIds={displayModels.map((m) => m.modelId)}
-            onAddModel={(model) => setProviderSettings({ models: [...displayModels, model] })}
+            onAddModel={(model) =>
+              setProviderSettings({
+                models: [...displayModels, applyDefaultModelCapabilities(model, baseInfo.id)],
+              })
+            }
             onRemoveModel={(modelId) =>
               setProviderSettings({ models: displayModels.filter((m) => m.modelId !== modelId) })
             }

@@ -18,7 +18,11 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   const isNew = !props.model
   const [modelId, setModelId] = useState(props.model?.modelId || '')
   const [nickname, setNickname] = useState(props.model?.nickname || '')
-  const [capabilities, setCapabilities] = useState(props.model?.capabilities || [])
+  // New models default to tool_use: nearly all current chat models support native tool calling,
+  // and without it web search / KB / MCP fall back to a slow prompt-engineering path.
+  const [capabilities, setCapabilities] = useState<ProviderModelInfo['capabilities']>(
+    props.model ? props.model.capabilities || [] : ['tool_use']
+  )
   const [type, setType] = useState<ProviderModelInfo['type']>(props.model?.type || 'chat')
   const [contextWindow, setContextWindow] = useState<number | undefined>(props.model?.contextWindow)
   const [maxOutput, setMaxOutput] = useState<number | undefined>(props.model?.maxOutput)
@@ -36,7 +40,7 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   useEffect(() => {
     setModelId(props.model?.modelId || '')
     setNickname(props.model?.nickname || '')
-    setCapabilities(props.model?.capabilities || [])
+    setCapabilities(props.model ? props.model.capabilities || [] : ['tool_use'])
     setType(props.model?.type || 'chat')
     setContextWindow(props.model?.contextWindow)
     setMaxOutput(props.model?.maxOutput)

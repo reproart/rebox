@@ -91,3 +91,27 @@ export function enrichModelFromRegistry<T extends { modelId: string; [key: strin
     type: model.type || meta.type,
   }
 }
+
+/**
+ * Whether the registry has metadata for this model under the given provider.
+ */
+export function isModelInRegistry(modelId: string, chatboxProviderId: string): boolean {
+  const providerRegistry = getRegistry()[chatboxProviderId]
+  return !!providerRegistry && !!findModelInRegistry(modelId, providerRegistry)
+}
+
+/**
+ * Default capabilities for a model the registry knows nothing about (custom providers,
+ * self-hosted vLLM/Ollama/LM Studio, …). Nearly every current chat model supports native
+ * tool calling, so we assume `tool_use`; without it web search / KB / MCP silently fall
+ * back to a slow prompt-engineering path. Models the registry knows keep registry data,
+ * and models that already have capabilities are left untouched.
+ */
+export function applyDefaultModelCapabilities<
+  T extends { modelId: string; type?: string; capabilities?: ('vision' | 'reasoning' | 'tool_use' | 'web_search')[] },
+>(model: T, chatboxProviderId: string): T {
+  if (model.type && model.type !== 'chat') return model
+  if (model.capabilities && model.capabilities.length > 0) return model
+  if (isModelInRegistry(model.modelId, chatboxProviderId)) return model
+  return { ...model, capabilities: ['tool_use'] }
+}

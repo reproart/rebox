@@ -1,5 +1,6 @@
 import { buildContext } from '@shared/context'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
+import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
 import { type Message, type MessageContentParts, ModelProviderEnum } from '@shared/types'
 import { getMessageText, sequenceMessages } from '@shared/utils/message'
@@ -23,6 +24,7 @@ import { applyLegacyToolFallback } from './legacy-tool-fallback'
 import { persistStreamingMessage, updateStreamingCache } from './messages'
 import { getOCRModel, ocrImagesInMessages } from './ocr-helper'
 import { createInitialState, processStreamChunk } from './stream-chunk-processor'
+import { disableModelToolUse } from './tool-support'
 import { buildToolsForSession } from './tools-builder'
 import {
   findTargetMessageIndex,
@@ -98,7 +100,7 @@ async function refreshSessionAttachmentStatuses(messages: Message[]): Promise<Me
 export async function orchestrateGeneration(
   sessionId: string,
   targetMsg: Message,
-  options?: { operationType?: 'send_message' | 'regenerate' }
+  options?: { operationType?: 'send_message' | 'regenerate'; toolsUnsupportedRetry?: boolean }
 ) {
   const session = await chatStore.getSession(sessionId)
   const settings = await chatStore.getSessionSettings(sessionId)
@@ -116,6 +118,7 @@ export async function orchestrateGeneration(
   const persistInterval = 2000
   let lastPersistTimestamp = Date.now()
 
+  const originalTargetMsg = targetMsg
   targetMsg = await initializeTargetMessage(targetMsg, settings, globalSettings, session.type)
 
   await persistStreamingMessage(sessionId, targetMsg)
@@ -125,6 +128,7 @@ export async function orchestrateGeneration(
   const { messages, index: targetMsgIx } = found
 
   const controller = new AbortController()
+  let toolsSent = false
 
   try {
     const dependencies = await createModelDependencies()
@@ -143,6 +147,16 @@ export async function orchestrateGeneration(
     })
 
     const infoParts: MessageContentParts = []
+
+    if (options?.toolsUnsupportedRetry) {
+      infoParts.push({
+        type: 'info',
+        text: t(
+          'Model {{modelName}} does not support tool use, so it has been turned off for this model. You can turn it back on in the model settings.',
+          { modelName: model.modelId }
+        ),
+      })
+    }
 
     if (
       !model.isSupportVision() &&
@@ -212,6 +226,7 @@ export async function orchestrateGeneration(
 
     if (Object.keys(tools).length > 0) {
       chatOptions.tools = tools as ToolSet
+      toolsSent = true
     }
 
     const stream = model.chatStream(coreMessages, chatOptions) as AsyncGenerator<ModelStreamPart<ToolSet>>
@@ -297,6 +312,18 @@ export async function orchestrateGeneration(
       }
       await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
       return
+    }
+
+    // The server rejected the tool definitions: drop tool_use for this model and retry once,
+    // which routes web search / KB through the prompt-engineering fallback instead.
+    if (
+      toolsSent &&
+      !options?.toolsUnsupportedRetry &&
+      isToolsUnsupportedError(err) &&
+      disableModelToolUse(settings.provider, settings.modelId)
+    ) {
+      log.info(`model ${settings.provider}/${settings.modelId} rejected tools, retrying without tool_use`)
+      return orchestrateGeneration(sessionId, originalTargetMsg, { ...options, toolsUnsupportedRetry: true })
     }
 
     targetMsg = handleGenerationError(err, targetMsg, settings)

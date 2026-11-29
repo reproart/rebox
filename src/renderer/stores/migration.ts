@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react'
+import { applyDefaultModelCapabilities } from '@shared/model-registry'
 import {
   type ImageGeneration,
   type ModelProvider,
@@ -58,7 +59,7 @@ type MigrateStore = {
   setBlob?: (key: string, value: string) => Promise<void>
 }
 
-export const CurrentVersion = 15
+export const CurrentVersion = 16
 
 async function doMigrateStorage(oldStorage: Storage) {
   // 找到老版本的数据，说明是升级，执行数据迁移操作
@@ -205,6 +206,7 @@ export async function migrateOnData(dataStore: MigrateStore, canRelaunch = true)
     migrate_12_to_13,
     migrate_13_to_14,
     migrate_14_to_15,
+    migrate_15_to_16,
   ]
 
   for (; configVersion < CurrentVersion; configVersion++) {
@@ -822,5 +824,33 @@ async function migrate_14_to_15(dataStore: MigrateStore) {
   await sessionMetaStorage.createMany(records)
 
   log.info(`migrate_14_to_15, migrated ${records.length} session meta records to DB`)
+  return false
+}
+
+/**
+ * Saved chat models with no capabilities that the registry doesn't know (custom providers,
+ * self-hosted servers) get `tool_use`, matching the new default for freshly added models.
+ * Without it, web search / KB / MCP silently ran through the slow prompt-engineering fallback.
+ */
+export async function migrate_15_to_16(dataStore: MigrateStore) {
+  const settings = await dataStore.getData<Settings | null>(StorageKey.Settings, null)
+  if (!settings?.providers) {
+    return false
+  }
+
+  let updated = 0
+  for (const [providerId, providerSettings] of Object.entries(settings.providers)) {
+    if (!providerSettings?.models?.length) continue
+    providerSettings.models = providerSettings.models.map((model) => {
+      const next = applyDefaultModelCapabilities(model, providerId)
+      if (next !== model) updated++
+      return next
+    })
+  }
+
+  if (updated > 0) {
+    await dataStore.setData(StorageKey.Settings, settings)
+  }
+  log.info(`migrate_15_to_16, enabled tool_use for ${updated} models`)
   return false
 }
