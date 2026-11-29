@@ -1,5 +1,6 @@
 import type { EmbeddingModel } from 'ai'
 import { CohereClient } from 'cohere-ai'
+import { LOCAL_EMBEDDING_PROVIDER_ID } from '../../shared/local-embeddings'
 import { getProviderSettings } from '../../shared/models'
 import type { CallChatCompletionOptions, ModelInterface } from '../../shared/models/types'
 import { getChatboxAPIOrigin } from '../../shared/request/chatboxai_pool'
@@ -8,6 +9,7 @@ import { parseKnowledgeBaseModelString } from '../../shared/utils/knowledge-base
 import { createModel } from '../adapters'
 import { sentry } from '../adapters/sentry'
 import { cache } from '../cache'
+import { createLocalEmbeddingModel } from '../local-embeddings'
 import { getSettings, store } from '../store-node'
 import { getLogger } from '../util'
 import { getDatabase } from './db'
@@ -34,6 +36,10 @@ export async function createEmbeddingProviderFromModelString(modelString: string
   }
 
   const { providerId, modelId } = parsed
+  // Built-in offline model: no provider settings involved
+  if (providerId === LOCAL_EMBEDDING_PROVIDER_ID) {
+    return createLocalEmbeddingModel()
+  }
   const modelSettings = getMergedSettings(providerId, modelId)
   const model = await createModel(modelSettings)
   return getTextEmbeddingModel(model)

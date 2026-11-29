@@ -5,15 +5,20 @@ import { getChatboxAPIOrigin } from '../../shared/request/chatboxai_pool'
 import { parseKnowledgeBaseModelString } from '../../shared/utils/knowledge-base-model-parser'
 import { sentry } from '../adapters/sentry'
 import { cache } from '../cache'
-import { getLogger } from '../util'
 import { createEmbeddingProviderFromModelString } from '../knowledge-base/model-providers'
+import { createLocalEmbeddingModel, isLocalEmbeddingInstalled } from '../local-embeddings'
 import { getSettings, store } from '../store-node'
+import { getLogger } from '../util'
 
 const log = getLogger('session-attachment-rag:model-providers')
 
 const SESSION_ATTACHMENT_EMBEDDING_MODEL = 'chatbox-ai:text-embedding-3-small'
 
 export async function getSessionAttachmentEmbeddingProvider(): Promise<EmbeddingModel> {
+  // Rebox: the Chatbox AI embedding service is not available; use the offline model when installed
+  if (await isLocalEmbeddingInstalled()) {
+    return createLocalEmbeddingModel()
+  }
   try {
     return await createEmbeddingProviderFromModelString(SESSION_ATTACHMENT_EMBEDDING_MODEL)
   } catch (error) {

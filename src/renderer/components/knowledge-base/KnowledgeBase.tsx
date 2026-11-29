@@ -1,5 +1,10 @@
 import { Alert, Button, Flex, Group, Paper, Pill, Stack, Text, Title, Tooltip } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
+import {
+  LOCAL_EMBEDDING_MODEL_ID,
+  LOCAL_EMBEDDING_MODEL_STRING,
+  LOCAL_EMBEDDING_PROVIDER_ID,
+} from '@shared/local-embeddings'
 import type { KnowledgeBase, ProviderModelInfo } from '@shared/types'
 import type { DocumentParserConfig, DocumentParserType } from '@shared/types/settings'
 import { parseKnowledgeBaseModelString } from '@shared/utils/knowledge-base-model-parser'
@@ -29,6 +34,7 @@ import {
   KnowledgeBaseNameInput,
   KnowledgeBaseProviderModeSelect,
 } from './KnowledgeBaseForm'
+import { LocalEmbeddingsCard } from './LocalEmbeddingsCard'
 
 interface ModelPillProps {
   modelValue: string | null | undefined
@@ -195,9 +201,17 @@ const KnowledgeBasePage: React.FC = () => {
     [providers]
   )
 
+  const [localEmbeddingsInstalled, setLocalEmbeddingsInstalled] = useState(false)
   const embeddingModelList = useMemo(() => {
-    return getModelList((model) => !!model.type && model.type === 'embedding')
-  }, [getModelList])
+    const providerModels = getModelList((model) => !!model.type && model.type === 'embedding')
+    // Built-in offline model first, once it is installed (see LocalEmbeddingsCard)
+    return localEmbeddingsInstalled
+      ? [
+          { label: `${t('Local (offline)')} | ${LOCAL_EMBEDDING_MODEL_ID}`, value: LOCAL_EMBEDDING_MODEL_STRING },
+          ...providerModels,
+        ]
+      : providerModels
+  }, [getModelList, localEmbeddingsInstalled, t])
 
   const rerankModelList = useMemo(() => {
     return getModelList((model) => model.type === 'rerank')
@@ -244,6 +258,7 @@ const KnowledgeBasePage: React.FC = () => {
     (modelString: string) => {
       const parsed = parseKnowledgeBaseModelString(modelString)
       if (!parsed) return false
+      if (parsed.providerId === LOCAL_EMBEDDING_PROVIDER_ID) return true
       return providers.some((provider) => provider.id === parsed.providerId)
     },
     [providers]
@@ -253,6 +268,7 @@ const KnowledgeBasePage: React.FC = () => {
     const parsed = parseKnowledgeBaseModelString(model)
     if (!parsed) return t('Unknown')
     const { providerId, modelId } = parsed
+    if (providerId === LOCAL_EMBEDDING_PROVIDER_ID) return `${t('Local (offline)')} | ${modelId}`
     const providerName = getProviderName(providerId)
     const modelName = getModelName(providerId, modelId) || modelId
     return `${providerName} | ${modelName}`
@@ -424,6 +440,8 @@ const KnowledgeBasePage: React.FC = () => {
           </Group>
         </Button>
       </Group>
+
+      <LocalEmbeddingsCard onInstalledChange={setLocalEmbeddingsInstalled} />
 
       {isUnsupportedPlatform && (
         <Alert

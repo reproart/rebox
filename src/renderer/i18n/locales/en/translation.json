@@ -1008,5 +1008,14 @@
   "Revoke": "Revoke",
   "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.",
   "Keep tool results only for the current turn": "Keep tool results only for the current turn",
-  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them."
+  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.",
+  "Local embeddings (offline)": "Local embeddings (offline)",
+  "Multilingual model2vec model for knowledge bases and large chat attachments. Runs on this computer, no API key or internet needed.": "Multilingual model2vec model for knowledge bases and large chat attachments. Runs on this computer, no API key or internet needed.",
+  "Converting the model…": "Converting the model…",
+  "Download ({{size}} MB)": "Download ({{size}} MB)",
+  "Change folder…": "Change folder…",
+  "Use existing folder…": "Use existing folder…",
+  "Use app folder": "Use app folder",
+  "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
+  "Local (offline)": "Local (offline)"
 }

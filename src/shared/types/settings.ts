@@ -383,6 +383,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   ]),
   languageInited: z.boolean().optional(),
   fontSize: z.number().catch(14),
+  // Offline embedding model (model2vec): folder with vocab.json + embeddings.bin; empty = app's download folder
+  localEmbeddings: z.object({ modelDir: z.string().optional() }).optional().catch(undefined),
   // One-time removal of untouched example chats from earlier versions has run
   demoSessionsCleaned: z.boolean().optional().catch(undefined),
   // Font of assistant replies: sans (Inter, same as UI) or serif (Source Serif 4)

@@ -16,6 +16,7 @@ import i18n from '@/i18n'
 import { formatChatAsHtml, formatChatAsMarkdown, formatChatAsTxt } from '@/lib/format-chat'
 import { getLogger } from '@/lib/utils'
 import { PREVIEW_LINES } from '@/packages/context-management/attachment-payload'
+import { isLocalEmbeddingInstalled } from '@/packages/local-embeddings'
 import * as localParser from '@/packages/local-parser'
 import * as remote from '@/packages/remote'
 import { estimateTokens } from '@/packages/token'
@@ -160,6 +161,10 @@ function hasUsableSessionAttachmentRagLicense(): boolean {
 }
 
 async function canUseSessionAttachmentRag(): Promise<boolean> {
+  // Rebox: large attachments are searchable offline once the local embedding model is installed
+  if (await isLocalEmbeddingInstalled()) {
+    return true
+  }
   const licenseKey = settingActions.getLicenseKey() || ''
   const hasUsableLicense = hasUsableSessionAttachmentRagLicense()
   const capabilityCacheKey = `${licenseKey}:${hasUsableLicense ? 'active' : 'inactive'}`

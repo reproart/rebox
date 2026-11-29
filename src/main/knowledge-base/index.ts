@@ -1,4 +1,5 @@
 import { sentry } from '../adapters/sentry'
+import { registerLocalEmbeddingsHandlers } from '../local-embeddings/ipc-handlers'
 import { getLogger } from '../util'
 import { initializeDatabase } from './db'
 import { startWorkerLoop } from './file-loaders'
@@ -15,6 +16,7 @@ async function initializeKnowledgeBase() {
   try {
     // Register IPC handlers
     registerKnowledgeBaseHandlers()
+    registerLocalEmbeddingsHandlers()
     log.debug('[KB] IPC handlers registered')
 
     // Initialize database and vector store

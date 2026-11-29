@@ -435,7 +435,7 @@
   "Install Selected": "Установить выбранные",
   "Install Skills from {{owner}}/{{repo}}": "Установить навыки из {{owner}}/{{repo}}",
   "Installation failed": "Установка не удалась",
-  "Installed": "Установлено",
+  "Installed": "Установлена",
   "Installed \"{{name}}\"": "Установлено \"{{name}}\"",
   "Installing": "Установка",
   "Instruction (System Prompt)": "Инструкция (Системная подсказка)",
@@ -1008,5 +1008,14 @@
   "Revoke": "Отозвать",
   "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Остановлено: достигнут лимит шагов с инструментами ({{count}}). Напишите «продолжай», чтобы модель продолжила, или увеличьте лимит в Настройки → MCP.",
   "Keep tool results only for the current turn": "Хранить результаты инструментов только в текущем ходе",
-  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Крупные результаты инструментов (прочитанные файлы, поиск, MCP) отправляются модели только в том ходе, где получены, затем заменяются короткой заметкой. Экономит контекст и ускоряет длинные чаты; сказанное моделью о них остаётся."
+  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Крупные результаты инструментов (прочитанные файлы, поиск, MCP) отправляются модели только в том ходе, где получены, затем заменяются короткой заметкой. Экономит контекст и ускоряет длинные чаты; сказанное моделью о них остаётся.",
+  "Local embeddings (offline)": "Локальные эмбеддинги (офлайн)",
+  "Multilingual model2vec model for knowledge bases and large chat attachments. Runs on this computer, no API key or internet needed.": "Многоязычная модель model2vec для баз знаний и больших вложений в чат. Работает на этом компьютере, без API-ключа и интернета.",
+  "Converting the model…": "Конвертирую модель…",
+  "Download ({{size}} MB)": "Скачать ({{size}} МБ)",
+  "Change folder…": "Сменить папку…",
+  "Use existing folder…": "Указать готовую папку…",
+  "Use app folder": "Папка приложения",
+  "This folder does not contain a usable model: {{error}}": "В этой папке нет подходящей модели: {{error}}",
+  "Local (offline)": "Локальная (офлайн)"
 }
