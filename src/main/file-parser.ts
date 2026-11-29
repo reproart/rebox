@@ -67,6 +67,20 @@ async function concurrentMap<T, R>(
 }
 
 export async function parseFile(filePath: string) {
+  // PDF → structured markdown (headings, paragraphs, [page N] markers), see pdf/layout.ts.
+  // Anything but a scanned PDF that the new parser cannot handle falls back to officeparser.
+  if (filePath.toLowerCase().endsWith('.pdf')) {
+    try {
+      const { parsePdfToMarkdown } = await import('./pdf')
+      const result = await parsePdfToMarkdown(filePath)
+      log.info(`PDF parsed: pages=${result.pages}, chars=${result.textChars}, headings=${result.headings}`)
+      return result.markdown
+    } catch (error) {
+      if ((error as Error)?.name === 'ScannedPdfError') throw error
+      log.warn('PDF parser failed, falling back to officeparser', error)
+    }
+  }
+
   if (isOfficeFilePath(filePath)) {
     try {
       const officeParser = await import('officeparser')
