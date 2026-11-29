@@ -24,7 +24,6 @@ import * as sourceMapSupport from 'source-map-support'
 import type { ShortcutSetting } from 'src/shared/types'
 import * as analystic from './analystic-node'
 import { AppUpdater } from './app-updater'
-import { readability } from './readability'
 import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
@@ -33,6 +32,7 @@ import * as mcpIpc from './mcp/ipc-stdio-transport'
 import MenuBuilder from './menu'
 import { registerOAuthHandlers } from './oauth'
 import * as proxy from './proxy'
+import { readability } from './readability'
 import { registerSandboxHandlers } from './sandbox'
 import { registerSkillsHandlers } from './skills'
 import {
@@ -774,7 +774,8 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
     return JSON.stringify({ text: data, isSupported: true })
   } catch (e) {
     log.error(`parseFileLocally failed: "${params.filePath}"`, e)
-    return JSON.stringify({ isSupported: false })
+    const errorCode = (e as Error)?.name === 'ScannedPdfError' ? 'scanned_pdf_needs_knowledge_base' : undefined
+    return JSON.stringify({ isSupported: false, errorCode })
   }
 })
 

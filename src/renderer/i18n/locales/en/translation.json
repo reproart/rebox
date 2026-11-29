@@ -1017,5 +1017,6 @@
   "Use existing folder…": "Use existing folder…",
   "Use app folder": "Use app folder",
   "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
-  "Local (offline)": "Local (offline)"
+  "Local (offline)": "Local (offline)",
+  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model."
 }

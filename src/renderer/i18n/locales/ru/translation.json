@@ -1017,5 +1017,6 @@
   "Use existing folder…": "Указать готовую папку…",
   "Use app folder": "Папка приложения",
   "This folder does not contain a usable model: {{error}}": "В этой папке нет подходящей модели: {{error}}",
-  "Local (offline)": "Локальная (офлайн)"
+  "Local (offline)": "Локальная (офлайн)",
+  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "Этот PDF — скан без текстового слоя. Добавьте его в базу знаний, у которой задана модель для изображений (Vision Model): Rebox распознает страницы этой моделью."
 }

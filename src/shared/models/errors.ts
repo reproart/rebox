@@ -309,6 +309,12 @@ export class ChatboxAIAPIError extends BaseError {
       i18nKey:
         'You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.',
     },
+    scanned_pdf_needs_knowledge_base: {
+      name: 'scanned_pdf_needs_knowledge_base',
+      code: 20041,
+      i18nKey:
+        'This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.',
+    },
     parse_link_not_supported: {
       name: 'parse_link_not_supported',
       code: 20038,

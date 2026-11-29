@@ -19,7 +19,7 @@ const MIN_CHARS_PER_PAGE = 20
 export class ScannedPdfError extends Error {
   constructor(pages: number) {
     super(
-      `This PDF has no text layer (${pages} pages of images, likely a scan). Text recognition for scanned PDFs is not supported by the local parser yet.`
+      `This PDF has no text layer (${pages} pages of images, likely a scan). To read it, add it to a knowledge base that has a Vision Model set: Rebox then recognizes the pages with that model.`
     )
     this.name = 'ScannedPdfError'
   }

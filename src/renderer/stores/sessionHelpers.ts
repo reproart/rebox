@@ -202,7 +202,7 @@ async function parseFileWithLocalParser(
   const result = await platform.parseFileLocally(file)
 
   if (!result.isSupported || !result.key) {
-    throw new Error('local_parser_failed')
+    throw new Error(result.errorCode || 'local_parser_failed')
   }
 
   // Get content from temporary storage
@@ -243,6 +243,11 @@ async function parseFileWithLocalFallback(
     return result
   } catch (error) {
     log.error(`Local parsing failed for "${file.name}":`, error)
+
+    // A scan has no text to fall back on: say what to do instead of a generic parser error
+    if ((error as Error)?.message === 'scanned_pdf_needs_knowledge_base') {
+      throw error
+    }
 
     if (canFallbackToChatboxAI()) {
       return await fallbackToChatboxAIParser(file, uniqKey, 'local_parser_failed')
