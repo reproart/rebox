@@ -498,11 +498,14 @@ if (!gotTheLock) {
   })
 
   app.on('window-all-closed', () => {
-    // Respect the OSX convention of having the application in memory even
-    // after all windows have been closed
-    // if (process.platform !== 'darwin') {
-    //     app.quit()
-    // }
+    // macOS keeps the app alive in the dock and Windows has a reliable tray icon.
+    // On Linux the tray is often invisible (e.g. GNOME without the AppIndicator extension),
+    // so a window-less background process can't be reached or quit; it also blocks new
+    // launches via the single-instance lock. Hiding the window (quick-toggle shortcut,
+    // tray "Show/Hide") still keeps the app running; only closing the window quits.
+    if (process.platform === 'linux') {
+      app.quit()
+    }
   })
 
   app

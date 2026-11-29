@@ -85,6 +85,10 @@ linux:
 
 deb:
   packageName: rebox
+  # Stop a running Rebox before upgrade/removal (see the script for why)
+  fpm:
+    - --before-install=.erb/scripts/deb-stop-running-app.sh
+    - --before-remove=.erb/scripts/deb-stop-running-app.sh
   depends:
     - libgtk-3-0t64 | libgtk-3-0
     - libnotify4
