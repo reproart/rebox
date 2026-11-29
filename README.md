@@ -85,7 +85,7 @@ Development: `pnpm dev`.
 ## Releasing
 
 Push a tag `v*` (e.g. `v0.1.0`). GitHub Actions builds Linux (amd64, arm64), macOS (arm64, x64) and Windows (x64, arm64)
-and attaches the files to a draft release. Every push to `main` also builds the packages as workflow artifacts.
+and publishes a release with the files (notes from `.github/release-notes/<tag>.md`). Every push to `main` also builds the packages as workflow artifacts.
 
 ## License
 
