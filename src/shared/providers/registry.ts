@@ -27,13 +27,19 @@ export function clearProviderRegistry(): void {
   providerRegistry.clear()
 }
 
+// Rebox: the upstream paid "Chatbox AI" service (login/license based) is hidden from all
+// provider lists. Its definition stays registered so old data and imports keep working.
+export const HIDDEN_PROVIDER_IDS: readonly string[] = ['chatbox-ai']
+
 export function getSystemProviders(): BuiltinProviderBaseInfo[] {
-  return getAllProviders().map((def) => ({
-    id: def.id as BuiltinProviderBaseInfo['id'],
-    name: def.name,
-    type: def.type,
-    description: def.description,
-    urls: def.urls,
-    defaultSettings: def.defaultSettings,
-  }))
+  return getAllProviders()
+    .filter((def) => !HIDDEN_PROVIDER_IDS.includes(def.id))
+    .map((def) => ({
+      id: def.id as BuiltinProviderBaseInfo['id'],
+      name: def.name,
+      type: def.type,
+      description: def.description,
+      urls: def.urls,
+      defaultSettings: def.defaultSettings,
+    }))
 }

@@ -24,6 +24,7 @@ import * as sourceMapSupport from 'source-map-support'
 import type { ShortcutSetting } from 'src/shared/types'
 import * as analystic from './analystic-node'
 import { AppUpdater } from './app-updater'
+import { readability } from './readability'
 import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
@@ -133,8 +134,8 @@ const getAssetPath = (...paths: string[]): string => {
   return path.join(RESOURCES_PATH, ...paths)
 }
 
-// 开发环境使用 chatbox-dev:// 协议，避免和正式版冲突
-const PROTOCOL_SCHEME = process.defaultApp ? 'chatbox-dev' : 'chatbox'
+// 开发环境使用 rebox-dev:// 协议，避免和正式版冲突
+const PROTOCOL_SCHEME = process.defaultApp ? 'rebox-dev' : 'rebox'
 
 if (process.defaultApp) {
   if (process.argv.length >= 2) {
@@ -255,7 +256,7 @@ function createTray() {
       accelerator: 'Command+Q',
     },
   ])
-  tray.setToolTip('Chatbox')
+  tray.setToolTip('Rebox')
   tray.setContextMenu(contextMenu)
   tray.on('double-click', showOrHideWindow)
   return tray
@@ -463,7 +464,7 @@ if (!gotTheLock) {
 } else {
   app.on('second-instance', async (event, commandLine, workingDirectory) => {
     // on windows and linux, the deep link is passed in the command line
-    const url = commandLine.find((arg) => arg.startsWith('chatbox://') || arg.startsWith('chatbox-dev://'))
+    const url = commandLine.find((arg) => arg.startsWith('rebox://') || arg.startsWith('rebox-dev://'))
 
     if (url) {
       // Deep Link 场景：总是显示并聚焦窗口
@@ -518,7 +519,7 @@ if (!gotTheLock) {
       // 处理启动时的 Deep Link (Windows/Linux)
       // macOS 会通过 open-url 事件处理，不需要在这里处理
       if (process.platform !== 'darwin') {
-        const url = process.argv.find((arg) => arg.startsWith('chatbox://') || arg.startsWith('chatbox-dev://'))
+        const url = process.argv.find((arg) => arg.startsWith('rebox://') || arg.startsWith('rebox-dev://'))
         if (url && mainWindow) {
           // 确保窗口加载完成后再处理 Deep Link
           if (mainWindow.webContents.isLoading()) {
@@ -775,11 +776,11 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
 })
 
 ipcMain.handle('parseUrl', async (event, url: string) => {
-  // const result = await readability(url, { maxLength: 1000 })
-  // const key = 'parseUrl-' + uuidv4()
-  // await setStoreBlob(key, result.text)
-  // return JSON.stringify({ key, title: result.title })
-  return JSON.stringify({ key: '', title: '' })
+  // Rebox: parse links locally instead of via upstream cors-proxy
+  const result = await readability(url)
+  const key = `parseUrl-${crypto.randomUUID()}`
+  await setStoreBlob(key, result.text)
+  return JSON.stringify({ key, title: result.title })
 })
 
 ipcMain.handle('isFullscreen', () => {

@@ -4,7 +4,7 @@ import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined'
 import { ButtonGroup, IconButton } from '@mui/material'
 import type { Message } from '@shared/types/session'
 import { debounce } from 'lodash'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { cn } from '@/lib/utils'
@@ -170,39 +170,23 @@ export function ArtifactWithButtons(props: {
 
 export function Artifact(props: { htmlCode: string; reloadSign?: number; className?: string }) {
   const { htmlCode, reloadSign, className } = props
-  const ref = useRef<HTMLIFrameElement>(null)
-  const iframeOrigin = 'https://artifact-preview.chatboxai.app/preview'
-
-  const sendIframeMsg = (type: 'html', code: string) => {
-    if (!ref.current) {
-      return
-    }
-    ref.current.contentWindow?.postMessage({ type, code }, '*')
-  }
-  // 当 reloadSign 改变时，重新加载 iframe 内容
-  useEffect(() => {
-    ;(async () => {
-      sendIframeMsg('html', '')
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      sendIframeMsg('html', htmlCode)
-    })()
-  }, [reloadSign])
+  // Rebox: render the artifact locally in a sandboxed srcdoc iframe (opaque origin, no
+  // allow-same-origin) instead of posting the code to the upstream artifact-preview host.
+  const [srcDoc, setSrcDoc] = useState(htmlCode)
 
   // 当 htmlCode 改变时，防抖地刷新 iframe 内容
-  const updateIframe = debounce(() => {
-    sendIframeMsg('html', htmlCode)
-  }, 300)
+  const updateIframe = useMemo(() => debounce((code: string) => setSrcDoc(code), 300), [])
   useEffect(() => {
-    updateIframe()
+    updateIframe(htmlCode)
     return () => updateIframe.cancel()
-  }, [htmlCode])
+  }, [htmlCode, updateIframe])
 
   return (
     <iframe
+      key={reloadSign}
       className={cn('w-full', 'border-none', 'h-[400px]', className)}
       sandbox="allow-scripts allow-forms"
-      src={iframeOrigin}
-      ref={ref}
+      srcDoc={srcDoc}
     />
   )
 }

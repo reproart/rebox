@@ -1,11 +1,2 @@
-declare global {
-  interface Window {
-    plausible?: ((event: string, options?: { props?: Record<string, unknown> }) => void) & { q?: unknown[] }
-  }
-}
-
-export function trackEvent(event: string, props: Record<string, unknown> = {}) {
-  if (window.plausible) {
-    window.plausible(event, { props })
-  }
-}
+// Rebox: analytics removed. No-op kept for existing callers.
+export function trackEvent(_event: string, _props: Record<string, unknown> = {}) {}

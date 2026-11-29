@@ -11,6 +11,8 @@ const useChatboxAIModels = () => {
 
   const { data, ...others } = useQuery({
     queryKey: ['chatbox-ai-models', language, licenseKey],
+    // Rebox: never contact upstream unless a Chatbox license was configured
+    enabled: !!licenseKey,
     queryFn: async () => {
       const res = await getModelManifest({
         aiProvider: ModelProviderEnum.ChatboxAI,

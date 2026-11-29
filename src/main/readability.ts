@@ -1,28 +1,41 @@
-// import { Readability } from '@mozilla/readability'
-// import { parseHTML } from 'linkedom'
-// import { fetch } from 'ofetch'
-// import { sliceTextWithEllipsis } from './util'
+import { Readability } from '@mozilla/readability'
+import { parseHTML } from 'linkedom'
 
-// // linkedom 只能在 Node.js 环境，且在网页中 fetch 其他 URL 很容易出现 CORS 问题
+// Rebox: links are fetched and parsed locally in the main process (no CORS limits here),
+// instead of being sent to the upstream cors-proxy.chatboxai.app service.
 
-// export async function readability(url: string, options: { maxLength?: number } = {}) {
-//     const userAgents = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36`
-//     const documentString = await fetch(url, {
-//         headers: {
-//             'User-Agent': userAgents,
-//         },
-//     }).then((res) => res.text())
-//     const { document } = parseHTML(documentString)
-//     const reader = new Readability(document, {})
-//     const title = document.querySelector('title')?.textContent || undefined
-//     const result = reader.parse()
+const USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
 
-//     const ret = {
-//         title,
-//         text: (result?.textContent || '').trim(),
-//     }
-//     if (options.maxLength) {
-//         ret.text = sliceTextWithEllipsis(ret.text, options.maxLength)
-//     }
-//     return ret
-// }
+export async function readability(url: string, options: { maxLength?: number; timeoutMs?: number } = {}) {
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported URL protocol: ${parsed.protocol}`)
+  }
+  const res = await fetch(parsed, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
+  })
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`)
+  }
+  const contentType = res.headers.get('content-type') || ''
+  const body = await res.text()
+
+  let title = ''
+  let text = ''
+  if (contentType.includes('html') || /^\s*</.test(body)) {
+    const { document } = parseHTML(body)
+    title = document.querySelector('title')?.textContent?.trim() || ''
+    const article = new Readability(document as unknown as Document).parse()
+    title = article?.title?.trim() || title
+    text = (article?.textContent || document.body?.textContent || '').replace(/\n{3,}/g, '\n\n').trim()
+  } else {
+    text = body.trim()
+  }
+  if (options.maxLength && text.length > options.maxLength) {
+    text = `${text.slice(0, options.maxLength)}…`
+  }
+  return { title: title || parsed.hostname, text }
+}

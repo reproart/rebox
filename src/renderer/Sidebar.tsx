@@ -162,7 +162,7 @@ export default function Sidebar() {
             <Flex align="center" gap="sm" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
               <Image src={icon} w={20} h={20} />
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
-                Chatbox
+                Rebox
               </Text>
               {/\d/.test(versionHook.version) && (
                 <Text span c="chatbox-tertiary" size="sm">
@@ -271,7 +271,7 @@ export default function Sidebar() {
                   color="chatbox-secondary"
                   size={24}
                   onClick={() => {
-                    navigate({ to: '/guide' })
+                    platform.openLink('https://github.com/reproart/rebox#readme')
                     setShowSidebar(false)
                   }}
                 >
@@ -325,7 +325,7 @@ export default function Sidebar() {
                   className="rounded"
                   label={t('Help')}
                   leftSection={<ScalableIcon icon={IconHelpCircle} size={20} />}
-                  onClick={() => navigate({ to: '/guide' })}
+                  onClick={() => platform.openLink('https://github.com/reproart/rebox#readme')}
                   variant="light"
                   p="xs"
                 />

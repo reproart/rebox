@@ -13,6 +13,11 @@ export async function parseTextFile(file: File, options: { maxLength?: number } 
 }
 
 export async function parseUrl(url: string) {
+  // Rebox: on desktop, fetch and parse the page locally in the main process
+  if (platform.type === 'desktop') {
+    const desktop = platform as unknown as { parseUrl(url: string): Promise<{ key: string; title: string }> }
+    return desktop.parseUrl(url)
+  }
   const result = await remote.parseUserLinkFree({ url })
   const key = `parseUrl-` + uuidv4()
   await platform.setStoreBlob(key, result.text)

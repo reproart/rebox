@@ -11,7 +11,6 @@ import {
   IconInfoCircle,
   IconKeyboard,
   IconMessages,
-  IconSparkles,
   IconWand,
   IconWorldWww,
 } from '@tabler/icons-react'
@@ -28,11 +27,6 @@ import platform from '@/platform'
 import { featureFlags } from '@/utils/feature-flags'
 
 const ITEMS = [
-  {
-    key: 'chatbox-ai',
-    label: 'Chatbox AI',
-    icon: <IconSparkles className="w-full h-full" />,
-  },
   {
     key: 'provider',
     label: 'Model Provider',

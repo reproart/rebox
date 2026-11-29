@@ -63,17 +63,17 @@ export default class MenuBuilder {
 
   buildDarwinTemplate(): MenuItemConstructorOptions[] {
     const subMenuAbout: DarwinMenuItemConstructorOptions = {
-      label: 'Chatbox',
+      label: 'Rebox',
       submenu: [
         {
-          label: 'About Chatbox',
+          label: 'About Rebox',
           selector: 'orderFrontStandardAboutPanel:',
         },
         { type: 'separator' },
         { label: 'Services', submenu: [] },
         { type: 'separator' },
         {
-          label: 'Hide Chatbox',
+          label: 'Hide Rebox',
           accelerator: 'Command+H',
           selector: 'hide:',
         },
@@ -203,13 +203,13 @@ export default class MenuBuilder {
       label: 'Help',
       submenu: [
         {
-          label: 'Learn More',
+          label: 'Rebox on GitHub',
           click() {
-            shell.openExternal('https://chatboxai.app')
+            shell.openExternal('https://github.com/reproart/rebox')
           },
         },
         {
-          label: 'Github Repo',
+          label: 'Upstream: Chatbox',
           click() {
             shell.openExternal('https://github.com/chatboxai/chatbox')
           },
@@ -223,7 +223,7 @@ export default class MenuBuilder {
         {
           label: 'Search Issues',
           click() {
-            shell.openExternal('https://github.com/chatboxai/chatbox/issues?q=is%3Aissue')
+            shell.openExternal('https://github.com/reproart/rebox/issues')
           },
         },
       ],
@@ -294,13 +294,13 @@ export default class MenuBuilder {
         label: 'Help',
         submenu: [
           {
-            label: 'Learn More',
+            label: 'Rebox on GitHub',
             click() {
-              shell.openExternal('https://chatboxai.app')
+              shell.openExternal('https://github.com/reproart/rebox')
             },
           },
           {
-            label: 'Github Repo',
+            label: 'Upstream: Chatbox',
             click() {
               shell.openExternal('https://github.com/chatboxai/chatbox')
             },
@@ -314,7 +314,7 @@ export default class MenuBuilder {
           {
             label: 'Search Issues',
             click() {
-              shell.openExternal('https://github.com/chatboxai/chatbox/issues?q=is%3Aissue')
+              shell.openExternal('https://github.com/reproart/rebox/issues')
             },
           },
         ],

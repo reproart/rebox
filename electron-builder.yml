@@ -1,5 +1,10 @@
-productName: Chatbox
-appId: xyz.chatboxapp.app
+productName: Rebox
+appId: io.github.reproart.rebox
+copyright: Copyright © Chatbox contributors, Rebox contributors (GPLv3)
+protocols:
+  - name: Rebox
+    schemes:
+      - rebox
 asar: true
 asarUnpack:
   - "**\\*.{node,dll}"
@@ -23,8 +28,9 @@ afterPack: .erb/scripts/patch-libsql.cjs
 mac:
   notarize: false
   category: public.app-category.developer-tools
+  artifactName: rebox-${version}-mac-${arch}.${ext}
   target:
-    target: default
+    target: dmg
     arch:
       - arm64
       - x64
@@ -50,7 +56,7 @@ win:
         - x64
         - arm64
   verifyUpdateCodeSignature: false
-  artifactName: ${productName}-${version}-Setup.${ext}
+  artifactName: rebox-${version}-Setup.${ext}
   signtoolOptions:
     sign: ./custom_win_sign.js
     signingHashAlgorithms:
@@ -62,6 +68,9 @@ nsis:
   include: assets/installer.nsh
 
 linux:
+  executableName: rebox
+  synopsis: Lean desktop client for AI models
+  maintainer: reproart <noreply@github.com>
   target:
     - target: AppImage
       arch:
@@ -72,7 +81,23 @@ linux:
         - x64
         - arm64
   category: Development
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: rebox-${version}-${arch}.${ext}
+
+deb:
+  packageName: rebox
+  depends:
+    - libgtk-3-0t64 | libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0t64 | libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+
+appImage:
+  artifactName: rebox-${version}-${arch}.${ext}
 
 directories:
   app: release/app
@@ -82,9 +107,5 @@ directories:
 extraResources:
   - ./assets/**
 
-publish:
-  - provider: s3
-    bucket: chatbox
-    endpoint: https://208624959c9d215edea0720162a740c1.r2.cloudflarestorage.com
-    path: /releases
-    channel: ${env.UPDATE_CHANNEL}
+# Rebox: releases are uploaded by GitHub Actions (.github/workflows/build.yml); no auto-update feed.
+publish: null

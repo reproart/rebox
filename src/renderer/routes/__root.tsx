@@ -186,7 +186,8 @@ function Root() {
 
       // Auto-navigate to guide for new users who need setup
       if (!isExceeded && !onboardingCompleted && needsSetup) {
-        router.navigate({ to: '/guide', replace: true })
+        // Rebox: skip the upstream Chatbox AI onboarding chat, go straight to provider setup
+        router.navigate({ to: '/settings/provider', replace: true })
         return
       }
 

@@ -136,21 +136,9 @@ const getChatboxHeaders = async () => {
 
 // ========== 各个接口方法 ==========
 
-export async function checkNeedUpdate(version: string, os: string, config: Config, settings: Settings) {
-  type Response = {
-    need_update?: boolean
-  }
-  // const res = await ofetch<Response>(`${RELEASE_ORIGIN}/chatbox_need_update/${version}`, {
-  const res = await ofetch<Response>(`${getAPIOrigin()}/chatbox_need_update/${version}`, {
-    method: 'POST',
-    retry: 3,
-    body: {
-      uuid: config.uuid,
-      os: os,
-      allowReportingAndTracking: settings.allowReportingAndTracking ? 1 : 0,
-    },
-  })
-  return !!res.need_update
+export async function checkNeedUpdate(_version: string, _os: string, _config: Config, _settings: Settings) {
+  // Rebox: upstream update check (which also sent the install uuid) is disabled.
+  return false
 }
 
 // export async function getSponsorAd(): Promise<null | SponsorAd> {
@@ -176,14 +164,9 @@ export async function checkNeedUpdate(version: string, os: string, config: Confi
 // }
 
 export async function listCopilotTags(lang: string) {
-  type Response = {
-    data: string[]
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/system_copilots/tags/${lang}`, {
-    method: 'GET',
-    retry: 3,
-  })
-  return res.data
+  // Rebox: upstream copilot marketplace is disabled (local copilots still work).
+  void lang
+  return [] as string[]
 }
 
 export async function listCopilotsByCursor(
@@ -195,38 +178,23 @@ export async function listCopilotsByCursor(
     search?: string
   }
 ) {
-  type Response = {
-    data: CopilotDetail[]
-    next_cursor: string | null
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/system_copilots/list`, {
-    method: 'POST',
-    retry: 3,
-    body: { lang, ...filters },
-  })
-  return res
+  // Rebox: upstream copilot marketplace is disabled (local copilots still work).
+  void lang
+  void filters
+  return { data: [] as CopilotDetail[], next_cursor: null as string | null }
 }
 
 export async function recordCopilotUsage(params: {
   id: string
   action: 'create_session' | 'create_thread' | 'create_message' | 'use_copilot'
 }) {
-  await ofetch(`${getAPIOrigin()}/api/system_copilots/record_usage`, {
-    method: 'POST',
-    body: {
-      ...params,
-      device_id: (await platform.getConfig()).uuid,
-    },
-  })
+  // Rebox: usage tracking (with device id) removed.
+  void params
 }
 
 export async function recordCopilotShare(detail: CopilotDetail) {
-  await ofetch(`${getAPIOrigin()}/api/copilots/share-record`, {
-    method: 'POST',
-    body: {
-      detail: detail,
-    },
-  })
+  // Rebox: usage tracking removed.
+  void detail
 }
 
 export async function getPremiumPrice() {
@@ -244,14 +212,8 @@ export async function getPremiumPrice() {
 }
 
 export async function getRemoteConfig(config: keyof RemoteConfig) {
-  type Response = {
-    data: Pick<RemoteConfig, typeof config>
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/remote_config/${config}`, {
-    retry: 3,
-    headers: await getChatboxHeaders(),
-  })
-  return res['data']
+  // Rebox: no remote config from upstream servers; callers fall back to defaults.
+  return {} as Pick<RemoteConfig, typeof config>
 }
 
 /**
@@ -331,16 +293,9 @@ export interface DialogConfig {
 }
 
 export async function getDialogConfig(params: { uuid: string; language: string; version: string }) {
-  type Response = {
-    data: null | DialogConfig
-  }
-  const res = await ofetch<Response>(`${getAPIOrigin()}/api/dialog_config`, {
-    method: 'POST',
-    retry: 3,
-    body: params,
-    headers: await getChatboxHeaders(),
-  })
-  return res['data'] || null
+  // Rebox: upstream remote dialogs/announcements are disabled.
+  void params
+  return null as null | DialogConfig
 }
 
 export async function getLicenseDetail(params: { licenseKey: string }) {

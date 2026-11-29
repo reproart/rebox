@@ -1,13 +1,13 @@
 {
-  "name": "xyz.chatboxapp.ce",
-  "productName": "xyz.chatboxapp.ce",
-  "version": "1.21.1",
-  "description": "A desktop client for multiple cutting-edge AI models",
+  "name": "rebox",
+  "productName": "rebox",
+  "version": "0.1.0",
+  "description": "Rebox - a lean desktop client for AI models (fork of Chatbox CE)",
   "author": {
-    "name": "Mediocre Company",
-    "email": "hi@chatboxai.com",
-    "url": "https://github.com/chatboxai"
+    "name": "reproart",
+    "url": "https://github.com/reproart/rebox"
   },
+  "homepage": "https://github.com/reproart/rebox",
   "main": "./dist/main/main.js",
   "scripts": {
     "rebuild": "node ../../.erb/scripts/electron-rebuild.cjs",
