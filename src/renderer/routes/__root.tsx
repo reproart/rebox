@@ -380,6 +380,8 @@ const creteMantineTheme = (scale = 1) =>
     /** Put your mantine theme override here */
     scale,
     primaryColor: 'chatbox-brand',
+    fontFamily: 'var(--rebox-font-sans)',
+    fontFamilyMonospace: 'var(--rebox-font-mono)',
     colors: {
       'chatbox-brand': colorsTuple(Array.from({ length: 10 }, () => 'var(--chatbox-tint-brand)')),
       'chatbox-gray': colorsTuple(Array.from({ length: 10 }, () => 'var(--chatbox-tint-gray)')),
@@ -655,6 +657,10 @@ export const Route = createRootRoute({
     useEffect(() => {
       document.documentElement.style.setProperty('--chatbox-msg-font-size', `${fontSize}px`)
     }, [fontSize])
+    const messageFont = useSettingsStore((state) => state.messageFont)
+    useEffect(() => {
+      document.documentElement.dataset.messageFont = messageFont ?? 'sans'
+    }, [messageFont])
     const mantineTheme = useMemo(() => creteMantineTheme(), [])
 
     return (

@@ -410,6 +410,7 @@ const _Message: FC<Props> = (props) => {
         {isBubbleLayout && statusElements}
         <Box
           className={cn('msg-content', { 'msg-content-small': small })}
+          data-role={msg.role}
           sx={small ? { fontSize: theme.typography.body2.fontSize } : {}}
         >
           {msg.reasoningContent && <ReasoningContentUI message={msg} onCopyReasoningContent={onCopyReasoningContent} />}

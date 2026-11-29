@@ -117,6 +117,29 @@ export function RouteComponent() {
           />
         </Stack>
 
+        {/* Reply Font */}
+        <Stack>
+          <Text>{t('Reply Font')}</Text>
+          <Radio.Group
+            value={settings.messageFont ?? 'sans'}
+            onChange={(val) => setSettings({ messageFont: val as 'sans' | 'serif' })}
+          >
+            <Flex gap="md">
+              <Radio
+                label={<span style={{ fontFamily: 'var(--rebox-font-sans)' }}>{t('Sans-serif')}</span>}
+                value="sans"
+              />
+              <Radio
+                label={<span style={{ fontFamily: 'var(--rebox-font-serif)' }}>{t('Serif')}</span>}
+                value="serif"
+              />
+            </Flex>
+          </Radio.Group>
+          <Text size="xs" c="chatbox-tertiary">
+            {t('Serif is easier to read in long replies.')}
+          </Text>
+        </Stack>
+
         {/* Startup Page */}
         <Stack>
           <Text>{t('Startup Page')}</Text>

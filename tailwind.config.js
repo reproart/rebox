@@ -4,6 +4,11 @@ module.exports = {
   content: ['./src/renderer/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--rebox-font-sans)'],
+        serif: ['var(--rebox-font-serif)'],
+        mono: ['var(--rebox-font-mono)'],
+      },
       colors: {
         chatbox: {
           // Tint colors

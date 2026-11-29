@@ -84,7 +84,7 @@ export function getThemeDesign(realTheme: 'light' | 'dark', language: Language):
         ? {
             fontFamily: 'Cairo, Arial, sans-serif',
           }
-        : {}),
+        : { fontFamily: 'var(--rebox-font-sans)' }),
       fontSize: 14,
     },
     direction: language === 'ar' ? 'rtl' : 'ltr',

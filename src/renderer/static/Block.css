@@ -5,6 +5,15 @@
   -webkit-user-select: text;
   user-select: text;
 
+  .msg-content[data-role="assistant"] {
+    font-family: var(--rebox-font-reading);
+  }
+  html[data-message-font="serif"] & .msg-content[data-role="assistant"] {
+    /* Source Serif has a smaller x-height than Inter */
+    font-size: 1.05em;
+    line-height: 1.6;
+  }
+
   .msg-content h1 { font-size: 1.3em; }
   .msg-content h2 { font-size: 1.2em; }
   .msg-content h3 { font-size: 1.1em; }
@@ -53,7 +62,7 @@ html[data-theme="light"] .msg-block {
     margin: 0 auto;
     border-collapse: collapse;
     font-size: 1em;
-    font-family: Arial, sans-serif;
+    font-family: inherit;
     line-height: 1.2;
     border: 1px solid #ddd;
   }
@@ -79,7 +88,7 @@ html[data-theme="dark"] .msg-block {
     margin: 0 auto;
     border-collapse: collapse;
     font-size: 1em;
-    font-family: Arial, sans-serif;
+    font-family: inherit;
     line-height: 1.2;
     border: 1px solid #666;
   }

@@ -375,6 +375,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   ]),
   languageInited: z.boolean().optional(),
   fontSize: z.number().catch(14),
+  // Font of assistant replies: sans (Inter, same as UI) or serif (Source Serif 4)
+  messageFont: z.enum(['sans', 'serif']).optional().catch(undefined),
   spellCheck: z.boolean().optional(),
 
   startupPage: z.enum(['home', 'session']).optional(),

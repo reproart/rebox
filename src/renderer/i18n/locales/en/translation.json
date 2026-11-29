@@ -987,5 +987,9 @@
   "Leave empty to use the key from the DeepSeek model provider": "Leave empty to use the key from the DeepSeek model provider",
   "DeepSeek Search API is billed per request on your DeepSeek account.": "DeepSeek Search API is billed per request on your DeepSeek account.",
   "You have selected DeepSeek as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.": "You have selected DeepSeek as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.",
-  "You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.": "You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider."
+  "You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.": "You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.",
+  "Reply Font": "Reply Font",
+  "Sans-serif": "Sans-serif",
+  "Serif": "Serif",
+  "Serif is easier to read in long replies.": "Serif is easier to read in long replies."
 }
