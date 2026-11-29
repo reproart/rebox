@@ -26,10 +26,16 @@ exports.default = async function ensureAppDeps(context) {
   }
 
   console.log('[ensure-app-deps] Installing production dependencies in release/app/ ...')
-  execSync('npm install --production --ignore-scripts', {
+  // Install optional native deps (e.g. @libsql/*) for the TARGET arch/platform, not the host
+  const archMap = { 0: 'ia32', 1: 'x64', 2: 'armv7l', 3: 'arm64', 4: 'universal' }
+  const targetArch = archMap[context.arch] || process.arch
+  const targetOs = context.electronPlatformName || process.platform
+  const cpuFlag = targetArch === 'universal' ? '--cpu=x64 --cpu=arm64' : `--cpu=${targetArch}`
+  console.log(`[ensure-app-deps] target ${targetOs}/${targetArch}`)
+  execSync(`npm install --production --ignore-scripts --os=${targetOs} ${cpuFlag}`, {
     cwd: appDir,
     stdio: 'inherit',
-    env: { ...process.env, npm_config_registry: 'https://registry.npmmirror.com' },
+    env: { ...process.env, npm_config_registry: process.env.npm_config_registry || 'https://registry.npmjs.org' },
   })
 
   // Remove type-only packages that are not needed at runtime.

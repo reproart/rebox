@@ -6,3 +6,9 @@ packages:
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - "@ruguoapp/*"
+
+# Install native optional deps (@libsql/*, sharp, etc.) for every target we package
+supportedArchitectures:
+  os: [current, linux, darwin]
+  cpu: [current, x64, arm64]
+  libc: [current, glibc]
