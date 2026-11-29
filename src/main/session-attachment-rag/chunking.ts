@@ -134,6 +134,12 @@ function splitIntoStructuralSegments(content: string): StructuralSegment[] {
     }
 
     if (!trimmed) {
+      // Keep a heading with the text that follows it: a heading-only chunk is a few words long
+      // and its embedding matches any query sharing one of them ("рецепт пиццы" → "Рецепт борща").
+      const onlyHeading = currentLines.length > 0 && currentLines.every((l) => !l.trim() || isHeadingLine(l))
+      if (onlyHeading) {
+        continue
+      }
       if (currentLines.length > 0) {
         flushBlock(blocks, currentLines, currentSectionPath)
         currentLines = []
@@ -212,7 +218,11 @@ async function buildStructuredParentBlocks(content: string): Promise<ParentBlock
 
   for (const segment of expandedSegments) {
     const segmentChars = segment.text.length
-    const shouldFlush = currentTextParts.length > 0 && currentChars + segmentChars > PARENT_HARD_CAP_CHARS
+    // A new section starts a new parent: a parent spanning two sections was labelled with the
+    // first one, so hits in the second showed the wrong sectionPath.
+    const sectionChanged = currentTextParts.length > 0 && segment.sectionPath !== currentSectionPath
+    const shouldFlush =
+      currentTextParts.length > 0 && (sectionChanged || currentChars + segmentChars > PARENT_HARD_CAP_CHARS)
     if (shouldFlush) {
       flushParent()
     }
@@ -252,6 +262,27 @@ async function buildPlainParentBlocks(content: string): Promise<ParentBlock[]> {
     }))
 }
 
+const MIN_CHILD_CHARS = 80
+
+export function mergeTinyPieces(pieces: string[]): string[] {
+  const out: string[] = []
+  let carry = ''
+  for (const piece of pieces) {
+    const text = carry ? `${carry}\n${piece}` : piece
+    if (text.length < MIN_CHILD_CHARS) {
+      carry = text
+      continue
+    }
+    out.push(text)
+    carry = ''
+  }
+  if (carry) {
+    if (out.length > 0) out[out.length - 1] = `${out[out.length - 1]}\n${carry}`
+    else out.push(carry)
+  }
+  return out
+}
+
 async function buildChildChunks(parents: ParentBlock[]): Promise<ChildChunk[]> {
   const children: ChildChunk[] = []
 
@@ -262,11 +293,10 @@ async function buildChildChunks(parents: ParentBlock[]): Promise<ChildChunk[]> {
       overlap: CHILD_OVERLAP_CHARS,
     })
 
-    for (const chunk of chunks) {
-      const text = chunk.text.trim()
-      if (!text) {
-        continue
-      }
+    // A recursive split can cut "heading\nlong paragraph" into a heading-only piece; tiny pieces
+    // embed close to any query sharing a word, so glue them to their neighbour.
+    const texts = mergeTinyPieces(chunks.map((chunk) => chunk.text.trim()).filter(Boolean))
+    for (const text of texts) {
       children.push({
         parentOrder: parent.parentOrder,
         chunkOrder: children.length,

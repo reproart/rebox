@@ -1,8 +1,8 @@
-import { tool } from 'ai'
 import type { SessionAttachmentQueryPlan } from '@shared/types'
+import { tool } from 'ai'
 import { z } from 'zod'
-import platform from '@/platform'
 import * as remote from '@/packages/remote'
+import platform from '@/platform'
 import * as settingActions from '@/stores/settingActions'
 
 export async function getToolSet(attachmentIds: number[]) {
@@ -74,17 +74,26 @@ ${indexingList ? `### Still indexing\n${indexingList}\n` : ''}${failedList ? `##
         execute: async () => controller.getAttachments(attachmentIds),
       }),
       query_session_attachment: tool({
-        description: 'Search across ready large uploaded attachments with a semantic query.',
+        description:
+          'Search across ready large uploaded attachments (by meaning and by exact words). An empty result means the attachments do not cover the query.',
         inputSchema: z.object({
           query: z.string().describe('A semantic query rewritten from the user request'),
           limit: z.number().int().min(1).max(12).default(8).optional(),
         }),
-        execute: async (input: { query: string; limit?: number }) =>
-          controller.query({
+        execute: async (input: { query: string; limit?: number }) => {
+          const results = await controller.query({
             attachmentIds,
             query: input.query,
             plan: buildQueryPlan(input.limit),
-          }),
+          })
+          if (Array.isArray(results) && results.length === 0) {
+            return {
+              results: [],
+              note: "Nothing in the attachments is relevant to this query. Try other words (or the document's language), or say the attachments do not cover it.",
+            }
+          }
+          return results
+        },
       }),
       read_session_attachment_parents: tool({
         description: 'Read parent blocks for search hits from large uploaded attachments.',

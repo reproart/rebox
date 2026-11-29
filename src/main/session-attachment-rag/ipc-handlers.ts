@@ -5,6 +5,15 @@ import { isSessionAttachmentRagSupportedFilePath } from '../../shared/file-exten
 import { rerank } from '../../shared/models/rerank'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../shared/session-attachment-rag/logging'
 import { sentry } from '../adapters/sentry'
+import {
+  type Bm25Index,
+  buildBm25,
+  CANDIDATE_FACTOR,
+  DEFAULT_COSINE_THRESHOLD,
+  fuseRankings,
+  gateHybrid,
+} from '../knowledge-base/hybrid-search'
+import { isLocalEmbeddingInstalled } from '../local-embeddings'
 import { getLogger } from '../util'
 import {
   cleanupOrphanAttachments,
@@ -23,6 +32,47 @@ import {
   retrySessionAttachment,
 } from './db'
 import { getSessionAttachmentEmbeddingProvider, getSessionAttachmentRerankProvider } from './model-providers'
+
+// ---------- hybrid search over attachment chunks (vector + BM25, see knowledge-base/hybrid-search.ts) ----------
+
+interface AttachmentChunkRow {
+  id: string
+  score: number
+  metadata: Record<string, unknown>
+}
+
+const attachmentCorpusCache = new Map<number, { key: string; rows: AttachmentChunkRow[] }>()
+
+/** All chunks of one attachment's index; cached until the table changes. */
+async function loadAttachmentChunks(attachmentId: number): Promise<AttachmentChunkRow[]> {
+  const turso = (getVectorStore() as any).turso
+  const indexName = `sa_${attachmentId}`
+  const stamp = await turso.execute(`SELECT count(*) AS n, max(rowid) AS m FROM ${indexName}`)
+  const key = `${stamp.rows[0]?.n}:${stamp.rows[0]?.m}`
+  const cached = attachmentCorpusCache.get(attachmentId)
+  if (cached && cached.key === key) return cached.rows
+  const rs = await turso.execute(`SELECT vector_id, metadata FROM ${indexName} ORDER BY rowid`)
+  const rows = rs.rows.map((r: any) => ({
+    id: String(r.vector_id),
+    score: 0,
+    metadata: JSON.parse(String(r.metadata)),
+  }))
+  attachmentCorpusCache.set(attachmentId, { key, rows })
+  return rows
+}
+
+const bm25Cache = new Map<string, Bm25Index>()
+
+function bm25For(key: string, rows: AttachmentChunkRow[]): Bm25Index {
+  const cached = bm25Cache.get(key)
+  if (cached) return cached
+  const index = buildBm25(
+    rows.map((r) => `${r.metadata.sectionPath ?? ''}\n${r.metadata.rawText ?? r.metadata.text ?? ''}`)
+  )
+  bm25Cache.clear() // one combination of attachments is searched at a time
+  bm25Cache.set(key, index)
+  return index
+}
 
 const log = getLogger('session-attachment-rag:ipc-handlers')
 const QUERY_RECALL_TOP_K = 20
@@ -234,7 +284,38 @@ export function registerSessionAttachmentRagHandlers() {
         })
       )
 
-      const flatResults = results.flat().sort((a, b) => b.score - a.score)
+      // Hybrid: fuse the vector hits with BM25 over all chunks of these attachments, then gate
+      // (cosine gate only for the built-in local model, whose scale it is calibrated for).
+      let flatResults = results.flat().sort((a, b) => b.score - a.score)
+      try {
+        const corpus: AttachmentChunkRow[] = []
+        const position = new Map<string, number>()
+        const keyParts: string[] = []
+        for (const attachment of readyAttachments) {
+          const rows = await loadAttachmentChunks(attachment.id)
+          keyParts.push(`${attachment.id}:${attachmentCorpusCache.get(attachment.id)?.key}`)
+          for (const row of rows) {
+            position.set(`${attachment.id}:${row.id}`, corpus.length)
+            corpus.push(row)
+          }
+        }
+        const bm25 = bm25For(keyParts.join('|'), corpus)
+        const vectorHits = results.flatMap((hits, i) =>
+          hits
+            .map((hit) => ({ doc: position.get(`${readyAttachments[i].id}:${hit.id}`) ?? -1, cosine: hit.score }))
+            .filter((h) => h.doc >= 0)
+        )
+        vectorHits.sort((a, b) => b.cosine - a.cosine)
+        const threshold = (await isLocalEmbeddingInstalled()) ? DEFAULT_COSINE_THRESHOLD : null
+        const fused = fuseRankings(bm25, params.query, vectorHits).slice(0, plan.recallTopK * CANDIDATE_FACTOR)
+        const { kept, best } = gateHybrid(fused, threshold, plan.recallTopK)
+        flatResults = kept.map((k) => ({ ...corpus[k.doc], score: k.relevance ?? 0 }))
+        log.debug(
+          `${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [IPC] Hybrid search: chunks=${corpus.length}, candidates=${fused.length}, kept=${kept.length}, bestCosine=${best.toFixed(3)}`
+        )
+      } catch (error) {
+        log.warn(`${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [IPC] Hybrid search failed, using vector results`, error)
+      }
       let rankedResults = flatResults
 
       if (plan.rerank.enabled && plan.rerank.model && flatResults.length > 0) {
