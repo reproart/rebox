@@ -49,4 +49,8 @@ export interface KnowledgeBaseController {
     chunks: { fileId: number; chunkIndex: number }[]
   ): Promise<{ fileId: number; filename: string; chunkIndex: number; text: string }[]>
   testMineruConnection(apiToken: string): Promise<{ success: boolean; error?: string }>
+  /** Sections of a file in order (desktop only) */
+  getFileOutline?(kbId: number, fileId: number): Promise<{ section: string; chunks: number[]; chars: number }[]>
+  /** A whole section by heading path (desktop only) */
+  readSection?(kbId: number, fileId: number, section: string): Promise<unknown>
 }

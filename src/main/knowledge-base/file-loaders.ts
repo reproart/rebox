@@ -5,12 +5,27 @@ import {
   KNOWLEDGE_BASE_MAX_PARSED_CONTENT_SIZE,
   KNOWLEDGE_BASE_PARSED_CONTENT_TOO_LARGE_ERROR,
 } from '../../shared/knowledge-base'
+import { LOCAL_EMBEDDING_MODEL_STRING } from '../../shared/local-embeddings'
 import { ChatboxAIAPIError } from '../../shared/models/errors'
 import { rerank } from '../../shared/models/rerank'
 import type { DocumentParserConfig } from '../../shared/types/settings'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { chunkDocument } from './chunker'
 import { checkProcessingTimeouts, getDatabase, getVectorStore } from './db'
+import {
+  type Bm25Index,
+  buildBm25,
+  CANDIDATE_FACTOR,
+  type CorpusChunk,
+  DEFAULT_COSINE_THRESHOLD,
+  DEFAULT_TOP_K,
+  expandToSections,
+  fuseRankings,
+  gateHybrid,
+  outlineOf,
+  tokenizeWords,
+} from './hybrid-search'
 import { getEmbeddingProvider, getRerankProvider } from './model-providers'
 import { getEffectiveParserConfig, type ParserFileMeta, parseFileWithRouter } from './parsers'
 
@@ -110,12 +125,8 @@ export async function processFileWithMastra(
       args: [parserUsed, fileMeta.fileId],
     })
 
-    // 2. Chunking
-    const allChunks = await doc.chunk({
-      strategy: 'recursive',
-      maxSize: 1200,
-      overlap: 150,
-    })
+    // 2. Chunking: small heading-aware chunks that remember their section (see chunker.ts)
+    const allChunks = chunkDocument(doc.getText().join('\n\n'), fileMeta.filename)
 
     if (!allChunks || allChunks.length === 0) {
       // Cloud parsing (chatbox-ai, mineru) resulted in 0 chunks - mark as done (truly empty file)
@@ -167,7 +178,7 @@ export async function processFileWithMastra(
     // Ensure vector index exists by getting dimension from first remaining chunk
     const firstEmbedding = await embedMany({
       model: embeddingInstance,
-      values: [`filename: ${fileMeta.filename}\nchunk:\n${remainingChunks[0].text}`],
+      values: [remainingChunks[0].embedText],
       // Embeddings are billable; network-error retries could double-charge.
       maxRetries: 0,
     })
@@ -183,7 +194,7 @@ export async function processFileWithMastra(
       }
 
       const batchChunks = remainingChunks.slice(i, i + BATCH_SIZE)
-      const batchTexts = batchChunks.map((chunk: any) => `filename: ${fileMeta.filename}\nchunk:\n${chunk.text}`)
+      const batchTexts = batchChunks.map((chunk) => chunk.embedText)
 
       const batchNumber = Math.floor(i / BATCH_SIZE) + 1
       const totalBatches = Math.ceil(remainingChunks.length / BATCH_SIZE)
@@ -208,8 +219,10 @@ export async function processFileWithMastra(
       await vectorStore.upsert({
         indexName,
         vectors: embeddingResult.embeddings,
-        metadata: batchChunks.map((chunk: any, chunkIndex: number) => ({
+        metadata: batchChunks.map((chunk, chunkIndex: number) => ({
           text: chunk.text,
+          section: chunk.section,
+          sectionIndex: chunk.sectionIndex,
           fileId: fileMeta.fileId,
           filename: fileMeta.filename,
           mimeType: fileMeta.mimeType,
@@ -401,7 +414,46 @@ export async function startWorkerLoop() {
   }
 }
 
-// Search interface, embeddingProvider parameter is required
+// ---------- hybrid search (vector + BM25, see hybrid-search.ts) ----------
+
+const corpusCache = new Map<number, { key: string; corpus: CorpusChunk[]; ids: Map<string, number>; bm25: Bm25Index }>()
+
+/** All chunks of a knowledge base, in a stable order, with a BM25 index; rebuilt when the table changes. */
+async function loadCorpus(kbId: number) {
+  const vectorStore = getVectorStore()
+  const turso = (vectorStore as any).turso
+  const indexName = `kb_${kbId}`
+  const stamp = await turso.execute(`SELECT count(*) AS n, max(rowid) AS m FROM ${indexName}`)
+  const key = `${stamp.rows[0]?.n}:${stamp.rows[0]?.m}`
+  const cached = corpusCache.get(kbId)
+  if (cached && cached.key === key) return cached
+  const rows = await turso.execute(`SELECT vector_id, metadata FROM ${indexName} ORDER BY rowid`)
+  const corpus: CorpusChunk[] = []
+  const ids = new Map<string, number>()
+  for (const row of rows.rows) {
+    const m = JSON.parse(row.metadata as string)
+    ids.set(String(row.vector_id), corpus.length)
+    corpus.push({
+      fileId: m.fileId,
+      filename: m.filename,
+      chunkIndex: m.chunkIndex,
+      text: m.text ?? '',
+      section: m.section,
+      sectionIndex: m.sectionIndex,
+    })
+  }
+  // BM25 sees the heading path too: a query naming a section should find it
+  const bm25 = buildBm25(corpus.map((c) => `${c.section ?? ''}\n${c.text}`))
+  const entry = { key, corpus, ids, bm25 }
+  corpusCache.set(kbId, entry)
+  return entry
+}
+
+async function getEmbeddingModelString(kbId: number): Promise<string> {
+  const rs = await getDatabase().execute('SELECT embedding_model FROM knowledge_base WHERE id = ?', [kbId])
+  return (rs.rows[0]?.embedding_model as string) ?? ''
+}
+
 export async function searchKnowledgeBase(kbId: number, query: string) {
   try {
     log.debug(`[FILE] Searching knowledge base: kbId=${kbId}, query=${query}`)
@@ -414,43 +466,46 @@ export async function searchKnowledgeBase(kbId: number, query: string) {
     })
     const vectorStore = getVectorStore()
     const indexName = `kb_${kbId}`
-    const results = await vectorStore.query({
+    const topK = DEFAULT_TOP_K
+    const vectorResults = await vectorStore.query({
       indexName,
       queryVector: embedding.embeddings[0],
-      topK: 20,
+      topK: topK * CANDIDATE_FACTOR * 2,
     })
+    const { corpus, ids, bm25 } = await loadCorpus(kbId)
+    const vectorHits = vectorResults
+      .map((r) => ({ doc: ids.get(String(r.id)) ?? -1, cosine: r.score }))
+      .filter((h) => h.doc >= 0)
+
+    // The cosine gate is calibrated for the built-in model; provider models get hybrid ordering only
+    const localModel = (await getEmbeddingModelString(kbId)) === LOCAL_EMBEDDING_MODEL_STRING
+    const candidates = fuseRankings(bm25, query, vectorHits).slice(0, topK * CANDIDATE_FACTOR)
+    let { kept, best } = gateHybrid(candidates, localModel ? DEFAULT_COSINE_THRESHOLD : null, topK)
+
     try {
       const rerankInstance = await getRerankProvider(kbId)
-      if (rerankInstance) {
-        const rerankedResults = await rerank(results, query, rerankInstance, {
-          topK: 5,
-        })
-        return rerankedResults.map((r) => ({
-          id: r.result.id,
-          score: r.result.score,
-          ...r.result.metadata,
+      if (rerankInstance && kept.length > 1) {
+        const asQueryResults = kept.map((k) => ({
+          id: String(k.doc),
+          score: k.score,
+          metadata: { text: corpus[k.doc].text, section: corpus[k.doc].section },
         }))
+        const reranked = await rerank(asQueryResults, query, rerankInstance, { topK })
+        const byDoc = new Map(kept.map((k) => [String(k.doc), k]))
+        kept = reranked.map((r) => byDoc.get(r.result.id)).filter((k) => k !== undefined)
       }
-      return results.map((r) => ({
-        id: r.id,
-        score: r.score,
-        ...r.metadata,
-      }))
     } catch (e) {
       log.error(`[FILE] Failed to rerank: kbId=${kbId}, query=${query}`, e)
-      sentry.withScope((scope) => {
-        scope.setTag('component', 'knowledge-base-file')
-        scope.setTag('operation', 'rerank')
-        scope.setExtra('kbId', kbId)
-        scope.setExtra('query', query)
-        sentry.captureException(e)
-      })
-      return results.map((r) => ({
-        id: r.id,
-        score: r.score,
-        ...r.metadata,
-      }))
     }
+
+    const results = expandToSections(corpus, kept).map((r) => ({
+      ...r,
+      chunkIndex: r.chunkIndexes[0],
+    }))
+    log.debug(
+      `[FILE] Hybrid search: kbId=${kbId}, candidates=${candidates.length}, kept=${results.length}, bestCosine=${best.toFixed(3)}`
+    )
+    return results
   } catch (e) {
     log.error(`[FILE] Failed to search: kbId=${kbId}, query=${query}`, e)
 
@@ -463,6 +518,52 @@ export async function searchKnowledgeBase(kbId: number, query: string) {
     })
 
     throw new Error(`Failed to search knowledge base (id: ${kbId}). Please try again later.`)
+  }
+}
+
+/** Sections of a file in order — what to read with readSection. */
+export async function getFileOutline(kbId: number, fileId: number) {
+  const { corpus } = await loadCorpus(kbId)
+  return outlineOf(corpus, fileId)
+}
+
+const READ_SECTION_MAX_CHARS = 12000
+
+/** A whole section of a file by its heading path (as shown by the outline or a search result). */
+export async function readSection(kbId: number, fileId: number, section: string) {
+  const { corpus } = await loadCorpus(kbId)
+  const wanted = section.trim() === '(intro)' ? '' : section.trim()
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+  let members = corpus.filter((c) => c.fileId === fileId && (c.section ?? '') === wanted)
+  if (members.length === 0 && wanted) {
+    // tolerate a partial path ("On Linux" for "Install › On Linux"), then a fragment of the heading
+    members = corpus.filter((c) => c.fileId === fileId && norm(c.section ?? '').endsWith(norm(wanted)))
+    if (members.length === 0) {
+      const stems = tokenizeWords(wanted)
+      members = corpus.filter((c) => {
+        if (c.fileId !== fileId || !c.section) return false
+        const heading = tokenizeWords(c.section.split(' › ').pop() ?? '')
+        return stems.length > 0 && stems.every((s) => heading.includes(s))
+      })
+    }
+  }
+  if (members.length === 0) {
+    return { found: false, outline: outlineOf(corpus, fileId) }
+  }
+  const sectionIndex = members[0].sectionIndex
+  members = members.filter((c) => c.sectionIndex === sectionIndex).sort((a, b) => a.chunkIndex - b.chunkIndex)
+  const text = members.map((c) => c.text).join('\n\n')
+  const truncated = text.length > READ_SECTION_MAX_CHARS
+  return {
+    found: true,
+    filename: members[0].filename,
+    section: members[0].section || '(intro)',
+    chunkIndexes: members.map((c) => c.chunkIndex),
+    text: truncated ? text.slice(0, READ_SECTION_MAX_CHARS) : text,
+    truncated,
+    note: truncated
+      ? 'Section is longer than one read; use read_file_chunks for the remaining chunk indexes.'
+      : undefined,
   }
 }
 

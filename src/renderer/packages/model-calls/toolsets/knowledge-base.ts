@@ -4,7 +4,7 @@ import platform from '@/platform'
 
 export const queryKnowledgeBaseTool = (kbId: number) => {
   return tool({
-    description: `Search the knowledge base with a semantic query. Returns relevant document chunks.
+    description: `Search the knowledge base (by meaning and by exact words). Returns the relevant sections of documents: file, section heading path, and text — a whole section when it fits, otherwise the matching part. An empty result means the documents do not cover the query.
 
 Call this when the user's question is related to the attached documents and searching would help you answer more accurately. For greetings, chit-chat, or questions clearly unrelated to the knowledge base, answer directly. For follow-up questions on the same topic, reuse earlier results when they still apply.`,
     inputSchema: z.object({
@@ -12,7 +12,14 @@ Call this when the user's question is related to the attached documents and sear
     }),
     execute: async (input: { query: string }) => {
       const knowledgeBaseController = platform.getKnowledgeBaseController()
-      return await knowledgeBaseController.search(kbId, input.query)
+      const results = await knowledgeBaseController.search(kbId, input.query)
+      if (Array.isArray(results) && results.length === 0) {
+        return {
+          results: [],
+          note: "Nothing in the knowledge base is relevant to this query. Try other words (or the documents' language), or say the documents do not cover it.",
+        }
+      }
+      return results
     },
   })
 }
@@ -56,6 +63,38 @@ export function readFileChunksTool(knowledgeBaseId: number) {
   })
 }
 
+export function getFileOutlineTool(knowledgeBaseId: number) {
+  return tool({
+    description: `Get the outline of a document: its sections (heading paths) in order with sizes. Use it before reading a long document section by section with read_section.`,
+    inputSchema: z.object({
+      fileId: z.number().describe('The ID of the file (from list_files or a search result).'),
+    }),
+    execute: async (input: { fileId: number }) => {
+      const controller = platform.getKnowledgeBaseController()
+      if (!controller.getFileOutline) return 'Outlines are not available on this platform.'
+      const outline = await controller.getFileOutline(knowledgeBaseId, input.fileId)
+      return outline.length > 0
+        ? outline
+        : 'This file has no sections (indexed before outlines existed, or not a structured document). Use read_file_chunks.'
+    },
+  })
+}
+
+export function readSectionTool(knowledgeBaseId: number) {
+  return tool({
+    description: `Read one whole section of a document by its heading path, as shown by get_file_outline or a search result (e.g. "Install › On Linux"; "(intro)" for text before the first heading). For long documents, read the sections you need one at a time and state each one's takeaways in your answer.`,
+    inputSchema: z.object({
+      fileId: z.number().describe('The ID of the file.'),
+      section: z.string().describe('The section heading path.'),
+    }),
+    execute: async (input: { fileId: number; section: string }) => {
+      const controller = platform.getKnowledgeBaseController()
+      if (!controller.readSection) return 'Reading sections is not available on this platform.'
+      return await controller.readSection(knowledgeBaseId, input.fileId, input.section)
+    },
+  })
+}
+
 export function listFilesTool(knowledgeBaseId: number) {
   return tool({
     description: `List all files in the current knowledge base. Returns file ID, filename, and chunk count for each file.`,
@@ -82,7 +121,9 @@ async function getToolSetDescription(knowledgeBaseId: number, knowledgeBaseName:
   const files = await knowledgeBaseController.listFilesPaginated(knowledgeBaseId, 0, 50)
   const doneFiles = files.filter((f) => f.status === 'done')
   const fileListStr =
-    doneFiles.length > 0 ? doneFiles.map((f) => `- "${f.filename}"`).join('\n') : '(No files available yet)'
+    doneFiles.length > 0
+      ? doneFiles.map((f) => `- "${f.filename}" (fileId: ${f.id})`).join('\n')
+      : '(No files available yet)'
 
   return `
 ## Knowledge Base: "${knowledgeBaseName}"
@@ -92,8 +133,9 @@ You have access to a knowledge base containing these documents:
 ${fileListStr}
 
 ### Tools:
-- **query_knowledge_base** - Semantic search over the documents.
-- **read_file_chunks** - Read document content.
+- **query_knowledge_base** - Search the documents; returns whole sections.
+- **get_file_outline** / **read_section** - Outline of a document, then read it section by section.
+- **read_file_chunks** - Read raw chunks by index.
 - **get_files_meta** - Get file metadata.
 - **list_files** - List all files (paginated).
 
@@ -111,6 +153,8 @@ export async function getToolSet(knowledgeBaseId: number, knowledgeBaseName: str
       query_knowledge_base: queryKnowledgeBaseTool(knowledgeBaseId),
       get_files_meta: getFilesMetaTool(knowledgeBaseId),
       read_file_chunks: readFileChunksTool(knowledgeBaseId),
+      get_file_outline: getFileOutlineTool(knowledgeBaseId),
+      read_section: readSectionTool(knowledgeBaseId),
       list_files: listFilesTool(knowledgeBaseId),
     },
   }

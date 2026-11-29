@@ -76,6 +76,14 @@ class DesktopKnowledgeBaseController implements KnowledgeBaseController {
     return this.ipc.invoke('kb:file:read-chunks', kbId, chunks)
   }
 
+  async getFileOutline(kbId: number, fileId: number) {
+    return this.ipc.invoke('kb:file:outline', kbId, fileId)
+  }
+
+  async readSection(kbId: number, fileId: number, section: string) {
+    return this.ipc.invoke('kb:file:read-section', kbId, fileId, section)
+  }
+
   async testMineruConnection(apiToken: string): Promise<{ success: boolean; error?: string }> {
     return this.ipc.invoke('parser:test-mineru', apiToken)
   }

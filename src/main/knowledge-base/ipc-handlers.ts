@@ -4,7 +4,7 @@ import { KNOWLEDGE_BASE_MAX_FILE_SIZE } from '../../shared/knowledge-base'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
 import { getDatabase, getVectorStore, parseSQLiteTimestamp, withTransaction } from './db'
-import { readChunks, searchKnowledgeBase } from './file-loaders'
+import { getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
 import { MineruParser, testMineruConnection } from './parsers'
 
 const log = getLogger('knowledge-base:ipc-handlers')
@@ -378,6 +378,16 @@ export function registerKnowledgeBaseHandlers() {
       })
       throw error
     }
+  })
+
+  ipcMain.handle('kb:file:outline', async (_event, kbId: number, fileId: number) => {
+    if (!kbId || kbId <= 0 || !fileId) throw new Error('Invalid knowledge base or file ID')
+    return getFileOutline(kbId, fileId)
+  })
+
+  ipcMain.handle('kb:file:read-section', async (_event, kbId: number, fileId: number, section: string) => {
+    if (!kbId || kbId <= 0 || !fileId) throw new Error('Invalid knowledge base or file ID')
+    return readSection(kbId, fileId, String(section ?? ''))
   })
 
   ipcMain.handle(
