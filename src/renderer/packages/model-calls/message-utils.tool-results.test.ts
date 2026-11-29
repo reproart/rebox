@@ -1,0 +1,75 @@
+import type { Message } from '@shared/types'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/adapters', () => ({
+  createModelDependencies: async () => ({ storage: { getImage: async () => '' } }),
+}))
+
+const { convertToModelMessages, endedOnToolCalls, EPHEMERAL_RESULT_KEEP_CHARS, omittedToolResultNote } = await import(
+  './message-utils'
+)
+
+const big = { content: 'x'.repeat(EPHEMERAL_RESULT_KEEP_CHARS + 500) }
+const small = { files: ['a.txt'] }
+
+function assistantWithTool(id: string, result: unknown, extra: Partial<Message> = {}, withText = true): Message {
+  return {
+    id,
+    role: 'assistant',
+    contentParts: [
+      { type: 'tool-call', state: 'result', toolCallId: `${id}-tc`, toolName: 'read_file', args: {}, result },
+      ...(withText ? [{ type: 'text' as const, text: 'The file says X.' }] : []),
+    ],
+    ...extra,
+  }
+}
+
+const user = (id: string): Message => ({ id, role: 'user', contentParts: [{ type: 'text', text: 'q' }] })
+
+function toolOutputs(out: Awaited<ReturnType<typeof convertToModelMessages>>) {
+  return out
+    .filter((m) => m.role === 'tool')
+    .map((m) => (m.content as Array<{ output: { type: string; value: unknown } }>)[0].output)
+}
+
+describe('tool results in history', () => {
+  it("sends everything by default ('all')", async () => {
+    const out = await convertToModelMessages([user('u1'), assistantWithTool('a1', big), user('u2')], {
+      modelSupportVision: true,
+    })
+    expect(toolOutputs(out)).toEqual([{ type: 'json', value: big }])
+  })
+
+  it("'current-turn' replaces large results from earlier turns, keeps small ones", async () => {
+    const out = await convertToModelMessages(
+      [user('u1'), assistantWithTool('a1', big), user('u2'), assistantWithTool('a2', small), user('u3')],
+      { modelSupportVision: true, toolResults: 'current-turn' }
+    )
+    const chars = JSON.stringify(big).length
+    expect(toolOutputs(out)).toEqual([
+      { type: 'text', value: omittedToolResultNote('read_file', chars) },
+      { type: 'json', value: small },
+    ])
+  })
+
+  it('keeps results of the newest reply when it stopped on tool calls (so "continue" works)', async () => {
+    const stopped = assistantWithTool('a2', big, { finishReason: 'tool-calls' })
+    const out = await convertToModelMessages(
+      [user('u1'), assistantWithTool('a1', big), user('u2'), stopped, user('u3')],
+      {
+        modelSupportVision: true,
+        toolResults: 'current-turn',
+      }
+    )
+    const [first, second] = toolOutputs(out)
+    expect(first.type).toBe('text')
+    expect(second).toEqual({ type: 'json', value: big })
+  })
+
+  it('detects replies that ended on a tool call', () => {
+    expect(endedOnToolCalls(assistantWithTool('a', small, { finishReason: 'tool-calls' }))).toBe(true)
+    expect(endedOnToolCalls(assistantWithTool('a', small, {}, false))).toBe(true)
+    expect(endedOnToolCalls(assistantWithTool('a', small))).toBe(false)
+    expect(endedOnToolCalls(user('u'))).toBe(false)
+  })
+})

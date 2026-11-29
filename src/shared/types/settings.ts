@@ -407,6 +407,9 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   enableMermaidRendering: z.boolean().default(true),
   enableLaTeXRendering: z.boolean().default(true),
   injectDefaultMetadata: z.boolean().default(true), // 是否注入默认附加元数据（如模型名称、当前日期）
+  // Keep large tool results (files read, search hits, MCP output) only for the turn they were
+  // produced in ('turn', default) or send them with every later request ('always').
+  toolResultsInHistory: z.enum(['turn', 'always']).optional().catch(undefined),
   autoPreviewArtifacts: z.boolean().default(false), // 是否自动展开预览 artifacts
   autoCollapseCodeBlock: z.boolean().default(true), // 是否自动折叠代码块
   pasteLongTextAsAFile: z.boolean().default(true), // 是否将长文本粘贴为文件

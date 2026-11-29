@@ -1006,5 +1006,7 @@
   "Always allowed tools": "Always allowed tools",
   "None yet. Choose \"Always allow\" when a tool asks for permission.": "None yet. Choose \"Always allow\" when a tool asks for permission.",
   "Revoke": "Revoke",
-  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP."
+  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.",
+  "Keep tool results only for the current turn": "Keep tool results only for the current turn",
+  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them."
 }

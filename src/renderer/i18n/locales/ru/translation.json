@@ -1006,5 +1006,7 @@
   "Always allowed tools": "Всегда разрешённые инструменты",
   "None yet. Choose \"Always allow\" when a tool asks for permission.": "Пока нет. Выберите «Всегда разрешать», когда инструмент запросит разрешение.",
   "Revoke": "Отозвать",
-  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Остановлено: достигнут лимит шагов с инструментами ({{count}}). Напишите «продолжай», чтобы модель продолжила, или увеличьте лимит в Настройки → MCP."
+  "Stopped: tool step limit reached ({{count}}). Reply \"continue\" to let the model go on, or raise the limit in Settings → MCP.": "Остановлено: достигнут лимит шагов с инструментами ({{count}}). Напишите «продолжай», чтобы модель продолжила, или увеличьте лимит в Настройки → MCP.",
+  "Keep tool results only for the current turn": "Хранить результаты инструментов только в текущем ходе",
+  "Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.": "Крупные результаты инструментов (прочитанные файлы, поиск, MCP) отправляются модели только в том ходе, где получены, затем заменяются короткой заметкой. Экономит контекст и ускоряет длинные чаты; сказанное моделью о них остаётся."
 }

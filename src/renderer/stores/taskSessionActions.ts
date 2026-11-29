@@ -5,7 +5,8 @@ import { getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
-import { convertToModelMessages, injectModelSystemPrompt } from '@/packages/model-calls/message-utils'
+import { convertToModelMessages } from '@/packages/model-calls/message-utils'
+import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import platform from '@/platform'
 import { featureFlags } from '@/utils/feature-flags'
 import { lastUsedModelStore } from './lastUsedModelStore'
@@ -196,11 +197,17 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
       enabledSkillNames,
     })
 
-    let injectedMessages = injectModelSystemPrompt(
-      model.modelId,
+    // Dynamic context in the tail, history untouched (see tail-context.ts)
+    const globalSettings = settingsStore.getState().getSettings()
+    const toolResults = globalSettings.toolResultsInHistory === 'always' ? 'all' : 'current-turn'
+    let injectedMessages = injectTailContext(
       promptMessages,
-      instructions,
-      model.isSupportSystemMessage() ? 'system' : 'user'
+      buildTailBlock({
+        modelId: model.modelId,
+        instructions,
+        includeMetadata: globalSettings.injectDefaultMetadata !== false,
+        ephemeralToolResults: toolResults === 'current-turn' && Object.keys(tools).length > 0,
+      })
     )
 
     if (!model.isSupportSystemMessage()) {
@@ -212,6 +219,7 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
     const coreMessages = await convertToModelMessages(injectedMessages, {
       modelSupportVision: model.isSupportVision(),
       preserveReasoning: provider === ModelProviderEnum.DeepSeek,
+      toolResults,
     })
 
     targetMsg = {

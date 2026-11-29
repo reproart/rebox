@@ -422,6 +422,18 @@ export function RouteComponent() {
             }
           />
           <Switch
+            label={t('Keep tool results only for the current turn')}
+            checked={(settings.toolResultsInHistory ?? 'turn') === 'turn'}
+            description={t(
+              'Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.'
+            )}
+            onChange={(e) =>
+              setSettings({
+                toolResultsInHistory: e.currentTarget.checked ? 'turn' : 'always',
+              })
+            }
+          />
+          <Switch
             label={t('Auto-preview artifacts')}
             checked={settings.autoPreviewArtifacts}
             description={t('Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)')}

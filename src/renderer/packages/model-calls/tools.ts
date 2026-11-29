@@ -154,12 +154,9 @@ Content: ${it.snippet}
     })
     .join('\n')
 
+  // Instructions and results go into the newest user message (the tail), not into a
+  // system message at the start: that would change the cached prompt prefix.
   return sequenceMessages([
-    {
-      id: '',
-      role: 'system',
-      contentParts: [{ type: 'text', text: systemPrompt }],
-    },
     ...messages.slice(0, -1), // 最新一条用户消息和搜索结果放在一起了
     {
       id: '',
@@ -167,7 +164,7 @@ Content: ${it.snippet}
       contentParts: [
         {
           type: 'text',
-          text: `${formattedSearchResults}\nUser Message:\n${getMessageText(last(messages) ?? { id: '', role: 'user', contentParts: [{ type: 'text', text: '' }] })}`,
+          text: `${systemPrompt}\n\n${formattedSearchResults}\nUser Message:\n${getMessageText(last(messages) ?? { id: '', role: 'user', contentParts: [{ type: 'text', text: '' }] })}`,
         },
       ],
     },
@@ -196,12 +193,9 @@ Content: ${it.text}
     })
     .join('\n')
 
+  // Instructions and results go into the newest user message (the tail), not into a
+  // system message at the start: that would change the cached prompt prefix.
   return sequenceMessages([
-    {
-      id: '',
-      role: 'system',
-      contentParts: [{ type: 'text', text: systemPrompt }],
-    },
     ...messages.slice(0, -1), // 最新一条用户消息和搜索结果放在一起了
     {
       id: '',
@@ -209,7 +203,7 @@ Content: ${it.text}
       contentParts: [
         {
           type: 'text',
-          text: `${formattedSearchResults}\nUser Message:\n${getMessageText(last(messages) ?? { id: '', role: 'user', contentParts: [{ type: 'text', text: '' }] })}`,
+          text: `${systemPrompt}\n\n${formattedSearchResults}\nUser Message:\n${getMessageText(last(messages) ?? { id: '', role: 'user', contentParts: [{ type: 'text', text: '' }] })}`,
         },
       ],
     },

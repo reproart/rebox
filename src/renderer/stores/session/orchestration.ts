@@ -9,7 +9,8 @@ import { t } from 'i18next'
 import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
-import { convertToModelMessages, injectModelSystemPrompt } from '@/packages/model-calls/message-utils'
+import { convertToModelMessages } from '@/packages/model-calls/message-utils'
+import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -195,12 +196,16 @@ export async function orchestrateGeneration(
       messages: promptMsgs,
     })
 
-    let injectedMessages = injectModelSystemPrompt(
-      model.modelId,
-      promptMsgs,
+    // Everything that changes between requests goes into the tail (see tail-context.ts),
+    // so the system prompt and history stay byte-identical and the prompt cache holds.
+    const toolResults = globalSettings.toolResultsInHistory === 'always' ? 'all' : 'current-turn'
+    const tailBlock = buildTailBlock({
+      modelId: model.modelId,
       instructions,
-      model.isSupportSystemMessage() ? 'system' : 'user'
-    )
+      includeMetadata: globalSettings.injectDefaultMetadata !== false,
+      ephemeralToolResults: toolResults === 'current-turn' && Object.keys(tools).length > 0,
+    })
+    let injectedMessages = injectTailContext(promptMsgs, tailBlock)
 
     if (!model.isSupportSystemMessage()) {
       injectedMessages = injectedMessages.map((m) => ({ ...m, role: m.role === 'system' ? 'user' : m.role }))
@@ -211,6 +216,7 @@ export async function orchestrateGeneration(
     const coreMessages = await convertToModelMessages(injectedMessages, {
       modelSupportVision: model.isSupportVision(),
       preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
+      toolResults,
     })
 
     targetMsg = {

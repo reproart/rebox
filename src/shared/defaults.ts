@@ -95,6 +95,7 @@ export function settings(): Settings {
     enableLaTeXRendering: true,
     enableMermaidRendering: true,
     injectDefaultMetadata: true,
+    toolResultsInHistory: 'turn',
     autoPreviewArtifacts: false,
     autoCollapseCodeBlock: true,
     pasteLongTextAsAFile: true,

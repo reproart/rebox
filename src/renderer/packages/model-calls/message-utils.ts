@@ -3,10 +3,9 @@ import type { ModelDependencies } from '@shared/types/adapters'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import type { FilePart, ImagePart, ModelMessage, TextPart, ToolCallPart } from 'ai'
 import type { JSONValue } from '@ai-sdk/provider'
-import dayjs from 'dayjs'
 import { compact } from 'lodash'
 import { createModelDependencies } from '@/adapters'
-import { cloneMessage, getMessageText } from '../../../shared/utils/message'
+import { getMessageText } from '../../../shared/utils/message'
 
 async function resolveImageData(
   storageKey: string,
@@ -119,11 +118,45 @@ async function convertAssistantContentParts(
  * the correct message sequence: assistant(pre-tool + tool-call) → tool(result) → assistant(post-tool).
  * This preserves the ordering that providers expect for multi-turn tool use.
  */
+/** Results up to this size stay in history verbatim: cheap, and often useful later (listings, short answers). */
+export const EPHEMERAL_RESULT_KEEP_CHARS = 1500
+
+function serializedLength(value: unknown): number {
+  if (value == null) return 0
+  if (typeof value === 'string') return value.length
+  try {
+    return JSON.stringify(value).length
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Stub for a large tool result from an earlier turn. The model keeps its own answer
+ * (where it stated what mattered) and can call the tool again if needed.
+ */
+export function omittedToolResultNote(toolName: string, chars: number): string {
+  return `[Result of ${toolName} from an earlier turn omitted to save context (${chars} chars). Call the tool again if you need it.]`
+}
+
+/**
+ * A reply that stopped on tool calls (step limit, user stopped it) has no answer that
+ * captured its results yet — keep them, so "continue" can pick up where it left off.
+ */
+export function endedOnToolCalls(message: Message): boolean {
+  if (message.role !== 'assistant') return false
+  if (message.finishReason === 'tool-calls') return true
+  const parts = (message.contentParts || []).filter((p) => p.type !== 'reasoning' && p.type !== 'info')
+  const last = parts[parts.length - 1]
+  if (!last || last.type !== 'tool-call') return false
+  return true
+}
+
 async function emitAssistantMessages(
   contentParts: MessageContentParts,
   dependencies: ModelDependencies,
   output: ModelMessage[],
-  options?: { preserveReasoning?: boolean }
+  options?: { preserveReasoning?: boolean; omitLargeToolResults?: boolean }
 ): Promise<void> {
   const toolCallIndices = contentParts
     .map((c, i) => (c.type === 'tool-call' && c.state !== 'call' ? i : -1))
@@ -146,6 +179,8 @@ async function emitAssistantMessages(
     }
 
     const tc = contentParts[tcIdx] as MessageToolCallPart
+    const resultChars = serializedLength(tc.result)
+    const omit = options?.omitLargeToolResults && resultChars > EPHEMERAL_RESULT_KEEP_CHARS
     output.push({
       role: 'tool' as const,
       content: [
@@ -153,8 +188,9 @@ async function emitAssistantMessages(
           type: 'tool-result' as const,
           toolCallId: tc.toolCallId,
           toolName: tc.toolName,
-          output:
-            tc.state === 'error'
+          output: omit
+            ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars) }
+            : tc.state === 'error'
               ? { type: 'error-text' as const, value: stringifyErrorResult(tc.result) }
               : { type: 'json' as const, value: (tc.result ?? null) as JSONValue },
         },
@@ -175,12 +211,32 @@ async function emitAssistantMessages(
 
 export async function convertToModelMessages(
   messages: Message[],
-  options?: { modelSupportVision: boolean; preserveReasoning?: boolean }
+  options?: {
+    modelSupportVision: boolean
+    preserveReasoning?: boolean
+    /**
+     * 'all' (default): every tool result in history is sent in full.
+     * 'current-turn': large results from earlier turns are replaced with a short note
+     * (the current turn's results live inside the model call, not in `messages`).
+     */
+    toolResults?: 'all' | 'current-turn'
+  }
 ): Promise<ModelMessage[]> {
   const dependencies = await createModelDependencies()
   const output: ModelMessage[] = []
 
-  for (const m of messages) {
+  // The newest assistant reply keeps its results if it stopped on tool calls
+  let keepResultsIdx = -1
+  if (options?.toolResults === 'current-turn') {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') {
+        if (endedOnToolCalls(messages[i])) keepResultsIdx = i
+        break
+      }
+    }
+  }
+
+  for (const [index, m] of messages.entries()) {
     switch (m.role) {
       case 'system':
         output.push({
@@ -199,6 +255,7 @@ export async function convertToModelMessages(
       case 'assistant':
         await emitAssistantMessages(m.contentParts || [], dependencies, output, {
           preserveReasoning: options?.preserveReasoning,
+          omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
         })
         break
       case 'tool':
@@ -212,41 +269,4 @@ export async function convertToModelMessages(
   }
 
   return output
-}
-
-/**
- * 在 system prompt 中注入模型信息
- * @param model
- * @param messages
- * @returns
- */
-export function injectModelSystemPrompt(
-  model: string,
-  messages: Message[],
-  additionalInfo: string,
-  role: 'system' | 'user' = 'system'
-) {
-  const metadataPrompt = `Current model: ${model}\nCurrent date: ${dayjs().format(
-    'YYYY-MM-DD'
-  )}\n Additional info for this conversation: ${additionalInfo}\n\n`
-  let hasInjected = false
-  const injectedMessages = messages.map((m) => {
-    if (m.role === role && !hasInjected) {
-      m = cloneMessage(m) // 复制，防止原始数据在其他地方被直接渲染使用
-      m.contentParts = [{ type: 'text', text: metadataPrompt + getMessageText(m) }]
-      hasInjected = true
-    }
-    return m
-  })
-
-  if (!hasInjected) {
-    injectedMessages.unshift({
-      id: `injected-system-prompt-${dayjs().valueOf()}`,
-      role,
-      timestamp: Date.now(),
-      contentParts: [{ type: 'text', text: metadataPrompt.trimEnd() }],
-    })
-  }
-
-  return injectedMessages
 }
