@@ -1,0 +1,121 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests
+        run: pnpm exec vitest run
+      - name: Typecheck (informational)
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: pnpm exec tsc --noEmit
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Package deb + AppImage (amd64, arm64)
+        run: |
+          EXTRA=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then EXTRA="-c.extraMetadata.version=${GITHUB_REF_NAME#v}"; fi
+          pnpm exec electron-builder --publish never --linux deb AppImage --x64 --arm64 $EXTRA
+      - name: Verify arm64 native modules
+        run: |
+          set -e
+          for f in $(find release/build/linux-arm64-unpacked -path '*linux-arm64-gnu*' -name '*.node'); do file "$f" | grep -q aarch64; done
+          file release/build/linux-arm64-unpacked/rebox | grep -q aarch64
+          file release/build/linux-unpacked/rebox | grep -q x86-64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebox-linux
+          path: |
+            release/build/*.deb
+            release/build/*.AppImage
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Package dmg (arm64, x64)
+        env:
+          # Optional: add these repo secrets to get a properly signed + notarized app
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASS: ${{ secrets.APPLE_ID_PASS }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          EXTRA=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then EXTRA="-c.extraMetadata.version=${GITHUB_REF_NAME#v}"; fi
+          if [ -z "$CSC_LINK" ]; then
+            # No Developer ID: ad-hoc sign so the app runs on Apple Silicon
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            EXTRA="$EXTRA -c.mac.identity=-"
+            # notarize.js skips itself when APPLE_* are empty; unset to be explicit
+            unset APPLE_ID APPLE_ID_PASS APPLE_TEAM_ID
+          fi
+          pnpm exec electron-builder --publish never --mac dmg --arm64 --x64 $EXTRA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebox-macos
+          path: release/build/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -la dist && (cd dist && sha256sum * > SHA256SUMS.txt)
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: dist/*
