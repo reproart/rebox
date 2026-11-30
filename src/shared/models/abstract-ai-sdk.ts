@@ -619,7 +619,10 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
   private handleError(error: unknown, context: string = ''): never {
     if (APICallError.isInstance(error)) {
       const responseBody = this.sanitizeResponseBody(error.statusCode, error.responseBody)
-      throw new ApiError(`Error from ${this.name}${context}`, responseBody, error.statusCode)
+      // no HTTP status: the request never got an answer (network, TLS, bad URL); say why
+      const cause = error.cause instanceof Error ? error.cause.message : error.cause ? String(error.cause) : ''
+      const reason = error.statusCode ? '' : `: ${error.message}${cause && !error.message.includes(cause) ? ` (${cause})` : ''}`
+      throw new ApiError(`Error from ${this.name}${context}${reason}`, responseBody, error.statusCode)
     }
     if (error instanceof ApiError) {
       throw error
