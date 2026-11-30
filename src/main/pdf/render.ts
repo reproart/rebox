@@ -16,7 +16,7 @@ const PAGE_SCRIPT = `
   pdfjs.GlobalWorkerOptions.workerSrc = blobUrl(window.__pdfjsWorkerSource)
   window.__openPdf = async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-    window.__pdf = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise
+    window.__pdf = await pdfjs.getDocument({ data: bytes }).promise
     return window.__pdf.numPages
   }
   window.__renderPage = async (n, targetWidth, quality) => {

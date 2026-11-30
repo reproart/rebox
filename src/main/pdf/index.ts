@@ -30,7 +30,6 @@ export async function parsePdfToMarkdown(input: string | Uint8Array): Promise<Pd
   const data = typeof input === 'string' ? new Uint8Array(await readFile(input)) : input
   const loadingTask = pdfjs.getDocument({
     data,
-    isEvalSupported: false,
     useSystemFonts: false,
     disableFontFace: true,
     verbosity: 0,

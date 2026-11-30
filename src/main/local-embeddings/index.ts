@@ -144,12 +144,13 @@ export async function convertSafetensorsToF16(src: string, dest: string, vocabSi
   const fd = await open(src, 'r')
   const out = await open(dest, 'w')
   try {
-    const lenBuf = Buffer.alloc(8)
-    await fd.read(lenBuf, 0, 8, 0)
-    const headerLen = Number(lenBuf.readBigUInt64LE(0))
-    const headerBuf = Buffer.alloc(headerLen)
-    await fd.read(headerBuf, 0, headerLen, 8)
-    const header = JSON.parse(headerBuf.toString('utf8')) as Record<
+    // plain Uint8Array/DataView for fs calls: the pinned @types/node 20 Buffer doesn't type-check as one on TS 5.9
+    const lenBytes = new Uint8Array(8)
+    await fd.read(lenBytes, 0, 8, 0)
+    const headerLen = Number(new DataView(lenBytes.buffer).getBigUint64(0, true))
+    const headerBytes = new Uint8Array(headerLen)
+    await fd.read(headerBytes, 0, headerLen, 8)
+    const header = JSON.parse(new TextDecoder().decode(headerBytes)) as Record<
       string,
       { dtype: string; shape: number[]; data_offsets: [number, number] }
     >
@@ -161,10 +162,11 @@ export async function convertSafetensorsToF16(src: string, dest: string, vocabSi
     const [rows, dim] = meta.shape
     if (rows !== vocabSize) throw new Error(`tensor has ${rows} rows but vocabulary has ${vocabSize} tokens`)
 
-    const head = Buffer.alloc(16)
+    const head = new Uint8Array(16)
     head.set([0x4d, 0x32, 0x56, 0x00, 1, 1, 0, 0]) // "M2V\0", version 1, dtype f16
-    head.writeUInt32LE(rows, 8)
-    head.writeUInt32LE(dim, 12)
+    const headView = new DataView(head.buffer)
+    headView.setUint32(8, rows, true)
+    headView.setUint32(12, dim, true)
     await out.write(head, 0, 16, 0)
 
     const dataStart = 8 + headerLen + meta.data_offsets[0]
@@ -173,8 +175,8 @@ export async function convertSafetensorsToF16(src: string, dest: string, vocabSi
     // little-endian host (x64/arm64) and file: typed views map 1:1 onto the bytes
     const inBits = new Uint32Array(CHUNK)
     const outHalf = new Uint16Array(CHUNK)
-    const inBuf = Buffer.from(inBits.buffer)
-    const outBuf = Buffer.from(outHalf.buffer)
+    const inBuf = new Uint8Array(inBits.buffer)
+    const outBuf = new Uint8Array(outHalf.buffer)
     for (let done = 0; done < total; done += CHUNK) {
       const n = Math.min(CHUNK, total - done)
       const { bytesRead } = await fd.read(inBuf, 0, n * 4, dataStart + done * 4)

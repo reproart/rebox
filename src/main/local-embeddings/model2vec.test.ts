@@ -9,6 +9,17 @@ vi.mock('../store-node', () => ({ getSettings: () => ({}) }))
 const { cosine, float16ToFloat32, float32ToFloat16, spPrefix, StaticModel } = await import('./model2vec')
 const { convertSafetensorsToF16, extractVocab } = await import('./index')
 
+/** Concatenates into a plain Uint8Array: the pinned @types/node 20 Buffer doesn't type-check as one on TS 5.9 */
+function bytes(...parts: Buffer[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const p of parts) {
+    out.set(p, at)
+    at += p.length
+  }
+  return out
+}
+
 describe('spPrefix', () => {
   it('collapses whitespace into ▁ like sentencepiece', () => {
     expect(spPrefix('hello world')).toBe('▁hello▁world')
@@ -53,7 +64,7 @@ function tinyModel(dtype: 'f16' | 'f32') {
     if (dtype === 'f16') body.writeUInt16LE(float32ToFloat16(v), i * 2)
     else body.writeFloatLE(v, i * 4)
   })
-  return StaticModel.fromBuffers(vocab, Buffer.concat([head, body]))
+  return StaticModel.fromBuffers(vocab, Buffer.from(bytes(head, body).buffer))
 }
 
 describe('StaticModel', () => {
@@ -114,7 +125,7 @@ describe('model download conversion', () => {
       len.writeBigUInt64LE(BigInt(header.length))
       const data = Buffer.alloc(rows * dim * 4)
       values.forEach((v, i) => data.writeFloatLE(v, i * 4))
-      await writeFile(path.join(dir, 'model.safetensors'), Buffer.concat([len, header, data]))
+      await writeFile(path.join(dir, 'model.safetensors'), bytes(len, header, data))
       await convertSafetensorsToF16(path.join(dir, 'model.safetensors'), path.join(dir, 'embeddings.bin'), rows)
       const out = await readFile(path.join(dir, 'embeddings.bin'))
       expect(out.length).toBe(16 + rows * dim * 2)
