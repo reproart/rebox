@@ -1041,5 +1041,8 @@
   "Download kiwix-serve ({{size}} MB)": "Download kiwix-serve ({{size}} MB)",
   "Add ZIM files…": "Add ZIM files…",
   "Using kiwix-serve installed in the system": "Using kiwix-serve installed in the system",
-  "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.": "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it."
+  "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.": "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.",
+  "Thinking level": "Thinking level",
+  "Model default": "Model default",
+  "Off": "Off"
 }

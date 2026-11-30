@@ -2,6 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
 import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
 import { fetchRemoteModels } from '../../../models/openai-compatible'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions } from '../../../models/types'
 import { createFetchWithProxy } from '../../../models/utils/fetch-proxy'
 import type { ProviderModelInfo } from '../../../types'
@@ -24,6 +25,10 @@ type FetchFunction = typeof globalThis.fetch
 
 export default class CustomOpenAIResponses extends AbstractAISDKModel {
   public name = 'Custom OpenAI Responses'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'openai' }
+  }
 
   constructor(
     public options: Options,

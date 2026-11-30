@@ -4,6 +4,7 @@ import type { ProviderModelInfo, ToolUseScope } from '../types'
 import type { ModelDependencies } from '../types/adapters'
 import AbstractAISDKModel from './abstract-ai-sdk'
 import { ApiError } from './errors'
+import type { ThinkingFamily } from './thinking'
 import type { ModelInterface } from './types'
 import { createFetchWithProxy } from './utils/fetch-proxy'
 
@@ -20,6 +21,13 @@ export interface OpenAICompatibleSettings {
 
 export default abstract class OpenAICompatible extends AbstractAISDKModel implements ModelInterface {
   public name = 'OpenAI Compatible'
+
+  /** Qwen3/GLM-style chat templates on this server understand chat_template_kwargs.enable_thinking */
+  protected thinkingTemplateKwargs = false
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'openai-compatible', key: this.name, templateKwargs: this.thinkingTemplateKwargs }
+  }
 
   constructor(
     public options: OpenAICompatibleSettings,

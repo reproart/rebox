@@ -2,6 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
 import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
 import { fetchRemoteModels } from '../../../models/openai-compatible'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions } from '../../../models/types'
 import { createFetchWithProxy } from '../../../models/utils/fetch-proxy'
 import type { ProviderModelInfo } from '../../../types'
@@ -30,6 +31,10 @@ interface Options {
 
 export default class OpenAI extends AbstractAISDKModel {
   public name = 'OpenAI'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'openai' }
+  }
   public options: Options
 
   constructor(options: Options, dependencies: ModelDependencies) {

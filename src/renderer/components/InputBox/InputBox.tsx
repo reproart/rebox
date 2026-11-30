@@ -20,6 +20,7 @@ import {
   isSupportedFile,
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
+import type { ThinkingLevel } from '@shared/models/thinking'
 import { getModel } from '@shared/providers'
 import { formatNumber } from '@shared/utils'
 import type { ZimBook } from '@shared/zim'
@@ -117,6 +118,7 @@ import {
   storeFilePromise,
   storeLinkPromise,
 } from './preprocessState'
+import { ThinkingLevelMenu } from './ThinkingLevelMenu'
 import TokenCountMenu from './TokenCountMenu'
 
 export type InputBoxPayload = {
@@ -139,6 +141,9 @@ export type InputBoxProps = {
   }
   fullWidth?: boolean
   onSelectModel?(provider: string, model: string): void
+  /** unified reasoning level of the chat; the control shows for models with the reasoning capability */
+  thinkingLevel?: ThinkingLevel
+  onThinkingLevelChange?(level: ThinkingLevel): void
   onSubmit?(payload: InputBoxPayload): Promise<void>
   onStopGenerating?(): boolean
   onStartNewThread?(): boolean
@@ -225,6 +230,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       model,
       fullWidth = false,
       onSelectModel,
+      thinkingLevel,
+      onThinkingLevelChange,
       onSubmit,
       onStopGenerating,
       onStartNewThread,
@@ -1623,6 +1630,17 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       />
                     </UnstyledButton>
                   </KnowledgeBaseMenu>
+                )}
+
+                {onThinkingLevelChange && modelInfo?.capabilities?.includes('reasoning') && (
+                  <ThinkingLevelMenu
+                    level={thinkingLevel ?? 'auto'}
+                    onChange={(level) => {
+                      onThinkingLevelChange(level)
+                      dom.focusMessageInput()
+                    }}
+                    iconSize={toolbarIconSize}
+                  />
                 )}
 
                 <Tooltip label={t('Web Search')} position="top" withArrow disabled={isSmallScreen}>

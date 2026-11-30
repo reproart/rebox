@@ -3,6 +3,7 @@ import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
 import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
 import { ApiError } from '../../../models/errors'
 import { fetchRemoteModels } from '../../../models/openai-compatible'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { buildOpenRouterImageRequest, OPENROUTER_IMAGES_URL, parseOpenRouterImageResponse } from './openrouter-images'
@@ -18,6 +19,10 @@ interface Options {
 
 export default class OpenRouter extends AbstractAISDKModel {
   public name = 'OpenRouter'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'openrouter' }
+  }
 
   constructor(
     public options: Options,

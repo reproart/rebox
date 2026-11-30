@@ -8,6 +8,7 @@ import {
   type ToolUseScope,
 } from 'src/shared/types'
 import { z } from 'zod'
+import { THINKING_LEVELS, type ThinkingLevel } from './thinking'
 
 export interface ModelInterface {
   name: string
@@ -35,6 +36,7 @@ export const CallChatCompletionOptionsSchema = z.object({
   onResultChange: z.custom<OnResultChange>().optional(),
   tools: z.custom<ToolSet>().optional(),
   providerOptions: ProviderOptionsSchema.optional(),
+  thinkingLevel: z.enum(THINKING_LEVELS).optional(),
 })
 
 export interface CallChatCompletionOptions<Tools extends ToolSet = ToolSet> {
@@ -44,6 +46,8 @@ export interface CallChatCompletionOptions<Tools extends ToolSet = ToolSet> {
   onStatusChange?: OnStatusChange
   tools?: Tools
   providerOptions?: ProviderOptions
+  /** unified reasoning level; auto/undefined sends nothing */
+  thinkingLevel?: ThinkingLevel
   maxSteps?: number
 }
 
@@ -66,6 +70,7 @@ export interface ChatStreamOptions {
   signal?: AbortSignal
   tools?: ToolSet
   providerOptions?: ProviderOptions
+  thinkingLevel?: ThinkingLevel
   maxSteps?: number
 }
 

@@ -6,6 +6,7 @@ interface Options extends OpenAICompatibleSettings {}
 
 export default class LMStudio extends OpenAICompatible {
   public name = 'LM Studio'
+  protected thinkingTemplateKwargs = true
   public options: Options
 
   constructor(options: Omit<Options, 'apiKey'>, dependencies: ModelDependencies) {

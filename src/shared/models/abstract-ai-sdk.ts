@@ -30,6 +30,7 @@ import type {
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
 import { ApiError, ChatboxAIAPIError } from './errors'
+import { effortAfterRejection, mergeProviderOptions, type ThinkingFamily, thinkingProviderOptions } from './thinking'
 import type {
   CallChatCompletionOptions,
   ChatStreamOptions,
@@ -130,6 +131,28 @@ interface ToolExecutionResult {
   isError?: boolean
 }
 
+/** reasoning effort values a server rejected → what to send instead (null = nothing), per provider + model */
+const learnedEfforts = new Map<string, Record<string, string | null>>()
+
+/** Copy of providerOptions with every reasoningEffort mapped through fn (null removes it) */
+function replaceEffort(
+  providerOptions: Record<string, Record<string, JSONValue>>,
+  fn: (effort: string) => string | null
+): Record<string, Record<string, JSONValue>> {
+  const out: Record<string, Record<string, JSONValue>> = {}
+  for (const [key, value] of Object.entries(providerOptions)) {
+    const effort = value.reasoningEffort
+    if (typeof effort !== 'string') {
+      out[key] = value
+      continue
+    }
+    const { reasoningEffort: _drop, ...rest } = value
+    const next = fn(effort)
+    out[key] = next === null ? rest : { ...rest, reasoningEffort: next }
+  }
+  return out
+}
+
 export default abstract class AbstractAISDKModel implements ModelInterface {
   public name = 'AI SDK Model'
   public injectDefaultMetadata = true
@@ -182,6 +205,67 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     return {}
   }
 
+  /** How this provider's API expresses reasoning (see thinking.ts); null = the unified level is not applied */
+  protected getThinkingFamily(): ThinkingFamily | null {
+    return null
+  }
+
+  /** The provider's call settings plus the unified thinking level (when set and the model reasons) */
+  private resolveCallSettings(options: CallChatCompletionOptions): CallSettings {
+    const settings = this.getCallSettings(options)
+    const family = this.getThinkingFamily()
+    if (!family || !options.thinkingLevel || options.thinkingLevel === 'auto' || !this.isSupportReasoning()) {
+      return settings
+    }
+    const providerOptions = mergeProviderOptions(
+      settings.providerOptions,
+      thinkingProviderOptions(options.thinkingLevel, family)
+    )
+    return { ...settings, providerOptions: this.withLearnedEffort(providerOptions) }
+  }
+
+  private effortKey() {
+    return `${this.name}|${this.options.model?.modelId ?? ''}`
+  }
+
+  /** Applies an effort value this server rejected earlier → the one it accepted (see effortAfterRejection) */
+  private withLearnedEffort(providerOptions: CallSettings['providerOptions']): CallSettings['providerOptions'] {
+    const learned = learnedEfforts.get(this.effortKey())
+    if (!providerOptions || !learned) return providerOptions
+    return replaceEffort(providerOptions, (effort) => (effort in learned ? learned[effort] : effort))
+  }
+
+  /**
+   * One retry when the server rejects the reasoning effort value: with the nearest value it names,
+   * or without the parameter. The substitution is remembered for this model.
+   */
+  private effortRejectionRetry(callSettings: CallSettings, baseModel: LanguageModelV3) {
+    let tried = false
+    return (context: RetryContext<LanguageModelV3>) => {
+      if (tried || !isErrorAttempt(context.current) || !callSettings.providerOptions) return undefined
+      const { error } = context.current
+      const body = (error as { responseBody?: string }).responseBody ?? ''
+      const text = `${error instanceof Error ? error.message : String(error)} ${body}`
+      let requested: string | undefined
+      replaceEffort(callSettings.providerOptions, (effort) => {
+        requested ??= effort
+        return effort
+      })
+      if (!requested) return undefined
+      const substitute = effortAfterRejection(text, requested)
+      if (substitute === undefined) return undefined
+      tried = true
+      const key = this.effortKey()
+      learnedEfforts.set(key, { ...(learnedEfforts.get(key) ?? {}), [requested]: substitute })
+      return {
+        model: baseModel,
+        // attempts with this model, the failed one included
+        maxAttempts: 2,
+        options: { providerOptions: replaceEffort(callSettings.providerOptions, () => substitute) },
+      }
+    }
+  }
+
   public async chat(messages: ModelMessage[], options: CallChatCompletionOptions): Promise<StreamTextResult> {
     try {
       return await this._callChatCompletion(messages, options)
@@ -219,7 +303,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     options: ChatStreamOptions
   ): AsyncGenerator<ModelStreamPart<T>> {
     let baseModel = this.getChatModel(options)
-    const callSettings = this.getCallSettings(options)
+    const callSettings = this.resolveCallSettings(options)
 
     if (this.options.stream === false) {
       baseModel = wrapLanguageModel({
@@ -247,7 +331,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
 
     const model = createRetryable({
       model: baseModel,
-      retries: [retryableStatusAttempt],
+      retries: [this.effortRejectionRetry(callSettings, baseModel), retryableStatusAttempt],
       onError: (context) => {
         if (isErrorAttempt(context.current)) {
           const { error } = context.current
@@ -621,7 +705,9 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       const responseBody = this.sanitizeResponseBody(error.statusCode, error.responseBody)
       // no HTTP status: the request never got an answer (network, TLS, bad URL); say why
       const cause = error.cause instanceof Error ? error.cause.message : error.cause ? String(error.cause) : ''
-      const reason = error.statusCode ? '' : `: ${error.message}${cause && !error.message.includes(cause) ? ` (${cause})` : ''}`
+      const reason = error.statusCode
+        ? ''
+        : `: ${error.message}${cause && !error.message.includes(cause) ? ` (${cause})` : ''}`
       throw new ApiError(`Error from ${this.name}${context}${reason}`, responseBody, error.statusCode)
     }
     if (error instanceof ApiError) {
@@ -755,7 +841,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     options: CallChatCompletionOptions<T>
   ): Promise<StreamTextResult> {
     let baseModel = this.getChatModel(options)
-    const callSettings = this.getCallSettings(options)
+    const callSettings = this.resolveCallSettings(options)
 
     if (this.options.stream === false) {
       baseModel = wrapLanguageModel({
@@ -781,7 +867,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
 
     const model = createRetryable({
       model: baseModel,
-      retries: [retryableStatusAttempt],
+      retries: [this.effortRejectionRetry(callSettings, baseModel), retryableStatusAttempt],
       onError: (context) => {
         if (isErrorAttempt(context.current)) {
           const { error } = context.current

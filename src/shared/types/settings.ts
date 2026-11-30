@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THINKING_LEVELS } from '../models/thinking'
 import { ModelProviderEnum, ModelProviderType } from './provider'
 import { SkillSettingsSchema } from './skills'
 
@@ -139,6 +140,8 @@ export const GlobalSessionSettingsSchema = z.object({
   topP: z.number().optional().catch(undefined),
   maxTokens: z.number().optional().catch(undefined),
   stream: z.boolean().optional().catch(true),
+  // unified reasoning level (see models/thinking.ts); auto/undefined = the model's default
+  thinkingLevel: z.enum(THINKING_LEVELS).optional().catch(undefined),
 })
 
 export const SessionSettingsSchema = GlobalSessionSettingsSchema.extend({

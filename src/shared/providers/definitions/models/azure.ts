@@ -1,6 +1,7 @@
 import { createAzure } from '@ai-sdk/azure'
 import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
 import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeAzureEndpoint } from '../../../utils/llm_utils'
@@ -26,6 +27,10 @@ interface Options {
 
 export default class AzureOpenAI extends AbstractAISDKModel {
   public name = 'Azure OpenAI'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'openai' }
+  }
 
   constructor(
     public options: Options,

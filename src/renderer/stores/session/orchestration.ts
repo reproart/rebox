@@ -232,6 +232,7 @@ export async function orchestrateGeneration(
       sessionId: session.id,
       signal: controller.signal,
       providerOptions: settings.providerOptions,
+      thinkingLevel: settings.thinkingLevel,
       maxSteps,
     }
 

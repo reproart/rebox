@@ -1,5 +1,6 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stack, Text } from '@mantine/core'
+import type { ThinkingLevel } from '@shared/models/thinking'
 import type { CopilotDetail, ImageSource, Session } from '@shared/types'
 import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
@@ -216,6 +217,16 @@ function Index() {
     }))
   }, [])
 
+  // the last chosen level is also the default for new chats
+  const defaultThinkingLevel = useSettingsStore((s) => s.thinkingLevel)
+  const onThinkingLevelChange = useCallback(
+    (thinkingLevel: ThinkingLevel) => {
+      setSession((old) => ({ ...old, settings: { ...(old.settings || {}), thinkingLevel } }))
+      setSettings({ thinkingLevel })
+    },
+    [setSettings]
+  )
+
   const onClickSessionSettings = useCallback(async () => {
     const res: Session = await NiceModal.show('session-settings', {
       session,
@@ -347,6 +358,8 @@ function Index() {
             model={selectedModel}
             // fullWidth
             onSelectModel={onSelectModel}
+            thinkingLevel={session.settings?.thinkingLevel ?? defaultThinkingLevel}
+            onThinkingLevelChange={onThinkingLevelChange}
             onClickSessionSettings={onClickSessionSettings}
             onSubmit={handleSubmit}
           />

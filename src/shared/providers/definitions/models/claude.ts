@@ -3,6 +3,7 @@ import type { ModelMessage, ToolSet } from 'ai'
 import AbstractAISDKModel, { type CallSettings } from '../../../models/abstract-ai-sdk'
 import { addAnthropicCacheControl } from '../../../models/anthropic-cache'
 import { ApiError } from '../../../models/errors'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions, ChatStreamOptions, ModelStreamPart } from '../../../models/types'
 import type { ProviderModelInfo, StreamTextResult } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
@@ -24,6 +25,10 @@ interface Options {
 
 export default class Claude extends AbstractAISDKModel {
   public name = 'Claude'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'anthropic' }
+  }
 
   constructor(
     public options: Options,

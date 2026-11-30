@@ -1,20 +1,21 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Stack, Box, Button } from '@mantine/core'
+import { Box, Button, Stack } from '@mantine/core'
+import type { ThinkingLevel } from '@shared/models/thinking'
 import type { Message, ModelProvider } from '@shared/types'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { JK_PAGE_NAMES } from '@/analytics/jk-events'
-import { ChatboxWelcomeCard } from '@/components/common/ChatboxWelcomeCard'
 import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
+import { ChatboxWelcomeCard } from '@/components/common/ChatboxWelcomeCard'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import InputBox from '@/components/InputBox/InputBox'
 import Header from '@/components/layout/Header'
 import Page from '@/components/layout/Page'
+import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import { useProviders } from '@/hooks/useProviders'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
-import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import * as remote from '@/packages/remote'
 import { useAuthInfoStore } from '@/stores/authInfoStore'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
@@ -105,6 +106,20 @@ function RouteComponent() {
       })
     },
     [currentSession]
+  )
+
+  // the last chosen level is also the default for new chats
+  const defaultThinkingLevel = useSettingsStore((s) => s.thinkingLevel)
+  const setSettings = useSettingsStore((s) => s.setSettings)
+  const onThinkingLevelChange = useCallback(
+    (thinkingLevel: ThinkingLevel) => {
+      if (!currentSession) return
+      void updateSessionStore(currentSession.id, {
+        settings: { ...(currentSession.settings || {}), thinkingLevel },
+      })
+      setSettings({ thinkingLevel })
+    },
+    [currentSession, setSettings]
   )
 
   const onStartNewThread = useCallback(() => {
@@ -223,6 +238,8 @@ function RouteComponent() {
             onStartNewThread={onStartNewThread}
             onRollbackThread={onRollbackThread}
             onSelectModel={onSelectModel}
+            thinkingLevel={currentSession.settings?.thinkingLevel ?? defaultThinkingLevel}
+            onThinkingLevelChange={onThinkingLevelChange}
             onClickSessionSettings={onClickSessionSettings}
             generating={!!lastGeneratingMessage}
             onSubmit={onSubmit}

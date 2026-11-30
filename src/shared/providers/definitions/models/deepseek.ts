@@ -2,6 +2,7 @@ import { createDeepSeek, type DeepSeekChatOptions } from '@ai-sdk/deepseek'
 import type { LanguageModelV3 } from '@ai-sdk/provider'
 import AbstractAISDKModel, { type CallSettings } from '../../../models/abstract-ai-sdk'
 import { ApiError } from '../../../models/errors'
+import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions } from '../../../models/types'
 import type { ProviderModelInfo, ToolUseScope } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
@@ -17,6 +18,10 @@ interface Options {
 
 export default class DeepSeek extends AbstractAISDKModel {
   public name = 'DeepSeek'
+
+  protected getThinkingFamily(): ThinkingFamily {
+    return { kind: 'deepseek' }
+  }
 
   constructor(
     public options: Options,
