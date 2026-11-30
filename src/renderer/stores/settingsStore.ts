@@ -2,6 +2,7 @@
 /** biome-ignore-all lint/suspicious/noFallthroughSwitchClause: migrate */
 
 import * as defaults from '@shared/defaults'
+import { applyDefaultModelCapabilities } from '@shared/model-registry'
 import { type ProviderSettings, type Settings, SettingsSchema } from '@shared/types'
 import type { DocumentParserConfig } from '@shared/types/settings'
 import deepmerge from 'deepmerge'
@@ -62,7 +63,7 @@ export const settingsStore = createStore<Settings & Action>()(
           },
           removeItem: async (name) => await storage.removeItem(name),
         })),
-        version: 4,
+        version: 5,
         partialize: (state) => {
           try {
             return SettingsSchema.parse(state)
@@ -96,6 +97,11 @@ export const settingsStore = createStore<Settings & Action>()(
               } else if (settings.skills.translationEnabled === undefined) {
                 settings.skills.translationEnabled = true
               }
+            case 3:
+            case 4:
+              // Rebox settings migrations live here, not in stores/migration.ts: the settings store is
+              // hydrated before those run and its next write overwrote their changes.
+              migrateReboxSettingsV5(settings)
             default:
               break
           }
@@ -115,6 +121,24 @@ export const settingsStore = createStore<Settings & Action>()(
     )
   )
 )
+
+/**
+ * - Web search defaulted to 'build-in' (Chatbox AI search), which fails without a Chatbox
+ *   license, so web search did not work out of the box → free Bing.
+ * - Saved chat models without capabilities that the registry doesn't know get tool_use (the
+ *   v0.1.3 config migration for this was overwritten by the settings store, see above).
+ */
+export function migrateReboxSettingsV5(settings: any) {
+  const webSearch = settings.extension?.webSearch
+  if (webSearch?.provider === 'build-in' && !settings.licenseKey) {
+    webSearch.provider = 'bing'
+  }
+  for (const [providerId, providerSettings] of Object.entries<any>(settings.providers ?? {})) {
+    if (Array.isArray(providerSettings?.models)) {
+      providerSettings.models = providerSettings.models.map((m: any) => applyDefaultModelCapabilities(m, providerId))
+    }
+  }
+}
 
 let _initSettingsStorePromise: Promise<Settings> | undefined
 export const initSettingsStore = async () => {

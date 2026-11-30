@@ -145,7 +145,36 @@ describe('settingsStore persistence', () => {
           apiHost: 'https://api.openai.com',
         },
       },
+      __version: 5,
+    })
+  })
+
+  it('v4 → v5: Chatbox AI web search becomes Bing without a license; unknown models get tool_use', async () => {
+    const { initSettingsStore } = await loadSettingsStoreModule({
+      extension: { webSearch: { provider: 'build-in' } },
+      providers: {
+        'custom-provider-1': {
+          apiKey: 'k',
+          models: [{ modelId: 'qwen-local' }, { modelId: 'qwen-vision', capabilities: ['vision'] }],
+        },
+      },
       __version: 4,
     })
+    const settings = await initSettingsStore()
+    expect(settings.extension.webSearch.provider).toBe('bing')
+    expect(settings.providers?.['custom-provider-1']?.models).toEqual([
+      expect.objectContaining({ modelId: 'qwen-local', capabilities: ['tool_use'] }),
+      expect.objectContaining({ modelId: 'qwen-vision', capabilities: ['vision'] }),
+    ])
+  })
+
+  it('v4 → v5 keeps Chatbox AI web search for license holders', async () => {
+    const { initSettingsStore } = await loadSettingsStoreModule({
+      licenseKey: 'license',
+      extension: { webSearch: { provider: 'build-in' } },
+      __version: 4,
+    })
+    const settings = await initSettingsStore()
+    expect(settings.extension.webSearch.provider).toBe('build-in')
   })
 })

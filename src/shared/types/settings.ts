@@ -225,7 +225,7 @@ const ShortcutSettingSchema = z.object({
 
 const ExtensionSettingsSchema = z.object({
   webSearch: z.object({
-    provider: z.enum(['build-in', 'bing', 'tavily', 'bocha', 'querit', 'deepseek', 'brave']).catch('build-in'),
+    provider: z.enum(['build-in', 'bing', 'tavily', 'bocha', 'querit', 'deepseek', 'brave']).catch('bing'),
     tavilyApiKey: z.string().optional(),
     deepseekApiKey: z.string().optional(),
     braveApiKey: z.string().optional(),

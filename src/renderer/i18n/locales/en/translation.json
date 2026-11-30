@@ -262,7 +262,7 @@
   "Display Settings": "Display Settings",
   "Document is still indexing": "Document is still indexing",
   "Document Parser": "Document Parser",
-  "Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.",
+  "Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Document parsing failed. Try again later, or choose another parser in <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton>.",
   "Documents": "Documents",
   "Done": "Done",
   "Download": "Download",
@@ -480,7 +480,7 @@
   "Loading...": "Loading...",
   "Local": "Local",
   "Local (stdio)": "Local (stdio)",
-  "Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.",
+  "Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Local document parsing failed. Check that the file opens and is not password-protected, or choose another parser (e.g. MinerU) in <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton>.",
   "Local Mode": "Local Mode",
   "Local parse failed": "Local parse failed",
   "Log in to Chatbox AI": "Log in to Chatbox AI",
@@ -743,7 +743,7 @@
   "Select Test Model": "Select Test Model",
   "Select the Current Option (in search dialog)": "Select the Current Option (in search dialog)",
   "Select Working Directory": "Select Working Directory",
-  "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.": "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.",
+  "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.": "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local.",
   "Selected Key": "Selected Key",
   "Send": "Send",
   "Send a message to start working in this directory.": "Send a message to start working in this directory.",
@@ -1018,5 +1018,6 @@
   "Use app folder": "Use app folder",
   "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
   "Local (offline)": "Local (offline)",
-  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model."
+  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.",
+  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools."
 }

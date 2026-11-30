@@ -127,7 +127,7 @@ export function settings(): Settings {
     },
     extension: {
       webSearch: {
-        provider: 'build-in',
+        provider: 'bing', // Rebox: free; 'build-in' (Chatbox AI search) needs a Chatbox license
         tavilyApiKey: '',
         bochaApiKey: '',
         queritApiKey: '',

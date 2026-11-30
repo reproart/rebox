@@ -32,7 +32,6 @@ import {
 } from '@shared/utils'
 import {
   IconCircleCheck,
-  IconDiscount2,
   IconExternalLink,
   IconHelpCircle,
   IconLogin,
@@ -767,14 +766,6 @@ function ProviderSettings({ providerId }: { providerId: string }) {
                 {normalizeAPIHost(providerSettings, baseInfo.type).apiHost +
                   normalizeAPIHost(providerSettings, baseInfo.type).apiPath}
               </Text>
-              {providerSettings?.apiHost?.includes('aihubmix.com') && (
-                <Flex align="center" gap={4}>
-                  <ScalableIcon icon={IconDiscount2} size={14} color="var(--chatbox-tint-tertiary)" />
-                  <Text span size="xs" c="chatbox-tertiary">
-                    {t('AIHubMix integration in Chatbox offers 10% discount')}
-                  </Text>
-                </Flex>
-              )}
             </Stack>
 
             {/* Rebox: "network compatibility" used the upstream cors-proxy; only the mobile native-HTTP path remains */}

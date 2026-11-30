@@ -40,9 +40,6 @@ import './setup/global_error_handler'
 // GA4 初始化
 import './setup/ga_init'
 
-// Plausible 初始化
-import './setup/plausible_init'
-
 // jk analytics 初始化
 import './setup/jk_analytics_init'
 

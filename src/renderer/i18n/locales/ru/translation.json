@@ -262,7 +262,7 @@
   "Display Settings": "Настройки отображения",
   "Document is still indexing": "Документ все еще индексируется",
   "Document Parser": "Парсер документов",
-  "Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Не удалось обработать документ. Вы можете перейти в <OpenDocumentParserSettingButton>Настройки</OpenDocumentParserSettingButton> и переключиться на Chatbox AI для облачной обработки документов.",
+  "Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Не удалось разобрать документ. Попробуйте позже или выберите другой парсер в <OpenDocumentParserSettingButton>Настройках</OpenDocumentParserSettingButton>.",
   "Documents": "Документы",
   "Done": "Готово",
   "Download": "Скачать",
@@ -480,7 +480,7 @@
   "Loading...": "Загрузка...",
   "Local": "Локальный",
   "Local (stdio)": "Локальный (stdio)",
-  "Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Локальный парсинг документа не удался. Вы можете перейти в <OpenDocumentParserSettingButton>Настройки</OpenDocumentParserSettingButton> и переключиться на Chatbox AI для облачного парсинга документов.",
+  "Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.": "Не удалось разобрать документ локально. Проверьте, что файл открывается и не защищён паролем, или выберите другой парсер (например, MinerU) в <OpenDocumentParserSettingButton>Настройках</OpenDocumentParserSettingButton>.",
   "Local Mode": "Локальный режим",
   "Local parse failed": "Локальный разбор не удался",
   "Log in to Chatbox AI": "Войти в Chatbox AI",
@@ -743,7 +743,7 @@
   "Select Test Model": "Выбрать тестовую модель",
   "Select the Current Option (in search dialog)": "Выбрать текущий вариант (в диалоге поиска)",
   "Select Working Directory": "Выбрать рабочий каталог",
-  "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.": "Выбранный парсер документов в настоящее время поддерживается только в Базе знаний. Для вложений файлов в чате, пожалуйста, перейдите в <OpenDocumentParserSettingButton>Настройки</OpenDocumentParserSettingButton> и переключитесь на Локальный или Chatbox AI.",
+  "Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.": "Выбранный парсер пока работает только в базе знаний. Для вложений в чат перейдите в <OpenDocumentParserSettingButton>Настройки</OpenDocumentParserSettingButton> и выберите «Локальный».",
   "Selected Key": "Выбранный ключ",
   "Send": "Отправить",
   "Send a message to start working in this directory.": "Отправьте сообщение, чтобы начать работу в этой директории.",
@@ -1018,5 +1018,6 @@
   "Use app folder": "Папка приложения",
   "This folder does not contain a usable model: {{error}}": "В этой папке нет подходящей модели: {{error}}",
   "Local (offline)": "Локальная (офлайн)",
-  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "Этот PDF — скан без текстового слоя. Добавьте его в базу знаний, у которой задана модель для изображений (Vision Model): Rebox распознает страницы этой моделью."
+  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "Этот PDF — скан без текстового слоя. Добавьте его в базу знаний, у которой задана модель для изображений (Vision Model): Rebox распознает страницы этой моделью.",
+  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Готовые MCP-серверы с публичными адресами. Включите сервер, чтобы модель получила его инструменты."
 }

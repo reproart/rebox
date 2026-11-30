@@ -462,11 +462,14 @@ const KnowledgeBasePage: React.FC = () => {
         <Stack gap="md">
           <KnowledgeBaseNameInput value={newKbName} onChange={setNewKbName} autoFocus />
 
-          <KnowledgeBaseProviderModeSelect
-            value={newProviderMode}
-            onChange={setNewProviderMode}
-            isChatboxAIDisabled={!canUseChatboxAIProvider}
-          />
+          {/* Rebox: the Chatbox AI mode needs a Chatbox license; without one only custom models exist */}
+          {canUseChatboxAIProvider && (
+            <KnowledgeBaseProviderModeSelect
+              value={newProviderMode}
+              onChange={setNewProviderMode}
+              isChatboxAIDisabled={false}
+            />
+          )}
 
           {newProviderMode === 'chatbox-ai' ? (
             <KnowledgeBaseChatboxAIInfo hasError={!chatboxAIModels} />

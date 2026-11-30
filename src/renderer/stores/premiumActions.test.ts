@@ -214,8 +214,9 @@ describe('login license state reconciliation', () => {
     expect(stateControls.current.licenseDetail).toBeUndefined()
     expect(stateControls.current.licensePlanName).toBeUndefined()
     expect(stateControls.current.hasExpiredLicense).toBe(false)
-    expect(stateControls.current.mcp.enabledBuiltinServers).toEqual([])
-    expect(mcpMocks.stopServer).toHaveBeenCalledWith('server-a')
+    // Rebox: built-in MCP servers use public endpoints and stay on without a license
+    expect(stateControls.current.mcp.enabledBuiltinServers).toEqual(['server-a'])
+    expect(mcpMocks.stopServer).not.toHaveBeenCalled()
     expect(remoteMocks.invalidateSessionRagConfigCache).toHaveBeenCalled()
   })
 

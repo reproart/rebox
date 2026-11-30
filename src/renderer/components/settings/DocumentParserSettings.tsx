@@ -43,14 +43,17 @@ export function DocumentParserSettings({ showTitle = true }: DocumentParserSetti
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionResult, setConnectionResult] = useState<boolean | undefined>()
 
+  // Rebox: the Chatbox AI parser needs a Chatbox license; offer it only to those who have one
+  const hasChatboxLicense = useSettingsStore((s) => !!s.licenseKey)
   const parserOptions = useMemo(() => {
     const isDesktop = platform.type === 'desktop'
     return ALL_PARSER_OPTIONS.filter((opt) => {
       if (opt.desktopOnly && !isDesktop) return false
       if (opt.mobileWebOnly && isDesktop) return false
+      if (opt.value === 'chatbox-ai' && !hasChatboxLicense && documentParser?.type !== 'chatbox-ai') return false
       return true
     })
-  }, [])
+  }, [hasChatboxLicense, documentParser?.type])
 
   const currentParserType = documentParser?.type || getPlatformDefaultDocumentParser().type
 

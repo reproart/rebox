@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { ScalableIcon } from '../common/ScalableIcon'
 
 interface ModelSelectorsProps {
@@ -309,13 +310,18 @@ export const DocumentParserSelector: React.FC<DocumentParserSelectorProps> = ({
   }, [mineruToken, t])
 
   const selectedOption = PARSER_OPTIONS.find((opt) => opt.value === parserConfig.type)
+  // Rebox: the Chatbox AI parser needs a Chatbox license; offer it only to those who have one
+  const hasChatboxLicense = useSettingsStore((s) => !!s.licenseKey)
+  const options = PARSER_OPTIONS.filter(
+    (opt) => opt.value !== 'chatbox-ai' || hasChatboxLicense || parserConfig.type === 'chatbox-ai'
+  )
 
   return (
     <Stack gap="xs">
       <Select
         label={t('Document Parser')}
         description={t('Parser used to process uploaded documents')}
-        data={PARSER_OPTIONS.map((opt) => ({
+        data={options.map((opt) => ({
           value: opt.value,
           label: t(opt.label),
         }))}
