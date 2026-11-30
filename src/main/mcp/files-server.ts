@@ -6,6 +6,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { isEpubFilePath, isOfficeFilePath } from '../../shared/file-extensions'
 import { parseFile } from '../file-parser'
+import type { PdfOcrOptions } from '../pdf/ocr'
 
 /**
  * Built-in "Files" MCP server (see src/shared/mcp-files.ts): reads, searches and, when allowed,
@@ -170,6 +171,8 @@ async function run(fn: () => Promise<string>): Promise<ToolResult> {
 export async function createFilesServer(opts: {
   folders: string[]
   allowWrite: boolean
+  /** recognizes PDF pages without a text layer (the OCR model from Default Models) */
+  pdfOcr?: PdfOcrOptions
 }): Promise<McpServer> {
   const sandbox = await FolderSandbox.create(opts.folders)
   const server = new McpServer({ name: 'rebox-files', version: '1.0.0' })
@@ -225,7 +228,7 @@ export async function createFilesServer(opts: {
     'read_file',
     {
       description:
-        'Read a file as text. Text and code files of any encoding; PDF, Word, Excel, PowerPoint and EPUB are converted to text. Long files come in pages: use offset (first line, 1-based) and limit (number of lines).',
+        'Read a file as text. Text and code files of any encoding; PDF, Word, Excel, PowerPoint and EPUB are converted to text (scanned PDF pages are recognized when an OCR model is set). Long files come in pages: use offset (first line, 1-based) and limit (number of lines).',
       inputSchema: {
         path: pathArg,
         offset: z.number().int().min(1).optional().describe('First line to return, 1-based'),
@@ -243,7 +246,7 @@ export async function createFilesServer(opts: {
           if (await looksBinary(file))
             return `${file} is a binary file (${formatSize(stat.size)}); it can't be read as text.`
         }
-        return pageText(await parseFile(file), offset, limit)
+        return pageText(await parseFile(file, { pdfOcr: opts.pdfOcr }), offset, limit)
       })
   )
 

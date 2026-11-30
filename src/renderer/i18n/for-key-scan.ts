@@ -110,6 +110,18 @@ function _errorI18nKeys(t: (key: string) => string) {
   )
   t('Failed to read webpage content. Please try again later or use a different URL.')
   t(
+    'You have selected DeepSeek as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.'
+  )
+  t(
+    'You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.'
+  )
+  t(
+    'This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.'
+  )
+  t(
+    'Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.'
+  )
+  t(
     'The current search provider does not support reading webpages. Please <OpenExtensionSettingButton>choose a different search provider</OpenExtensionSettingButton> that supports this capability.'
   )
   // END GENERATED ERROR I18N KEYS

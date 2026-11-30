@@ -3,6 +3,7 @@ import Epub from 'epub'
 import * as fs from 'fs-extra'
 import * as iconv from 'iconv-lite'
 import { isEpubFilePath, isOfficeFilePath } from '../shared/file-extensions'
+import type { PdfOcrOptions } from './pdf/ocr'
 import { getLogger } from './util'
 
 const log = getLogger('file-parser')
@@ -66,17 +67,17 @@ async function concurrentMap<T, R>(
   return results
 }
 
-export async function parseFile(filePath: string) {
-  // PDF → structured markdown (headings, paragraphs, [page N] markers), see pdf/layout.ts.
-  // Anything but a scanned PDF that the new parser cannot handle falls back to officeparser.
+export async function parseFile(filePath: string, options: { pdfOcr?: PdfOcrOptions } = {}) {
+  // PDF → structured markdown (headings, paragraphs, [page N] markers), see pdf/layout.ts; pages
+  // without a text layer are recognized with options.pdfOcr's model (pdf/ocr.ts).
+  // Anything but a scan or a recognition error falls back to officeparser.
   if (filePath.toLowerCase().endsWith('.pdf')) {
     try {
-      const { parsePdfToMarkdown } = await import('./pdf')
-      const result = await parsePdfToMarkdown(filePath)
-      log.info(`PDF parsed: pages=${result.pages}, chars=${result.textChars}, headings=${result.headings}`)
-      return result.markdown
+      const { pdfToText } = await import('./pdf/ocr')
+      return await pdfToText(filePath, options.pdfOcr)
     } catch (error) {
-      if ((error as Error)?.name === 'ScannedPdfError') throw error
+      const message = (error as Error)?.message ?? ''
+      if ((error as Error)?.name === 'ScannedPdfError' || message.startsWith('Vision model')) throw error
       log.warn('PDF parser failed, falling back to officeparser', error)
     }
   }

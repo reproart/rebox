@@ -245,7 +245,7 @@ async function parseFileWithLocalFallback(
     log.error(`Local parsing failed for "${file.name}":`, error)
 
     // A scan has no text to fall back on: say what to do instead of a generic parser error
-    if ((error as Error)?.message === 'scanned_pdf_needs_knowledge_base') {
+    if (['scanned_pdf_needs_ocr_model', 'scanned_pdf_ocr_failed'].includes((error as Error)?.message)) {
       throw error
     }
 

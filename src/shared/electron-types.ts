@@ -27,6 +27,12 @@ export interface UpdaterState {
   downloading: boolean
 }
 
+export interface FileParseProgress {
+  filePath: string
+  done: number
+  total: number
+}
+
 export interface ElectronIPC {
   invoke: (channel: string, ...args: any[]) => Promise<any>
   getPathForFile: (file: File) => string
@@ -37,6 +43,8 @@ export interface ElectronIPC {
   onUpdateDownloaded: (callback: () => void) => () => void
   addMcpStdioTransportEventListener: (transportId: string, event: string, callback?: (...args: any[]) => void) => void
   onNavigate: (callback: (path: string) => void) => () => void
+  /** OCR progress of a file being parsed (PDF pages without a text layer) */
+  onFileParseProgress: (callback: (data: FileParseProgress) => void) => () => void
 
   // Auto-updater events
   onUpdaterChecking: (callback: () => void) => () => void

@@ -31,9 +31,20 @@ const PAGE_SCRIPT = `
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvasContext: ctx, viewport }).promise
     page.cleanup()
+    // share of dark pixels (sampled on a grid, no smoothing): ~0 for a blank page, a few % for text
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    let dark = 0
+    let sampled = 0
+    for (let y = 0; y < canvas.height; y += 3) {
+      for (let x = 0; x < canvas.width; x += 3) {
+        const i = (y * canvas.width + x) * 4
+        sampled++
+        if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] < 128) dark++
+      }
+    }
     const url = canvas.toDataURL('image/jpeg', quality)
     canvas.width = canvas.height = 0
-    return url
+    return { url, ink: sampled ? dark / sampled : 0 }
   }
   return true
 })()
@@ -42,10 +53,11 @@ const PAGE_SCRIPT = `
 /**
  * Renders PDF pages to JPEG data URLs in a hidden, sandboxed window, one page at a time
  * (each page is handed to onPage before the next is drawn, so memory stays flat).
+ * `ink` is the share of dark pixels, to tell blank pages from pages with content.
  */
 export async function renderPdfPages(
   input: string | Uint8Array,
-  onPage: (pageNumber: number, dataUrl: string, totalPages: number) => Promise<void>,
+  onPage: (pageNumber: number, dataUrl: string, totalPages: number, ink: number) => Promise<void>,
   options: { pages?: number[]; signal?: AbortSignal } = {}
 ): Promise<number> {
   const data = typeof input === 'string' ? await readFile(input) : Buffer.from(input)
@@ -77,10 +89,10 @@ export async function renderPdfPages(
     const pages = options.pages?.filter((n) => n >= 1 && n <= total) ?? Array.from({ length: total }, (_, i) => i + 1)
     for (const n of pages) {
       if (options.signal?.aborted) throw new Error('PDF rendering canceled')
-      const dataUrl: string = await win.webContents.executeJavaScript(
+      const page: { url: string; ink: number } = await win.webContents.executeJavaScript(
         `window.__renderPage(${n}, ${TARGET_WIDTH_PX}, ${JPEG_QUALITY})`
       )
-      await onPage(n, dataUrl, total)
+      await onPage(n, page.url, total, page.ink)
     }
     return total
   } finally {

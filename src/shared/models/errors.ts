@@ -309,11 +309,17 @@ export class ChatboxAIAPIError extends BaseError {
       i18nKey:
         'You have selected Brave Search as the search provider, but an API key has not been entered yet. Please <OpenExtensionSettingButton>click here to open Settings</OpenExtensionSettingButton> and enter your API key, or choose a different search provider.',
     },
-    scanned_pdf_needs_knowledge_base: {
-      name: 'scanned_pdf_needs_knowledge_base',
+    scanned_pdf_needs_ocr_model: {
+      name: 'scanned_pdf_needs_ocr_model',
       code: 20041,
       i18nKey:
-        'This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.',
+        'This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.',
+    },
+    scanned_pdf_ocr_failed: {
+      name: 'scanned_pdf_ocr_failed',
+      code: 20042,
+      i18nKey:
+        'Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.',
     },
     parse_link_not_supported: {
       name: 'parse_link_not_supported',

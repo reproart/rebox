@@ -767,14 +767,33 @@ ipcMain.handle('ensureAutoLaunch', (event, enable: boolean) => {
   return autoLauncher.ensure(enable)
 })
 
+/** Scanned pages recognized per chat attachment; larger scans belong in a knowledge base */
+const CHAT_OCR_MAX_PAGES = 50
+
 ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
   const params: { filePath: string } = JSON.parse(dataJSON)
   try {
-    const data = await parseFile(params.filePath)
+    const data = await parseFile(params.filePath, {
+      // PDF pages without a text layer are recognized with the OCR model from Default Models
+      pdfOcr: {
+        getModel: async () => (await import('./knowledge-base/model-providers')).getOcrModel(),
+        maxPages: CHAT_OCR_MAX_PAGES,
+        onProgress: (done, total) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send('file-parse-progress', { filePath: params.filePath, done, total })
+          }
+        },
+      },
+    })
     return JSON.stringify({ text: data, isSupported: true })
   } catch (e) {
     log.error(`parseFileLocally failed: "${params.filePath}"`, e)
-    const errorCode = (e as Error)?.name === 'ScannedPdfError' ? 'scanned_pdf_needs_knowledge_base' : undefined
+    const errorCode =
+      (e as Error)?.name === 'ScannedPdfError'
+        ? 'scanned_pdf_needs_ocr_model'
+        : (e as Error)?.message?.startsWith('Vision model')
+          ? 'scanned_pdf_ocr_failed'
+          : undefined
     return JSON.stringify({ isSupported: false, errorCode })
   }
 })

@@ -135,7 +135,7 @@
   "Chatbox AI provides all the essential model support required for knowledge base processing. Consumes compute points.": "Chatbox AI provides all the essential model support required for knowledge base processing. Consumes compute points.",
   "Chatbox Featured": "Chatbox Featured",
   "Chatbox is ready. To save resources, please start a new chat to continue.": "Rebox is ready. To save resources, please start a new chat to continue.",
-  "Chatbox OCRs images with this model and sends the text to models without image support.": "Rebox OCRs images with this model and sends the text to models without image support.",
+  "Chatbox OCRs images with this model and sends the text to models without image support.": "Rebox reads text with this model: in images, for models that can't see them, and in scanned PDF pages you attach to a chat.",
   "Chatbox respects your privacy and only uploads anonymous error data and events when necessary. You can change your preferences at any time in the settings.": "Rebox respects your privacy and only uploads anonymous error data and events when necessary. You can change your preferences at any time in the settings.",
   "Chatbox Search is a paid feature with advanced capabilities and better performance.": "Chatbox Search is a paid feature with advanced capabilities and better performance.",
   "Chatbox will automatically use this model to construct search term.": "Rebox will automatically use this model to construct search term.",
@@ -1018,7 +1018,6 @@
   "Use app folder": "Use app folder",
   "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
   "Local (offline)": "Local (offline)",
-  "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.",
   "Update available: v{{version}}": "Update available: v{{version}}",
   "Open installer": "Open installer",
   "Show in folder": "Show in folder",
@@ -1030,5 +1029,8 @@
   "Files in the folders you choose.": "Files in the folders you choose.",
   "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.": "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.",
   "Add folder": "Add folder",
-  "Allow changes": "Allow changes"
+  "Allow changes": "Allow changes",
+  "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.",
+  "Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.": "Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.",
+  "Recognizing {{done}}/{{total}}": "Recognizing {{done}}/{{total}}"
 }

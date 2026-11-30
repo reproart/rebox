@@ -49,6 +49,8 @@ const electronHandler: ElectronIPC = {
     return () => ipcRenderer.off('navigate-to', listener)
   },
 
+  onFileParseProgress: createListener('file-parse-progress'),
+
   // Auto-updater events
   onUpdaterChecking: createListener('updater:checking'),
   onUpdaterAvailable: createListener('updater:available'),

@@ -76,6 +76,7 @@ import * as atoms from '@/stores/atoms'
 import { compactionUIStateMapAtom } from '@/stores/atoms/compactionAtoms'
 import * as chatStore from '@/stores/chatStore'
 import { useSession, useSessionSettings } from '@/stores/chatStore'
+import { useFileParseProgressStore } from '@/stores/fileParseProgress'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
 import { delay } from '@/utils'
@@ -307,6 +308,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     const preConstructedMessageRef = useRef(preConstructedMessage)
     preConstructedMessageRef.current = preConstructedMessage
     const activeFilePreprocessingKeysRef = useRef(new Set<string>())
+    // PDF pages being recognized with the OCR model, by file path
+    const fileParseProgress = useFileParseProgressStore((state) => state.byPath)
     const inputFileKeyByFileRef = useRef(new WeakMap<File, string>())
     useEffect(() => {
       draftMessageIdRef.current = preConstructedMessage.draftMessageId
@@ -1431,7 +1434,11 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     attachmentProgress?.embeddedChunks ?? preprocessedFile?.sessionAttachmentEmbeddedChunks ?? 0
                   const indexingStage =
                     attachmentProgress?.indexingStage ?? preprocessedFile?.sessionAttachmentIndexingStage
-                  const progressValue = getSessionAttachmentProgressValue(embeddedChunks, totalChunks)
+                  const ocrProgress =
+                    status === 'processing' ? fileParseProgress[platform.getLocalFilePath(file)] : undefined
+                  const progressValue =
+                    getSessionAttachmentProgressValue(embeddedChunks, totalChunks) ??
+                    (ocrProgress ? (ocrProgress.done / ocrProgress.total) * 100 : undefined)
                   const isSessionAttachmentTakingLong =
                     !!attachmentProgress?.processingStartedAt &&
                     effectiveIndexStatus !== 'ready' &&
@@ -1444,7 +1451,9 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                           ? t('Still indexing')
                           : getSessionAttachmentStageLabel(indexingStage, t)
                       : status === 'processing'
-                        ? t('Preparing')
+                        ? ocrProgress
+                          ? t('Recognizing {{done}}/{{total}}', ocrProgress)
+                          : t('Preparing')
                         : undefined
                   return (
                     <FileMiniCard

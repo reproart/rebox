@@ -106,6 +106,16 @@ export const ChatboxAIErrorMessage: FC<ChatboxAIErrorMessageProps> = ({
             }}
           />
         ),
+        OpenDefaultModelsSettingButton: (
+          <Link
+            component="button"
+            type="button"
+            className="cursor-pointer italic"
+            onClick={() => {
+              navigateToSettings('/default-models')
+            }}
+          />
+        ),
       }}
     />
   )

@@ -61,7 +61,13 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
   if (serverParams.command === FILES_SERVER_COMMAND) {
     // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    const server = await createFilesServer(parseFilesServerArgs(serverParams.args ?? []))
+    const server = await createFilesServer({
+      ...parseFilesServerArgs(serverParams.args ?? []),
+      pdfOcr: {
+        getModel: async () => (await import('../knowledge-base/model-providers')).getOcrModel(),
+        maxPages: 50,
+      },
+    })
     await server.connect(serverSide)
     transport = clientSide
   } else {

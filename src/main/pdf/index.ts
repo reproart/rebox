@@ -13,19 +13,38 @@ const loadPdfJs = () => {
   return pdfjsPromise
 }
 
-/** Below this many letters per page a PDF is treated as scanned (no usable text layer). */
-const MIN_CHARS_PER_PAGE = 20
+/** A page with fewer letters than this has no usable text layer (blank, a picture, or a scan). */
+export const MIN_CHARS_PER_PAGE = 20
 
 export class ScannedPdfError extends Error {
   constructor(pages: number) {
     super(
-      `This PDF has no text layer (${pages} pages of images, likely a scan). To read it, add it to a knowledge base that has a Vision Model set: Rebox then recognizes the pages with that model.`
+      `This PDF has no text layer (${pages} pages of images, likely a scan). To read it, choose an OCR model (Settings → Default Models), or add it to a knowledge base that has a Vision Model set.`
     )
     this.name = 'ScannedPdfError'
   }
 }
 
-export async function parsePdfToMarkdown(input: string | Uint8Array): Promise<PdfMarkdown> {
+export interface PdfParseResult extends PdfMarkdown {
+  /** letters in each page's text layer, index 0 = page 1 */
+  pageChars: number[]
+}
+
+/** Almost no text in the whole document: a scan, unless its pages get recognized */
+export function isMostlyScanned(result: Pick<PdfParseResult, 'textChars' | 'pages'>): boolean {
+  return result.textChars < MIN_CHARS_PER_PAGE * result.pages * 0.5 && result.textChars < 200
+}
+
+/** 1-based numbers of pages without a usable text layer */
+export function pagesWithoutText(result: Pick<PdfParseResult, 'pageChars'>): number[] {
+  return result.pageChars.flatMap((chars, i) => (chars < MIN_CHARS_PER_PAGE ? [i + 1] : []))
+}
+
+/**
+ * Text PDF → structured markdown with [page N] markers. Pages without a text layer simply
+ * contribute nothing; pdf/ocr.ts decides whether to recognize them.
+ */
+export async function parsePdfToMarkdown(input: string | Uint8Array): Promise<PdfParseResult> {
   const pdfjs = await loadPdfJs()
   const data = typeof input === 'string' ? new Uint8Array(await readFile(input)) : input
   const loadingTask = pdfjs.getDocument({
@@ -37,6 +56,7 @@ export async function parsePdfToMarkdown(input: string | Uint8Array): Promise<Pd
   const doc = await loadingTask.promise
   try {
     const pages: PageText[] = []
+    const pageChars: number[] = []
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n)
       const [, , width, height] = page.view
@@ -56,14 +76,11 @@ export async function parsePdfToMarkdown(input: string | Uint8Array): Promise<Pd
         })
       }
       pages.push({ width, height, runs })
+      pageChars.push(runs.reduce((sum, r) => sum + r.str.replace(/\s+/g, '').length, 0))
       page.cleanup()
     }
     const outline = await readOutline(doc)
-    const result = pagesToMarkdown(pages, outline)
-    if (result.textChars < MIN_CHARS_PER_PAGE * doc.numPages * 0.5 && result.textChars < 200) {
-      throw new ScannedPdfError(doc.numPages)
-    }
-    return result
+    return { ...pagesToMarkdown(pages, outline), pageChars }
   } finally {
     await loadingTask.destroy()
   }
