@@ -35,6 +35,7 @@ import {
   KnowledgeBaseProviderModeSelect,
 } from './KnowledgeBaseForm'
 import { LocalEmbeddingsCard } from './LocalEmbeddingsCard'
+import { ZimLibraryCard } from './ZimLibraryCard'
 
 interface ModelPillProps {
   modelValue: string | null | undefined
@@ -442,6 +443,7 @@ const KnowledgeBasePage: React.FC = () => {
       </Group>
 
       <LocalEmbeddingsCard onInstalledChange={setLocalEmbeddingsInstalled} />
+      <ZimLibraryCard />
 
       {isUnsupportedPlatform && (
         <Alert

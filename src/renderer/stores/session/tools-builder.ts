@@ -9,13 +9,17 @@ import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/know
 import sandboxToolSet from '@/packages/model-calls/toolsets/sandbox'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
+import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
 import { skillsController } from '@/packages/skills/controller'
 import { PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
 import * as settingActions from '@/stores/settingActions'
+import { settingsStore } from '@/stores/settingsStore'
 
 export interface BuildToolsOptions {
   webBrowsing: boolean
   knowledgeBase?: Pick<KnowledgeBase, 'id' | 'name'>
+  /** ZIM books selected for the session (offline Wikipedia, MedlinePlus…) */
+  zimBooks?: SessionZimBook[]
   messages: Message[]
   sandboxEnabled?: boolean
   enabledSkillNames?: string[]
@@ -78,7 +82,7 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBase, messages, sandboxEnabled, enabledSkillNames } = options
+  const { webBrowsing, knowledgeBase, zimBooks, messages, sandboxEnabled, enabledSkillNames } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -109,9 +113,18 @@ export async function buildToolsForSession(
     }
   }
 
+  const zimFiles = settingsStore.getState().zimLibrary?.files ?? []
+  const zimToolSet =
+    zimBooks?.length && zimFiles.length && model.isSupportToolUse('knowledge-base')
+      ? getZimToolSet(zimFiles, zimBooks)
+      : null
+
   let instructions = ''
   if (kbToolSet && kbSupported) {
     instructions += kbToolSet.description
+  }
+  if (zimToolSet) {
+    instructions += zimToolSet.description
   }
   if (sessionAttachmentRagToolSet) {
     instructions += sessionAttachmentRagToolSet.description
@@ -141,6 +154,10 @@ export async function buildToolsForSession(
 
   if (kbToolSet && kbSupported) {
     tools = { ...tools, ...kbToolSet.tools }
+  }
+
+  if (zimToolSet) {
+    tools = { ...tools, ...zimToolSet.tools }
   }
 
   if (sessionAttachmentRagToolSet) {

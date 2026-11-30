@@ -137,6 +137,7 @@ export async function orchestrateGeneration(
     const model = await createModel(settings, dependencies)
     const sessionKnowledgeBaseMap = uiStore.getState().sessionKnowledgeBaseMap
     const knowledgeBase = sessionKnowledgeBaseMap[sessionId]
+    const zimBooks = uiStore.getState().sessionZimMap[sessionId]
     const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
 
     const attachmentResolver = createAttachmentResolver()
@@ -193,6 +194,7 @@ export async function orchestrateGeneration(
     const { tools, instructions } = await buildToolsForSession(model, {
       webBrowsing,
       knowledgeBase,
+      zimBooks,
       messages: promptMsgs,
     })
 

@@ -1032,5 +1032,14 @@
   "Allow changes": "Allow changes",
   "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.",
   "Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.": "Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.",
-  "Recognizing {{done}}/{{total}}": "Recognizing {{done}}/{{total}}"
+  "Recognizing {{done}}/{{total}}": "Recognizing {{done}}/{{total}}",
+  "ZIM libraries": "ZIM libraries",
+  "Offline encyclopedias and references (Wikipedia, MedlinePlus, DevDocs…) from the Kiwix library. Rebox searches them with their own full-text index, without indexing anything again. Attach one to a chat from the knowledge base menu next to the input.": "Offline encyclopedias and references (Wikipedia, MedlinePlus, DevDocs…) from the Kiwix library. Rebox searches them with their own full-text index, without indexing anything again. Attach one to a chat from the knowledge base menu next to the input.",
+  "{{count}} articles": "{{count}} articles",
+  "This file has no full-text index: only article titles can be searched.": "This file has no full-text index: only article titles can be searched.",
+  "titles only": "titles only",
+  "Download kiwix-serve ({{size}} MB)": "Download kiwix-serve ({{size}} MB)",
+  "Add ZIM files…": "Add ZIM files…",
+  "Using kiwix-serve installed in the system": "Using kiwix-serve installed in the system",
+  "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.": "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it."
 }

@@ -1,14 +1,19 @@
 import { Button, Flex, Group, Menu, Text } from '@mantine/core'
 import type { KnowledgeBase } from '@shared/types'
-import { IconCheck, IconFile, IconSettings2 } from '@tabler/icons-react'
+import type { ZimBook } from '@shared/zim'
+import { IconBook, IconCheck, IconFile, IconSettings2 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useKnowledgeBases } from '@/hooks/knowledge-base'
+import { useZimLibrary } from '@/hooks/zim'
 
 type Props = {
   currentKnowledgeBaseId?: number
+  /** ZIM books attached to the session (several at once, alongside the knowledge base) */
+  selectedZimBooks?: string[]
+  onToggleZimBook?: (book: ZimBook) => void
   children?: React.ReactNode
   onSelect?: (kb: KnowledgeBase | null) => void
   opened?: boolean
@@ -17,6 +22,8 @@ type Props = {
 
 const KnowledgeBaseMenu: FC<Props> = (props) => {
   const { data: knowledgeBases } = useKnowledgeBases()
+  const { status: zim } = useZimLibrary()
+  const zimBooks = zim?.books ?? []
   const { t } = useTranslation()
 
   return (
@@ -54,7 +61,27 @@ const KnowledgeBaseMenu: FC<Props> = (props) => {
             </Flex>
           </Menu.Item>
         ))}
-        {knowledgeBases?.length === 0 && (
+        {zimBooks.length > 0 && (
+          <>
+            <Menu.Divider />
+            <Menu.Label fw={600}>{t('ZIM libraries')}</Menu.Label>
+            {zimBooks.map((book) => {
+              const selected = props.selectedZimBooks?.includes(book.id)
+              return (
+                <Menu.Item key={book.id} closeMenuOnClick={false} onClick={() => props.onToggleZimBook?.(book)}>
+                  <Flex justify="space-between" align="center" gap="xs">
+                    <Flex gap="xs" align="center">
+                      <IconBook size={14} />
+                      <Text c={selected ? 'chatbox-brand' : ''}>{book.title || book.id}</Text>
+                    </Flex>
+                    {selected && <IconCheck size={14} color="var(--chatbox-tint-brand)" />}
+                  </Flex>
+                </Menu.Item>
+              )
+            })}
+          </>
+        )}
+        {knowledgeBases?.length === 0 && zimBooks.length === 0 && (
           <Group justify="center" className="w-full">
             <Link to="/settings/knowledge-base" className="w-full">
               <Button size="xs" variant="light" w="100%">

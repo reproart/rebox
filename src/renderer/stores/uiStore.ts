@@ -1,4 +1,5 @@
 import type { KnowledgeBase, MessagePicture, Toast } from '@shared/types'
+import type { SessionZimBook } from '@shared/zim'
 import type { RefObject } from 'react'
 import type { VirtuosoHandle } from 'react-virtuoso'
 import { v4 as uuidv4 } from 'uuid'
@@ -29,8 +30,11 @@ export const uiStore = createStore(
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
         sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'> | undefined>,
+        // ZIM books (offline Wikipedia, MedlinePlus…) attached to a session, next to its knowledge base
+        sessionZimMap: {} as Record<string, SessionZimBook[] | undefined>,
         newSessionState: {} as {
           knowledgeBase?: Pick<KnowledgeBase, 'id' | 'name'>
+          zimBooks?: SessionZimBook[]
           webBrowsing?: boolean
         },
         pictureShow: null as {
@@ -112,6 +116,15 @@ export const uiStore = createStore(
               [sessionId]: knowledgeBase,
             },
           }))
+        },
+
+        setSessionZimBooks: (sessionId: string, books: SessionZimBook[]) => {
+          set((state) => {
+            const sessionZimMap = { ...state.sessionZimMap }
+            if (books.length) sessionZimMap[sessionId] = books
+            else delete sessionZimMap[sessionId]
+            return { sessionZimMap }
+          })
         },
 
         removeSessionKnowledgeBase: (sessionId: string) => {

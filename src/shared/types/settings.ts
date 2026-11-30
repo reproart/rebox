@@ -434,6 +434,11 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
 
   extension: ExtensionSettingsSchema,
   mcp: MCPSettingsSchema,
+  // ZIM libraries (offline Wikipedia, MedlinePlus…) served by kiwix-serve; see src/main/zim
+  zimLibrary: z
+    .object({ files: z.array(z.string()) })
+    .optional()
+    .catch(undefined),
   skills: SkillSettingsSchema.catch({
     enabledSkillNames: [],
     translationEnabled: true,

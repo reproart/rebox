@@ -45,6 +45,7 @@ import {
   store,
 } from './store-node'
 import * as windowState from './window_state'
+import { registerZimHandlers, stopKiwix } from './zim'
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
   .then((mod) => mod.getInitPromise())
@@ -565,6 +566,7 @@ if (!gotTheLock) {
           log.error('shortcut: failed to unregister', e)
         }
         mcpIpc.closeAllTransports()
+        void stopKiwix()
         destroyTray()
       })
       app.on('before-quit', () => {
@@ -867,5 +869,6 @@ ipcMain.handle('window:is-maximized', () => {
 })
 
 registerSandboxHandlers()
+registerZimHandlers()
 registerSkillsHandlers()
 registerOAuthHandlers()

@@ -52,6 +52,7 @@ function Index() {
   const newSessionState = useUIStore((s) => s.newSessionState)
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
   const addSessionKnowledgeBase = useUIStore((s) => s.addSessionKnowledgeBase)
+  const setSessionZimBooks = useUIStore((s) => s.setSessionZimBooks)
   const showCopilotsInNewSession = useUIStore((s) => s.showCopilotsInNewSession)
   const widthFull = useUIStore((s) => s.widthFull)
   const sessionWebBrowsingMap = useUIStore((s) => s.sessionWebBrowsingMap)
@@ -167,9 +168,10 @@ function Index() {
           .catch((error) => console.warn('[recordCopilotUsage] failed', error))
       }
 
-      // Transfer knowledge base from newSessionState to the actual session
-      if (newSessionState.knowledgeBase) {
-        addSessionKnowledgeBase(newSession.id, newSessionState.knowledgeBase)
+      // Transfer knowledge base and ZIM books from newSessionState to the actual session
+      if (newSessionState.knowledgeBase || newSessionState.zimBooks?.length) {
+        if (newSessionState.knowledgeBase) addSessionKnowledgeBase(newSession.id, newSessionState.knowledgeBase)
+        if (newSessionState.zimBooks?.length) setSessionZimBooks(newSession.id, newSessionState.zimBooks)
         // Clear newSessionState after transfer
         setNewSessionState({})
       }
@@ -193,7 +195,9 @@ function Index() {
     [
       session,
       addSessionKnowledgeBase,
+      setSessionZimBooks,
       newSessionState.knowledgeBase,
+      newSessionState.zimBooks,
       setNewSessionState,
       sessionWebBrowsingMap,
       setSessionWebBrowsing,

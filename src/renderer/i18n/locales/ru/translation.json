@@ -1032,5 +1032,14 @@
   "Allow changes": "Разрешить изменения",
   "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "Это скан PDF без текстового слоя. Выберите <OpenDefaultModelsSettingButton>OCR-модель</OpenDefaultModelsSettingButton> (модель, которая видит изображения) и прикрепите файл снова: Rebox распознает страницы с её помощью.",
   "Rebox could not recognize the scanned pages of this PDF. Check that the <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> can see images and is reachable, then attach the file again.": "Rebox не смог распознать сканированные страницы этого PDF. Проверьте, что <OpenDefaultModelsSettingButton>OCR-модель</OpenDefaultModelsSettingButton> видит изображения и доступна, и прикрепите файл снова.",
-  "Recognizing {{done}}/{{total}}": "Распознавание {{done}}/{{total}}"
+  "Recognizing {{done}}/{{total}}": "Распознавание {{done}}/{{total}}",
+  "ZIM libraries": "ZIM-библиотеки",
+  "Offline encyclopedias and references (Wikipedia, MedlinePlus, DevDocs…) from the Kiwix library. Rebox searches them with their own full-text index, without indexing anything again. Attach one to a chat from the knowledge base menu next to the input.": "Офлайн-энциклопедии и справочники (Википедия, MedlinePlus, DevDocs…) из библиотеки Kiwix. Rebox ищет в них по их собственному полнотекстовому индексу, ничего не индексируя заново. Подключить библиотеку к чату можно в меню базы знаний рядом с полем ввода.",
+  "{{count}} articles": "статей: {{count}}",
+  "This file has no full-text index: only article titles can be searched.": "В этом файле нет полнотекстового индекса: искать можно только по заголовкам статей.",
+  "titles only": "только заголовки",
+  "Download kiwix-serve ({{size}} MB)": "Скачать kiwix-serve ({{size}} МБ)",
+  "Add ZIM files…": "Добавить ZIM-файлы…",
+  "Using kiwix-serve installed in the system": "Используется kiwix-serve, установленный в системе",
+  "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.": "Для этого компьютера нет сборки kiwix-serve; установите kiwix-tools, и Rebox будет использовать его."
 }

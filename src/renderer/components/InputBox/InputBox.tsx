@@ -22,6 +22,7 @@ import {
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
 import { getModel } from '@shared/providers'
 import { formatNumber } from '@shared/utils'
+import type { ZimBook } from '@shared/zim'
 import {
   IconAdjustmentsHorizontal,
   IconAlertCircle,
@@ -51,7 +52,7 @@ import { useTranslation } from 'react-i18next'
 import { v4 as uuidv4 } from 'uuid'
 import { createModelDependencies } from '@/adapters'
 import useInputBoxHistory from '@/hooks/useInputBoxHistory'
-import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
+import { useKnowledgeBase, useSessionZimBooks } from '@/hooks/useKnowledgeBase'
 import { useMessageInput } from '@/hooks/useMessageInput'
 import { useProviders } from '@/hooks/useProviders'
 import { useSaveBlob } from '@/hooks/useSaveBlob'
@@ -330,6 +331,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     }, [isNewSession, currentSessionMergedSettings?.maxContextMessageCount, currentSession])
 
     const { knowledgeBase, setKnowledgeBase } = useKnowledgeBase({ isNewSession })
+    const { zimBooks, setZimBooks } = useSessionZimBooks({ isNewSession })
 
     const [showCompressionModal, setShowCompressionModal] = useState(false)
 
@@ -1241,6 +1243,17 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       [knowledgeBase, setKnowledgeBase]
     )
 
+    const handleZimBookToggle = useCallback(
+      (book: ZimBook) => {
+        setZimBooks(
+          zimBooks.some((b) => b.id === book.id)
+            ? zimBooks.filter((b) => b.id !== book.id)
+            : [...zimBooks, { id: book.id, title: book.title || book.id, language: book.language }]
+        )
+      },
+      [zimBooks, setZimBooks]
+    )
+
     // Show deprecated notice for legacy picture sessions
     if (sessionType === 'picture') {
       return (
@@ -1592,12 +1605,21 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 )}
 
                 {featureFlags.knowledgeBase && !isSmallScreen && (
-                  <KnowledgeBaseMenu currentKnowledgeBaseId={knowledgeBase?.id} onSelect={handleKnowledgeBaseSelect}>
+                  <KnowledgeBaseMenu
+                    currentKnowledgeBaseId={knowledgeBase?.id}
+                    onSelect={handleKnowledgeBaseSelect}
+                    selectedZimBooks={zimBooks.map((b) => b.id)}
+                    onToggleZimBook={handleZimBookToggle}
+                  >
                     <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
                       <IconVocabulary
                         size={toolbarIconSize}
                         strokeWidth={1.5}
-                        className={knowledgeBase ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
+                        className={
+                          knowledgeBase || zimBooks.length
+                            ? 'text-[var(--chatbox-tint-brand)]'
+                            : 'text-[var(--rebox-icon)]'
+                        }
                       />
                     </UnstyledButton>
                   </KnowledgeBaseMenu>
