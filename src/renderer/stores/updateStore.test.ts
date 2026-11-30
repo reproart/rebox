@@ -1,5 +1,6 @@
+import type { UpdateAvailablePayload } from '@shared/electron-types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useUpdateStore } from './updateStore'
+import { applyUpdateAvailable, applyUpdateDownloaded, useUpdateStore } from './updateStore'
 
 function resetStore() {
   useUpdateStore.setState({
@@ -8,8 +9,21 @@ function resetStore() {
     version: null,
     error: null,
     dismissedVersion: null,
+    releaseUrl: null,
+    assetName: null,
+    assetSize: null,
+    installMode: null,
   })
 }
+
+const available = (version: string): UpdateAvailablePayload => ({
+  version,
+  releaseUrl: `https://github.com/reproart/rebox/releases/tag/v${version}`,
+  notes: '',
+  assetName: `rebox-${version}-arm64.deb`,
+  assetSize: 100,
+  installMode: 'package-manager',
+})
 
 describe('updateStore', () => {
   beforeEach(() => {
@@ -150,6 +164,35 @@ describe('updateStore', () => {
       useUpdateStore.setState({ status: 'checking' })
       vi.advanceTimersByTime(3_000)
       expect(useUpdateStore.getState().status).toBe('checking')
+    })
+  })
+
+  describe('GitHub release events', () => {
+    it('available stores the release and its asset', () => {
+      applyUpdateAvailable(available('0.1.6'))
+      expect(useUpdateStore.getState()).toMatchObject({
+        status: 'available',
+        version: '0.1.6',
+        assetName: 'rebox-0.1.6-arm64.deb',
+        installMode: 'package-manager',
+      })
+    })
+
+    it('a background re-check keeps a running or finished download of the same version', () => {
+      applyUpdateAvailable(available('0.1.6'))
+      useUpdateStore.setState({ status: 'downloading', progress: 40 })
+      applyUpdateAvailable(available('0.1.6'))
+      expect(useUpdateStore.getState()).toMatchObject({ status: 'downloading', progress: 40 })
+
+      applyUpdateDownloaded({ version: '0.1.6', path: '/tmp/x.deb', installMode: 'package-manager' })
+      applyUpdateAvailable(available('0.1.6'))
+      expect(useUpdateStore.getState().status).toBe('downloaded')
+    })
+
+    it('a newer release replaces a finished download of an older one', () => {
+      applyUpdateDownloaded({ version: '0.1.6', path: '/tmp/x.deb', installMode: 'package-manager' })
+      applyUpdateAvailable(available('0.1.7'))
+      expect(useUpdateStore.getState()).toMatchObject({ status: 'available', version: '0.1.7', progress: 0 })
     })
   })
 

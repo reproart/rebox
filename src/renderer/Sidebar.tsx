@@ -9,7 +9,9 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconMessageChatbot,
   IconPhotoPlus,
+  IconRefresh,
   IconSettingsFilled,
+  IconX,
 } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import clsx from 'clsx'
@@ -32,7 +34,7 @@ import icon from './static/icon.png'
 import { settingsStore, useLanguage } from './stores/settingsStore'
 import { taskSessionStore } from './stores/taskSessionStore'
 import { useUIStore } from './stores/uiStore'
-import { installUpdate, useUpdateStore } from './stores/updateStore'
+import { installUpdate, showUpdateInFolder, useUpdateStore } from './stores/updateStore'
 import { featureFlags } from './utils/feature-flags'
 import { CHATBOX_BUILD_PLATFORM, CHATBOX_BUILD_TARGET } from './variables'
 
@@ -348,7 +350,7 @@ export default function Sidebar() {
 }
 
 /**
- * Desktop: shows update banner when an update is downloaded and ready to install.
+ * Desktop: shows a banner while a newer GitHub release is available, downloading, or ready to install.
  * Not shown on mobile (mobile uses dot indicator on About link).
  */
 function SidebarUpdateBanner() {
@@ -359,10 +361,25 @@ function SidebarUpdateBanner() {
 
 function SidebarUpdateBannerInner() {
   const { t } = useTranslation()
-  const updateStatus = useUpdateStore((s) => s.status)
-  const updateVersion = useUpdateStore((s) => s.version)
+  const navigate = useNavigate()
+  const status = useUpdateStore((s) => s.status)
+  const version = useUpdateStore((s) => s.version)
+  const progress = useUpdateStore((s) => s.progress)
+  const installMode = useUpdateStore((s) => s.installMode)
+  const dismissedVersion = useUpdateStore((s) => s.dismissedVersion)
+  const dismiss = useUpdateStore((s) => s.dismiss)
 
-  if (updateStatus !== 'downloaded') return null
+  if (!version || !['available', 'downloading', 'downloaded'].includes(status)) return null
+  if (status === 'available' && dismissedVersion === version) return null
+
+  const openAbout = () => navigate({ to: '/about' })
+  const label =
+    status === 'available'
+      ? t('Update available: v{{version}}', { version })
+      : status === 'downloading'
+        ? t('Downloading v{{version}}… {{percent}}%', { version, percent: progress })
+        : `${t('Update ready to install')} (v${version})`
+  const onClick = status === 'downloaded' ? (installMode === 'folder' ? showUpdateInFolder : installUpdate) : openAbout
 
   return (
     <Box px="xs" pb={4}>
@@ -372,12 +389,30 @@ function SidebarUpdateBannerInner() {
         px="sm"
         py={6}
         className="rounded-md cursor-pointer bg-chatbox-background-brand-secondary"
-        onClick={installUpdate}
+        onClick={onClick}
       >
-        <ScalableIcon icon={IconDownload} size={16} className="text-chatbox-brand flex-shrink-0" />
+        <ScalableIcon
+          icon={status === 'downloaded' ? IconRefresh : IconDownload}
+          size={16}
+          className="text-chatbox-brand flex-shrink-0"
+        />
         <Text size="sm" c="chatbox-brand" lineClamp={1} flex={1}>
-          {`${t('Update ready to install')}${updateVersion ? ` (v${updateVersion})` : ''}`}
+          {label}
         </Text>
+        {status === 'available' && (
+          <ActionIcon
+            variant="subtle"
+            color="chatbox-brand"
+            size={18}
+            aria-label={t('Dismiss')}
+            onClick={(e) => {
+              e.stopPropagation()
+              dismiss()
+            }}
+          >
+            <ScalableIcon icon={IconX} size={14} />
+          </ActionIcon>
+        )}
       </Flex>
     </Box>
   )
@@ -391,7 +426,9 @@ function SidebarUpdateBannerInner() {
 function useShowUpdateDot(versionHook: ReturnType<typeof useVersion>) {
   const updateStatus = useUpdateStore((s) => s.status)
   const isMobile = CHATBOX_BUILD_TARGET === 'mobile_app'
-  return isMobile ? versionHook.needCheckUpdate : updateStatus === 'downloaded'
+  return isMobile
+    ? versionHook.needCheckUpdate
+    : updateStatus === 'available' || updateStatus === 'downloading' || updateStatus === 'downloaded'
 }
 
 /**

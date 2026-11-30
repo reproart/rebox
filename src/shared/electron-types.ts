@@ -1,3 +1,32 @@
+/**
+ * How a downloaded update gets installed:
+ * replace — AppImage swapped in place, then restart; package-manager — deb via pkexec apt-get, then restart;
+ * open — the installer (dmg / Setup.exe) opened with the system; folder — only shown in the file manager.
+ */
+export type UpdateInstallMode = 'replace' | 'package-manager' | 'open' | 'folder'
+
+export interface UpdateAvailablePayload {
+  version: string
+  releaseUrl: string
+  notes: string
+  /** absent when the release has no build for this platform: then only the release page helps */
+  assetName?: string
+  assetSize?: number
+  installMode: UpdateInstallMode
+}
+
+export interface UpdateDownloadedPayload {
+  version: string
+  path: string
+  installMode: UpdateInstallMode
+}
+
+export interface UpdaterState {
+  available: UpdateAvailablePayload | null
+  downloaded: UpdateDownloadedPayload | null
+  downloading: boolean
+}
+
 export interface ElectronIPC {
   invoke: (channel: string, ...args: any[]) => Promise<any>
   getPathForFile: (file: File) => string
@@ -11,11 +40,11 @@ export interface ElectronIPC {
 
   // Auto-updater events
   onUpdaterChecking: (callback: () => void) => () => void
-  onUpdaterAvailable: (callback: (data: { version: string }) => void) => () => void
+  onUpdaterAvailable: (callback: (data: UpdateAvailablePayload) => void) => () => void
   onUpdaterNotAvailable: (callback: () => void) => () => void
   onUpdaterProgress: (
     callback: (data: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void
   ) => () => void
-  onUpdaterDownloaded: (callback: (data: { version: string }) => void) => () => void
+  onUpdaterDownloaded: (callback: (data: UpdateDownloadedPayload) => void) => () => void
   onUpdaterError: (callback: (data: { message: string }) => void) => () => void
 }

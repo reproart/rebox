@@ -1,19 +1,5 @@
-import {
-  Anchor,
-  Box,
-  Button,
-  Container,
-  Divider,
-  Flex,
-  Image,
-  Popover,
-  Progress,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core'
-import { useDisclosure } from '@mantine/hooks'
-import { IconChevronRight, IconFileText, IconPencil, IconRefresh } from '@tabler/icons-react'
+import { Anchor, Box, Button, Container, Divider, Flex, Image, Progress, Stack, Text, Title } from '@mantine/core'
+import { IconChevronRight, IconDownload, IconFileText, IconPencil, IconRefresh } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Fragment, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,12 +8,15 @@ import BrandGithub from '@/components/icons/BrandGithub'
 import Page from '@/components/layout/Page'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import useVersion from '@/hooks/useVersion'
-import { buildChatboxUrl } from '@/packages/remote'
 import platform from '@/platform'
 import iconPNG from '@/static/icon.png'
-import IMG_WECHAT_QRCODE from '@/static/wechat_qrcode.png'
-import { useLanguage } from '@/stores/settingsStore'
-import { installUpdate, useUpdateStore } from '@/stores/updateStore'
+import {
+  downloadUpdate,
+  installUpdate,
+  openReleasePage,
+  showUpdateInFolder,
+  useUpdateStore,
+} from '@/stores/updateStore'
 
 const REBOX_REPO = 'https://github.com/reproart/rebox'
 const UPSTREAM_REPO = 'https://github.com/chatboxai/chatbox'
@@ -39,7 +28,6 @@ export const Route = createFileRoute('/about')({
 function RouteComponent() {
   const { t, i18n: _i18n } = useTranslation()
   const version = useVersion()
-  const language = useLanguage()
   const isSmallScreen = useIsSmallScreen()
 
   return (
@@ -54,15 +42,19 @@ function RouteComponent() {
                   Rebox {/\d/.test(version.version) ? `(v${version.version})` : ''}
                 </Title>
 
-                <Button
-                  size="xs"
-                  variant="default"
-                  radius="xl"
-                  className="flex-shrink-0"
-                  onClick={() => platform.openLink(`${REBOX_REPO}/releases`)}
-                >
-                  {t('Check Update')}
-                </Button>
+                {platform.type === 'desktop' ? (
+                  <DesktopUpdateSection />
+                ) : (
+                  <Button
+                    size="xs"
+                    variant="default"
+                    radius="xl"
+                    className="flex-shrink-0"
+                    onClick={() => platform.openLink(`${REBOX_REPO}/releases`)}
+                  >
+                    {t('Check Update')}
+                  </Button>
+                )}
               </Flex>
               <Text>{t('about-slogan')}</Text>
               <Text c="chatbox-tertiary">
@@ -110,58 +102,22 @@ function RouteComponent() {
   )
 }
 
+function formatSize(bytes: number) {
+  return `${Math.round(bytes / 1024 / 1024)} MB`
+}
+
 /**
- * Update section in the About page hero.
- * Desktop: check button, progress bar, error/retry, restart & install.
- * Mobile: "New version available" hint linking to app store.
+ * Update section in the About page hero (desktop): check, download with progress, install.
+ * Releases come from GitHub (see src/main/app-updater.ts).
  */
-function UpdateSection({ language, needCheckUpdate }: { language: string; needCheckUpdate: boolean }) {
-  const isDesktop = platform.type === 'desktop'
-
-  if (isDesktop) {
-    return <DesktopUpdateSection />
-  }
-
-  // Mobile and Web both use external link
-  return <MobileUpdateHint language={language} needCheckUpdate={needCheckUpdate} />
-}
-
-function MobileUpdateHint({ language, needCheckUpdate }: { language: string; needCheckUpdate: boolean }) {
-  const { t } = useTranslation()
-
-  if (needCheckUpdate) {
-    return (
-      <Button
-        size="xs"
-        variant="light"
-        color="chatbox-brand"
-        radius="xl"
-        className="flex-shrink-0"
-        onClick={() => platform.openLink(buildChatboxUrl(`/redirect_app/check_update/${language}`))}
-      >
-        {t('New version available')}
-      </Button>
-    )
-  }
-
-  return (
-    <Button
-      size="xs"
-      variant="default"
-      radius="xl"
-      className="flex-shrink-0"
-      onClick={() => platform.openLink(buildChatboxUrl(`/redirect_app/check_update/${language}`))}
-    >
-      {t('Check Update')}
-    </Button>
-  )
-}
-
 function DesktopUpdateSection() {
   const { t } = useTranslation()
   const status = useUpdateStore((s) => s.status)
   const progress = useUpdateStore((s) => s.progress)
   const updateVersion = useUpdateStore((s) => s.version)
+  const assetName = useUpdateStore((s) => s.assetName)
+  const assetSize = useUpdateStore((s) => s.assetSize)
+  const installMode = useUpdateStore((s) => s.installMode)
   const error = useUpdateStore((s) => s.error)
 
   const handleCheck = async () => {
@@ -186,8 +142,6 @@ function DesktopUpdateSection() {
     }, 30_000)
   }
 
-  const handleInstall = installUpdate
-
   switch (status) {
     case 'checking':
       return (
@@ -197,37 +151,64 @@ function DesktopUpdateSection() {
       )
 
     case 'available':
+      return (
+        <Stack gap={4} align="flex-end" className="flex-shrink-0">
+          <Button
+            size="xs"
+            variant="filled"
+            color="chatbox-brand"
+            radius="xl"
+            leftSection={<ScalableIcon icon={IconDownload} size={14} />}
+            onClick={downloadUpdate}
+          >
+            {`${t('Download')} v${updateVersion}${assetName && assetSize ? ` (${formatSize(assetSize)})` : ''}`}
+          </Button>
+          <Anchor size="xs" c="chatbox-tertiary" onClick={openReleasePage}>
+            {t("What's new")}
+          </Anchor>
+        </Stack>
+      )
+
     case 'downloading':
       return (
         <Stack gap={4} flex={1} maw={200}>
           <Text size="xs" c="chatbox-brand" ta="right">
-            {status === 'downloading'
-              ? `${t('Downloading...')} ${progress}%`
-              : `${t('New version available')}${updateVersion ? ` v${updateVersion}` : ''}`}
+            {`${t('Downloading...')} ${progress}%`}
           </Text>
-          {status === 'downloading' && <Progress value={progress} size="xs" color="chatbox-brand" animated />}
+          <Progress value={progress} size="xs" color="chatbox-brand" animated />
         </Stack>
       )
 
-    case 'downloaded':
+    case 'downloaded': {
+      const restarts = installMode === 'replace' || installMode === 'package-manager'
       return (
-        <Button
-          size="xs"
-          variant="filled"
-          color="chatbox-brand"
-          radius="xl"
-          className="flex-shrink-0"
-          leftSection={<ScalableIcon icon={IconRefresh} size={14} />}
-          onClick={handleInstall}
-        >
-          {t('Restart & Update')}
-          {updateVersion ? ` (v${updateVersion})` : ''}
-        </Button>
+        <Stack gap={4} align="flex-end" className="flex-shrink-0">
+          <Button
+            size="xs"
+            variant="filled"
+            color="chatbox-brand"
+            radius="xl"
+            leftSection={<ScalableIcon icon={restarts ? IconRefresh : IconDownload} size={14} />}
+            onClick={installMode === 'folder' ? showUpdateInFolder : installUpdate}
+          >
+            {restarts
+              ? `${t('Restart & Update')} (v${updateVersion})`
+              : installMode === 'open'
+                ? `${t('Open installer')} (v${updateVersion})`
+                : t('Show in folder')}
+          </Button>
+          {installMode !== 'folder' && (
+            <Anchor size="xs" c="chatbox-tertiary" onClick={showUpdateInFolder}>
+              {t('Show in folder')}
+            </Anchor>
+          )}
+        </Stack>
       )
+    }
 
     case 'error':
       return (
-        <Stack gap={2} align="flex-end" className="flex-shrink-0">
+        <Stack gap={2} align="flex-end" className="flex-shrink-0" maw={280}>
           <Flex gap="xs" align="center">
             <Text size="xs" c="chatbox-error">
               {t('Update failed')}
@@ -236,12 +217,13 @@ function DesktopUpdateSection() {
               {t('Retry')}
             </Button>
           </Flex>
-          <Anchor
-            size="xs"
-            c="chatbox-tertiary"
-            onClick={() => platform.openLink(buildChatboxUrl('/redirect_app/homepage/'))}
-          >
-            {t('Download from official site')}
+          {error && (
+            <Text size="xs" c="chatbox-tertiary" ta="right" lineClamp={2}>
+              {error}
+            </Text>
+          )}
+          <Anchor size="xs" c="chatbox-tertiary" onClick={openReleasePage}>
+            {t('Open releases page')}
           </Anchor>
         </Stack>
       )
@@ -260,23 +242,6 @@ function DesktopUpdateSection() {
         </Button>
       )
   }
-}
-
-function WechatQRCode() {
-  const { t } = useTranslation()
-  const [opened, { close, open }] = useDisclosure(false)
-  return (
-    <Popover position="top" withArrow shadow="md" opened={opened}>
-      <Popover.Target>
-        <Text onMouseEnter={open} onMouseLeave={close} c="chatbox-brand" className="cursor-pointer">
-          {t('QR Code')}
-        </Text>
-      </Popover.Target>
-      <Popover.Dropdown style={{ pointerEvents: 'none' }}>
-        <Image src={IMG_WECHAT_QRCODE} alt="wechat qrcode" w={160} h={160} />
-      </Popover.Dropdown>
-    </Popover>
-  )
 }
 
 function List(props: { children: ReactElement[] }) {

@@ -1,4 +1,5 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
+import type { UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { Config, Language, Settings, ShortcutSetting } from '@shared/types'
 import type { ImageGenerationStorage } from '@/storage/ImageGenerationStorage'
 import type { SessionMetaStorage } from '@/storage/SessionMetaStorage'
@@ -34,14 +35,17 @@ export interface Platform extends Storage {
   onWindowFocused(callback: () => void): () => void
   onUpdateDownloaded(callback: () => void): () => void
   onUpdaterChecking?(callback: () => void): () => void
-  onUpdaterAvailable?(callback: (data: { version: string }) => void): () => void
+  onUpdaterAvailable?(callback: (data: UpdateAvailablePayload) => void): () => void
   onUpdaterNotAvailable?(callback: () => void): () => void
   onUpdaterProgress?(
     callback: (data: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void
   ): () => void
-  onUpdaterDownloaded?(callback: (data: { version: string }) => void): () => void
+  onUpdaterDownloaded?(callback: (data: UpdateDownloadedPayload) => void): () => void
   onUpdaterError?(callback: (data: { message: string }) => void): () => void
   checkForUpdate?(): Promise<{ started: boolean }>
+  getUpdaterState?(): Promise<UpdaterState>
+  downloadUpdate?(): Promise<{ started: boolean }>
+  showUpdateInFolder?(): Promise<void>
   onNavigate?(callback: (path: string) => void): () => void
   openLink(url: string): Promise<void>
   getDeviceName(): Promise<string>

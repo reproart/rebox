@@ -89,7 +89,7 @@
   "Auto-collapse code blocks": "Автоматически скрывать блоки кода",
   "Auto-Generate Chat Titles": "Автоматически генерировать названия чатов",
   "Auto-preview artifacts": "Автоматический предпросмотр артефактов",
-  "Automatic updates": "Автоматические обновления",
+  "Automatic updates": "Проверять обновления автоматически",
   "Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)": "Автоматически рендерить сгенерированные артефакты (например, HTML с CSS, JS, Tailwind)",
   "Automatically summarize and compact conversation history when context size exceeds the threshold, preserving key information while reducing token usage.": "Автоматически обобщает и сжимает историю переписки, когда размер контекста превышает пороговое значение, сохраняя ключевую информацию и сокращая использование токенов.",
   "Awesome, you're all set! You can now start using Chatbox.\n\nClick **New Chat** below to start chatting, or **View License Details** to check your subscription info. If you have any questions, feel free to click the Help button in the bottom left corner anytime. Enjoy!": "Отлично, всё готово! Теперь вы можете начать использовать Rebox.\n\nНажмите **Новый чат** ниже, чтобы начать общение, или **Просмотреть сведения о лицензии**, чтобы проверить информацию о подписке. Если у вас возникнут вопросы, вы можете в любое время нажать кнопку «Помощь» в левом нижнем углу. Приятного использования!",
@@ -107,7 +107,7 @@
   "Background Image": "Фоновое изображение",
   "Background Settings": "Настройки фона",
   "Balanced: Good balance between cost and context preservation": "Сбалансированный: Хороший баланс между стоимостью и сохранением контекста",
-  "Beta updates": "Бета обновления",
+  "Beta updates": "Предлагать бета-версии",
   "Binary/executable files are not supported": "Бинарные/исполняемые файлы не поддерживаются",
   "Bing Search is provided for free use, but it may have limitations and is subject to change by Microsoft.": "Поиск Bing предоставляется бесплатно, но он может иметь ограничения и может быть изменен корпорацией Майкрософт.",
   "BoCha API Key": "API-ключ BoCha",
@@ -1019,5 +1019,11 @@
   "This folder does not contain a usable model: {{error}}": "В этой папке нет подходящей модели: {{error}}",
   "Local (offline)": "Локальная (офлайн)",
   "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "Этот PDF — скан без текстового слоя. Добавьте его в базу знаний, у которой задана модель для изображений (Vision Model): Rebox распознает страницы этой моделью.",
-  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Готовые MCP-серверы с публичными адресами. Включите сервер, чтобы модель получила его инструменты."
+  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Готовые MCP-серверы с публичными адресами. Включите сервер, чтобы модель получила его инструменты.",
+  "Update available: v{{version}}": "Доступно обновление: v{{version}}",
+  "Open installer": "Открыть установщик",
+  "Show in folder": "Показать в папке",
+  "What's new": "Что нового",
+  "Open releases page": "Открыть страницу релизов",
+  "Downloading v{{version}}… {{percent}}%": "Скачивание v{{version}}… {{percent}}%"
 }

@@ -1,6 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
 
-import type { ElectronIPC } from '@shared/electron-types'
+import type { ElectronIPC, UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { Config, Settings, ShortcutSetting } from '@shared/types'
 import { cache } from '@shared/utils/cache'
 import localforage from 'localforage'
@@ -69,7 +69,7 @@ export default class DesktopPlatform implements Platform {
   public onUpdaterChecking(callback: () => void): () => void {
     return this.ipc.onUpdaterChecking(callback)
   }
-  public onUpdaterAvailable(callback: (data: { version: string }) => void): () => void {
+  public onUpdaterAvailable(callback: (data: UpdateAvailablePayload) => void): () => void {
     return this.ipc.onUpdaterAvailable(callback)
   }
   public onUpdaterNotAvailable(callback: () => void): () => void {
@@ -80,7 +80,7 @@ export default class DesktopPlatform implements Platform {
   ): () => void {
     return this.ipc.onUpdaterProgress(callback)
   }
-  public onUpdaterDownloaded(callback: (data: { version: string }) => void): () => void {
+  public onUpdaterDownloaded(callback: (data: UpdateDownloadedPayload) => void): () => void {
     return this.ipc.onUpdaterDownloaded(callback)
   }
   public onUpdaterError(callback: (data: { message: string }) => void): () => void {
@@ -88,6 +88,15 @@ export default class DesktopPlatform implements Platform {
   }
   public async checkForUpdate(): Promise<{ started: boolean }> {
     return this.ipc.invoke('updater:check')
+  }
+  public getUpdaterState(): Promise<UpdaterState> {
+    return this.ipc.invoke('updater:get-state')
+  }
+  public downloadUpdate(): Promise<{ started: boolean }> {
+    return this.ipc.invoke('updater:download')
+  }
+  public showUpdateInFolder(): Promise<void> {
+    return this.ipc.invoke('updater:show-in-folder')
   }
   public onNavigate(callback: (path: string) => void): () => void {
     return window.electronAPI.onNavigate(callback)

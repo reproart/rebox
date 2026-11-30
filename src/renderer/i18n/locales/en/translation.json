@@ -89,7 +89,7 @@
   "Auto-collapse code blocks": "Auto-collapse code blocks",
   "Auto-Generate Chat Titles": "Auto-Generate Chat Titles",
   "Auto-preview artifacts": "Auto-preview artifacts",
-  "Automatic updates": "Automatic updates",
+  "Automatic updates": "Check for updates automatically",
   "Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)": "Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)",
   "Automatically summarize and compact conversation history when context size exceeds the threshold, preserving key information while reducing token usage.": "Automatically summarize and compact conversation history when context size exceeds the threshold, preserving key information while reducing token usage.",
   "Awesome, you're all set! You can now start using Chatbox.\n\nClick **New Chat** below to start chatting, or **View License Details** to check your subscription info. If you have any questions, feel free to click the Help button in the bottom left corner anytime. Enjoy!": "Awesome, you're all set! You can now start using Rebox.\n\nClick **New Chat** below to start chatting, or **View License Details** to check your subscription info. If you have any questions, feel free to click the Help button in the bottom left corner anytime. Enjoy!",
@@ -107,7 +107,7 @@
   "Background Image": "Background Image",
   "Background Settings": "Background Settings",
   "Balanced: Good balance between cost and context preservation": "Balanced: Good balance between cost and context preservation",
-  "Beta updates": "Beta updates",
+  "Beta updates": "Include beta versions",
   "Binary/executable files are not supported": "Binary/executable files are not supported",
   "Bing Search is provided for free use, but it may have limitations and is subject to change by Microsoft.": "Bing Search is provided for free use, but it may have limitations and is subject to change by Microsoft.",
   "BoCha API Key": "BoCha API Key",
@@ -1019,5 +1019,11 @@
   "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
   "Local (offline)": "Local (offline)",
   "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.",
-  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools."
+  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.",
+  "Update available: v{{version}}": "Update available: v{{version}}",
+  "Open installer": "Open installer",
+  "Show in folder": "Show in folder",
+  "What's new": "What's new",
+  "Open releases page": "Open releases page",
+  "Downloading v{{version}}… {{percent}}%": "Downloading v{{version}}… {{percent}}%"
 }
