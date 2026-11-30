@@ -99,28 +99,26 @@ function SessionItem(props: Props) {
       align="center"
       className={clsx(
         'cursor-pointer rounded-sm group/session-item',
-        isSmallScreen
-          ? ''
-          : selected
-            ? 'bg-chatbox-background-brand-secondary'
-            : 'hover:bg-chatbox-background-gray-secondary'
+        isSmallScreen ? '' : selected ? 'bg-[var(--rebox-selected)]' : 'hover:bg-[var(--rebox-hover)]'
       )}
       mx="xs"
       px="xs"
-      py={10}
+      py={7}
       gap={10}
       onClick={onClick}
     >
-      <AssistantAvatar
-        avatarKey={session.assistantAvatarKey}
-        picUrl={session.picUrl}
-        sessionType={session.type}
-        size="sm"
-        type="chat"
-        c={selected ? 'chatbox-brand' : 'chatbox-primary'}
-      />
+      {/* only a custom avatar carries meaning; the default icon on every row was noise */}
+      {(session.assistantAvatarKey || session.picUrl) && (
+        <AssistantAvatar
+          avatarKey={session.assistantAvatarKey}
+          picUrl={session.picUrl}
+          sessionType={session.type}
+          size="sm"
+          type="chat"
+        />
+      )}
 
-      <Text span flex={1} lineClamp={1} c={selected ? 'chatbox-brand' : 'chatbox-primary'}>
+      <Text span flex={1} lineClamp={1} c="chatbox-primary" fw={selected ? 500 : undefined}>
         {session.name}
       </Text>
 

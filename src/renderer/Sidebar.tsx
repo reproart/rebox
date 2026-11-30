@@ -256,7 +256,7 @@ export default function Sidebar() {
               c="chatbox-secondary"
               className="rounded"
               label={t('Settings')}
-              leftSection={<ScalableIcon icon={IconSettingsFilled} size={20} />}
+              leftSection={<ScalableIcon icon={IconSettingsFilled} size={18} />}
               onClick={() => {
                 navigateToSettings()
                 if (isSmallScreen) setShowSidebar(false)
@@ -268,7 +268,7 @@ export default function Sidebar() {
             <Tooltip label={t('My Copilots')} openDelay={300}>
               <ActionIcon
                 variant="subtle"
-                color="chatbox-secondary"
+                color="chatbox-tertiary"
                 size={32}
                 aria-label={t('My Copilots') ?? 'My Copilots'}
                 onClick={() => {
@@ -276,7 +276,7 @@ export default function Sidebar() {
                   if (isSmallScreen) setShowSidebar(false)
                 }}
               >
-                <ScalableIcon icon={IconMessageChatbot} size={20} />
+                <ScalableIcon icon={IconMessageChatbot} size={18} />
               </ActionIcon>
             </Tooltip>
             {!versionHook.isExceeded && (
@@ -291,7 +291,7 @@ export default function Sidebar() {
                     if (isSmallScreen) setShowSidebar(false)
                   }}
                 >
-                  <ScalableIcon icon={IconHelpCircle} size={20} />
+                  <ScalableIcon icon={IconHelpCircle} size={18} />
                 </ActionIcon>
               </Tooltip>
             )}
@@ -304,7 +304,7 @@ export default function Sidebar() {
                   aria-label="Dev Tools"
                   onClick={() => navigate({ to: '/dev' })}
                 >
-                  <ScalableIcon icon={IconCode} size={20} />
+                  <ScalableIcon icon={IconCode} size={18} />
                 </ActionIcon>
               </Tooltip>
             )}
@@ -413,7 +413,7 @@ function AboutIcon({
     <Box className="relative">
       <ActionIcon
         variant="subtle"
-        color="chatbox-secondary"
+        color="chatbox-tertiary"
         size={32}
         aria-label="About"
         onClick={() => {
@@ -421,7 +421,7 @@ function AboutIcon({
           if (isSmallScreen) setShowSidebar(false)
         }}
       >
-        <ScalableIcon icon={IconInfoCircle} size={20} />
+        <ScalableIcon icon={IconInfoCircle} size={18} />
       </ActionIcon>
       {showDot && (
         <Box w={8} h={8} bg="chatbox-brand" className="absolute -top-0.5 -right-0.5" style={{ borderRadius: '50%' }} />

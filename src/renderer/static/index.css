@@ -23,8 +23,9 @@ html[data-message-font="serif"] {
   --rebox-font-reading: var(--rebox-font-serif);
 }
 
-body {
+html body {
   margin: 0;
+  background-color: var(--rebox-canvas);
   font-family: var(--rebox-font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

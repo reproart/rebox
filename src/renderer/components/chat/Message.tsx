@@ -403,7 +403,7 @@ const _Message: FC<Props> = (props) => {
                     : 'bg-chatbox-background-secondary rounded-lg'
               )
             : msg.role !== 'assistant'
-              ? 'bg-chatbox-background-secondary px-4 rounded-lg'
+              ? 'bg-[var(--rebox-user-bubble)] px-4 rounded-xl'
               : ''
         )}
       >

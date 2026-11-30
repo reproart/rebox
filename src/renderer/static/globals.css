@@ -26,9 +26,9 @@
 
 :root {
   /* colors */
-  --chatbox-tint-primary: #212529;
-  --chatbox-tint-secondary: #495057;
-  --chatbox-tint-tertiary: #868e96;
+  --chatbox-tint-primary: #2b2a27;
+  --chatbox-tint-secondary: #5d5c57;
+  --chatbox-tint-tertiary: #8c8a84;
 
   --chatbox-tint-white: #ffffff;
   --chatbox-tint-black: #000000;
@@ -48,6 +48,17 @@
   --chatbox-border-error: #fa5252;
   --chatbox-border-success: #12b886;
   --chatbox-border-brand: #228be6;
+
+  /* Rebox surfaces (after Claude): a soft warm-gray canvas with lighter surfaces on it, so text
+     and icons sit on less contrast than black on white */
+  --rebox-canvas: #f5f4f0;
+  --rebox-surface: #ffffff;
+  --rebox-surface-border: #e2e0da;
+  --rebox-surface-shadow: 0 1px 3px rgba(40, 38, 30, 0.05), 0 4px 16px rgba(40, 38, 30, 0.04);
+  --rebox-icon: #7a7872;
+  --rebox-selected: #e8e6df;
+  --rebox-hover: #efede7;
+  --rebox-user-bubble: #ebe9e3;
 
   --chatbox-background-primary: #ffffff;
   --chatbox-background-primary-hover: #f8f9fa;
@@ -88,9 +99,9 @@
 
 :root[data-mantine-color-scheme="dark"] {
   /* colors */
-  --chatbox-tint-primary: #ffffff;
-  --chatbox-tint-secondary: #ced4da;
-  --chatbox-tint-tertiary: #828282;
+  --chatbox-tint-primary: #ecebe7;
+  --chatbox-tint-secondary: #c3c1b9;
+  --chatbox-tint-tertiary: #8d8b84;
 
   --chatbox-tint-white: #ffffff;
   --chatbox-tint-black: #000000;
@@ -110,6 +121,15 @@
   --chatbox-border-error: #f03e3e;
   --chatbox-border-success: #63e6be;
   --chatbox-border-brand: #1971c2;
+
+  --rebox-canvas: #262624;
+  --rebox-surface: #30302d;
+  --rebox-surface-border: #3e3d39;
+  --rebox-surface-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --rebox-icon: #a19f97;
+  --rebox-selected: #353531;
+  --rebox-hover: #2e2e2b;
+  --rebox-user-bubble: #1d1d1b;
 
   --chatbox-background-primary: #242424;
   --chatbox-background-primary-hover: #1f1f1f;

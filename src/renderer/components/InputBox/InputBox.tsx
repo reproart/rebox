@@ -99,7 +99,6 @@ import { CompactionStatus } from '../chat/CompactionStatus'
 import { AdaptiveModal } from '../common/AdaptiveModal'
 import { CompressionModal } from '../common/CompressionModal'
 import { ScalableIcon } from '../common/ScalableIcon'
-import Disclaimer from '../Disclaimer'
 import ProviderImageIcon from '../icons/ProviderImageIcon'
 import KnowledgeBaseMenu from '../knowledge-base/KnowledgeBaseMenu'
 import ModelSelector from '../ModelSelector'
@@ -1266,11 +1265,12 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
         <Stack className={cn(widthFull ? 'w-full' : 'max-w-4xl mx-auto')} gap="xs">
           {currentSessionId && <CompactionStatus sessionId={currentSessionId} />}
           <Stack
-            className={cn(
-              'rounded-md bg-chatbox-background-secondary justify-between px-3 py-2',
-              !isSmallScreen && 'min-h-[92px]'
-            )}
-            style={{ border: '1px solid var(--chatbox-border-primary)' }}
+            className={cn('rounded-2xl justify-between px-3 py-2', !isSmallScreen && 'min-h-[92px]')}
+            style={{
+              background: 'var(--rebox-surface)',
+              border: '1px solid var(--rebox-surface-border)',
+              boxShadow: 'var(--rebox-surface-shadow)',
+            }}
             gap="xs"
           >
             {/* Input Row */}
@@ -1569,12 +1569,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
                         <IconHammer
                           size={toolbarIconSize}
-                          strokeWidth={1.8}
-                          className={
-                            enabledTools > 0
-                              ? 'text-[var(--chatbox-tint-brand)]'
-                              : 'text-[var(--chatbox-tint-secondary)]'
-                          }
+                          strokeWidth={1.5}
+                          className={enabledTools > 0 ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                         />
                         {enabledTools > 0 && (
                           <Text size="xs" className="text-[var(--chatbox-tint-brand)]">
@@ -1591,10 +1587,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
                       <IconVocabulary
                         size={toolbarIconSize}
-                        strokeWidth={1.8}
-                        className={
-                          knowledgeBase ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--chatbox-tint-secondary)]'
-                        }
+                        strokeWidth={1.5}
+                        className={knowledgeBase ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                       />
                     </UnstyledButton>
                   </KnowledgeBaseMenu>
@@ -1610,10 +1604,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   >
                     <IconWorldWww
                       size={toolbarIconSize}
-                      strokeWidth={1.8}
-                      className={
-                        webBrowsingMode ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--chatbox-tint-secondary)]'
-                      }
+                      strokeWidth={1.5}
+                      className={webBrowsingMode ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                     />
                   </UnstyledButton>
                 </Tooltip>
@@ -1627,8 +1619,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       >
                         <IconArrowBackUp
                           size={toolbarIconSize}
-                          strokeWidth={1.8}
-                          className="text-[var(--chatbox-tint-secondary)]"
+                          strokeWidth={1.5}
+                          className="text-[var(--rebox-icon)]"
                         />
                       </UnstyledButton>
                     </Tooltip>
@@ -1639,11 +1631,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         disabled={!onStartNewThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
                       >
-                        <IconFilePencil
-                          size={toolbarIconSize}
-                          strokeWidth={1.8}
-                          className="text-[var(--chatbox-tint-secondary)]"
-                        />
+                        <IconFilePencil size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Tooltip>
                   ))}
@@ -1657,8 +1645,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     >
                       <IconAdjustmentsHorizontal
                         size={toolbarIconSize}
-                        strokeWidth={1.8}
-                        className="text-[var(--chatbox-tint-secondary)]"
+                        strokeWidth={1.5}
+                        className="text-[var(--rebox-icon)]"
                       />
                     </UnstyledButton>
                   </Tooltip>
@@ -1678,11 +1666,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   >
                     <Menu.Target>
                       <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
-                        <IconSettings
-                          size={toolbarIconSize}
-                          strokeWidth={1.8}
-                          className="text-[var(--chatbox-tint-secondary)]"
-                        />
+                        <IconSettings size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Menu.Target>
                     <Menu.Dropdown>
@@ -1787,8 +1771,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
               </Flex>
             </Flex>
           </Stack>
-
-          <Disclaimer />
         </Stack>
         {currentSession && (
           <CompressionModal
@@ -1858,7 +1840,7 @@ const AttachmentMenu: React.FC<{
     >
       <Menu.Target>
         <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
-          <IconCirclePlus size={toolbarIconSize} strokeWidth={1.8} className="text-[var(--chatbox-tint-secondary)]" />
+          <IconCirclePlus size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
