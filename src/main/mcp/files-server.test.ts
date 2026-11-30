@@ -106,13 +106,14 @@ describe('files MCP server', () => {
       'list_directory',
       'list_folders',
       'read_file',
+      'run_script',
       'search_files',
     ])
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
 
     const rw = (await connect(true)).client
     const writeTools = (await rw.listTools()).tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)
-    expect(writeTools.sort()).toEqual(['create_directory', 'edit_file', 'move_file', 'write_file'])
+    expect(writeTools.sort()).toEqual(['create_directory', 'edit_file', 'move_file', 'run_script', 'write_file'])
   })
 
   it('lists, reads and searches', async () => {
@@ -162,5 +163,63 @@ describe('files MCP server', () => {
     )
     await expect(fs.access(path.join(shared, 'archive', '2026', 'plan.md'))).resolves.toBeUndefined()
     expect((await call('move_file', { source: shared, destination: 'x' })).text).toMatch(/shared folder itself/)
+  })
+})
+
+describe('run_script', () => {
+  it('parses files and returns the last expression and console output', async () => {
+    await fs.writeFile(path.join(shared, 'sales.csv'), 'region,amount\nnorth,10\nsouth,5\nnorth,7\n')
+    const { call } = await connect(false)
+    const res = await call('run_script', {
+      code: `
+        const rows = readFile('sales.csv').trim().split('\\n').slice(1).map((l) => l.split(','))
+        const totals = {}
+        for (const [region, amount] of rows) totals[region] = (totals[region] ?? 0) + Number(amount)
+        console.log('rows:', rows.length)
+        ;({ totals, files: listDir('.').filter((e) => e.type === 'file').map((e) => e.name).sort() })
+      `,
+    })
+    expect(res.error).toBe(false)
+    expect(res.text).toContain('Output:\nrows: 3')
+    expect(res.text).toContain('"north": 17')
+    expect(res.text).toContain('"sales.csv"')
+  })
+
+  it('writes only when changes are allowed, and only inside the shared folders', async () => {
+    const ro = (await connect(false)).call
+    const denied = await ro('run_script', {
+      code: "typeof writeFile === 'undefined' ? 'no writeFile' : 'has writeFile'",
+    })
+    expect(denied.text).toContain('no writeFile')
+
+    const { call } = await connect(true)
+    const ok = await call('run_script', { code: "writeFile('out/report.txt', 'total 22'); 'done'" })
+    expect(ok.text).toContain(path.join(shared, 'out', 'report.txt'))
+    expect(await fs.readFile(path.join(shared, 'out', 'report.txt'), 'utf8')).toBe('total 22')
+
+    const escaped = await call('run_script', { code: "writeFile('escape/pwned.txt', 'x')" })
+    expect(escaped.error).toBe(true)
+    expect(escaped.text).toMatch(/Access denied/)
+    const secret = await call('run_script', { code: `readFile(${JSON.stringify(path.join(outside, 'secret.txt'))})` })
+    expect(secret.text).toMatch(/Access denied/)
+  })
+
+  it('has no Node APIs and stops runaway scripts', async () => {
+    const { call } = await connect(false)
+    expect(
+      (await call('run_script', { code: "typeof require + ' ' + typeof process + ' ' + typeof fetch" })).text
+    ).toContain('undefined undefined undefined')
+    const { runScript } = await import('./script-runner')
+    const paths = await FolderSandbox.create([shared])
+    await expect(runScript('while (true) {}', { paths, allowWrite: false, timeoutMs: 300 })).rejects.toThrow(
+      /longer than 0.3 s/
+    )
+    await expect(
+      runScript('const a = []; while (true) a.push("x".repeat(1e6))', { paths, allowWrite: false })
+    ).rejects.toThrow(/out of memory|longer than/)
+    const err = await call('run_script', { code: 'console.log("before"); undefinedFn()' })
+    expect(err.error).toBe(true)
+    expect(err.text).toContain('Output:\nbefore')
+    expect(err.text).toMatch(/ReferenceError/)
   })
 })

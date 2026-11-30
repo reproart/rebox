@@ -40,19 +40,35 @@ export function getPolicyDecision(
 
 const MAX_ARGS_PREVIEW = 4000
 
-/**
- * Tool arguments for the approval dialog: JSON, but newlines inside strings shown as line breaks,
- * so file content and edits (Files: write_file, edit_file) read as text rather than one long line.
- */
-export function formatToolArgs(args: unknown): string {
+/** JSON with newline escapes shown as line breaks (an escaped backslash stays as it is) */
+function readableJson(value: unknown): string {
   let text: string
   try {
-    text = JSON.stringify(args ?? {}, null, 2) ?? String(args)
+    text = JSON.stringify(value, null, 2) ?? String(value)
   } catch {
-    text = String(args)
+    text = String(value)
   }
-  // an escaped backslash (\\) stays as is; only \n that is a newline escape becomes a line break
-  text = text.replace(/(?<!\\)((?:\\\\)*)\\n/g, '$1\n')
+  return text.replace(/(?<!\\)((?:\\\\)*)\\n/g, '$1\n')
+}
+
+/**
+ * Tool arguments for the approval dialog, written to be read: each top-level argument on its own,
+ * text arguments as they are (a script or a file's content reads as code, not as an escaped JSON
+ * string), other values as JSON.
+ */
+export function formatToolArgs(args: unknown): string {
+  const text =
+    args && typeof args === 'object' && !Array.isArray(args)
+      ? Object.entries(args)
+          .map(([key, value]) =>
+            typeof value === 'string'
+              ? value.includes('\n')
+                ? `${key}:\n${value}`
+                : `${key}: ${value}`
+              : `${key}: ${readableJson(value)}`
+          )
+          .join('\n\n')
+      : readableJson(args ?? {})
   return text.length > MAX_ARGS_PREVIEW ? `${text.slice(0, MAX_ARGS_PREVIEW)}\n…` : text
 }
 

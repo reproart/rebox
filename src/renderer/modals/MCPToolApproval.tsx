@@ -44,8 +44,13 @@ const MCPToolApproval = NiceModal.create(({ serverName, toolName, toolTitle, arg
             </Text>
           )}
         </Text>
-        {argsText !== '{}' && (
-          <Code block className="max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-xs">
+        {argsText && argsText !== '{}' && (
+          <Code
+            block
+            className="max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-xs"
+            // code is checked character by character here: no ligatures (=> as an arrow, !== as ≢)
+            style={{ fontVariantLigatures: 'none' }}
+          >
             {argsText}
           </Code>
         )}

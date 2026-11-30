@@ -299,6 +299,7 @@
     "zustand": "^5.0.6"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@libsql/client": "^0.15.6",
     "@lobehub/icons": "^4.0.2",
     "@mastra/core": "^0.13.2",
@@ -323,6 +324,7 @@
     "lodash": "^4.17.21",
     "ofetch": "^1.0.1",
     "officeparser": "5.0.0",
+    "quickjs-emscripten-core": "0.32.0",
     "sanitize-filename": "^1.6.3",
     "uuid": "^9.0.0"
   },

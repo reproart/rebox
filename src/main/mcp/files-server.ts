@@ -1,4 +1,4 @@
-import type { Dirent, Stats } from 'node:fs'
+import { type Dirent, existsSync, realpathSync, type Stats } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { isEpubFilePath, isOfficeFilePath } from '../../shared/file-extensions'
 import { parseFile } from '../file-parser'
 import type { PdfOcrOptions } from '../pdf/ocr'
+import { runScript, SCRIPT_TIMEOUT_MS } from './script-runner'
 
 /**
  * Built-in "Files" MCP server (see src/shared/mcp-files.ts): reads, searches and, when allowed,
@@ -58,20 +59,26 @@ export class FolderSandbox {
    * inside a shared folder. A path that doesn't exist yet is resolved through its nearest existing
    * ancestor, so a new file can't be created behind a symlink that points outside.
    */
+  // biome-ignore lint/suspicious/useAwait: async so that a refused path becomes a rejected promise
   async resolve(input: string, mustExist: boolean): Promise<string> {
+    return this.resolveSync(input, mustExist)
+  }
+
+  /** Same as resolve, for synchronous callers (run_script's host functions) */
+  resolveSync(input: string, mustExist: boolean): string {
     if (this.roots.length === 0) throw new Error('No folders are shared with Rebox. Ask the user to add one.')
     const trimmed = input.trim()
     let abs: string
     if (trimmed === '~' || trimmed.startsWith('~/')) abs = path.join(os.homedir(), trimmed.slice(1))
     else if (path.isAbsolute(trimmed)) abs = path.resolve(trimmed)
-    else abs = await this.resolveRelative(trimmed)
+    else abs = this.resolveRelative(trimmed)
 
     let existing = abs
     const rest: string[] = []
     let real: string | null = null
     while (real === null) {
       try {
-        real = await fs.realpath(existing)
+        real = realpathSync(existing)
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
         if (mustExist) throw new Error(`Not found: ${input}`)
@@ -89,15 +96,10 @@ export class FolderSandbox {
   }
 
   /** A relative path belongs to the shared folder where it exists, or to the first one */
-  private async resolveRelative(rel: string): Promise<string> {
+  private resolveRelative(rel: string): string {
     for (const root of this.roots) {
       const candidate = path.resolve(root, rel)
-      try {
-        await fs.access(candidate)
-        return candidate
-      } catch {
-        // try the next folder
-      }
+      if (existsSync(candidate)) return candidate
     }
     return path.resolve(this.roots[0], rel)
   }
@@ -318,6 +320,25 @@ export async function createFilesServer(opts: {
           `created: ${s.birthtime.toISOString()}`,
         ].join('\n')
       })
+  )
+
+  server.registerTool(
+    'run_script',
+    {
+      description: [
+        'Run JavaScript to process files in the shared folders: parse CSV, JSON, logs or text, count, filter, aggregate, convert.',
+        'Engine: QuickJS (modern JavaScript; no Node APIs, require/import, network or timers).',
+        'Available functions: readFile(path) → string (text files); listDir(path) → [{ name, type: "file"|"dir"|"other", size }]',
+        opts.allowWrite ? '; writeFile(path, text) creates or replaces a text file (missing folders are created)' : '',
+        '; console.log(...). Paths are absolute or relative to a shared folder.',
+        `The value of the last expression is returned (keep it JSON-serializable and small). Limits: ${SCRIPT_TIMEOUT_MS / 1000} s, 64 MB memory.`,
+        'For PDF or Office files use read_file instead.',
+      ].join(''),
+      inputSchema: { code: z.string().describe('JavaScript source; its last expression is the result') },
+      // without write access a script can only read the shared folders, like the read tools
+      annotations: { readOnlyHint: !opts.allowWrite, destructiveHint: opts.allowWrite, openWorldHint: false },
+    },
+    ({ code }) => run(() => runScript(code, { paths: sandbox, allowWrite: opts.allowWrite }))
   )
 
   if (!opts.allowWrite) return server

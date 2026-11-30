@@ -105,9 +105,13 @@ describe('requestToolApproval', () => {
 })
 
 describe('formatToolArgs', () => {
-  it('shows newlines inside strings as line breaks, keeping escaped backslashes', () => {
-    const text = formatToolArgs({ path: 'notes/a.md', content: 'line 1\nline 2', regex: 'a\\nb' })
-    expect(text).toBe('{\n  "path": "notes/a.md",\n  "content": "line 1\nline 2",\n  "regex": "a\\\\nb"\n}')
+  it('shows text arguments as they are, other values as JSON', () => {
+    const code = 'const s = readFile("a.csv")\nconsole.log(s.split("\\n").length)'
+    expect(formatToolArgs({ code })).toBe(`code:\n${code}`)
+    expect(formatToolArgs({ path: 'notes/a.md', edits: [{ old_text: 'a\nb', new_text: 'c' }] })).toBe(
+      'path: notes/a.md\n\nedits: [\n  {\n    "old_text": "a\nb",\n    "new_text": "c"\n  }\n]'
+    )
+    expect(formatToolArgs({})).toBe('')
   })
 
   it('cuts very long arguments', () => {
