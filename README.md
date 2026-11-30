@@ -60,6 +60,10 @@ macOS builds are only ad-hoc signed (no Apple Developer ID). macOS will say the 
 "cannot be verified"; after copying it to Applications run `xattr -cr /Applications/Rebox.app`
 (or right-click → Open).
 
+If Rebox 0.1.4 or older quits right at launch on macOS 15.4+ (crash report: *"different Team IDs"*),
+re-sign it ad-hoc without hardened runtime: `codesign --force --deep --sign - /Applications/Rebox.app`.
+Builds after 0.1.4 are signed this way already.
+
 Windows installers are not code-signed: SmartScreen shows "Windows protected your PC" → More info → Run anyway.
 To sign, add a .pfx as `WIN_CSC_LINK` / `WIN_CSC_KEY_PASSWORD` repo secrets.
 
@@ -74,7 +78,7 @@ Requirements: Node.js 22, pnpm 10 (`corepack enable`).
 pnpm install
 pnpm run build
 npx electron-builder --publish never --linux deb AppImage --x64 --arm64   # on Linux
-npx electron-builder --publish never --mac dmg --arm64 --x64 -c.mac.identity=-   # on macOS (ad-hoc signed)
+npx electron-builder --publish never --mac dmg --arm64 --x64 -c.mac.identity=- -c.mac.hardenedRuntime=false   # on macOS (ad-hoc signed)
 ```
 
 Packages are written to `release/build/`. Linux arm64 packages can be cross-built on x86-64:
