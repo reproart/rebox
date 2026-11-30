@@ -1,13 +1,17 @@
 // 和 renderer/packages/mcp/ipc-stdio-transport.ts 配套的main进程ipc handler
 
 import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
 import chardet from 'chardet'
 import { ipcMain } from 'electron'
 import iconv from 'iconv-lite'
 import { isEmpty } from 'lodash'
 import { v4 as uuidv4 } from 'uuid'
+import { FILES_SERVER_COMMAND, parseFilesServerArgs } from '../../shared/mcp-files'
 import { getLogger } from '../util'
+import { createFilesServer } from './files-server'
 import { shellEnv } from './shell-env'
 
 async function enhanceEnv(configEnv?: Record<string, string>) {
@@ -23,7 +27,14 @@ async function enhanceEnv(configEnv?: Record<string, string>) {
 
 const logger = getLogger('mcp:stdio-transport')
 
-const transportMap = new Map<string, StdioClientTransport>()
+/** Method and id only: message bodies carry tool arguments and results (file contents, etc.) */
+function describeMessage(message: JSONRPCMessage): string {
+  const m = message as { method?: string; id?: string | number; error?: unknown }
+  if (m.method) return `${m.method}${m.id !== undefined ? ` #${m.id}` : ''}`
+  return `${m.error ? 'error' : 'result'} #${m.id}`
+}
+
+const transportMap = new Map<string, Transport>()
 
 function getTransport(transportId: string) {
   const transport = transportMap.get(transportId)
@@ -44,26 +55,36 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
     }
   }
 
-  const env = await enhanceEnv(serverParams.env)
-  const transport = new StdioClientTransport({
-    command: serverParams.command,
-    args: serverParams.args,
-    env,
-    stderr: 'pipe',
-  })
-
+  let transport: Transport
+  let stdio: StdioClientTransport | null = null
   let stderrMessage = ''
-  transport.stderr?.addListener('data', (data: Buffer) => {
-    const encoding = chardet.detect(new Uint8Array(data))
-    const text = iconv.decode(data, encoding || 'utf-8')
-    logger.debug('mcp stderr', text)
-    stderrMessage += text
-  })
+  if (serverParams.command === FILES_SERVER_COMMAND) {
+    // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    const server = await createFilesServer(parseFilesServerArgs(serverParams.args ?? []))
+    await server.connect(serverSide)
+    transport = clientSide
+  } else {
+    const env = await enhanceEnv(serverParams.env)
+    stdio = new StdioClientTransport({
+      command: serverParams.command,
+      args: serverParams.args,
+      env,
+      stderr: 'pipe',
+    })
+    stdio.stderr?.addListener('data', (data: Buffer) => {
+      const encoding = chardet.detect(new Uint8Array(data))
+      const text = iconv.decode(data, encoding || 'utf-8')
+      logger.debug('mcp stderr', text)
+      stderrMessage += text
+    })
+    transport = stdio
+  }
 
   const transportId = uuidv4()
   transport.onclose = () => {
     logger.info('onclose', transportId)
-    transport.stderr?.removeAllListeners()
+    stdio?.stderr?.removeAllListeners()
     postMessage(`mcp:stdio-transport:${transportId}:onclose`, stderrMessage)
     transportMap.delete(transportId)
   }
@@ -72,7 +93,7 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
     postMessage(`mcp:stdio-transport:${transportId}:onerror`, error)
   }
   transport.onmessage = (message) => {
-    logger.info('onmessage', transportId, message)
+    logger.debug('onmessage', transportId, describeMessage(message))
     postMessage(`mcp:stdio-transport:${transportId}:onmessage`, message)
   }
   transportMap.set(transportId, transport)
@@ -86,7 +107,7 @@ ipcMain.handle('mcp:stdio-transport:start', async (_event, transportId: string) 
 })
 
 ipcMain.handle('mcp:stdio-transport:send', async (_event, transportId: string, message: JSONRPCMessage) => {
-  logger.info('send', transportId, message)
+  logger.debug('send', transportId, describeMessage(message))
   const transport = getTransport(transportId)
   await transport.send(message)
 })

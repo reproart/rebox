@@ -38,6 +38,24 @@ export function getPolicyDecision(
   return null
 }
 
+const MAX_ARGS_PREVIEW = 4000
+
+/**
+ * Tool arguments for the approval dialog: JSON, but newlines inside strings shown as line breaks,
+ * so file content and edits (Files: write_file, edit_file) read as text rather than one long line.
+ */
+export function formatToolArgs(args: unknown): string {
+  let text: string
+  try {
+    text = JSON.stringify(args ?? {}, null, 2) ?? String(args)
+  } catch {
+    text = String(args)
+  }
+  // an escaped backslash (\\) stays as is; only \n that is a newline escape becomes a line break
+  text = text.replace(/(?<!\\)((?:\\\\)*)\\n/g, '$1\n')
+  return text.length > MAX_ARGS_PREVIEW ? `${text.slice(0, MAX_ARGS_PREVIEW)}\n…` : text
+}
+
 /** Result returned to the model instead of running the tool (MCP CallToolResult shape). */
 export function toolDeniedResult() {
   return {

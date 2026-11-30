@@ -1,0 +1,55 @@
+import type { Settings } from '@shared/types'
+import platform from '@/platform'
+import { settingsStore } from '@/stores/settingsStore'
+import { FILES_SERVER_ID } from '../../../shared/mcp-files'
+import { DEFAULT_FILE_ACCESS, getBuiltinServerConfig } from './builtin'
+import { mcpController } from './controller'
+
+type FileAccess = NonNullable<Settings['mcp']['fileAccess']>
+
+/** Restarts the Files server with the current folders, or stops it when it is off. */
+export async function syncFilesServer() {
+  const { mcp } = settingsStore.getState()
+  if (!mcp.enabledBuiltinServers.includes(FILES_SERVER_ID)) {
+    await mcpController.stopServer(FILES_SERVER_ID)
+    return
+  }
+  const config = getBuiltinServerConfig(FILES_SERVER_ID, mcp)
+  if (config) await mcpController.updateServer(config)
+}
+
+function updateFileAccess(update: (access: FileAccess) => void) {
+  settingsStore.getState().setSettings((draft) => {
+    draft.mcp.fileAccess ??= { ...DEFAULT_FILE_ACCESS, folders: [] }
+    update(draft.mcp.fileAccess)
+    const enabled = draft.mcp.enabledBuiltinServers
+    const index = enabled.indexOf(FILES_SERVER_ID)
+    // sharing a folder turns Files on; removing the last one turns it off
+    if (draft.mcp.fileAccess.folders.length > 0 && index === -1) enabled.push(FILES_SERVER_ID)
+    if (draft.mcp.fileAccess.folders.length === 0 && index !== -1) enabled.splice(index, 1)
+  })
+  void syncFilesServer()
+}
+
+/** Asks for a folder with the system dialog and shares it. Resolves false when cancelled. */
+export async function addSharedFolder(): Promise<boolean> {
+  const result = await platform.openDirectoryDialog?.()
+  const folder = result && !result.canceled ? result.path : undefined
+  if (!folder) return false
+  updateFileAccess((access) => {
+    if (!access.folders.includes(folder)) access.folders.push(folder)
+  })
+  return true
+}
+
+export function removeSharedFolder(folder: string) {
+  updateFileAccess((access) => {
+    access.folders = access.folders.filter((f) => f !== folder)
+  })
+}
+
+export function setFilesAllowWrite(allowWrite: boolean) {
+  updateFileAccess((access) => {
+    access.allowWrite = allowWrite
+  })
+}

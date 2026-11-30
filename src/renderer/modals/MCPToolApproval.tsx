@@ -3,7 +3,7 @@ import { Button, Code, Stack, Text } from '@mantine/core'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
-import type { ToolApprovalChoice } from '@/packages/mcp/approval'
+import { formatToolArgs, type ToolApprovalChoice } from '@/packages/mcp/approval'
 
 interface MCPToolApprovalProps {
   serverName: string
@@ -12,21 +12,11 @@ interface MCPToolApprovalProps {
   args: unknown
 }
 
-const MAX_ARGS_PREVIEW = 4000
-
 const MCPToolApproval = NiceModal.create(({ serverName, toolName, toolTitle, args }: MCPToolApprovalProps) => {
   const modal = useModal()
   const { t } = useTranslation()
 
-  const argsText = useMemo(() => {
-    let text: string
-    try {
-      text = JSON.stringify(args ?? {}, null, 2)
-    } catch {
-      text = String(args)
-    }
-    return text.length > MAX_ARGS_PREVIEW ? `${text.slice(0, MAX_ARGS_PREVIEW)}\n…` : text
-  }, [args])
+  const argsText = useMemo(() => formatToolArgs(args), [args])
 
   const choose = (choice: ToolApprovalChoice) => {
     modal.resolve(choice)

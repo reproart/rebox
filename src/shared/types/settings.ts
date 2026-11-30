@@ -288,6 +288,11 @@ const MCPSettingsSchema = z.object({
   autoApproveReadOnly: z.boolean().optional().catch(undefined),
   // Max model steps (tool call rounds) per reply. Default: DEFAULT_MAX_TOOL_STEPS
   maxToolSteps: z.number().int().min(1).max(500).optional().catch(undefined),
+  // Built-in Files server (see shared/mcp-files.ts): folders shared with the model; writes still ask for approval
+  fileAccess: z
+    .object({ folders: z.array(z.string()), allowWrite: z.boolean() })
+    .optional()
+    .catch(undefined),
 })
 
 export const DEFAULT_MAX_TOOL_STEPS = 30

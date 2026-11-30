@@ -1019,11 +1019,16 @@
   "This folder does not contain a usable model: {{error}}": "В этой папке нет подходящей модели: {{error}}",
   "Local (offline)": "Локальная (офлайн)",
   "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "Этот PDF — скан без текстового слоя. Добавьте его в базу знаний, у которой задана модель для изображений (Vision Model): Rebox распознает страницы этой моделью.",
-  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Готовые MCP-серверы с публичными адресами. Включите сервер, чтобы модель получила его инструменты.",
   "Update available: v{{version}}": "Доступно обновление: v{{version}}",
   "Open installer": "Открыть установщик",
   "Show in folder": "Показать в папке",
   "What's new": "Что нового",
   "Open releases page": "Открыть страницу релизов",
-  "Downloading v{{version}}… {{percent}}%": "Скачивание v{{version}}… {{percent}}%"
+  "Downloading v{{version}}… {{percent}}%": "Скачивание v{{version}}… {{percent}}%",
+  "Ready-to-use MCP servers. Turn one on to give the model its tools.": "Готовые MCP-серверы. Включите сервер, чтобы модель получила его инструменты.",
+  "Files": "Файлы",
+  "Files in the folders you choose.": "Файлы в выбранных вами папках.",
+  "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.": "Модель может читать и искать файлы в выбранных папках, а если разрешить, то и править их. Каждое изменение требует вашего подтверждения, удалять файлы модель не может.",
+  "Add folder": "Добавить папку",
+  "Allow changes": "Разрешить изменения"
 }

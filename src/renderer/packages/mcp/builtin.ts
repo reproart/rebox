@@ -1,16 +1,34 @@
-import type { MCPServerConfig } from './types'
+import type { Settings } from '@shared/types'
 import i18n from '@/i18n'
+import platform from '@/platform'
+import { FILES_SERVER_COMMAND, FILES_SERVER_ID, filesServerArgs } from '../../../shared/mcp-files'
+import type { MCPServerConfig } from './types'
 
 export interface BuildinMCPServerConfig {
   id: string
   name: string
   description: string
-  url: string
+  /** remote servers; absent for servers that run inside Rebox */
+  url?: string
 }
+
+type FileAccess = NonNullable<Settings['mcp']['fileAccess']>
+
+export const DEFAULT_FILE_ACCESS: FileAccess = { folders: [], allowWrite: true }
 
 // Rebox: upstream built-ins were proxied through mcp.chatboxai.app (with the license key in a header).
 // Only servers with their own public endpoints are kept; add others as custom MCP servers.
+// "Files" runs inside the desktop app (src/main/mcp/files-server.ts).
 export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
+  ...(platform.type === 'desktop'
+    ? [
+        {
+          id: FILES_SERVER_ID,
+          name: 'Files',
+          description: i18n.t('Files in the folders you choose.'),
+        },
+      ]
+    : []),
   {
     id: 'context7',
     name: 'Context7',
@@ -19,12 +37,27 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
   },
 ]
 
-export function getBuiltinServerConfig(id: string, licenseKey?: string): MCPServerConfig | null {
+export function getBuiltinServerConfig(id: string, mcp?: Pick<Settings['mcp'], 'fileAccess'>): MCPServerConfig | null {
   const config = BUILTIN_MCP_SERVERS.find((s) => s.id === id)
   if (!config) {
     return null
   }
-  void licenseKey
+  if (id === FILES_SERVER_ID) {
+    const access = mcp?.fileAccess ?? DEFAULT_FILE_ACCESS
+    return {
+      id,
+      name: config.name,
+      enabled: true,
+      transport: {
+        type: 'stdio',
+        command: FILES_SERVER_COMMAND,
+        args: filesServerArgs([...access.folders], access.allowWrite),
+      },
+    }
+  }
+  if (!config.url) {
+    return null
+  }
   return {
     id,
     name: config.name,

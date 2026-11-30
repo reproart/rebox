@@ -1019,11 +1019,16 @@
   "This folder does not contain a usable model: {{error}}": "This folder does not contain a usable model: {{error}}",
   "Local (offline)": "Local (offline)",
   "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.": "This PDF is a scan without a text layer. Add it to a knowledge base that has a Vision Model set: Rebox will recognize the pages with that model.",
-  "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.": "Ready-to-use MCP servers with public endpoints. Turn one on to give the model its tools.",
   "Update available: v{{version}}": "Update available: v{{version}}",
   "Open installer": "Open installer",
   "Show in folder": "Show in folder",
   "What's new": "What's new",
   "Open releases page": "Open releases page",
-  "Downloading v{{version}}… {{percent}}%": "Downloading v{{version}}… {{percent}}%"
+  "Downloading v{{version}}… {{percent}}%": "Downloading v{{version}}… {{percent}}%",
+  "Ready-to-use MCP servers. Turn one on to give the model its tools.": "Ready-to-use MCP servers. Turn one on to give the model its tools.",
+  "Files": "Files",
+  "Files in the folders you choose.": "Files in the folders you choose.",
+  "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.": "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.",
+  "Add folder": "Add folder",
+  "Allow changes": "Allow changes"
 }

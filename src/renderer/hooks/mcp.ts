@@ -2,9 +2,11 @@ import { cloneDeep } from 'lodash'
 import { useCallback, useEffect, useState } from 'react'
 import { BUILTIN_MCP_SERVERS, getBuiltinServerConfig } from '@/packages/mcp/builtin'
 import { mcpController } from '@/packages/mcp/controller'
+import { addSharedFolder } from '@/packages/mcp/files'
 import type { MCPServerConfig, MCPServerStatus } from '@/packages/mcp/types'
-import { useSettingsStore } from '@/stores/settingsStore'
+import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
+import { FILES_SERVER_ID } from '../../shared/mcp-files'
 
 export function useMCPServerStatus(id: string) {
   const [status, setStatus] = useState<MCPServerStatus | null>(null)
@@ -20,6 +22,11 @@ export function useToggleMCPServer() {
     (id: string, enabled: boolean) => {
       let effect = null as { action: 'start'; config: MCPServerConfig } | { action: 'stop'; id: string } | null
       const isBuiltin = BUILTIN_MCP_SERVERS.some((s) => s.id === id)
+      // Files without a shared folder has nothing to offer: ask for one first (it turns Files on)
+      if (id === FILES_SERVER_ID && enabled && !settingsStore.getState().mcp.fileAccess?.folders.length) {
+        void addSharedFolder()
+        return
+      }
       if (isBuiltin) {
         setSettings((draft) => {
           const enabledBuiltinServers = draft.mcp.enabledBuiltinServers
@@ -27,7 +34,7 @@ export function useToggleMCPServer() {
             if (!enabledBuiltinServers.includes(id)) {
               enabledBuiltinServers.push(id)
             }
-            const config = getBuiltinServerConfig(id)
+            const config = getBuiltinServerConfig(id, draft.mcp)
             if (config) {
               effect = { action: 'start', config }
             }

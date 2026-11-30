@@ -17,7 +17,9 @@ vi.mock('@/stores/settingsStore', () => ({
   },
 }))
 
-const { getPolicyDecision, requestToolApproval, revokeAllowedTool, toolDeniedResult } = await import('./approval')
+const { formatToolArgs, getPolicyDecision, requestToolApproval, revokeAllowedTool, toolDeniedResult } = await import(
+  './approval'
+)
 
 const base = { serverId: 's1', serverName: 'files', toolName: 'write_file', args: { path: '/tmp/a' }, readOnly: false }
 
@@ -99,5 +101,16 @@ describe('requestToolApproval', () => {
 
   it('denied result tells the model not to retry', () => {
     expect(toolDeniedResult()).toMatchObject({ isError: true, content: [{ type: 'text' }] })
+  })
+})
+
+describe('formatToolArgs', () => {
+  it('shows newlines inside strings as line breaks, keeping escaped backslashes', () => {
+    const text = formatToolArgs({ path: 'notes/a.md', content: 'line 1\nline 2', regex: 'a\\nb' })
+    expect(text).toBe('{\n  "path": "notes/a.md",\n  "content": "line 1\nline 2",\n  "regex": "a\\\\nb"\n}')
+  })
+
+  it('cuts very long arguments', () => {
+    expect(formatToolArgs({ content: 'x'.repeat(10_000) }).length).toBeLessThan(4100)
   })
 })
