@@ -26,9 +26,9 @@
 
 :root {
   /* colors */
-  --chatbox-tint-primary: #2b2a27;
-  --chatbox-tint-secondary: #5d5c57;
-  --chatbox-tint-tertiary: #8c8a84;
+  --chatbox-tint-primary: #26262b;
+  --chatbox-tint-secondary: #5a5a63;
+  --chatbox-tint-tertiary: #8a8a93;
 
   --chatbox-tint-white: #ffffff;
   --chatbox-tint-black: #000000;
@@ -49,16 +49,16 @@
   --chatbox-border-success: #12b886;
   --chatbox-border-brand: #228be6;
 
-  /* Rebox surfaces (after Claude): a soft warm-gray canvas with lighter surfaces on it, so text
-     and icons sit on less contrast than black on white */
-  --rebox-canvas: #f5f4f0;
+  /* Rebox surfaces (after Claude Code): a very light cool-gray canvas with white surfaces on it,
+     so text and icons sit on less contrast than black on white */
+  --rebox-canvas: #f9f9fb;
   --rebox-surface: #ffffff;
-  --rebox-surface-border: #e2e0da;
-  --rebox-surface-shadow: 0 1px 3px rgba(40, 38, 30, 0.05), 0 4px 16px rgba(40, 38, 30, 0.04);
-  --rebox-icon: #7a7872;
-  --rebox-selected: #e8e6df;
-  --rebox-hover: #efede7;
-  --rebox-user-bubble: #ebe9e3;
+  --rebox-surface-border: #e3e3e8;
+  --rebox-surface-shadow: 0 1px 3px rgba(20, 20, 40, 0.05), 0 4px 16px rgba(20, 20, 40, 0.04);
+  --rebox-icon: #77777f;
+  --rebox-selected: #ebebf0;
+  --rebox-hover: #f1f1f5;
+  --rebox-user-bubble: #eeeef2;
 
   --chatbox-background-primary: #ffffff;
   --chatbox-background-primary-hover: #f8f9fa;
@@ -99,9 +99,9 @@
 
 :root[data-mantine-color-scheme="dark"] {
   /* colors */
-  --chatbox-tint-primary: #ecebe7;
-  --chatbox-tint-secondary: #c3c1b9;
-  --chatbox-tint-tertiary: #8d8b84;
+  --chatbox-tint-primary: #ececf0;
+  --chatbox-tint-secondary: #c1c1c9;
+  --chatbox-tint-tertiary: #8b8b94;
 
   --chatbox-tint-white: #ffffff;
   --chatbox-tint-black: #000000;
@@ -122,14 +122,14 @@
   --chatbox-border-success: #63e6be;
   --chatbox-border-brand: #1971c2;
 
-  --rebox-canvas: #262624;
-  --rebox-surface: #30302d;
-  --rebox-surface-border: #3e3d39;
+  --rebox-canvas: #222225;
+  --rebox-surface: #2c2c30;
+  --rebox-surface-border: #3a3a40;
   --rebox-surface-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  --rebox-icon: #a19f97;
-  --rebox-selected: #353531;
-  --rebox-hover: #2e2e2b;
-  --rebox-user-bubble: #1d1d1b;
+  --rebox-icon: #9e9ea7;
+  --rebox-selected: #323237;
+  --rebox-hover: #2a2a2e;
+  --rebox-user-bubble: #1a1a1d;
 
   --chatbox-background-primary: #242424;
   --chatbox-background-primary-hover: #1f1f1f;
