@@ -1,8 +1,23 @@
 import type { Message } from '../../shared/types'
 import { getMessageText } from '../../shared/utils/message'
 
+/** How much of each message the title prompt sees: enough to tell the topic, cheap to send. */
+const TITLE_USER_CHARS = 500
+const TITLE_ASSISTANT_CHARS = 300
+
+/**
+ * Prompt for a chat title. The old one asked for "10 words max" and then for "10 characters or
+ * less", so models answered "Greeting" or "WireGuard"; it also forced the UI language.
+ */
 export function nameConversation(msgs: Message[], language: string): Message[] {
-  const format = (msgs: string[]) => msgs.map((msg) => msg).join('\n\n---------\n\n')
+  const transcript = msgs
+    .map((msg) => {
+      const text = getMessageText(msg, true, false).replace(/\s+/g, ' ').trim()
+      const limit = msg.role === 'user' ? TITLE_USER_CHARS : TITLE_ASSISTANT_CHARS
+      const clipped = text.length > limit ? `${text.slice(0, limit)}…` : text
+      return `${msg.role === 'user' ? 'User' : 'Assistant'}: ${clipped}`
+    })
+    .join('\n\n')
   return [
     {
       id: '1',
@@ -10,28 +25,40 @@ export function nameConversation(msgs: Message[], language: string): Message[] {
       contentParts: [
         {
           type: 'text',
-          text: `Based on the chat history, give this conversation a name.
-Keep it short - 10 words max, no quotes.
-Use ${language}.
-Just provide the name, nothing else.
+          text: `Write a title for the conversation below.
 
-Here's the conversation:
+- 3 to 7 words that name its specific topic, like a good email subject: "Настройка WireGuard для домашней сети", "Lua as a query language for SQL databases". Not a generic label such as "Question", "Greeting" or "Help".
+- If the conversation starts with a greeting, title the actual request that follows.
+- Write it in the language the user writes in (if unclear, use ${language}).
+- No quotes, no "Title:" prefix, no emoji, no period at the end.
 
-\`\`\`
-${
-  format(msgs.slice(0, 5).map((msg) => getMessageText(msg, true, false).slice(0, 100))) // 限制长度以节省 tokens
-}
-\`\`\`
+<conversation>
+${transcript}
+</conversation>
 
-Name this conversation in 10 characters or less.
-Use ${language}.
-Only give the name, nothing else.
-
-The name is:`,
+Reply with the title only.`,
         },
       ],
     },
   ]
+}
+
+/** Cleans a model's title reply: thinking blocks, labels, quotes, markdown, trailing punctuation. */
+export function cleanConversationTitle(raw: string): string {
+  let title = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '') // unterminated thinking
+  title =
+    title
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l.length > 0) ?? ''
+  title = title
+    .replace(/^#+\s*/, '')
+    .replace(/^(?:title|name|название|заголовок)\s*[:：-]\s*/i, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^["'«»“”„‘’]+|["'«»“”„‘’]+$/g, '')
+    .replace(/[.。!！]+$/, '')
+    .trim()
+  return title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title
 }
 
 export function answerWithSearchResults(): string {

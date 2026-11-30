@@ -61,7 +61,8 @@ async function _generateName(sessionId: string, modifyName: (sessionId: string, 
         ?.filter((c) => c.type === 'text')
         .map((c) => c.text)
         .join('') || ''
-    name = name.replace(/['""\u201C\u201D]/g, '').replace(/<think>.*?<\/think>/g, '')
+    name = promptFormat.cleanConversationTitle(name)
+    if (!name) return
     await modifyName(sessionId, name)
   } catch (e: unknown) {
     if (!(e instanceof ApiError || e instanceof NetworkError)) {

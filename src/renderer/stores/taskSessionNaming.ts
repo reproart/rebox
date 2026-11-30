@@ -44,7 +44,8 @@ async function _generateTaskName(taskId: string) {
         ?.filter((c) => c.type === 'text')
         .map((c) => c.text)
         .join('') || ''
-    name = name.replace(/['""\u201C\u201D]/g, '').replace(/<think>.*?<\/think>/g, '')
+    name = promptFormat.cleanConversationTitle(name)
+    if (!name) return
     const updated = await updateTaskSession(taskId, { name })
     if (updated) {
       queryClient.setQueryData([TASK_SESSION_QUERY_KEY, taskId], updated)
