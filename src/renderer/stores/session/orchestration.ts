@@ -11,6 +11,7 @@ import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
 import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
+import { ANSWER_NUDGE, endedWithoutAnswer } from '@/packages/model-calls/answer-nudge'
 import { applyWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
@@ -259,46 +260,73 @@ export async function orchestrateGeneration(
       },
     }
 
-    for await (const chunk of stream) {
-      const result = await processStreamChunk(chunk, processorState, streamCallbacks)
-      processorState = result.state
+    const consume = async (parts: AsyncGenerator<ModelStreamPart<ToolSet>>) => {
+      for await (const chunk of parts) {
+        const result = await processStreamChunk(chunk, processorState, streamCallbacks)
+        processorState = result.state
 
-      if (result.skipUpdate) {
-        if (result.statusChunk && result.statusChunk.type === 'status') {
-          targetMsg = {
-            ...targetMsg,
-            status: result.statusChunk.status ? [result.statusChunk.status] : [],
+        if (result.skipUpdate) {
+          if (result.statusChunk && result.statusChunk.type === 'status') {
+            targetMsg = {
+              ...targetMsg,
+              status: result.statusChunk.status ? [result.statusChunk.status] : [],
+            }
+            updateStreamingCache(sessionId, targetMsg)
           }
+          continue
+        }
+
+        const nextMsg: Message = {
+          ...targetMsg,
+          contentParts: [...infoParts, ...processorState.contentParts],
+        }
+
+        const textLength = getMessageText(nextMsg, true, true).length
+        if (!firstTokenLatency && textLength > 0) {
+          firstTokenLatency = Date.now() - startTime
+        }
+
+        targetMsg = {
+          ...nextMsg,
+          status: textLength > 0 ? [] : nextMsg.status,
+          firstTokenLatency,
+        }
+
+        const shouldPersist = Date.now() - lastPersistTimestamp >= persistInterval
+        if (shouldPersist) {
+          void persistStreamingMessage(sessionId, targetMsg)
+        } else {
           updateStreamingCache(sessionId, targetMsg)
         }
-        continue
+        if (shouldPersist) {
+          lastPersistTimestamp = Date.now()
+        }
       }
+    }
 
-      const nextMsg: Message = {
-        ...targetMsg,
-        contentParts: [...infoParts, ...processorState.contentParts],
-      }
+    await consume(stream)
 
-      const textLength = getMessageText(nextMsg, true, true).length
-      if (!firstTokenLatency && textLength > 0) {
-        firstTokenLatency = Date.now() - startTime
+    // A reply that ended with reasoning only (small models): continue once, asking for the answer
+    if (!controller.signal.aborted && endedWithoutAnswer(processorState.contentParts, processorState.finishReason)) {
+      const partial: Message = { id: targetMsg.id, role: 'assistant', contentParts: processorState.contentParts }
+      const nudge: Message = {
+        id: `${targetMsg.id}-nudge`,
+        role: 'user',
+        contentParts: [{ type: 'text', text: ANSWER_NUDGE }],
       }
-
-      targetMsg = {
-        ...nextMsg,
-        status: textLength > 0 ? [] : nextMsg.status,
-        firstTokenLatency,
+      const continuation = await convertToModelMessages([partial, nudge], {
+        modelSupportVision: model.isSupportVision(),
+        preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
+      })
+      processorState = {
+        ...processorState,
+        currentTextPart: undefined,
+        currentReasoningPart: undefined,
+        finishReason: undefined,
       }
-
-      const shouldPersist = Date.now() - lastPersistTimestamp >= persistInterval
-      if (shouldPersist) {
-        void persistStreamingMessage(sessionId, targetMsg)
-      } else {
-        updateStreamingCache(sessionId, targetMsg)
-      }
-      if (shouldPersist) {
-        lastPersistTimestamp = Date.now()
-      }
+      await consume(
+        model.chatStream([...coreMessages, ...continuation], chatOptions) as AsyncGenerator<ModelStreamPart<ToolSet>>
+      )
     }
 
     for (const part of processorState.contentParts) {
