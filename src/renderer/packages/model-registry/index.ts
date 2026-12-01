@@ -110,8 +110,8 @@ export function getModelContextWindowWithDefault(modelId: string): number {
  * Prefetch model context data in the background.
  * Backward-compatible with the old model-context module.
  */
-export function prefetchModelContextData(): void {
-  prefetchModelRegistry().catch((error: unknown) => {
+export function prefetchModelContextData(options: { network?: boolean } = {}): void {
+  prefetchModelRegistry(options).catch((error: unknown) => {
     console.error('[model-registry] Prefetch failed:', error)
   })
 }

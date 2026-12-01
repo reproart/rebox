@@ -458,6 +458,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
 
   autoLaunch: z.boolean().default(false),
   autoUpdate: z.boolean().default(true), // 是否自动检查更新
+  // false: Rebox makes no network requests on its own (update check, model catalog); manual actions still work
+  backgroundNetwork: z.boolean().optional().catch(undefined),
   betaUpdate: z.boolean().default(false), // 是否自动检查 beta 更新
 
   shortcuts: ShortcutSettingSchema,

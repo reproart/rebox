@@ -215,6 +215,14 @@ export function RouteComponent() {
               }
             />
             <Switch
+              label={t('Background network requests')}
+              checked={settings.backgroundNetwork !== false}
+              description={t(
+                'Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.'
+              )}
+              onChange={(e) => setSettings({ backgroundNetwork: e.currentTarget.checked })}
+            />
+            <Switch
               label={t('Beta updates')}
               checked={settings.betaUpdate}
               onChange={(e) =>

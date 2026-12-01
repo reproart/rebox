@@ -21,8 +21,8 @@ and became heavier to use. Rebox starts from v1.21.1 and goes the other way: **r
 ## What's different from Chatbox v1.21.1
 
 - **No telemetry.** Google Analytics, Plausible and Sentry are removed; the "anonymous reporting" option is gone.
-- **No auto-update.** The app never downloads builds from upstream servers. New versions are on the
-  [Releases](https://github.com/reproart/rebox/releases) page.
+- **Updates come from this repository only.** Rebox checks [Releases](https://github.com/reproart/rebox/releases)
+  once a day and downloads a new version only when you click it; nothing is fetched from upstream servers.
 - **No calls to chatboxai.app services by default:**
   - the paid "Chatbox AI" provider (login, licenses) and its onboarding chat are hidden;
   - links you attach are fetched and parsed locally instead of via `cors-proxy.chatboxai.app`;
@@ -33,8 +33,21 @@ and became heavier to use. Rebox starts from v1.21.1 and goes the other way: **r
 - **Own identity**: name, icon, app id `io.github.reproart.rebox`, URL scheme `rebox://`, separate data folder
   (it does not touch an installed Chatbox).
 
-Known remaining upstream dependency: model metadata for some providers (e.g. image models for OpenAI/Gemini)
-is still requested from the Chatbox model manifest API. No API keys or chat content are sent there.
+## Where Rebox connects
+
+Your chats go only to the model providers, search engines and MCP servers you set up yourself. On its own,
+Rebox makes just these requests:
+
+| When | Where | Why | How to turn off |
+|---|---|---|---|
+| Once a day | `api.github.com` (this repository's releases) | check for a new version; downloading it is up to you | Settings → General → *Automatic updates* or *Background network requests* |
+| At start, when the cached copy is older than a day | `models.dev` | model catalog: context windows, capabilities, prices | *Background network requests* (the built-in copy is used; **Fetch** in a provider's settings still refreshes it) |
+| When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |
+| When you install it | `download.kiwix.org` | kiwix-serve for ZIM libraries | don't use ZIM libraries |
+| When you open image creation with OpenAI or Gemini | `api.chatboxai.app` | the list of image models (provider name, app version and OS are sent; no keys, no chats) | don't use image creation with these providers |
+
+Large attachments are indexed with the local embedding model only; without it Rebox says so instead of
+sending them anywhere. Scanned PDFs are recognized by the OCR model you choose in Default Models.
 
 ## Install
 

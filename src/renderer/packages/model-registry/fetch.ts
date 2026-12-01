@@ -124,7 +124,11 @@ export function fetchAndUpdateRegistry(
  * Prefetch registry data in the background on app startup.
  * Loads from platform blob storage first, then fetches if stale.
  */
-export async function prefetchModelRegistry(): Promise<void> {
+/**
+ * Loads the cached registry and refreshes it from models.dev when stale. With background network
+ * requests turned off, only the cache or the built-in snapshot is used (Fetch Models still refreshes).
+ */
+export async function prefetchModelRegistry(options: { network?: boolean } = {}): Promise<void> {
   const cached = await readBlobCache()
   if (cached) {
     applyRegistry(cached.data)
@@ -132,6 +136,7 @@ export async function prefetchModelRegistry(): Promise<void> {
       return
     }
   }
+  if (options.network === false) return
 
   fetchAndUpdateRegistry(cached?.data ?? MODELS_DEV_SNAPSHOT).catch((error: unknown) => {
     console.error('[model-registry] Prefetch failed:', error)

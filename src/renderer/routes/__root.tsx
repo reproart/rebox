@@ -153,7 +153,7 @@ function Root() {
     ;(async () => {
       // Wait for stores to hydrate from persistent storage
       await Promise.all([initSettingsStore(), initOnboardingStore()])
-      void prefetchModelRegistry()
+      void prefetchModelRegistry({ network: settingsStore.getState().backgroundNetwork !== false })
 
       const remoteConfig = await remote
         .getRemoteConfig('setting_chatboxai_first')

@@ -100,7 +100,8 @@ export class AppUpdater {
   }
 
   private autoCheck() {
-    if (getSettings().autoUpdate === false || this.downloading) return
+    const settings = getSettings()
+    if (settings.autoUpdate === false || settings.backgroundNetwork === false || this.downloading) return
     void this.check(false)
   }
 

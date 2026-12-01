@@ -1075,5 +1075,7 @@
   "Could not revert the change": "Не удалось откатить изменение",
   "Working rules": "Правила работы",
   "Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.": "Подсказывают модели, как оценивать источники, проверять факты и считать перед ответом, и говорить, что проверить не удалось. Добавляются перед вашим системным промптом.",
-  "Calculate": "Вычисление"
+  "Calculate": "Вычисление",
+  "Background network requests": "Фоновые сетевые запросы",
+  "Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.": "Сам Rebox только раз в сутки проверяет обновления на GitHub и обновляет каталог моделей с models.dev. Если выключить, ни то ни другое не происходит само: обновления можно проверить кнопкой «Проверить обновления» в разделе «О нас», модели — кнопкой «Получить» в настройках провайдера. Запросы к выбранным вами моделям это не затрагивает."
 }
