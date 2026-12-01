@@ -344,11 +344,12 @@ describe('run_script', () => {
       /longer than 0.3 s/
     )
     await expect(
-      runScript('const a = []; while (true) a.push("x".repeat(1e6))', { paths, allowWrite: false })
+      // a slow runner may hit the time limit before the memory limit; either stops the script
+      runScript('const a = []; while (true) a.push("x".repeat(1e6))', { paths, allowWrite: false, timeoutMs: 5000 })
     ).rejects.toThrow(/out of memory|longer than/)
     const err = await call('run_script', { code: 'console.log("before"); undefinedFn()' })
     expect(err.error).toBe(true)
     expect(err.text).toContain('Output:\nbefore')
     expect(err.text).toMatch(/ReferenceError/)
-  })
+  }, 30_000)
 })
