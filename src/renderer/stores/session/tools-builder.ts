@@ -5,7 +5,9 @@ import type { SkillInfo } from '@shared/types/skills'
 import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { mcpController } from '@/packages/mcp/controller'
+import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { getChatHistoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
+import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
 import sandboxToolSet from '@/packages/model-calls/toolsets/sandbox'
@@ -130,6 +132,8 @@ export async function buildToolsForSession(
     history && model.isSupportToolUse() ? getCompactedHistory(history.messages, history.compactionPoints) : null
   const chatHistoryToolSet = compactedHistory ? getChatHistoryToolSet(compactedHistory) : null
 
+  const expertToolSet = getExpertToolSet(model)
+
   let instructions = ''
   if (chatHistoryToolSet) {
     instructions += chatHistoryToolSet.description
@@ -152,6 +156,9 @@ export async function buildToolsForSession(
   if (sandboxEnabled) {
     instructions += sandboxToolSet.description
   }
+  if (expertToolSet) {
+    instructions += expertToolSet.description
+  }
 
   let tools: ToolSet = {
     ...mcpController.getAvailableTools(),
@@ -168,6 +175,10 @@ export async function buildToolsForSession(
 
   if (chatHistoryToolSet) {
     tools = { ...tools, ...chatHistoryToolSet.tools }
+  }
+
+  if (expertToolSet) {
+    tools = { ...tools, ...expertToolSet.tools }
   }
 
   if (kbToolSet && kbSupported) {
@@ -246,6 +257,16 @@ export async function buildToolsForSession(
         })
       }
     }
+  }
+
+  // The agent works with the same tools but without the conversation (so no chat history tools)
+  const agentTools: ToolSet = { ...tools }
+  for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
+  const agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
+  const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)
+  if (agentToolSet) {
+    instructions += agentToolSet.description
+    tools = { ...tools, ...agentToolSet.tools }
   }
 
   return { tools, instructions }

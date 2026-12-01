@@ -18,6 +18,8 @@ export function getToolName(toolName: string): string {
     parse_link: t('Parse Link'),
     search_chat_history: t('Search chat history'),
     read_chat_history: t('Read chat history'),
+    delegate_task: t('Agent'),
+    ask_expert: t('Expert'),
   }
 
   return toolNames[toolName] || toolName

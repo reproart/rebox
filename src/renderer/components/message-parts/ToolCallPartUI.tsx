@@ -28,6 +28,7 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
+import { AgentTaskUI, ExpertUI } from './AgentToolCallUI'
 
 // ─── Tool Error Result ──────────────────────────────────────────────
 
@@ -487,6 +488,12 @@ export const ToolCallPartUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   }
   if (part.toolName === 'parse_link') {
     return <ParseLinkUI part={part} />
+  }
+  if (part.toolName === 'delegate_task') {
+    return <AgentTaskUI part={part} />
+  }
+  if (part.toolName === 'ask_expert') {
+    return <ExpertUI part={part} />
   }
   return <GeneralToolCallUI part={part} />
 }

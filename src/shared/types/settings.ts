@@ -348,6 +348,31 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
     })
     .optional()
     .catch(undefined),
+  // Model for the sub-agent the chat hands bulky work to (delegate_task); unset = the chat's model
+  agentModel: z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+    })
+    .optional()
+    .catch(undefined),
+  // Strong model the chat and the agent consult without the conversation (ask_expert); unset = off
+  expertModel: z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+    })
+    .optional()
+    .catch(undefined),
+  expert: z
+    .object({
+      /** calls in any 24 hours; 0 = no limit */
+      maxCallsPerDay: z.number().int().min(0).default(20),
+      /** show each question in the approval dialog before it is sent */
+      confirm: z.boolean().default(false),
+    })
+    .optional()
+    .catch(undefined),
 
   // chatboxai
   licenseKey: z.string().optional(),

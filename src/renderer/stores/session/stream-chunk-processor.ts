@@ -93,7 +93,8 @@ export async function processStreamChunk(
         | MessageToolCallPart
         | undefined
       if (existing) {
-        existing.state = 'result'
+        // preliminary results (a tool's progress, e.g. the agent's steps) keep the call running
+        if (!('preliminary' in chunk && chunk.preliminary)) existing.state = 'result'
         existing.result = 'result' in chunk ? chunk.result : chunk.output
       }
       break

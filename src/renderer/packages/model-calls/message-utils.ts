@@ -1,11 +1,14 @@
+import type { JSONValue } from '@ai-sdk/provider'
+import type { ReasoningPart } from '@ai-sdk/provider-utils'
+import { stripToolResultUi } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
-import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import type { FilePart, ImagePart, ModelMessage, TextPart, ToolCallPart } from 'ai'
-import type { JSONValue } from '@ai-sdk/provider'
 import { compact } from 'lodash'
 import { createModelDependencies } from '@/adapters'
 import { getMessageText } from '../../../shared/utils/message'
+
+const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert'])
 
 async function resolveImageData(
   storageKey: string,
@@ -179,8 +182,13 @@ async function emitAssistantMessages(
     }
 
     const tc = contentParts[tcIdx] as MessageToolCallPart
-    const resultChars = serializedLength(tc.result)
-    const omit = options?.omitLargeToolResults && resultChars > EPHEMERAL_RESULT_KEEP_CHARS
+    const result = stripToolResultUi(tc.result)
+    const resultChars = serializedLength(result)
+    // an agent's report and an expert's answer are already condensed: they stay in later turns
+    const omit =
+      options?.omitLargeToolResults &&
+      resultChars > EPHEMERAL_RESULT_KEEP_CHARS &&
+      !CONDENSED_RESULT_TOOLS.has(tc.toolName)
     output.push({
       role: 'tool' as const,
       content: [
@@ -191,8 +199,8 @@ async function emitAssistantMessages(
           output: omit
             ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars) }
             : tc.state === 'error'
-              ? { type: 'error-text' as const, value: stringifyErrorResult(tc.result) }
-              : { type: 'json' as const, value: (tc.result ?? null) as JSONValue },
+              ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
+              : { type: 'json' as const, value: (result ?? null) as JSONValue },
         },
       ],
     })

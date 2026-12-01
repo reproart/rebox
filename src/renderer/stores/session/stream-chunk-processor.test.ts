@@ -121,6 +121,28 @@ describe('processStreamChunk', () => {
     expect(part.result).toEqual({ data: 'found' })
   })
 
+  it('keeps the call running on preliminary results (tool progress)', async () => {
+    const r1 = await processStreamChunk(
+      chunk('tool-call', { toolCallId: 'tc1', toolName: 'delegate_task', args: {} }),
+      createInitialState(),
+      callbacks
+    )
+    const r2 = await processStreamChunk(
+      chunk('tool-result', { toolCallId: 'tc1', output: { step: 1 }, preliminary: true }),
+      r1.state,
+      callbacks
+    )
+    const part = r2.state.contentParts[0] as { state: string; result: unknown }
+    expect(part.state).toBe('call')
+    expect(part.result).toEqual({ step: 1 })
+    const r3 = await processStreamChunk(
+      chunk('tool-result', { toolCallId: 'tc1', output: { done: true } }),
+      r2.state,
+      callbacks
+    )
+    expect(r3.state.contentParts[0]).toMatchObject({ state: 'result', result: { done: true } })
+  })
+
   it('handles tool-error by updating existing tool-call', async () => {
     const state = createInitialState()
     const r1 = await processStreamChunk(
