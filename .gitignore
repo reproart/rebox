@@ -189,4 +189,4 @@ storybook-static
 .worktrees/
 .claude/worktrees/
 
-tmp-*.md
+tmp-*.mdeval/results/
