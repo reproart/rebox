@@ -129,6 +129,7 @@ function askUser(request: ToolApprovalRequest): Promise<ToolApprovalChoice> {
     })
     try {
       const shown = NiceModal.show(MCP_TOOL_APPROVAL_MODAL_ID, {
+        serverId: request.serverId,
         serverName: request.serverName,
         toolName: request.toolName,
         toolTitle: request.toolTitle,

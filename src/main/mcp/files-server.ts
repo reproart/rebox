@@ -2,11 +2,19 @@ import { type Dirent, existsSync, realpathSync, type Stats } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import vm from 'node:vm'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { isEpubFilePath, isOfficeFilePath } from '../../shared/file-extensions'
+import {
+  FILES_DIFF_TOOLS,
+  FILES_UNDO_META_KEY,
+  type FilesChangePreview,
+  type FilesUndoInfo,
+} from '../../shared/mcp-files'
 import { parseFile } from '../file-parser'
 import type { PdfOcrOptions } from '../pdf/ocr'
+import type { FilesUndo } from './files-undo'
 import { runScript, SCRIPT_TIMEOUT_MS } from './script-runner'
 
 /**
@@ -23,6 +31,10 @@ const MAX_LIST_ENTRIES = 1000
 const MAX_SEARCH_RESULTS = 200
 const MAX_SEARCH_VISITED = 20_000
 const MAX_CONTENT_SEARCH_BYTES = 2 * 1024 * 1024
+const MAX_MATCHES_PER_FILE = 5
+const MAX_SEARCH_OUTPUT_CHARS = 30_000
+/** A regular expression from the model runs with a time limit, so a catastrophic one can't hang the app */
+const REGEX_TIMEOUT_MS = 1000
 const MAX_TEXT_FILE_BYTES = 20 * 1024 * 1024
 const SKIP_DIRS = new Set(['node_modules', '.git', '__pycache__', '.venv', 'venv', '.cache'])
 
@@ -159,12 +171,21 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${body}$`, 'i')
 }
 
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
+type ToolResult = {
+  content: { type: 'text'; text: string }[]
+  isError?: boolean
+  _meta?: Record<string, unknown>
+}
 const ok = (text: string): ToolResult => ({ content: [{ type: 'text', text }] })
 
-async function run(fn: () => Promise<string>): Promise<ToolResult> {
+function withUndo(text: string, undo: FilesUndoInfo | null): ToolResult {
+  return undo ? { ...ok(text), _meta: { [FILES_UNDO_META_KEY]: undo } } : ok(text)
+}
+
+async function run(fn: () => Promise<string | ToolResult>): Promise<ToolResult> {
   try {
-    return ok(await fn())
+    const result = await fn()
+    return typeof result === 'string' ? ok(result) : result
   } catch (e) {
     return { isError: true, content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }] }
   }
@@ -175,6 +196,8 @@ export async function createFilesServer(opts: {
   allowWrite: boolean
   /** recognizes PDF pages without a text layer (the OCR model from Default Models) */
   pdfOcr?: PdfOcrOptions
+  /** keeps what write tools replace, so the user can revert a change */
+  undo?: FilesUndo
 }): Promise<McpServer> {
   const sandbox = await FolderSandbox.create(opts.folders)
   const server = new McpServer({ name: 'rebox-files', version: '1.0.0' })
@@ -256,21 +279,34 @@ export async function createFilesServer(opts: {
     'search_files',
     {
       description:
-        'Find files under a folder by name (substring, or a glob like *.md), optionally only those containing some text. Skips hidden folders and node_modules.',
+        'Find files under a folder by name (substring, or a glob like *.md), optionally only those containing some text; then the matching lines are listed with their numbers. Text files only (not PDF or Office). Skips hidden folders and node_modules.',
       inputSchema: {
         path: pathArg,
-        pattern: z.string().describe('Part of the file name, or a glob such as *.md or report-??.pdf'),
-        contains: z.string().optional().describe('Only files whose text contains this (case-insensitive)'),
+        pattern: z
+          .string()
+          .optional()
+          .describe('Part of the file name, or a glob such as *.md or report-??.pdf (default: all files)'),
+        contains: z
+          .string()
+          .optional()
+          .describe('Only files whose text contains this (case-insensitive); their matching lines are listed'),
+        regex: z
+          .boolean()
+          .optional()
+          .describe('Treat contains as a regular expression (JavaScript syntax, case-insensitive), e.g. "TODO|FIXME"'),
       },
       annotations: readOnly,
     },
-    ({ path: p, pattern, contains }) =>
+    ({ path: p, pattern, contains, regex }) =>
       run(async () => {
         const root = await sandbox.resolve(p, true)
-        const nameRe = globToRegExp(pattern)
-        const needle = contains?.toLowerCase()
+        const nameRe = globToRegExp(pattern?.trim() || '*')
+        const matcher = contains ? lineMatcher(contains, regex === true) : null
         const results: string[] = []
+        let files = 0
+        let chars = 0
         let visited = 0
+        let truncated = false
         const walk = async (dir: string): Promise<void> => {
           let entries: Dirent[]
           try {
@@ -278,26 +314,32 @@ export async function createFilesServer(opts: {
           } catch {
             return
           }
+          entries.sort((a, b) => a.name.localeCompare(b.name))
           for (const e of entries) {
-            if (results.length >= MAX_SEARCH_RESULTS || ++visited > MAX_SEARCH_VISITED) return
+            if (files >= MAX_SEARCH_RESULTS || chars > MAX_SEARCH_OUTPUT_CHARS || ++visited > MAX_SEARCH_VISITED) {
+              truncated = true
+              return
+            }
             const full = path.join(dir, e.name)
             if (e.isDirectory()) {
               if (!e.name.startsWith('.') && !SKIP_DIRS.has(e.name)) await walk(full)
               continue
             }
             if (!e.isFile() || !nameRe.test(e.name)) continue
-            if (!needle) {
-              results.push(full)
-              continue
+            let entry = full
+            if (matcher) {
+              const found = await findInFile(full, matcher)
+              if (!found) continue
+              entry += found
             }
-            const hit = await findInFile(full, needle)
-            if (hit) results.push(`${full}\n    ${hit}`)
+            results.push(entry)
+            files++
+            chars += entry.length + 1
           }
         }
         await walk(root)
         if (!results.length) return 'Nothing found.'
-        const capped = results.length >= MAX_SEARCH_RESULTS || visited > MAX_SEARCH_VISITED
-        return `${results.join('\n')}${capped ? '\n… (stopped early; narrow the folder or pattern)' : ''}`
+        return `${results.join('\n')}${truncated ? '\n… (stopped early; narrow the folder, pattern or text)' : ''}`
       })
   )
 
@@ -366,9 +408,14 @@ export async function createFilesServer(opts: {
             if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false
             throw e
           })
-        await fs.mkdir(path.dirname(file), { recursive: true })
-        await fs.writeFile(file, content, 'utf8')
-        return `${existed ? 'Replaced' : 'Created'} ${file} (${content.length} characters)`
+        const text = `${existed ? 'Replaced' : 'Created'} ${file} (${content.length} characters)`
+        if (!opts.undo) {
+          await fs.mkdir(path.dirname(file), { recursive: true })
+          await fs.writeFile(file, content, 'utf8')
+          return text
+        }
+        const id = await opts.undo.write(file, content)
+        return withUndo(text, id ? { id, file } : null)
       })
   )
 
@@ -390,17 +437,14 @@ export async function createFilesServer(opts: {
       run(async () => {
         const file = await sandbox.resolve(p, true)
         if (await looksBinary(file)) throw new Error(`${p} is a binary file`)
-        let text = await fs.readFile(file, 'utf8')
-        edits.forEach((edit, i) => {
-          const first = text.indexOf(edit.old_text)
-          if (first === -1) throw new Error(`Edit ${i + 1}: old_text not found. Nothing was changed.`)
-          if (text.indexOf(edit.old_text, first + 1) !== -1) {
-            throw new Error(`Edit ${i + 1}: old_text occurs more than once; add context. Nothing was changed.`)
-          }
-          text = text.slice(0, first) + edit.new_text + text.slice(first + edit.old_text.length)
-        })
-        await fs.writeFile(file, text, 'utf8')
-        return `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${file}`
+        const text = applyEdits(await fs.readFile(file, 'utf8'), edits)
+        const message = `Applied ${edits.length} edit${edits.length === 1 ? '' : 's'} to ${file}`
+        if (!opts.undo) {
+          await fs.writeFile(file, text, 'utf8')
+          return message
+        }
+        const id = await opts.undo.write(file, text)
+        return withUndo(message, id ? { id, file } : null)
       })
   )
 
@@ -436,27 +480,146 @@ export async function createFilesServer(opts: {
           .then(() => true)
           .catch(() => false)
         if (taken) throw new Error(`${destination} already exists`)
+        const message = `Moved ${from} → ${to}`
+        if (opts.undo) return withUndo(message, { id: await opts.undo.move(from, to), file: to })
         await fs.mkdir(path.dirname(to), { recursive: true })
         await fs.rename(from, to)
-        return `Moved ${from} → ${to}`
+        return message
       })
   )
 
   return server
 }
 
-/** First matching line of a small text file, or null */
-async function findInFile(file: string, needle: string): Promise<string | null> {
+/** Applies edit_file's replacements; each old_text must occur exactly once */
+export function applyEdits(text: string, edits: { old_text: string; new_text: string }[]): string {
+  let result = text
+  edits.forEach((edit, i) => {
+    const first = result.indexOf(edit.old_text)
+    if (first === -1) throw new Error(`Edit ${i + 1}: old_text not found. Nothing was changed.`)
+    if (result.indexOf(edit.old_text, first + 1) !== -1) {
+      throw new Error(`Edit ${i + 1}: old_text occurs more than once; add context. Nothing was changed.`)
+    }
+    result = result.slice(0, first) + edit.new_text + result.slice(first + edit.old_text.length)
+  })
+  return result
+}
+
+/** [line index, match position] of the first matches, and how many lines matched in all */
+type LineMatches = { hits: [number, number][]; total: number }
+type LineMatcher = (text: string) => LineMatches
+
+const regexSearch = new vm.Script(`(() => {
+  const hits = []
+  let total = 0
+  const lines = text.split('\\n')
+  for (let i = 0; i < lines.length; i++) {
+    const m = re.exec(lines[i])
+    if (m) {
+      total++
+      if (hits.length < max) hits.push([i, m.index])
+    }
+  }
+  return { hits, total }
+})()`)
+
+export function lineMatcher(contains: string, regex: boolean): LineMatcher {
+  if (!regex) {
+    const needle = contains.toLowerCase()
+    return (text) => {
+      const hits: [number, number][] = []
+      let total = 0
+      text.split('\n').forEach((line, i) => {
+        const index = line.toLowerCase().indexOf(needle)
+        if (index === -1) return
+        total++
+        if (hits.length < MAX_MATCHES_PER_FILE) hits.push([i, index])
+      })
+      return { hits, total }
+    }
+  }
+  let re: RegExp
+  try {
+    re = new RegExp(contains, 'i')
+  } catch (e) {
+    throw new Error(`Invalid regular expression: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  const context = vm.createContext({ re, max: MAX_MATCHES_PER_FILE, text: '' })
+  return (text) => {
+    context.text = text
+    try {
+      const { hits, total } = regexSearch.runInContext(context, { timeout: REGEX_TIMEOUT_MS }) as LineMatches
+      return { hits: hits.map(([line, index]) => [line, index]), total }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') {
+        throw new Error('The regular expression is too slow (catastrophic backtracking); simplify it.')
+      }
+      throw e
+    } finally {
+      context.text = ''
+    }
+  }
+}
+
+/** A long line as the part around the match */
+function clipLine(line: string, index: number): string {
+  const trimmed = line.trim()
+  if (trimmed.length <= 200) return trimmed
+  const start = Math.max(0, index - 80)
+  return `${start > 0 ? '…' : ''}${line.slice(start, start + 200).trim()}…`
+}
+
+/** The matching lines of a small text file ("\n    12: …" each), or null when nothing matches */
+async function findInFile(file: string, matcher: LineMatcher): Promise<string | null> {
+  let text: string
   try {
     const stat = await fs.stat(file)
     if (stat.size > MAX_CONTENT_SEARCH_BYTES || (await looksBinary(file))) return null
-    const text = await fs.readFile(file, 'utf8')
-    const lines = text.split('\n')
-    const index = lines.findIndex((l) => l.toLowerCase().includes(needle))
-    if (index === -1) return null
-    const line = lines[index].trim()
-    return `${index + 1}: ${line.length > 200 ? `${line.slice(0, 200)}…` : line}`
+    text = await fs.readFile(file, 'utf8')
   } catch {
     return null
+  }
+  const { hits, total } = matcher(text)
+  if (total === 0) return null
+  const lines = text.split('\n')
+  let out = hits.map(([i, index]) => `\n    ${i + 1}: ${clipLine(lines[i], index)}`).join('')
+  if (total > hits.length)
+    out += `\n    … ${total - hits.length} more matching line${total - hits.length === 1 ? '' : 's'}`
+  return out
+}
+
+/**
+ * What write_file or edit_file would make of a file, for the approval dialog's diff: the current
+ * text (null for a new file) and the new one. Null for other tools.
+ */
+export async function previewChange(
+  folders: string[],
+  toolName: string,
+  args: unknown
+): Promise<FilesChangePreview | null> {
+  if (!FILES_DIFF_TOOLS.has(toolName)) return null
+  const a = (args ?? {}) as { path?: unknown; content?: unknown; edits?: unknown }
+  if (typeof a.path !== 'string') return null
+  let file: string | undefined
+  try {
+    const sandbox = await FolderSandbox.create(folders)
+    file = await sandbox.resolve(a.path, toolName === 'edit_file')
+    let before: string | null = null
+    const stat = await fs.stat(file).catch(() => null)
+    if (stat?.isDirectory()) throw new Error(`${a.path} is a folder`)
+    if (stat) {
+      if (stat.size > MAX_TEXT_FILE_BYTES || (await looksBinary(file))) {
+        throw new Error(`${file} is not a text file (${formatSize(stat.size)}); there is no preview`)
+      }
+      before = await fs.readFile(file, 'utf8')
+    }
+    if (toolName === 'write_file') {
+      if (typeof a.content !== 'string') return null
+      return { file, before, after: a.content }
+    }
+    if (!Array.isArray(a.edits)) return null
+    return { file, before, after: applyEdits(before ?? '', a.edits as { old_text: string; new_text: string }[]) }
+  } catch (e) {
+    return { file, error: e instanceof Error ? e.message : String(e) }
   }
 }

@@ -408,6 +408,18 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('dialog:openDirectory')
   }
 
+  public async filesPreviewChange(folders: string[], toolName: string, args: unknown) {
+    return this.ipc.invoke('files:preview-change', folders, toolName, args)
+  }
+
+  public async filesUndoStatus(id: string) {
+    return this.ipc.invoke('files:undo-status', id)
+  }
+
+  public async filesRevert(id: string) {
+    return this.ipc.invoke('files:revert', id)
+  }
+
   public minimize() {
     return this.ipc.invoke('window:minimize')
   }

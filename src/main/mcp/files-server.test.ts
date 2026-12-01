@@ -9,7 +9,8 @@ vi.mock('../util', () => ({
   getLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }))
 
-const { createFilesServer, FolderSandbox, MAX_READ_CHARS, pageText } = await import('./files-server')
+const { createFilesServer, FolderSandbox, MAX_READ_CHARS, pageText, previewChange } = await import('./files-server')
+const { FilesUndo } = await import('./files-undo')
 
 let tmp: string
 let shared: string
@@ -34,8 +35,8 @@ afterEach(async () => {
   await fs.rm(tmp, { recursive: true, force: true })
 })
 
-async function connect(allowWrite = true, folders = [shared]) {
-  const server = await createFilesServer({ folders, allowWrite })
+async function connect(allowWrite = true, folders = [shared], undo?: InstanceType<typeof FilesUndo>) {
+  const server = await createFilesServer({ folders, allowWrite, undo })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)
   const client = new Client({ name: 'test', version: '1.0.0' })
@@ -44,8 +45,13 @@ async function connect(allowWrite = true, folders = [shared]) {
     const res = (await client.callTool({ name, arguments: args })) as {
       isError?: boolean
       content: { type: string; text: string }[]
+      _meta?: Record<string, { id: string; file: string }>
     }
-    return { error: !!res.isError, text: res.content.map((c) => c.text).join('\n') }
+    return {
+      error: !!res.isError,
+      text: res.content.map((c) => c.text).join('\n'),
+      undo: res._meta?.['rebox/undo'],
+    }
   }
   return { client, call }
 }
@@ -163,6 +169,129 @@ describe('files MCP server', () => {
     )
     await expect(fs.access(path.join(shared, 'archive', '2026', 'plan.md'))).resolves.toBeUndefined()
     expect((await call('move_file', { source: shared, destination: 'x' })).text).toMatch(/shared folder itself/)
+  })
+})
+
+describe('search_files', () => {
+  beforeEach(async () => {
+    const lines = Array.from({ length: 9 }, (_, i) => `line ${i + 1}: TODO item ${i + 1}`)
+    await fs.writeFile(path.join(shared, 'notes', 'many.md'), `${lines.join('\n')}\nFIXME: last\n`)
+  })
+
+  it('lists matching lines with numbers, at most 5 per file', async () => {
+    const { call } = await connect(false)
+    const { text } = await call('search_files', { path: shared, contains: 'todo item' })
+    expect(text).toContain(`${path.join(shared, 'notes', 'many.md')}\n    1: line 1: TODO item 1`)
+    expect(text).toContain('    5: line 5: TODO item 5\n    … 4 more matching lines')
+    expect(text).not.toContain('6: line 6')
+  })
+
+  it('searches all files when there is no name pattern, and by regular expression', async () => {
+    const { call } = await connect(false)
+    const { text } = await call('search_files', { path: shared, contains: '^(fixme|# todo)', regex: true })
+    expect(text).toContain('many.md\n    10: FIXME: last')
+    expect(text).toContain('todo.md\n    1: # Todo')
+    expect(text).not.toContain('node_modules')
+  })
+
+  it('rejects a bad regular expression and stops a catastrophic one', async () => {
+    const { call } = await connect(false)
+    expect((await call('search_files', { path: shared, contains: '(', regex: true })).text).toMatch(
+      /Invalid regular expression/
+    )
+    await fs.writeFile(path.join(shared, 'slow.txt'), `${'a'.repeat(40)}b`)
+    const slow = await call('search_files', { path: shared, pattern: 'slow.txt', contains: '(a+)+$', regex: true })
+    expect(slow.error).toBe(true)
+    expect(slow.text).toMatch(/too slow/)
+  })
+
+  it('clips a long line around the match', async () => {
+    await fs.writeFile(path.join(shared, 'long.txt'), `${'x'.repeat(1000)}NEEDLE${'y'.repeat(1000)}`)
+    const { call } = await connect(false)
+    const { text } = await call('search_files', { path: shared, contains: 'needle' })
+    expect(text).toMatch(/1: …x+NEEDLEy+…/)
+    expect(text.length).toBeLessThan(500)
+  })
+})
+
+describe('undo', () => {
+  let undoDir: string
+  beforeEach(() => {
+    undoDir = path.join(tmp, 'undo')
+  })
+
+  it('reverts write_file, edit_file and move_file', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const todo = path.join(shared, 'notes', 'todo.md')
+
+    const edit = await call('edit_file', { path: todo, edits: [{ old_text: 'milk', new_text: 'bread' }] })
+    expect(edit.undo?.file).toBe(todo)
+    expect(await undo.status(edit.undo?.id ?? '')).toBe('available')
+    await undo.revert(edit.undo?.id ?? '')
+    expect(await fs.readFile(todo, 'utf8')).toBe('# Todo\n- buy milk\n- call Anna\n')
+    expect(await undo.status(edit.undo?.id ?? '')).toBe('reverted')
+    await expect(undo.revert(edit.undo?.id ?? '')).rejects.toThrow(/already reverted/)
+
+    const created = await call('write_file', { path: 'notes/new.md', content: 'hi' })
+    await undo.revert(created.undo?.id ?? '')
+    await expect(fs.access(path.join(shared, 'notes', 'new.md'))).rejects.toThrow()
+
+    const moved = await call('move_file', { source: 'notes/ideas.txt', destination: 'archive/ideas.txt' })
+    expect(moved.undo?.file).toBe(path.join(shared, 'archive', 'ideas.txt'))
+    await undo.revert(moved.undo?.id ?? '')
+    expect(await fs.readFile(path.join(shared, 'notes', 'ideas.txt'), 'utf8')).toBe('rebox: folder access\n')
+  })
+
+  it('never overwrites a later change, and skips a write that changes nothing', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const todo = path.join(shared, 'notes', 'todo.md')
+    const write = await call('write_file', { path: todo, content: 'v2' })
+    await fs.writeFile(todo, 'edited by the user')
+    expect(await undo.status(write.undo?.id ?? '')).toBe('changed')
+    await expect(undo.revert(write.undo?.id ?? '')).rejects.toThrow(/changed after/)
+    expect(await fs.readFile(todo, 'utf8')).toBe('edited by the user')
+
+    const same = await call('write_file', { path: todo, content: 'edited by the user' })
+    expect(same.error).toBe(false)
+    expect(same.undo).toBeUndefined()
+  })
+
+  it('drops old copies', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const write = await call('write_file', { path: 'notes/todo.md', content: 'v2' })
+    await undo.prune(Date.now() + 31 * 24 * 60 * 60 * 1000)
+    expect(await undo.status(write.undo?.id ?? '')).toBe('expired')
+    expect(await fs.readdir(undoDir)).toEqual([])
+    await expect(undo.status('../../etc/passwd')).resolves.toBe('expired')
+  })
+})
+
+describe('previewChange', () => {
+  it('shows the file before and after write_file or edit_file', async () => {
+    const todo = path.join(shared, 'notes', 'todo.md')
+    expect(
+      await previewChange([shared], 'edit_file', { path: todo, edits: [{ old_text: 'milk', new_text: 'bread' }] })
+    ).toEqual({ file: todo, before: '# Todo\n- buy milk\n- call Anna\n', after: '# Todo\n- buy bread\n- call Anna\n' })
+    expect(await previewChange([shared], 'write_file', { path: 'notes/new.md', content: 'x' })).toEqual({
+      file: path.join(shared, 'notes', 'new.md'),
+      before: null,
+      after: 'x',
+    })
+  })
+
+  it('reports what would fail, and refuses paths outside', async () => {
+    const todo = path.join(shared, 'notes', 'todo.md')
+    const missing = await previewChange([shared], 'edit_file', {
+      path: todo,
+      edits: [{ old_text: 'nope', new_text: '' }],
+    })
+    expect(missing).toMatchObject({ error: expect.stringMatching(/old_text not found/) })
+    const out = await previewChange([shared], 'write_file', { path: path.join(outside, 'x.txt'), content: '' })
+    expect(out).toMatchObject({ error: expect.stringMatching(/outside the shared folders/) })
+    expect(await previewChange([shared], 'read_file', { path: todo })).toBeNull()
   })
 })
 

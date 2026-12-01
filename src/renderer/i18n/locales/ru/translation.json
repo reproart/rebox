@@ -1062,5 +1062,15 @@
   "Answer": "Ответ",
   "{{count}} steps": "шагов: {{count}}",
   "Search chat history": "Поиск по истории чата",
-  "Read chat history": "Чтение истории чата"
+  "Read chat history": "Чтение истории чата",
+  "New file": "Новый файл",
+  "Changes": "Изменения",
+  "No changes: the file already has this content.": "Изменений нет: в файле уже это содержимое.",
+  "… and {{count}} more lines": "… и ещё строк: {{count}}",
+  "No preview of the change:": "Предпросмотр изменения недоступен:",
+  "Revert change": "Откатить изменение",
+  "Reverted: the file is back as it was before this call.": "Откачено: файл снова такой, каким был до этого вызова.",
+  "The file has changed since; it can no longer be reverted.": "Файл с тех пор изменился, откатить уже нельзя.",
+  "The saved copy is gone; it can no longer be reverted.": "Сохранённой копии больше нет, откатить уже нельзя.",
+  "Could not revert the change": "Не удалось откатить изменение"
 }

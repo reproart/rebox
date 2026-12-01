@@ -20,3 +20,21 @@ export function parseFilesServerArgs(args: string[]): { folders: string[]; allow
     folders: args.filter((a) => a !== WRITE_FLAG && a !== READ_ONLY_FLAG),
   }
 }
+
+/** Key in a Files tool result's _meta: the change can be reverted (see src/main/mcp/files-undo.ts) */
+export const FILES_UNDO_META_KEY = 'rebox/undo'
+
+export interface FilesUndoInfo {
+  id: string
+  /** the changed file as it is now (for a move: where it was moved to) */
+  file: string
+}
+
+export type FilesUndoStatus = 'available' | 'reverted' | 'changed' | 'expired'
+
+/** Tools whose approval dialog shows a diff of the file */
+export const FILES_DIFF_TOOLS = new Set(['write_file', 'edit_file'])
+
+export type FilesChangePreview =
+  | { file: string; before: string | null; after: string }
+  | { file?: string; error: string }

@@ -1062,5 +1062,15 @@
   "Answer": "Answer",
   "{{count}} steps": "{{count}} steps",
   "Search chat history": "Search chat history",
-  "Read chat history": "Read chat history"
+  "Read chat history": "Read chat history",
+  "New file": "New file",
+  "Changes": "Changes",
+  "No changes: the file already has this content.": "No changes: the file already has this content.",
+  "… and {{count}} more lines": "… and {{count}} more lines",
+  "No preview of the change:": "No preview of the change:",
+  "Revert change": "Revert change",
+  "Reverted: the file is back as it was before this call.": "Reverted: the file is back as it was before this call.",
+  "The file has changed since; it can no longer be reverted.": "The file has changed since; it can no longer be reverted.",
+  "The saved copy is gone; it can no longer be reverted.": "The saved copy is gone; it can no longer be reverted.",
+  "Could not revert the change": "Could not revert the change"
 }

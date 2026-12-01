@@ -28,6 +28,7 @@ import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
 import Locale from './locales'
+import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
 import MenuBuilder from './menu'
 import { registerOAuthHandlers } from './oauth'
@@ -870,5 +871,6 @@ ipcMain.handle('window:is-maximized', () => {
 
 registerSandboxHandlers()
 registerZimHandlers()
+registerFilesHandlers()
 registerSkillsHandlers()
 registerOAuthHandlers()

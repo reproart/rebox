@@ -1,5 +1,7 @@
 import { experimental_createMCPClient as createMCPClient } from '@ai-sdk/mcp'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { FILES_UNDO_META_KEY } from '@shared/mcp-files'
+import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { ToolSet } from 'ai'
 import Emittery from 'emittery'
 import { isEqual } from 'lodash'
@@ -221,7 +223,7 @@ export const mcpController = {
               return toolDeniedResult()
             }
             try {
-              return await rawExecute?.(args, options)
+              return moveUndoToUi(await rawExecute?.(args, options))
             } catch (err) {
               // 返回而非抛出，否则会导致流程中断
               return err
@@ -260,4 +262,20 @@ function normalizeToolName(serverName: string, toolName: string) {
     return `mcp__${serverName.toLowerCase()}__${toolName}`
   }
   return `mcp__${toolName}`
+}
+
+/**
+ * The Files server puts what a change needs to be reverted in the result's _meta; it moves under
+ * TOOL_RESULT_UI_KEY, which the tool card reads and the model never gets.
+ */
+export function moveUndoToUi(result: unknown): unknown {
+  const meta = (result as { _meta?: Record<string, unknown> } | null)?._meta
+  if (!meta || !(FILES_UNDO_META_KEY in meta)) return result
+  const { [FILES_UNDO_META_KEY]: undo, ...restMeta } = meta
+  const { _meta, ...rest } = result as Record<string, unknown>
+  return {
+    ...rest,
+    ...(Object.keys(restMeta).length ? { _meta: restMeta } : {}),
+    [TOOL_RESULT_UI_KEY]: { undo },
+  }
 }

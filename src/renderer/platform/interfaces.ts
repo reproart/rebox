@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
 import type { UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
+import type { FilesChangePreview, FilesUndoStatus } from '@shared/mcp-files'
 import type { Config, Language, Settings, ShortcutSetting } from '@shared/types'
 import type { ImageGenerationStorage } from '@/storage/ImageGenerationStorage'
 import type { SessionMetaStorage } from '@/storage/SessionMetaStorage'
@@ -141,6 +142,11 @@ export interface Platform extends Storage {
 
   // Directory dialog (Desktop only)
   openDirectoryDialog?(): Promise<{ canceled: boolean; path?: string }>
+
+  // Built-in Files server: diff preview and reverting changes (Desktop only)
+  filesPreviewChange?(folders: string[], toolName: string, args: unknown): Promise<FilesChangePreview | null>
+  filesUndoStatus?(id: string): Promise<FilesUndoStatus>
+  filesRevert?(id: string): Promise<{ ok: boolean; error?: string }>
 
   // window controls
   minimize(): Promise<void>

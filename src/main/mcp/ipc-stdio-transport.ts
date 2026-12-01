@@ -11,6 +11,7 @@ import { isEmpty } from 'lodash'
 import { v4 as uuidv4 } from 'uuid'
 import { FILES_SERVER_COMMAND, parseFilesServerArgs } from '../../shared/mcp-files'
 import { getLogger } from '../util'
+import { getFilesUndo } from './files-ipc'
 import { createFilesServer } from './files-server'
 import { shellEnv } from './shell-env'
 
@@ -67,6 +68,7 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
         getModel: async () => (await import('../knowledge-base/model-providers')).getOcrModel(),
         maxPages: 50,
       },
+      undo: getFilesUndo(),
     })
     await server.connect(serverSide)
     transport = clientSide

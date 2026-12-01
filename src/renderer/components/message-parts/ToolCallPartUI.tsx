@@ -1,5 +1,7 @@
 import { ActionIcon, Box, Code, Collapse, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core'
+import type { FilesUndoInfo } from '@shared/mcp-files'
 import { ChatboxAIAPIError } from '@shared/models/errors'
+import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import {
   IconBulb,
@@ -29,6 +31,7 @@ import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
 import { AgentTaskUI, ExpertUI } from './AgentToolCallUI'
+import { RevertFileChange } from './RevertFileChange'
 
 // ─── Tool Error Result ──────────────────────────────────────────────
 
@@ -437,6 +440,8 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const { t } = useTranslation()
   const isError = part.state === 'error'
   const [expanded, setExpanded] = useAutoExpandOnError(isError)
+  const undo = (part.result as Record<string, { undo?: FilesUndoInfo } | undefined> | undefined)?.[TOOL_RESULT_UI_KEY]
+    ?.undo
 
   return (
     <Stack gap={6} mb="xs">
@@ -469,10 +474,11 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
                   <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
                     {t('Result')}
                   </Text>
-                  <Code block>{JSON.stringify(part.result, null, 2)}</Code>
+                  <Code block>{JSON.stringify(stripToolResultUi(part.result), null, 2)}</Code>
                 </Box>
               )
             )}
+            {undo && expanded && <RevertFileChange undo={undo} />}
           </Stack>
         </Box>
       </Collapse>

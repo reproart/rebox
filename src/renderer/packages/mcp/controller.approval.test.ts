@@ -9,7 +9,7 @@ vi.mock('./ipc-stdio-transport', () => ({ IPCStdioTransport: {} }))
 vi.mock('@/stores/settingsStore', () => ({ settingsStore: { getState: () => ({ mcp: {} }) } }))
 vi.mock('@ebay/nice-modal-react', () => ({ default: { show: vi.fn(), hide: vi.fn() } }))
 
-const { mcpController } = await import('./controller')
+const { mcpController, moveUndoToUi } = await import('./controller')
 
 function register(execute: ReturnType<typeof vi.fn>, readOnly = false) {
   const instance = {
@@ -54,5 +54,20 @@ describe('mcpController tool approval', () => {
     requestToolApproval.mockResolvedValueOnce('allow')
     await mcpController.getAvailableTools().mcp__files__write_file.execute?.({}, { toolCallId: '3', messages: [] })
     expect(requestToolApproval).toHaveBeenLastCalledWith(expect.objectContaining({ readOnly: true }))
+  })
+})
+
+describe('moveUndoToUi', () => {
+  it('moves the undo info from _meta to the UI-only key, keeping other meta', () => {
+    const undo = { id: 'u1', file: '/a/b.txt' }
+    expect(moveUndoToUi({ content: [], _meta: { 'rebox/undo': undo, other: 1 } })).toEqual({
+      content: [],
+      _meta: { other: 1 },
+      rebox_ui: { undo },
+    })
+    expect(moveUndoToUi({ content: [], _meta: { 'rebox/undo': undo } })).toEqual({ content: [], rebox_ui: { undo } })
+    const plain = { content: [] }
+    expect(moveUndoToUi(plain)).toBe(plain)
+    expect(moveUndoToUi(undefined)).toBeUndefined()
   })
 })
