@@ -195,3 +195,12 @@ export function sequenceMessages(msgs: Message[]): Message[] {
   }
   return ret
 }
+
+/** After the user stopped generating: tool calls still running end as cancelled (not a spinner forever) */
+export function cancelUnfinishedToolCalls(parts: Message['contentParts']): Message['contentParts'] {
+  return parts.map((part) =>
+    part.type === 'tool-call' && part.state === 'call'
+      ? { ...part, state: 'error' as const, result: { error: 'Cancelled by the user' } }
+      : part
+  )
+}

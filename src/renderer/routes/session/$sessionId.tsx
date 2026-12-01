@@ -2,6 +2,7 @@ import NiceModal from '@ebay/nice-modal-react'
 import { Box, Button, Stack } from '@mantine/core'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import type { Message, ModelProvider } from '@shared/types'
+import { cancelUnfinishedToolCalls } from '@shared/utils/message'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -191,7 +192,15 @@ function RouteComponent() {
     }
     if (lastGeneratingMessage?.generating) {
       lastGeneratingMessage?.cancel?.()
-      void modifyMessage(currentSession.id, { ...lastGeneratingMessage, generating: false }, true)
+      void modifyMessage(
+        currentSession.id,
+        {
+          ...lastGeneratingMessage,
+          contentParts: cancelUnfinishedToolCalls(lastGeneratingMessage.contentParts ?? []),
+          generating: false,
+        },
+        true
+      )
     }
     return true
   }, [currentSession, lastGeneratingMessage])
