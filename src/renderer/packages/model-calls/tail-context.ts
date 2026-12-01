@@ -21,7 +21,7 @@ export const TAIL_SEPARATOR = '\n\n---\n\n'
 export const EPHEMERAL_TOOL_RESULTS_NOTE =
   'Tool results are visible only in the turn they were produced; in later turns large results are replaced with a short note. ' +
   'So when a tool returns something you will need later, state the relevant facts in your answer. ' +
-  'If you need an earlier result again, call the tool again.'
+  'If you need an earlier result again, read it with read_tool_result (the note gives its id) or call the tool again.'
 
 export function buildTailBlock(options: {
   modelId: string

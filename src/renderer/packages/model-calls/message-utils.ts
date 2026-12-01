@@ -1,11 +1,12 @@
 import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
-import { stripToolResultUi } from '@shared/tool-result-ui'
+import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
 import type { FilePart, ImagePart, ModelMessage, TextPart, ToolCallPart } from 'ai'
 import { compact } from 'lodash'
 import { createModelDependencies } from '@/adapters'
+import platform from '@/platform'
 import { getMessageText } from '../../../shared/utils/message'
 
 const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert'])
@@ -138,8 +139,42 @@ function serializedLength(value: unknown): number {
  * Stub for a large tool result from an earlier turn. The model keeps its own answer
  * (where it stated what mattered) and can call the tool again if needed.
  */
-export function omittedToolResultNote(toolName: string, chars: number): string {
-  return `[Result of ${toolName} from an earlier turn omitted to save context (${chars} chars). Call the tool again if you need it.]`
+export const REVERTED_NOTE =
+  '[Afterwards the user reverted this change with Revert: the file is back as it was before this call.]'
+
+/** Tool calls in these messages whose file change was reverted (asks the Files server's undo store) */
+export async function findRevertedToolCalls(messages: Message[]): Promise<Set<string>> {
+  const reverted = new Set<string>()
+  if (!platform.filesUndoStatus) return reverted
+  const checks: Promise<void>[] = []
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue
+    for (const part of message.contentParts ?? []) {
+      if (part.type !== 'tool-call') continue
+      const undo = (part.result as Record<string, { undo?: { id?: string } } | undefined> | undefined)?.[
+        TOOL_RESULT_UI_KEY
+      ]?.undo
+      if (!undo?.id) continue
+      const { toolCallId } = part
+      checks.push(
+        platform
+          .filesUndoStatus(undo.id)
+          .then((status) => {
+            if (status === 'reverted') reverted.add(toolCallId)
+          })
+          .catch(() => undefined)
+      )
+    }
+  }
+  await Promise.all(checks)
+  return reverted
+}
+
+export function omittedToolResultNote(toolName: string, chars: number, toolCallId?: string): string {
+  const how = toolCallId
+    ? `Read it with read_tool_result(id: "${toolCallId}") if you need it.`
+    : 'Call the tool again if you need it.'
+  return `[Result of ${toolName} from an earlier turn omitted to save context (${chars} chars). ${how}]`
 }
 
 /**
@@ -159,7 +194,7 @@ async function emitAssistantMessages(
   contentParts: MessageContentParts,
   dependencies: ModelDependencies,
   output: ModelMessage[],
-  options?: { preserveReasoning?: boolean; omitLargeToolResults?: boolean }
+  options?: { preserveReasoning?: boolean; omitLargeToolResults?: boolean; revertedToolCalls?: Set<string> }
 ): Promise<void> {
   const toolCallIndices = contentParts
     .map((c, i) => (c.type === 'tool-call' && c.state !== 'call' ? i : -1))
@@ -189,6 +224,18 @@ async function emitAssistantMessages(
       options?.omitLargeToolResults &&
       resultChars > EPHEMERAL_RESULT_KEEP_CHARS &&
       !CONDENSED_RESULT_TOOLS.has(tc.toolName)
+    let toolOutput:
+      | { type: 'text'; value: string }
+      | { type: 'error-text'; value: string }
+      | { type: 'json'; value: JSONValue } = omit
+      ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars, tc.toolCallId) }
+      : tc.state === 'error'
+        ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
+        : { type: 'json' as const, value: (result ?? null) as JSONValue }
+    if (options?.revertedToolCalls?.has(tc.toolCallId)) {
+      const before = toolOutput.type === 'json' ? JSON.stringify(toolOutput.value) : toolOutput.value
+      toolOutput = { type: 'text', value: `${before}\n\n${REVERTED_NOTE}` }
+    }
     output.push({
       role: 'tool' as const,
       content: [
@@ -196,11 +243,7 @@ async function emitAssistantMessages(
           type: 'tool-result' as const,
           toolCallId: tc.toolCallId,
           toolName: tc.toolName,
-          output: omit
-            ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars) }
-            : tc.state === 'error'
-              ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
-              : { type: 'json' as const, value: (result ?? null) as JSONValue },
+          output: toolOutput,
         },
       ],
     })
@@ -228,6 +271,8 @@ export async function convertToModelMessages(
      * (the current turn's results live inside the model call, not in `messages`).
      */
     toolResults?: 'all' | 'current-turn'
+    /** Tool calls whose file change the user reverted afterwards (see findRevertedToolCalls) */
+    revertedToolCalls?: Set<string>
   }
 ): Promise<ModelMessage[]> {
   const dependencies = await createModelDependencies()
@@ -264,6 +309,7 @@ export async function convertToModelMessages(
         await emitAssistantMessages(m.contentParts || [], dependencies, output, {
           preserveReasoning: options?.preserveReasoning,
           omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
+          revertedToolCalls: options?.revertedToolCalls,
         })
         break
       case 'tool':

@@ -5,7 +5,7 @@ import { getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
-import { convertToModelMessages } from '@/packages/model-calls/message-utils'
+import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import { WORKING_RULES } from '@/packages/model-calls/working-rules'
 import platform from '@/platform'
@@ -223,6 +223,7 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
     injectedMessages = sequenceMessages(injectedMessages)
 
     const coreMessages = await convertToModelMessages(injectedMessages, {
+      revertedToolCalls: await findRevertedToolCalls(injectedMessages),
       modelSupportVision: model.isSupportVision(),
       preserveReasoning: provider === ModelProviderEnum.DeepSeek,
       toolResults,

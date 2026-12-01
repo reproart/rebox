@@ -5,9 +5,8 @@ vi.mock('@/adapters', () => ({
   createModelDependencies: async () => ({ storage: { getImage: async () => '' } }),
 }))
 
-const { convertToModelMessages, endedOnToolCalls, EPHEMERAL_RESULT_KEEP_CHARS, omittedToolResultNote } = await import(
-  './message-utils'
-)
+const { convertToModelMessages, endedOnToolCalls, EPHEMERAL_RESULT_KEEP_CHARS, omittedToolResultNote, REVERTED_NOTE } =
+  await import('./message-utils')
 
 const big = { content: 'x'.repeat(EPHEMERAL_RESULT_KEEP_CHARS + 500) }
 const small = { files: ['a.txt'] }
@@ -47,7 +46,7 @@ describe('tool results in history', () => {
     )
     const chars = JSON.stringify(big).length
     expect(toolOutputs(out)).toEqual([
-      { type: 'text', value: omittedToolResultNote('read_file', chars) },
+      { type: 'text', value: omittedToolResultNote('read_file', chars, 'a1-tc') },
       { type: 'json', value: small },
     ])
   })
@@ -71,5 +70,15 @@ describe('tool results in history', () => {
     expect(endedOnToolCalls(assistantWithTool('a', small, {}, false))).toBe(true)
     expect(endedOnToolCalls(assistantWithTool('a', small))).toBe(false)
     expect(endedOnToolCalls(user('u'))).toBe(false)
+  })
+})
+
+describe('reverted file changes', () => {
+  it('tells the model that the user reverted a change', async () => {
+    const out = await convertToModelMessages([user('u1'), assistantWithTool('a1', small), user('u2')], {
+      modelSupportVision: true,
+      revertedToolCalls: new Set(['a1-tc']),
+    })
+    expect(toolOutputs(out)).toEqual([{ type: 'text', value: `${JSON.stringify(small)}\n\n${REVERTED_NOTE}` }])
   })
 })

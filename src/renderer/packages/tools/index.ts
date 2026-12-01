@@ -21,6 +21,7 @@ export function getToolName(toolName: string): string {
     delegate_task: t('Agent'),
     ask_expert: t('Expert'),
     calculate: t('Calculate'),
+    read_tool_result: t('Read tool result'),
   }
 
   return toolNames[toolName] || toolName

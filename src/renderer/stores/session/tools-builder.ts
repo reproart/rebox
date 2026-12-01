@@ -13,6 +13,7 @@ import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
 import sandboxToolSet from '@/packages/model-calls/toolsets/sandbox'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
+import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
 import { skillsController } from '@/packages/skills/controller'
@@ -267,6 +268,13 @@ export async function buildToolsForSession(
       instructions += calculateToolSet.description
       tools = { ...tools, ...calculateToolSet.tools }
     }
+  }
+
+  // Very large results reach the model cut; read_tool_result reads any saved result in full
+  if (model.isSupportToolUse() && Object.keys(tools).length > 0) {
+    const reading = addToolResultReading(tools, history?.messages ?? messages)
+    tools = reading.tools
+    instructions += reading.description
   }
 
   // The agent works with the same tools but without the conversation (so no chat history tools)

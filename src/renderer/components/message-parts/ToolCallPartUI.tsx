@@ -96,6 +96,7 @@ const toolIconMap: Record<string, React.ElementType> = {
   search_chat_history: IconFileSearch,
   read_chat_history: IconFile,
   calculate: IconCalculator,
+  read_tool_result: IconFileSearch,
 }
 
 const getToolIcon = (toolName: string) => toolIconMap[toolName] || IconCode

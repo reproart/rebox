@@ -217,8 +217,9 @@ export async function* runAgent(
 
 /** delegate_task over the given tools; null when there is nothing worth delegating to */
 export function getAgentToolSet(chatModel: ModelInterface, tools: ToolSet, toolInstructions: string) {
-  // the expert or a calculator alone is no reason for an agent: it needs tools that bring in data
-  const working = Object.keys(tools).filter((name) => name !== 'ask_expert' && name !== 'calculate')
+  // the expert, a calculator or re-reading results is no reason for an agent: it needs tools that bring in data
+  const helpers = new Set(['ask_expert', 'calculate', 'read_tool_result'])
+  const working = Object.keys(tools).filter((name) => !helpers.has(name))
   if (working.length === 0 || !chatModel.isSupportToolUse()) return null
 
   const description = `

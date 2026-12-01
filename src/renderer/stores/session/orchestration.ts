@@ -9,7 +9,7 @@ import { t } from 'i18next'
 import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
-import { convertToModelMessages } from '@/packages/model-calls/message-utils'
+import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import { applyWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
@@ -221,6 +221,7 @@ export async function orchestrateGeneration(
     injectedMessages = sequenceMessages(injectedMessages)
 
     const coreMessages = await convertToModelMessages(injectedMessages, {
+      revertedToolCalls: await findRevertedToolCalls(injectedMessages),
       modelSupportVision: model.isSupportVision(),
       preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
       toolResults,
