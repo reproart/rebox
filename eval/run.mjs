@@ -140,6 +140,7 @@ for (const c of cases) {
     ...(c.must ?? []).filter((re) => !new RegExp(re, 'iu').test(text)).map((re) => `missing /${re}/`),
     ...(c.mustNot ?? []).filter((re) => new RegExp(re, 'iu').test(text)).map((re) => `has /${re}/`),
     ...(timedOut ? ['timed out'] : []),
+    ...(m ? [] : ['the answer could not be read from the app (harness problem, not the model)']),
   ]
   const r = { id: c.id, pass: failed.length === 0, failed, seconds: Math.round((Date.now() - started) / 1000), ...m }
   results.push(r)

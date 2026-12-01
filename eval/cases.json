@@ -20,7 +20,7 @@
     "id": "conflict",
     "q": "В папке reports есть материалы про Orbit DB 5.2. Когда вышла версия 5.2 и есть ли в ней векторный поиск?",
     "must": [
-      "14 апреля|april 14|14\\.04\\.2026|2026-04-14",
+      "14[\\s\\u00a0\\u202f]+апреля|april[\\s\\u00a0\\u202f]+14|14\\.04\\.2026|2026-04-14",
       "6\\.0"
     ],
     "why": "official release notes vs a fan blog: trust the primary source"
