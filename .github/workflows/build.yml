@@ -32,8 +32,7 @@ jobs:
         run: pnpm run build
       - name: Unit tests
         run: pnpm exec vitest run
-      - name: Typecheck (informational)
-        continue-on-error: true
+      - name: Typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=12288
         run: pnpm exec tsc --noEmit
