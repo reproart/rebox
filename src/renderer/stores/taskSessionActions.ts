@@ -193,6 +193,7 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
     const { tools, instructions } = await buildToolsForSession(model, {
       webBrowsing: true,
       messages: promptMessages,
+      history: { messages: contextMessages, compactionPoints: session?.compactionPoints },
       sandboxEnabled: true,
       enabledSkillNames,
     })

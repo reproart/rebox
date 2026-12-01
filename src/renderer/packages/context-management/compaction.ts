@@ -1,3 +1,4 @@
+import { numberMessages } from '@shared/chat-history'
 import type { CompactionPoint, Message, SessionSettings, Settings } from '@shared/types'
 import { createMessage } from '@shared/types'
 import { getTokenizerType } from '@/packages/token-estimation'
@@ -173,6 +174,7 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
     const summaryResult = await generateSummaryWithStream({
       messages: currentContext,
       sessionSettings: session.settings,
+      messageNumbers: numberMessages(session.messages),
       onStreamUpdate: (text) => {
         setCompactionUIState(sessionId, { streamingText: text })
       },

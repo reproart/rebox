@@ -16,6 +16,8 @@ export function getToolName(toolName: string): string {
     delete_file: t('Delete File'),
     read_file: t('Read File'),
     parse_link: t('Parse Link'),
+    search_chat_history: t('Search chat history'),
+    read_chat_history: t('Read chat history'),
   }
 
   return toolNames[toolName] || toolName

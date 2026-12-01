@@ -196,6 +196,7 @@ export async function orchestrateGeneration(
       knowledgeBase,
       zimBooks,
       messages: promptMsgs,
+      history: { messages: messagesForPrompt, compactionPoints: session.compactionPoints },
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),

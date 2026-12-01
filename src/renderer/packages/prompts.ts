@@ -174,15 +174,26 @@ Comply with user requests to the best of your abilities. Maintain composure and 
 `.trim()
 }
 
-export function summarizeConversation(msgs: Message[], language: string): Message[] {
+/**
+ * Asks for a summary that replaces the conversation in the model's context. With `numbers` (chat
+ * numbers of the messages, see shared/chat-history.ts) every message is labelled [#n] and the summary
+ * cites them, so that the model can look the original messages up later.
+ */
+export function summarizeConversation(msgs: Message[], language: string, numbers?: Map<string, number>): Message[] {
+  const cite = numbers && numbers.size > 0
   const instructionText = `Provide a detailed summary for continuing this conversation.
 Focus on information that would be helpful for continuing, including:
 - What we discussed and why it matters
 - Key decisions made
 - What we're working on
 - What we're going to do next
-
-The new session will not have access to our conversation history.
+${
+  cite
+    ? `
+Messages are labelled [#n]. After each point, cite the messages it comes from, like [#12] or [#12–#15], especially for exact data, code, files and decisions. Only this summary stays in the context; the original messages can be looked up by these numbers when details are needed.`
+    : `
+The new session will not have access to our conversation history.`
+}
 Write in ${language}. Be concise but complete. Do NOT include prefaces or meta-commentary.`
 
   const instructionMessage: Message = {
@@ -191,5 +202,11 @@ Write in ${language}. Be concise but complete. Do NOT include prefaces or meta-c
     contentParts: [{ type: 'text', text: instructionText }],
   }
 
-  return [...msgs, instructionMessage]
+  const labelled = cite
+    ? msgs.map((m) => {
+        const n = numbers.get(m.id)
+        return n ? { ...m, contentParts: [{ type: 'text' as const, text: `[#${n}]` }, ...m.contentParts] } : m
+      })
+    : msgs
+  return [...labelled, instructionMessage]
 }

@@ -1,3 +1,4 @@
+import { numberMessages } from '@shared/chat-history'
 import type { CompactionPoint, SessionSettings, Settings, TaskSession } from '@shared/types'
 import { createMessage } from '@shared/types'
 import { computeContextAfterCompaction } from '@/packages/context-management'
@@ -126,6 +127,7 @@ export async function runTaskCompaction(
     const summaryResult = await generateSummaryWithStream({
       messages: computeContextAfterCompaction(session.messages, session.compactionPoints),
       sessionSettings: session.settings,
+      messageNumbers: numberMessages(session.messages),
       onStreamUpdate: (text) => {
         setCompactionUIState(taskId, { streamingText: text })
       },

@@ -1044,5 +1044,7 @@
   "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.": "There is no kiwix-serve build for this computer; install kiwix-tools and Rebox will use it.",
   "Thinking level": "Thinking level",
   "Model default": "Model default",
-  "Off": "Off"
+  "Off": "Off",
+  "Search chat history": "Search chat history",
+  "Read chat history": "Read chat history"
 }

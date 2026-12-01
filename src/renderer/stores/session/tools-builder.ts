@@ -1,9 +1,11 @@
+import { getCompactedHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
-import type { KnowledgeBase, Message } from '@shared/types'
+import type { CompactionPoint, KnowledgeBase, Message } from '@shared/types'
 import type { SkillInfo } from '@shared/types/skills'
 import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { mcpController } from '@/packages/mcp/controller'
+import { getChatHistoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
 import sandboxToolSet from '@/packages/model-calls/toolsets/sandbox'
@@ -21,6 +23,11 @@ export interface BuildToolsOptions {
   /** ZIM books selected for the session (offline Wikipedia, MedlinePlus…) */
   zimBooks?: SessionZimBook[]
   messages: Message[]
+  /**
+   * The whole conversation (not only what is in the context) and its compaction points: when part
+   * of it was compacted, the model gets tools to search and read those messages.
+   */
+  history?: { messages: Message[]; compactionPoints?: CompactionPoint[] }
   sandboxEnabled?: boolean
   enabledSkillNames?: string[]
 }
@@ -82,7 +89,7 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBase, zimBooks, messages, sandboxEnabled, enabledSkillNames } = options
+  const { webBrowsing, knowledgeBase, zimBooks, messages, history, sandboxEnabled, enabledSkillNames } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -119,7 +126,14 @@ export async function buildToolsForSession(
       ? getZimToolSet(zimFiles, zimBooks)
       : null
 
+  const compactedHistory =
+    history && model.isSupportToolUse() ? getCompactedHistory(history.messages, history.compactionPoints) : null
+  const chatHistoryToolSet = compactedHistory ? getChatHistoryToolSet(compactedHistory) : null
+
   let instructions = ''
+  if (chatHistoryToolSet) {
+    instructions += chatHistoryToolSet.description
+  }
   if (kbToolSet && kbSupported) {
     instructions += kbToolSet.description
   }
@@ -150,6 +164,10 @@ export async function buildToolsForSession(
     if (includeParseLinkTool) {
       tools.parse_link = parseLinkTool
     }
+  }
+
+  if (chatHistoryToolSet) {
+    tools = { ...tools, ...chatHistoryToolSet.tools }
   }
 
   if (kbToolSet && kbSupported) {
