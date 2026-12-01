@@ -5,6 +5,7 @@ import { type ModelMessage, type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { createModel } from '@/adapters'
 import { settingsStore } from '@/stores/settingsStore'
+import { WORKING_RULES } from '../working-rules'
 
 /**
  * delegate_task: the chat hands a bulky, self-contained task to a sub-agent that starts with a clean
@@ -74,7 +75,8 @@ export function describeArgs(args: unknown): string {
 }
 
 function systemPrompt(toolInstructions: string) {
-  return `You are a worker agent. Another assistant gave you a task: do it on your own with the tools, step by step, then reply with a final report. Nobody will answer questions: if something is unclear, make a reasonable assumption and say so in the report.
+  const rules = settingsStore.getState().getSettings().workingRules !== false ? `${WORKING_RULES}\n\n` : ''
+  return `${rules}You are a worker agent. Another assistant gave you a task: do it on your own with the tools, step by step, then reply with a final report. Nobody will answer questions: if something is unclear, make a reasonable assumption and say so in the report.
 The report is the only thing the assistant will see, so make it complete and exact: the findings with exact data (file paths, line numbers, numbers, names, short quotes), what you changed if anything, and what you could not find or do. No preamble. Keep it as short as the task allows.
 You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
 Current date: ${new Date().toISOString().slice(0, 10)}
@@ -215,8 +217,8 @@ export async function* runAgent(
 
 /** delegate_task over the given tools; null when there is nothing worth delegating to */
 export function getAgentToolSet(chatModel: ModelInterface, tools: ToolSet, toolInstructions: string) {
-  // ask_expert alone is no reason for an agent: it needs tools that bring in data
-  const working = Object.keys(tools).filter((name) => name !== 'ask_expert')
+  // the expert or a calculator alone is no reason for an agent: it needs tools that bring in data
+  const working = Object.keys(tools).filter((name) => name !== 'ask_expert' && name !== 'calculate')
   if (working.length === 0 || !chatModel.isSupportToolUse()) return null
 
   const description = `

@@ -3,7 +3,7 @@ import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
 import { type Message, type MessageContentParts, ModelProviderEnum } from '@shared/types'
-import { getMessageText, sequenceMessages } from '@shared/utils/message'
+import { cancelUnfinishedToolCalls, getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { t } from 'i18next'
 import { createModel, createModelDependencies } from '@/adapters'
@@ -11,6 +11,7 @@ import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
 import { convertToModelMessages } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
+import { applyWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -208,7 +209,10 @@ export async function orchestrateGeneration(
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && Object.keys(tools).length > 0,
     })
-    let injectedMessages = injectTailContext(promptMsgs, tailBlock)
+    let injectedMessages = injectTailContext(
+      applyWorkingRules(promptMsgs, globalSettings.workingRules !== false),
+      tailBlock
+    )
 
     if (!model.isSupportSystemMessage()) {
       injectedMessages = injectedMessages.map((m) => ({ ...m, role: m.role === 'system' ? 'user' : m.role }))
@@ -323,6 +327,7 @@ export async function orchestrateGeneration(
     if (controller.signal.aborted) {
       targetMsg = {
         ...targetMsg,
+        contentParts: cancelUnfinishedToolCalls(targetMsg.contentParts ?? []),
         generating: false,
         cancel: undefined,
         status: [],

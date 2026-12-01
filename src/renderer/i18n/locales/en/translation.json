@@ -1072,5 +1072,8 @@
   "Reverted: the file is back as it was before this call.": "Reverted: the file is back as it was before this call.",
   "The file has changed since; it can no longer be reverted.": "The file has changed since; it can no longer be reverted.",
   "The saved copy is gone; it can no longer be reverted.": "The saved copy is gone; it can no longer be reverted.",
-  "Could not revert the change": "Could not revert the change"
+  "Could not revert the change": "Could not revert the change",
+  "Working rules": "Working rules",
+  "Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.": "Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.",
+  "Calculate": "Calculate"
 }

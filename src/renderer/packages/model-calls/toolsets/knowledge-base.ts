@@ -132,12 +132,7 @@ You have access to a knowledge base containing these documents:
 
 ${fileListStr}
 
-### Tools:
-- **query_knowledge_base** - Search the documents; returns whole sections.
-- **get_file_outline** / **read_section** - Outline of a document, then read it section by section.
-- **read_file_chunks** - Read raw chunks by index.
-- **get_files_meta** - Get file metadata.
-- **list_files** - List all files (paginated).
+Search with query_knowledge_base (returns whole sections); for a long document use get_file_outline, then read_section.
 
 ### When to search:
 - Search when the user's question is related to these documents and searching would help you answer accurately.

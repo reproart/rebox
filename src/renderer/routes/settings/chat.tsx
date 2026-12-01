@@ -411,6 +411,14 @@ export function RouteComponent() {
             }
           />
           <Switch
+            label={t('Working rules')}
+            checked={settings.workingRules !== false}
+            description={t(
+              'Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.'
+            )}
+            onChange={(e) => setSettings({ workingRules: e.currentTarget.checked })}
+          />
+          <Switch
             label={t('Inject default metadata')}
             checked={settings.injectDefaultMetadata}
             description={t('e.g., Model Name, Current Date')}

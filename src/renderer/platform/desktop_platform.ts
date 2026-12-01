@@ -420,6 +420,10 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('files:revert', id)
   }
 
+  public async calculate(code: string) {
+    return this.ipc.invoke('calc:run', code)
+  }
+
   public minimize() {
     return this.ipc.invoke('window:minimize')
   }

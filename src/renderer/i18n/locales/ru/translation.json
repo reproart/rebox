@@ -1072,5 +1072,8 @@
   "Reverted: the file is back as it was before this call.": "Откачено: файл снова такой, каким был до этого вызова.",
   "The file has changed since; it can no longer be reverted.": "Файл с тех пор изменился, откатить уже нельзя.",
   "The saved copy is gone; it can no longer be reverted.": "Сохранённой копии больше нет, откатить уже нельзя.",
-  "Could not revert the change": "Не удалось откатить изменение"
+  "Could not revert the change": "Не удалось откатить изменение",
+  "Working rules": "Правила работы",
+  "Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.": "Подсказывают модели, как оценивать источники, проверять факты и считать перед ответом, и говорить, что проверить не удалось. Добавляются перед вашим системным промптом.",
+  "Calculate": "Вычисление"
 }

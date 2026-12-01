@@ -44,20 +44,7 @@ IMPORTANT:
 - Files with ≤${MAX_LINES} lines have their FULL content in <FILE_CONTENT> tags - read them directly without tools.
 - Files with >${MAX_LINES} lines only show the first ${PREVIEW_LINES} lines as preview in <FILE_CONTENT>, with a <TRUNCATED> tag indicating more content is available. Use these tools to read additional content beyond the preview.
 
-## read_file
-Reads file content with line numbers (like \`cat -n\`).
-- Returns up to ${DEFAULT_LINES} lines by default, max ${MAX_LINES} lines per call
-- Lines exceeding ${MAX_LINE_LENGTH} characters are truncated with "..."
-- Use \`lineOffset\` and \`maxLines\` to read specific portions
-- Prefer \`search_file_content\` when searching for specific content
-- Call in parallel when reading multiple files
-
-## search_file_content
-Searches for text patterns within a file.
-- Returns matching lines with line numbers and optional context
-- Use \`beforeContextLines\` / \`afterContextLines\` to include surrounding lines
-- Returns up to ${GREP_MAX_RESULTS} matches maximum
-- Call in parallel when searching multiple files
+Use read_file (with lineOffset and maxLines for a part) and search_file_content for specific content; call them in parallel for several files.
 `
 
 const readFileTool = tool({

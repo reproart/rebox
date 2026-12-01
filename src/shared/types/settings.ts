@@ -442,6 +442,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   enableMermaidRendering: z.boolean().default(true),
   enableLaTeXRendering: z.boolean().default(true),
   injectDefaultMetadata: z.boolean().default(true), // 是否注入默认附加元数据（如模型名称、当前日期）
+  // Rebox's working rules (sources, checking, computing) at the start of the system message
+  workingRules: z.boolean().optional().catch(undefined),
   // Keep large tool results (files read, search hits, MCP output) only for the turn they were
   // produced in ('turn', default) or send them with every later request ('always').
   toolResultsInHistory: z.enum(['turn', 'always']).optional().catch(undefined),

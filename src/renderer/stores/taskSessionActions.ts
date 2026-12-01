@@ -7,6 +7,7 @@ import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
 import { convertToModelMessages } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
+import { WORKING_RULES } from '@/packages/model-calls/working-rules'
 import platform from '@/platform'
 import { featureFlags } from '@/utils/feature-flags'
 import { lastUsedModelStore } from './lastUsedModelStore'
@@ -183,7 +184,11 @@ async function generateTaskResponse(taskId: string, targetMsg: Message, contextM
     }
 
     const workingDir = session?.workingDirectory || '.'
-    const systemMessage: Message = createMessage('system', buildTaskSystemPrompt(workingDir))
+    const taskPrompt = buildTaskSystemPrompt(workingDir)
+    const systemMessage: Message = createMessage(
+      'system',
+      settingsStore.getState().getSettings().workingRules !== false ? `${WORKING_RULES}\n\n${taskPrompt}` : taskPrompt
+    )
 
     const promptMessages = [systemMessage, ...filteredContext]
 

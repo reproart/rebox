@@ -147,6 +147,8 @@ export interface Platform extends Storage {
   filesPreviewChange?(folders: string[], toolName: string, args: unknown): Promise<FilesChangePreview | null>
   filesUndoStatus?(id: string): Promise<FilesUndoStatus>
   filesRevert?(id: string): Promise<{ ok: boolean; error?: string }>
+  /** Runs JavaScript in the QuickJS sandbox without file access (the calculate tool) */
+  calculate?(code: string): Promise<{ result?: string; error?: string }>
 
   // window controls
   minimize(): Promise<void>

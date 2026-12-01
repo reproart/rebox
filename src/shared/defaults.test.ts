@@ -55,8 +55,8 @@ describe('defaults', () => {
     expect(result.uuid).toMatch(UUID_REGEX)
   })
 
-  it('getDefaultPrompt() returns expected string', () => {
-    expect(getDefaultPrompt()).toBe('You are a helpful assistant.')
+  it('getDefaultPrompt() is empty: the working rules replace it', () => {
+    expect(getDefaultPrompt()).toBe('')
   })
 
   it('chatSessionSettings() has no default provider/model (Rebox: Chatbox AI hidden)', () => {

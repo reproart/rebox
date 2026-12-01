@@ -6,6 +6,7 @@ import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
+import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { getChatHistoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
@@ -256,6 +257,15 @@ export async function buildToolsForSession(
           },
         })
       }
+    }
+  }
+
+  // A code tool for exact calculations, unless the Files server's run_script is already here
+  if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
+    const calculateToolSet = getCalculateToolSet()
+    if (calculateToolSet) {
+      instructions += calculateToolSet.description
+      tools = { ...tools, ...calculateToolSet.tools }
     }
   }
 

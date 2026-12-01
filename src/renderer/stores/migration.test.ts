@@ -417,8 +417,8 @@ describe('migrateStorage test', () => {
     const migration = await import('@/stores/migration')
     await migration._migrateStorageForTest()
 
-    // Should set current version (16) to IPC file storage (Desktop platform)
-    expect(ipcFileData[StorageKey.ConfigVersion]).toBe(JSON.stringify(16))
+    // Should set current version (17) to IPC file storage (Desktop platform)
+    expect(ipcFileData[StorageKey.ConfigVersion]).toBe(JSON.stringify(17))
     expect(initData).toHaveBeenCalled()
   })
 
@@ -922,5 +922,31 @@ describe('migrate_15_to_16 (default tool_use for unknown models)', () => {
     const store = memoryStore({})
     await expect(migration.migrate_15_to_16(store)).resolves.toBe(false)
     expect(store.data).toEqual({})
+  })
+})
+
+describe('migrate_16_to_17 (no default system prompt)', () => {
+  const store = (settings: unknown) => {
+    const data: Record<string, unknown> = { [StorageKey.Settings]: settings }
+    return {
+      data,
+      getData: async <T>(key: string, defaultValue: T) => (key in data ? (data[key] as T) : defaultValue),
+      setData: async <T>(key: string, value: T) => {
+        data[key] = value
+      },
+      setAll: async () => {},
+    }
+  }
+
+  it('clears only the old default prompt', async () => {
+    const migration = await import('@/stores/migration')
+    const old = store({ defaultPrompt: 'You are a helpful assistant.', language: 'ru' })
+    await migration.migrate_16_to_17(old)
+    expect(old.data[StorageKey.Settings]).toEqual({ defaultPrompt: '', language: 'ru' })
+
+    const own = store({ defaultPrompt: 'Answer briefly.' })
+    await migration.migrate_16_to_17(own)
+    expect(old.data[StorageKey.Settings]).toBeDefined()
+    expect(own.data[StorageKey.Settings]).toEqual({ defaultPrompt: 'Answer briefly.' })
   })
 })

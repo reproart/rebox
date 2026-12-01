@@ -95,7 +95,7 @@ describe('getAgentToolSet', () => {
   it('is offered only with tools that bring in data', () => {
     const { model } = fakeModel([])
     expect(getAgentToolSet(model, {}, '')).toBeNull()
-    expect(getAgentToolSet(model, { ask_expert: {} as never }, '')).toBeNull()
+    expect(getAgentToolSet(model, { ask_expert: {} as never, calculate: {} as never }, '')).toBeNull()
     expect(getAgentToolSet(model, { read_file: {} as never }, '')?.tools.delegate_task).toBeDefined()
   })
 

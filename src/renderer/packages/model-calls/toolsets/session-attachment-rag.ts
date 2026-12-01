@@ -52,11 +52,6 @@ ${readyList}
 
 ${indexingList ? `### Still indexing\n${indexingList}\n` : ''}${failedList ? `### Failed\n${failedList}\n` : ''}
 
-### Tools
-- **list_session_attachments** - List the current large attachments and their status.
-- **query_session_attachment** - Semantic search across the ready large attachments.
-- **read_session_attachment_parents** - Read the larger parent blocks behind search hits.
-
 ### Usage guidance
 - Pay attention to <ATTACHMENT_FILE> tags. A tag with retrieval mode means the user uploaded a file whose content must be retrieved through these tools.
 - First consider whether the user's current question might be related to any ready uploaded file listed above.

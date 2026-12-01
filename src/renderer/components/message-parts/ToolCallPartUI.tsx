@@ -5,6 +5,7 @@ import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import {
   IconBulb,
+  IconCalculator,
   IconCheck,
   IconChevronDown,
   IconCircleXFilled,
@@ -94,6 +95,7 @@ const toolIconMap: Record<string, React.ElementType> = {
   read_file: IconFile,
   search_chat_history: IconFileSearch,
   read_chat_history: IconFile,
+  calculate: IconCalculator,
 }
 
 const getToolIcon = (toolName: string) => toolIconMap[toolName] || IconCode

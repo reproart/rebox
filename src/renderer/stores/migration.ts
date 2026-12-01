@@ -24,6 +24,7 @@ import {
   mermaidSessionCN,
   mermaidSessionEN,
 } from '@/packages/initial_data'
+import { isLegacyDefaultPrompt } from '@/packages/model-calls/working-rules'
 import platform from '@/platform'
 import type { Storage } from '@/platform/interfaces'
 import { getOldVersionStorages } from '@/platform/storages'
@@ -59,7 +60,7 @@ type MigrateStore = {
   setBlob?: (key: string, value: string) => Promise<void>
 }
 
-export const CurrentVersion = 16
+export const CurrentVersion = 17
 
 async function doMigrateStorage(oldStorage: Storage) {
   // 找到老版本的数据，说明是升级，执行数据迁移操作
@@ -207,6 +208,7 @@ export async function migrateOnData(dataStore: MigrateStore, canRelaunch = true)
     migrate_13_to_14,
     migrate_14_to_15,
     migrate_15_to_16,
+    migrate_16_to_17,
   ]
 
   for (; configVersion < CurrentVersion; configVersion++) {
@@ -852,5 +854,14 @@ export async function migrate_15_to_16(dataStore: MigrateStore) {
     await dataStore.setData(StorageKey.Settings, settings)
   }
   log.info(`migrate_15_to_16, enabled tool_use for ${updated} models`)
+  return false
+}
+
+/** "You are a helpful assistant." is no longer the default prompt: Rebox's working rules replace it */
+export async function migrate_16_to_17(dataStore: MigrateStore) {
+  const settings = await dataStore.getData<Settings | null>(StorageKey.Settings, null)
+  if (settings && isLegacyDefaultPrompt(settings.defaultPrompt)) {
+    await dataStore.setData(StorageKey.Settings, { ...settings, defaultPrompt: '' })
+  }
   return false
 }

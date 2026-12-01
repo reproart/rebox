@@ -20,6 +20,7 @@ export function getToolName(toolName: string): string {
     read_chat_history: t('Read chat history'),
     delegate_task: t('Agent'),
     ask_expert: t('Expert'),
+    calculate: t('Calculate'),
   }
 
   return toolNames[toolName] || toolName

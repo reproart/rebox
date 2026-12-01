@@ -162,8 +162,9 @@ export function newConfigs(): Config {
   return { uuid: uuidv4() }
 }
 
+/** No default system prompt: Rebox's working rules come with every request (see working-rules.ts) */
 export function getDefaultPrompt() {
-  return 'You are a helpful assistant.'
+  return ''
 }
 
 export function chatSessionSettings(): SessionSettings {

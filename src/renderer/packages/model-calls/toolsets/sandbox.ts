@@ -8,35 +8,7 @@ All file paths are relative to the sandbox working directory.
 Write access is limited to the selected working directory and /tmp.
 Prefer operating within granted directories;
 if a task needs global/system-level changes, ask the user to run those steps.
-
-## sandbox_bash
-Execute a shell command in the sandbox. Returns stdout, stderr, and exit code.
-Use for running scripts, installing packages, building projects, or any command-line operation.
-Default timeout is 120 seconds (120000ms).
-
-## sandbox_read
-Read the content of a file. Returns the file content as a string.
-Use when you need to examine file contents.
-
-## sandbox_write
-Write content to a file, creating it if it doesn't exist or overwriting if it does.
-Use for creating new files or replacing entire file contents.
-
-## sandbox_edit
-Perform a search-and-replace edit within a file. The search text must be an exact, unique match.
-Use for making targeted modifications to existing files without rewriting the whole file.
-
-## sandbox_grep
-Search file contents using regex or literal patterns. Returns matching lines with file paths and line numbers.
-Use to find specific code patterns, function definitions, or text across multiple files.
-
-## sandbox_ls
-List directory contents with details (permissions, size, dates).
-Use to explore the file system structure.
-
-## sandbox_find
-Find files by name pattern (glob). Returns matching file paths.
-Use to locate files when you know part of the name but not the exact path.
+The sandbox_* tools: bash (default timeout 120 s), read, write, edit (exact unique search-and-replace), grep, ls, find.
 `
 
 const DEFAULT_BASH_TIMEOUT = 120_000
