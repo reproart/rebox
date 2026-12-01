@@ -18,16 +18,13 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Flex, Text, Tooltip } from '@mantine/core'
-import { IconArchive, IconLoader2, IconSearch } from '@tabler/icons-react'
+import { Flex } from '@mantine/core'
+import { IconLoader2 } from '@tabler/icons-react'
 import { useRouterState } from '@tanstack/react-router'
 import { type CSSProperties, type MutableRefObject, useCallback, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Virtuoso } from 'react-virtuoso'
 import { useSessionList } from '@/stores/chatStore'
 import { reorderSessions } from '@/stores/sessionActions'
-import { useUIStore } from '@/stores/uiStore'
 import SessionItem from './SessionItem'
 
 export interface Props {
@@ -35,10 +32,8 @@ export interface Props {
 }
 
 export default function SessionList(props: Props) {
-  const { t } = useTranslation()
   const { sessionMetaList: sortedSessions, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionList()
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
-  const setOpenSearchDialog = useUIStore((s) => s.setOpenSearchDialog)
   const sensors = useSensors(
     useSensor(TouchSensor, {
       activationConstraint: {
@@ -107,34 +102,6 @@ export default function SessionList(props: Props) {
 
   return (
     <>
-      <Flex align="center" py="xs" px="md" gap={'xs'}>
-        <Text c="chatbox-tertiary" flex={1}>
-          {t('Chat')}
-        </Text>
-
-        <Tooltip label={t('Search')} openDelay={1000} withArrow>
-          <ActionIcon
-            variant="subtle"
-            color="chatbox-tertiary"
-            size={20}
-            onClick={() => setOpenSearchDialog(true, true)}
-          >
-            <IconSearch />
-          </ActionIcon>
-        </Tooltip>
-
-        <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
-          <ActionIcon
-            variant="subtle"
-            color="chatbox-tertiary"
-            size={20}
-            onClick={() => NiceModal.show('clear-session-list')}
-          >
-            <IconArchive />
-          </ActionIcon>
-        </Tooltip>
-      </Flex>
-
       <DndContext
         modifiers={[restrictToVerticalAxis]}
         sensors={sensors}

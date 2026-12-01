@@ -1,6 +1,8 @@
+import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Box, Button, Flex, Image, NavLink, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
 import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
+  IconArchive,
   IconCirclePlus,
   IconCode,
   IconDownload,
@@ -10,6 +12,7 @@ import {
   IconMessageChatbot,
   IconPhotoPlus,
   IconRefresh,
+  IconSearch,
   IconSettingsFilled,
   IconX,
 } from '@tabler/icons-react'
@@ -48,6 +51,7 @@ export default function Sidebar() {
   const setSidebarWidth = useUIStore((s) => s.setSidebarWidth)
   const sidebarMode = useUIStore((s) => s.sidebarMode)
   const setSidebarMode = useUIStore((s) => s.setSidebarMode)
+  const setOpenSearchDialog = useUIStore((s) => s.setOpenSearchDialog)
 
   const sessionListViewportRef = useRef<HTMLDivElement>(null)
 
@@ -175,11 +179,39 @@ export default function Sidebar() {
             {FORCE_ENABLE_DEV_PAGES && <ThemeSwitchButton size="xs" />}
           </Flex>
 
-          <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
-            <ActionIcon variant="subtle" color="chatbox-tertiary" size={20} onClick={() => setShowSidebar(false)}>
-              <IconLayoutSidebarLeftCollapse />
-            </ActionIcon>
-          </Tooltip>
+          <Flex align="center" gap="xs">
+            {sidebarMode !== 'task' && (
+              <>
+                <Tooltip label={t('Search')} openDelay={1000} withArrow>
+                  <ActionIcon
+                    variant="subtle"
+                    color="chatbox-tertiary"
+                    size={20}
+                    aria-label={t('Search') ?? 'Search'}
+                    onClick={() => setOpenSearchDialog(true, true)}
+                  >
+                    <IconSearch />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
+                  <ActionIcon
+                    variant="subtle"
+                    color="chatbox-tertiary"
+                    size={20}
+                    aria-label={t('Clear Conversation List') ?? 'Clear Conversation List'}
+                    onClick={() => NiceModal.show('clear-session-list')}
+                  >
+                    <IconArchive />
+                  </ActionIcon>
+                </Tooltip>
+              </>
+            )}
+            <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
+              <ActionIcon variant="subtle" color="chatbox-tertiary" size={20} onClick={() => setShowSidebar(false)}>
+                <IconLayoutSidebarLeftCollapse />
+              </ActionIcon>
+            </Tooltip>
+          </Flex>
         </Flex>
 
         {featureFlags.taskMode && (
@@ -223,7 +255,7 @@ export default function Sidebar() {
 
         <SidebarUpdateBanner />
 
-        <Stack gap={0} px="xs" pb="xs">
+        <Stack gap={0} px="xs" pb={isSmallScreen ? 'md' : 'sm'}>
           <Divider />
           <Stack gap="xs" pt="xs" mb="xs">
             {sidebarMode === 'task' && featureFlags.taskMode ? (
@@ -252,8 +284,17 @@ export default function Sidebar() {
             )}
           </Stack>
 
-          {/* One compact row instead of a list of links: Settings + icon shortcuts */}
-          <Flex align="center" gap={2}>
+          {/* One compact row in a card like the input box, so their bottom rows line up */}
+          <Flex
+            align="center"
+            gap={2}
+            className="rounded-2xl px-1.5 py-0.5"
+            style={{
+              background: 'var(--rebox-surface)',
+              border: '1px solid var(--rebox-surface-border)',
+              boxShadow: 'var(--rebox-surface-shadow)',
+            }}
+          >
             <NavLink
               c="chatbox-secondary"
               className="rounded"
