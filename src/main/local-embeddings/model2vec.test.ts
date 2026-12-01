@@ -148,3 +148,15 @@ describe('model download conversion', () => {
     }
   })
 })
+
+describe('verifyDownload', () => {
+  it('accepts the expected file and rejects anything else', async () => {
+    const { verifyDownload } = await import('./index')
+    const file = path.join(os.tmpdir(), `rebox-sha-${process.pid}.bin`)
+    await writeFile(file, 'hello')
+    const sha = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
+    await expect(verifyDownload(file, sha)).resolves.toBeUndefined()
+    await expect(verifyDownload(file, sha.replace('2', '3'))).rejects.toThrow(/checksum mismatch/)
+    await rm(file)
+  })
+})

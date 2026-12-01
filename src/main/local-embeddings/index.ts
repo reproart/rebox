@@ -1,4 +1,5 @@
-import { createWriteStream } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -17,7 +18,30 @@ import { EMBEDDINGS_FILE, float32BitsToFloat16, StaticModel, VOCAB_FILE } from '
 const log = getLogger('local-embeddings')
 
 const HF_REPO = 'minishlab/potion-multilingual-128M'
+/** A fixed commit of the repository: the files can't change under us */
+const HF_REVISION = '73908c3438cf03b6a01bcb9611d62b23d0726f08'
 const HF_FILES = { tokenizer: 'tokenizer.json', weights: 'model.safetensors' }
+/** SHA-256 of the files at HF_REVISION (from the Hub's LFS metadata) */
+const HF_SHA256: Record<string, string> = {
+  [HF_FILES.tokenizer]: '19f1909063da3cfe3bd83a782381f040dccea475f4816de11116444a73e1b6a1',
+  [HF_FILES.weights]: '14b5eb39cb4ce5666da8ad1f3dc6be4346e9b2d601c073302fa0a31bf7943397',
+}
+
+async function sha256File(file: string): Promise<string> {
+  const hash = createHash('sha256')
+  await pipeline(createReadStream(file), hash)
+  return hash.digest('hex')
+}
+
+/** Throws when a downloaded file is not exactly the expected one */
+export async function verifyDownload(file: string, expected: string): Promise<void> {
+  const actual = await sha256File(file)
+  if (actual !== expected) {
+    throw new Error(
+      `${path.basename(file)}: checksum mismatch (expected ${expected}, got ${actual}); the download was discarded`
+    )
+  }
+}
 /** Unload the 256 MB matrix after this long without use */
 const IDLE_UNLOAD_MS = 10 * 60 * 1000
 
@@ -200,7 +224,7 @@ export async function downloadModel(): Promise<void> {
   try {
     await rm(workDir, { recursive: true, force: true })
     await mkdir(workDir, { recursive: true })
-    const base = `https://huggingface.co/${HF_REPO}/resolve/main`
+    const base = `https://huggingface.co/${HF_REPO}/resolve/${HF_REVISION}`
     const urls = [`${base}/${HF_FILES.tokenizer}`, `${base}/${HF_FILES.weights}`]
     const sizes = await Promise.all(urls.map((u) => contentLength(u, signal).catch(() => 0)))
     status.total = sizes.reduce((a, b) => a + b, 0)
@@ -209,6 +233,9 @@ export async function downloadModel(): Promise<void> {
     }
     await downloadFile(urls[0], path.join(workDir, HF_FILES.tokenizer), signal, onBytes)
     await downloadFile(urls[1], path.join(workDir, HF_FILES.weights), signal, onBytes)
+    for (const name of [HF_FILES.tokenizer, HF_FILES.weights]) {
+      await verifyDownload(path.join(workDir, name), HF_SHA256[name])
+    }
 
     status = { state: 'converting' }
     const vocab = extractVocab(await readFile(path.join(workDir, HF_FILES.tokenizer), 'utf8'))
