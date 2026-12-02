@@ -135,7 +135,7 @@
   "Chatbox AI provides all the essential model support required for knowledge base processing. Consumes compute points.": "Chatbox AI предоставляет всю необходимую поддержку моделей для обработки базы знаний. Расходует вычислительные баллы.",
   "Chatbox Featured": "Рекомендуемые Rebox",
   "Chatbox is ready. To save resources, please start a new chat to continue.": "Rebox готов. Для экономии ресурсов, пожалуйста, начните новый чат, чтобы продолжить.",
-  "Chatbox OCRs images with this model and sends the text to models without image support.": "Этой моделью Rebox распознаёт текст: на картинках — для моделей, которые их не видят, и на сканированных страницах PDF во вложениях.",
+  "Chatbox OCRs images with this model and sends the text to models without image support.": "Этой моделью Rebox распознаёт текст: на картинках — для моделей, которые их не видят, на сканированных страницах PDF во вложениях, а также в картинках и сканах, которые открывают инструменты Files.",
   "Chatbox respects your privacy and only uploads anonymous error data and events when necessary. You can change your preferences at any time in the settings.": "Rebox уважает вашу конфиденциальность и загружает только анонимные данные об ошибках и событиях при необходимости. Вы можете изменить свои предпочтения в любое время в настройках.",
   "Chatbox Search is a paid feature with advanced capabilities and better performance.": "Поиск Rebox — платная функция с расширенными возможностями и улучшенной производительностью.",
   "Chatbox will automatically use this model to construct search term.": "Rebox будет автоматически использовать эту модель для построения поисковых запросов.",

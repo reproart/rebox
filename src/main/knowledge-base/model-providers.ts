@@ -173,7 +173,8 @@ export async function getEmbeddingProvider(kbId: number) {
 // Return vision model, constructed with createModel
 /**
  * The OCR model from Settings → Default Models (a model that can see images), or null when none
- * is chosen. Chat attachments and the Files MCP server use it for PDF pages without a text layer.
+ * is chosen. Chat attachments and the Files MCP server use it for PDF pages without a text layer;
+ * the Files server also reads image files with it.
  */
 export async function getOcrModel(): Promise<ModelInterface | null> {
   const ocr = getSettings().ocrModel

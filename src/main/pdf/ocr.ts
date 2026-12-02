@@ -28,14 +28,32 @@ const CONCURRENCY = 3
 const RETRY_DELAY_MS = 1000
 
 export async function recognizePage(model: OcrModel, pageNumber: number, total: number, dataUrl: string) {
+  return askVisionModel(
+    model,
+    `This is page ${pageNumber} of ${total} of a document, as an image. Transcribe all of its text into Markdown, in reading order: headings as #/##/###, lists as lists, tables as Markdown tables. Keep the original language. Output only the transcription — no comments, no code fences. If the page has no text, output nothing.`,
+    dataUrl,
+    'image/jpeg',
+    `page ${pageNumber}`
+  )
+}
+
+/** An image file (a chart, a diagram, a screenshot, a scan) as text: its text transcribed, the rest described */
+export async function describeImage(model: OcrModel, fileName: string, dataUrl: string, mediaType: string) {
+  return askVisionModel(
+    model,
+    `This is the image file "${fileName}". 1) Transcribe all of its text into Markdown in reading order, tables as Markdown tables, keeping the original language. 2) Then, under a line "Image:", describe what it shows in a few sentences: for a chart the axes, series and the values you can read; for a diagram the boxes and arrows; for a screenshot or a photo what is on it. Output only that, no code fences.`,
+    dataUrl,
+    mediaType,
+    fileName
+  )
+}
+
+async function askVisionModel(model: OcrModel, prompt: string, dataUrl: string, mediaType: string, what: string) {
   const msg: ModelMessage = {
     role: 'user',
     content: [
-      {
-        type: 'text',
-        text: `This is page ${pageNumber} of ${total} of a document, as an image. Transcribe all of its text into Markdown, in reading order: headings as #/##/###, lists as lists, tables as Markdown tables. Keep the original language. Output only the transcription — no comments, no code fences. If the page has no text, output nothing.`,
-      },
-      { type: 'image', image: dataUrl, mediaType: 'image/jpeg' },
+      { type: 'text', text: prompt },
+      { type: 'image', image: dataUrl, mediaType },
     ],
   }
   let result: Awaited<ReturnType<OcrModel['chat']>> | undefined
@@ -49,7 +67,7 @@ export async function recognizePage(model: OcrModel, pageNumber: number, total: 
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
         continue
       }
-      throw describeFailure(error, pageNumber)
+      throw describeFailure(error, what)
     }
   }
   return result.contentParts
@@ -61,7 +79,7 @@ export async function recognizePage(model: OcrModel, pageNumber: number, total: 
     .trim()
 }
 
-function describeFailure(error: unknown, pageNumber: number): Error {
+function describeFailure(error: unknown, what: string): Error {
   const e = error as { responseBody?: string; statusCode?: number; cause?: unknown }
   const details = [
     e.statusCode && `HTTP ${e.statusCode}`,
@@ -70,9 +88,7 @@ function describeFailure(error: unknown, pageNumber: number): Error {
   ]
     .filter(Boolean)
     .join(' — ')
-  return new Error(
-    `Vision model failed on page ${pageNumber}: ${(error as Error).message}${details ? ` (${details})` : ''}`
-  )
+  return new Error(`Vision model failed on ${what}: ${(error as Error).message}${details ? ` (${details})` : ''}`)
 }
 
 /** Puts recognized pages into the markdown in page order, each after its own [page N] marker */

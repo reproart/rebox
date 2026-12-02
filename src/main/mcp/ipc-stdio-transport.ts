@@ -1,5 +1,6 @@
 // 和 renderer/packages/mcp/ipc-stdio-transport.ts 配套的main进程ipc handler
 
+import path from 'node:path'
 import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
@@ -73,6 +74,23 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
         maxPages: 50,
       },
       undo: getFilesUndo(),
+      readImage: async (file) => {
+        const model = await (await import('../knowledge-base/model-providers')).getOcrModel()
+        if (!model) {
+          throw new Error(
+            'Images are read by the OCR model, and none is set. Ask the user to pick one in Settings → Default Models → OCR.'
+          )
+        }
+        const [{ imageForVision }, { describeImage }] = await Promise.all([
+          import('./image-input'),
+          import('../pdf/ocr'),
+        ])
+        const { dataUrl, mediaType } = await imageForVision(file)
+        return (
+          (await describeImage(model, path.basename(file), dataUrl, mediaType)) ||
+          '(the model found nothing in the image)'
+        )
+      },
     })
     await server.connect(serverSide)
     transport = clientSide

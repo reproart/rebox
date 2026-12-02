@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { deflateRawSync } from 'node:zlib'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,8 +37,13 @@ afterEach(async () => {
   await fs.rm(tmp, { recursive: true, force: true })
 })
 
-async function connect(allowWrite = true, folders = [shared], undo?: InstanceType<typeof FilesUndo>) {
-  const server = await createFilesServer({ folders, allowWrite, undo })
+async function connect(
+  allowWrite = true,
+  folders = [shared],
+  undo?: InstanceType<typeof FilesUndo>,
+  readImage?: (file: string) => Promise<string>
+) {
+  const server = await createFilesServer({ folders, allowWrite, undo, readImage })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)
   const client = new Client({ name: 'test', version: '1.0.0' })
@@ -108,6 +115,8 @@ describe('files MCP server', () => {
     const { client } = await connect(false)
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'compare',
+      'find_duplicates',
       'get_file_info',
       'list_directory',
       'list_folders',
@@ -352,4 +361,145 @@ describe('run_script', () => {
     expect(err.text).toContain('Output:\nbefore')
     expect(err.text).toMatch(/ReferenceError/)
   }, 30_000)
+})
+
+/** A ZIP archive with stored and deflated files, built by hand (no zip library in main) */
+function makeZip(files: { name: string; text: string; deflate?: boolean }[]): Uint8Array {
+  const parts: Uint8Array[] = []
+  const centrals: Uint8Array[] = []
+  const header = (size: number, fill: (v: DataView) => void) => {
+    const bytes = new Uint8Array(size)
+    fill(new DataView(bytes.buffer))
+    return bytes
+  }
+  let offset = 0
+  for (const f of files) {
+    const raw = new TextEncoder().encode(f.text)
+    const data = f.deflate ? new Uint8Array(deflateRawSync(raw)) : raw
+    const name = new TextEncoder().encode(f.name)
+    const method = f.deflate ? 8 : 0
+    parts.push(
+      header(30, (v) => {
+        v.setUint32(0, 0x04034b50, true)
+        v.setUint16(8, method, true)
+        v.setUint32(18, data.length, true)
+        v.setUint32(22, raw.length, true)
+        v.setUint16(26, name.length, true)
+      }),
+      name,
+      data
+    )
+    centrals.push(
+      header(46, (v) => {
+        v.setUint32(0, 0x02014b50, true)
+        v.setUint16(8, 0x800, true)
+        v.setUint16(10, method, true)
+        v.setUint32(20, data.length, true)
+        v.setUint32(24, raw.length, true)
+        v.setUint16(28, name.length, true)
+        v.setUint32(42, offset, true)
+      }),
+      name
+    )
+    offset += 30 + name.length + data.length
+  }
+  const cdSize = centrals.reduce((sum, c) => sum + c.length, 0)
+  const end = header(22, (v) => {
+    v.setUint32(0, 0x06054b50, true)
+    v.setUint16(8, files.length, true)
+    v.setUint16(10, files.length, true)
+    v.setUint32(12, cdSize, true)
+    v.setUint32(16, offset, true)
+  })
+  const all = [...parts, ...centrals, end]
+  const out = new Uint8Array(all.reduce((sum, c) => sum + c.length, 0))
+  let at = 0
+  for (const c of all) {
+    out.set(c, at)
+    at += c.length
+  }
+  return out
+}
+
+describe('file checks', () => {
+  it('gives the SHA-256 and the real type, and warns when the extension lies', async () => {
+    await fs.writeFile(path.join(shared, 'report.pdf'), '<!DOCTYPE html><html><body>Not found</body></html>')
+    const { call } = await connect(false)
+    const info = (await call('get_file_info', { path: 'notes/ideas.txt' })).text
+    expect(info).toContain('content: text')
+    expect(info).toContain(`sha256: ${createHash('sha256').update('rebox: folder access\n').digest('hex')}`)
+    expect((await call('get_file_info', { path: 'report.pdf' })).text).toContain(
+      'content: HTML (warning: the extension says .pdf, but the content is HTML)'
+    )
+    expect((await call('get_file_info', { path: 'notes' })).text).not.toContain('sha256')
+  })
+
+  it('finds identical and empty files', async () => {
+    await fs.writeFile(path.join(shared, 'copy.md'), '# Todo\n- buy milk\n- call Anna\n')
+    await fs.writeFile(path.join(shared, 'other.md'), '# Todo\n- buy milk\n- call Bobo\n')
+    await fs.writeFile(path.join(shared, 'empty.txt'), '')
+    const { call } = await connect(false)
+    const { text } = await call('find_duplicates', { path: shared })
+    expect(text).toContain('1. 2 identical files')
+    expect(text).toContain('   copy.md')
+    expect(text).toContain(`   ${path.join('notes', 'todo.md')}`)
+    expect(text).not.toContain('other.md')
+    expect(text).not.toContain('skip me')
+    expect(text).toContain('Empty files (1):\n   empty.txt')
+  })
+
+  it('compares two files as a diff and two folders by content', async () => {
+    await fs.mkdir(path.join(shared, 'v1'))
+    await fs.mkdir(path.join(shared, 'v2'))
+    await fs.writeFile(path.join(shared, 'v1', 'api.h'), 'int open();\nint close();\n')
+    await fs.writeFile(path.join(shared, 'v2', 'api.h'), 'int open();\nint close();\nint reset();\n')
+    await fs.writeFile(path.join(shared, 'v1', 'same.h'), 'x')
+    await fs.writeFile(path.join(shared, 'v2', 'same.h'), 'x')
+    await fs.writeFile(path.join(shared, 'v1', 'old.h'), 'old')
+    await fs.writeFile(path.join(shared, 'v2', 'new.h'), 'new')
+    const { call } = await connect(false)
+
+    const folders = (await call('compare', { a: 'v1', b: 'v2' })).text
+    expect(folders).toContain('1 identical, 1 differ, 1 only in A, 1 only in B')
+    expect(folders).toContain('Only in A (1):\n   old.h')
+    expect(folders).toContain('Only in B (1):\n   new.h')
+    expect(folders).toMatch(/Differ \(1\):\n {3}api\.h/)
+
+    const diff = (await call('compare', { a: 'v1/api.h', b: 'v2/api.h' })).text
+    expect(diff).toMatch(/^1 lines added, 0 removed/)
+    expect(diff).toContain('+int reset();')
+    expect((await call('compare', { a: 'v1/same.h', b: 'v2/same.h' })).text).toMatch(/identical/)
+    expect((await call('compare', { a: 'v1', b: 'v1/api.h' })).error).toBe(true)
+    expect((await call('compare', { a: 'v1/api.h', b: 'blob.bin' })).text).toMatch(/not text/)
+  })
+
+  it('lists a ZIP archive and reads a file inside it', async () => {
+    await fs.writeFile(
+      path.join(shared, 'agent.zip'),
+      makeZip([
+        { name: 'agent/README.md', text: '# Agent\nversion 0.12.0\n', deflate: true },
+        { name: 'agent/run.py', text: 'print(1)\n' },
+      ])
+    )
+    const { call } = await connect(false)
+    const listing = (await call('read_file', { path: 'agent.zip' })).text
+    expect(listing).toContain('ZIP archive, 2 files')
+    expect(listing).toContain('agent/README.md (23 B)')
+    expect((await call('read_file', { path: 'agent.zip', entry: 'agent/README.md' })).text).toBe(
+      '# Agent\nversion 0.12.0\n'
+    )
+    expect((await call('read_file', { path: 'agent.zip', entry: 'agent/run.py' })).text).toBe('print(1)\n')
+    expect((await call('read_file', { path: 'agent.zip', entry: 'nope' })).text).toMatch(/No nope in/)
+  })
+
+  it('reads an image through the OCR model, and says so when there is none', async () => {
+    await fs.writeFile(path.join(shared, 'chart.png'), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))
+    const readImage = vi.fn(async () => '| model | score |\n|---|---|\n| a | 1 |\n\nImage: a bar chart')
+    const { call } = await connect(false, [shared], undefined, readImage)
+    const { text } = await call('read_file', { path: 'chart.png' })
+    expect(readImage).toHaveBeenCalledWith(path.join(shared, 'chart.png'))
+    expect(text).toContain('recognized by the OCR model')
+    expect(text).toContain('Image: a bar chart')
+    expect((await (await connect(false)).call('read_file', { path: 'chart.png' })).error).toBe(true)
+  })
 })

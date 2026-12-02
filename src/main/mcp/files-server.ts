@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { createTwoFilesPatch } from 'diff'
 import { z } from 'zod'
 import { isEpubFilePath, isOfficeFilePath } from '../../shared/file-extensions'
 import {
@@ -14,6 +15,18 @@ import {
 } from '../../shared/mcp-files'
 import { parseFile } from '../file-parser'
 import type { PdfOcrOptions } from '../pdf/ocr'
+import {
+  compareFolders,
+  detectFileKind,
+  detectKind,
+  extensionMismatch,
+  findDuplicates,
+  isImagePath,
+  isZipPath,
+  listZip,
+  readZipEntry,
+  sha256File,
+} from './file-inspect'
 import type { FilesUndo } from './files-undo'
 import { runScript, SCRIPT_TIMEOUT_MS } from './script-runner'
 
@@ -21,7 +34,8 @@ import { runScript, SCRIPT_TIMEOUT_MS } from './script-runner'
  * Built-in "Files" MCP server (see src/shared/mcp-files.ts): reads, searches and, when allowed,
  * edits files in the folders the user picked in Settings → MCP. Every path is resolved through
  * realpath and must stay inside one of those folders, so `..` and symlinks can't lead out.
- * There is no delete tool. Read tools are annotated readOnlyHint (approved automatically by
+ * There is no delete tool. Images are read through the OCR model, ZIP archives can be listed and
+ * read from, and files or folders compared (file-inspect.ts). Read tools are annotated readOnlyHint (approved automatically by
  * default); write tools go through the usual tool approval dialog.
  */
 
@@ -36,6 +50,11 @@ const MAX_SEARCH_OUTPUT_CHARS = 30_000
 /** A regular expression from the model runs with a time limit, so a catastrophic one can't hang the app */
 const REGEX_TIMEOUT_MS = 1000
 const MAX_TEXT_FILE_BYTES = 20 * 1024 * 1024
+/** get_file_info hashes files up to this size; hashing is quick, but not free */
+const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024
+const MAX_ZIP_LISTED = 1000
+const MAX_DUPLICATE_GROUPS = 100
+const MAX_COMPARE_LISTED = 300
 const SKIP_DIRS = new Set(['node_modules', '.git', '__pycache__', '.venv', 'venv', '.cache'])
 
 const caseInsensitiveFs = process.platform === 'win32' || process.platform === 'darwin'
@@ -198,6 +217,8 @@ export async function createFilesServer(opts: {
   pdfOcr?: PdfOcrOptions
   /** keeps what write tools replace, so the user can revert a change */
   undo?: FilesUndo
+  /** an image file as text, through the OCR model (absent: images can't be read) */
+  readImage?: (file: string) => Promise<string>
 }): Promise<McpServer> {
   const sandbox = await FolderSandbox.create(opts.folders)
   const server = new McpServer({ name: 'rebox-files', version: '1.0.0' })
@@ -253,23 +274,38 @@ export async function createFilesServer(opts: {
     'read_file',
     {
       description:
-        'Read a file as text. Text and code files of any encoding; PDF, Word, Excel, PowerPoint and EPUB are converted to text (scanned PDF pages are recognized when an OCR model is set). Long files come in pages: use offset (first line, 1-based) and limit (number of lines).',
+        'Read a file as text. Text and code files of any encoding; PDF, Word, Excel, PowerPoint and EPUB are converted to text (scanned PDF pages are recognized when an OCR model is set). Images (PNG, JPEG, GIF, WebP, BMP) go to the OCR model, which transcribes their text and describes charts and diagrams. A ZIP archive is listed; pass entry to read a file inside it. Long files come in pages: use offset (first line, 1-based) and limit (number of lines).',
       inputSchema: {
         path: pathArg,
         offset: z.number().int().min(1).optional().describe('First line to return, 1-based'),
         limit: z.number().int().min(1).optional().describe('How many lines to return'),
+        entry: z.string().optional().describe('For a ZIP archive: the path of a file inside it, as listed'),
       },
       annotations: readOnly,
     },
-    ({ path: p, offset, limit }) =>
+    ({ path: p, offset, limit, entry }) =>
       run(async () => {
         const file = await sandbox.resolve(p, true)
         const stat = await fs.stat(file)
         if (stat.isDirectory()) throw new Error(`${p} is a folder; use list_directory`)
+        if (!isDocument(file) && (isZipPath(file) || entry !== undefined)) {
+          return pageText(await readZip(file, entry), offset, limit)
+        }
+        if (isImagePath(file)) {
+          if (!opts.readImage) throw new Error(`${p} is an image; images can't be read here`)
+          return pageText(
+            `[${path.basename(file)}, recognized by the OCR model: small text and numbers can be misread]\n\n${await opts.readImage(file)}`,
+            offset,
+            limit
+          )
+        }
         if (!isDocument(file)) {
           if (stat.size > MAX_TEXT_FILE_BYTES) throw new Error(`${p} is too large to read (${formatSize(stat.size)})`)
-          if (await looksBinary(file))
-            return `${file} is a binary file (${formatSize(stat.size)}); it can't be read as text.`
+          if (await looksBinary(file)) {
+            const kind = await detectFileKind(file)
+            const hint = kind === 'ZIP archive' ? ' Read it as an archive: pass entry, or list it with entry: "".' : ''
+            return `${file} is a binary file (${kind}, ${formatSize(stat.size)}); it can't be read as text.${hint}`
+          }
         }
         return pageText(await parseFile(file, { pdfOcr: opts.pdfOcr }), offset, limit)
       })
@@ -346,7 +382,8 @@ export async function createFilesServer(opts: {
   server.registerTool(
     'get_file_info',
     {
-      description: 'Size, type and modification time of a file or folder.',
+      description:
+        'Size, times, SHA-256 and the real type of a file (from its first bytes, so a .pdf that is really an HTML page shows up), or the size and times of a folder.',
       inputSchema: { path: pathArg },
       annotations: readOnly,
     },
@@ -354,13 +391,89 @@ export async function createFilesServer(opts: {
       run(async () => {
         const file = await sandbox.resolve(p, true)
         const s: Stats = await fs.stat(file)
-        return [
+        const lines = [
           `path: ${file}`,
           `type: ${s.isDirectory() ? 'folder' : 'file'}`,
           `size: ${formatSize(s.size)} (${s.size} bytes)`,
           `modified: ${s.mtime.toISOString()}`,
           `created: ${s.birthtime.toISOString()}`,
-        ].join('\n')
+        ]
+        if (s.isFile()) {
+          const kind = await detectFileKind(file)
+          const mismatch = extensionMismatch(file, kind)
+          lines.push(`content: ${kind}${mismatch ? ` (warning: ${mismatch})` : ''}`)
+          lines.push(
+            s.size <= MAX_HASH_BYTES ? `sha256: ${await sha256File(file)}` : 'sha256: not computed (over 2 GB)'
+          )
+        }
+        return lines.join('\n')
+      })
+  )
+
+  server.registerTool(
+    'find_duplicates',
+    {
+      description:
+        'Find identical files under a folder (same size and SHA-256), and empty files. Skips hidden folders and node_modules.',
+      inputSchema: {
+        path: pathArg,
+        pattern: z.string().optional().describe('Only files whose name matches: part of the name or a glob like *.pdf'),
+      },
+      annotations: readOnly,
+    },
+    ({ path: p, pattern }) =>
+      run(async () => {
+        const root = await sandbox.resolve(p, true)
+        const nameRe = globToRegExp(pattern?.trim() || '*')
+        const { groups, empty, scanned, truncated } = await findDuplicates(root, (name) => nameRe.test(name))
+        const out = [`${root}: ${scanned} files checked${truncated ? ' (stopped early: too many files)' : ''}`]
+        if (!groups.length) out.push('No identical files.')
+        groups.slice(0, MAX_DUPLICATE_GROUPS).forEach((g, i) => {
+          out.push(`\n${i + 1}. ${g.files.length} identical files, ${formatSize(g.size)} each, sha256 ${g.sha256}`)
+          for (const f of g.files) out.push(`   ${f}`)
+        })
+        if (groups.length > MAX_DUPLICATE_GROUPS)
+          out.push(`\n… and ${groups.length - MAX_DUPLICATE_GROUPS} more groups`)
+        if (empty.length) out.push(`\nEmpty files (${empty.length}):`, ...empty.map((f) => `   ${f}`))
+        return out.join('\n')
+      })
+  )
+
+  server.registerTool(
+    'compare',
+    {
+      description:
+        'Compare two files or two folders. Files: a unified diff of their text (PDF and Office files are converted to text; binary files are compared by SHA-256). Folders: which files exist only in one of them and which differ (by size and SHA-256); then compare the differing files one by one.',
+      inputSchema: {
+        a: pathArg,
+        b: pathArg,
+        pattern: z.string().optional().describe('Folders only: compare just the files whose name matches, e.g. *.h'),
+      },
+      annotations: readOnly,
+    },
+    ({ a, b, pattern }) =>
+      run(async () => {
+        const fa = await sandbox.resolve(a, true)
+        const fb = await sandbox.resolve(b, true)
+        const [sa, sb] = await Promise.all([fs.stat(fa), fs.stat(fb)])
+        if (sa.isDirectory() !== sb.isDirectory()) throw new Error('Compare two files or two folders, not one of each')
+        if (sa.isDirectory()) {
+          const nameRe = globToRegExp(pattern?.trim() || '*')
+          return describeFolderDiff(fa, fb, await compareFolders(fa, fb, (name) => nameRe.test(name)))
+        }
+        if (sa.size === sb.size && (await sha256File(fa)) === (await sha256File(fb))) {
+          return `The files are identical (${formatSize(sa.size)}).`
+        }
+        const [ta, tb] = await Promise.all([textForCompare(fa, sa.size), textForCompare(fb, sb.size)])
+        if (ta === null || tb === null) {
+          return `The files differ: ${formatSize(sa.size)} vs ${formatSize(sb.size)}; ${ta === null ? fa : fb} is not text, so there is no line diff.`
+        }
+        if (ta === tb) return 'The files differ in bytes (encoding or line endings), but their text is the same.'
+        const patch = createTwoFilesPatch(fa, fb, ta, tb, '', '', { context: 3 })
+        const body = patch.split('\n').slice(2)
+        const added = body.filter((l) => l.startsWith('+') && !l.startsWith('+++')).length
+        const removed = body.filter((l) => l.startsWith('-') && !l.startsWith('---')).length
+        return `${added} lines added, ${removed} removed\n\n${body.join('\n')}`
       })
   )
 
@@ -489,6 +602,57 @@ export async function createFilesServer(opts: {
   )
 
   return server
+}
+
+/** A ZIP archive's listing, or the text of one file inside it */
+async function readZip(file: string, entry: string | undefined): Promise<string> {
+  const entries = await listZip(file)
+  if (!entry) {
+    const files = entries.filter((e) => !e.name.endsWith('/'))
+    const total = files.reduce((sum, e) => sum + e.size, 0)
+    const shown = files.slice(0, MAX_ZIP_LISTED).map((e) => `${e.name} (${formatSize(e.size)})`)
+    if (files.length > shown.length) shown.push(`… and ${files.length - shown.length} more`)
+    return `${file}: ZIP archive, ${files.length} files, ${formatSize(total)} unpacked. Read one with entry.\n${shown.join('\n')}`
+  }
+  const wanted = entry.replace(/^\/+/, '')
+  const found = entries.find((e) => e.name === wanted)
+  if (!found) throw new Error(`No ${wanted} in ${file}; call read_file without entry to list the archive`)
+  if (found.name.endsWith('/')) throw new Error(`${wanted} is a folder inside the archive`)
+  const data = await readZipEntry(file, found)
+  if (data.subarray(0, 8192).includes(0)) {
+    return `${wanted} in ${file} is a binary file (${detectKind(data.subarray(0, 8192))}, ${formatSize(data.length)}); it can't be read as text.`
+  }
+  return new TextDecoder('utf-8').decode(data)
+}
+
+/** The text of a file for compare, or null when it is binary or too large */
+async function textForCompare(file: string, size: number): Promise<string | null> {
+  if (isDocument(file)) return parseFile(file)
+  if (size > MAX_TEXT_FILE_BYTES || (await looksBinary(file))) return null
+  return fs.readFile(file, 'utf8')
+}
+
+function describeFolderDiff(a: string, b: string, d: Awaited<ReturnType<typeof compareFolders>>): string {
+  const list = (title: string, items: string[]) => {
+    if (!items.length) return []
+    const shown = items.slice(0, MAX_COMPARE_LISTED)
+    if (items.length > shown.length) shown.push(`… and ${items.length - shown.length} more`)
+    return [`\n${title} (${items.length}):`, ...shown.map((x) => `   ${x}`)]
+  }
+  const out = [
+    `A: ${a}\nB: ${b}`,
+    `${d.same} identical, ${d.changed.length} differ, ${d.onlyA.length} only in A, ${d.onlyB.length} only in B${d.truncated ? ' (stopped early: too many files)' : ''}`,
+    ...list('Only in A', d.onlyA),
+    ...list('Only in B', d.onlyB),
+    ...list(
+      'Differ',
+      d.changed.map(
+        (c) =>
+          `${c.rel} (${c.sizeA === c.sizeB ? formatSize(c.sizeA) : `${formatSize(c.sizeA)} → ${formatSize(c.sizeB)}`})`
+      )
+    ),
+  ]
+  return out.join('\n')
 }
 
 /** Applies edit_file's replacements; each old_text must occur exactly once */
