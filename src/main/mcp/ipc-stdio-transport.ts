@@ -14,6 +14,7 @@ import { FILES_SERVER_COMMAND, parseFilesServerArgs } from '../../shared/mcp-fil
 import { getLogger } from '../util'
 import { getFilesUndo } from './files-ipc'
 import { createFilesServer } from './files-server'
+import { getMcpTrust } from './mcp-trust-electron'
 import { shellEnv } from './shell-env'
 
 async function enhanceEnv(configEnv?: Record<string, string>) {
@@ -64,6 +65,13 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
   let transport: Transport
   let stdio: StdioClientTransport | null = null
   let stderrMessage = ''
+  // Rebox: the main process, not the page, decides what may start (mcp-trust.ts)
+  if (serverParams.command === FILES_SERVER_COMMAND) {
+    await getMcpTrust().allowFolders(parseFilesServerArgs(serverParams.args ?? []).folders)
+  } else {
+    await getMcpTrust().allowCommand(serverParams)
+  }
+
   if (serverParams.command === FILES_SERVER_COMMAND) {
     // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()

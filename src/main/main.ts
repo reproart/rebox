@@ -30,6 +30,7 @@ import { parseFile } from './file-parser'
 import Locale from './locales'
 import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
+import { getMcpTrust } from './mcp/mcp-trust-electron'
 import MenuBuilder from './menu'
 import { registerOAuthHandlers } from './oauth'
 import * as proxy from './proxy'
@@ -857,6 +858,8 @@ ipcMain.handle('dialog:openDirectory', async () => {
   if (result.canceled || result.filePaths.length === 0) {
     return { canceled: true }
   }
+  // a folder picked here by the user may be shared with the Files tools without another question
+  getMcpTrust().trustFolder(result.filePaths[0])
   return { canceled: false, path: result.filePaths[0] }
 })
 

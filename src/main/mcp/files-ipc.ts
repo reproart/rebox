@@ -2,6 +2,7 @@ import path from 'node:path'
 import { app, ipcMain } from 'electron'
 import { previewChange } from './files-server'
 import { FilesUndo } from './files-undo'
+import { getMcpTrust } from './mcp-trust-electron'
 import { runScript } from './script-runner'
 
 let undo: FilesUndo | null = null
@@ -28,8 +29,10 @@ export function registerFilesHandlers() {
       return { error: e instanceof Error ? e.message : String(e) }
     }
   })
+  // Rebox: the preview reads the file, so it sees only folders the user trusted (mcp-trust.ts), not
+  // whatever folders the page passes
   ipcMain.handle('files:preview-change', (_event, folders: string[], toolName: string, args: unknown) =>
-    previewChange(folders, toolName, args)
+    previewChange(getMcpTrust().trustedFolders(Array.isArray(folders) ? folders : []), toolName, args)
   )
   ipcMain.handle('files:undo-status', (_event, id: string) => getFilesUndo().status(id))
   ipcMain.handle('files:revert', async (_event, id: string) => {
