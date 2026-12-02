@@ -12,7 +12,6 @@ import { getChatHistoryToolSet } from '@/packages/model-calls/toolsets/chat-hist
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
-import sandboxToolSet from '@/packages/model-calls/toolsets/sandbox'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
@@ -33,7 +32,6 @@ export interface BuildToolsOptions {
    * of it was compacted, the model gets tools to search and read those messages.
    */
   history?: { messages: Message[]; compactionPoints?: CompactionPoint[] }
-  sandboxEnabled?: boolean
   enabledSkillNames?: string[]
 }
 
@@ -94,7 +92,7 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBase, zimBooks, messages, history, sandboxEnabled, enabledSkillNames } = options
+  const { webBrowsing, knowledgeBase, zimBooks, messages, history, enabledSkillNames } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -156,9 +154,6 @@ export async function buildToolsForSession(
   if (webSupported) {
     instructions += getToolSetDescription({ includeParseLink: includeParseLinkTool })
   }
-  if (sandboxEnabled) {
-    instructions += sandboxToolSet.description
-  }
   if (expertToolSet) {
     instructions += expertToolSet.description
   }
@@ -198,10 +193,6 @@ export async function buildToolsForSession(
 
   if (needFileToolSet) {
     tools = { ...tools, ...fileToolSet.tools }
-  }
-
-  if (sandboxEnabled) {
-    tools = { ...tools, ...sandboxToolSet.tools }
   }
 
   // Skills integration

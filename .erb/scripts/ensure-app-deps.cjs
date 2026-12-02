@@ -38,9 +38,8 @@ exports.default = async function ensureAppDeps(context) {
     env: { ...process.env, npm_config_registry: process.env.npm_config_registry || 'https://registry.npmjs.org' },
   })
 
-  // Remove type-only packages that are not needed at runtime.
-  // @anthropic-ai/sandbox-runtime incorrectly lists @types/lodash-es
-  // in production dependencies, pulling in @types/* and undici-types.
+  // Remove type-only packages that are not needed at runtime (a dependency may list @types/*
+  // in its production dependencies, pulling in undici-types too).
   const packagesToRemove = ['@types', 'undici-types']
   for (const pkg of packagesToRemove) {
     const pkgPath = path.join(nodeModulesDir, pkg)

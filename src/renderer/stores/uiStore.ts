@@ -48,7 +48,6 @@ export const uiStore = createStore(
         widthFull: false, // Stored UI preference
         showCopilotsInNewSession: false,
         sidebarWidth: null as number | null, // Custom sidebar width, null means use default
-        sidebarMode: 'chat' as 'chat' | 'task',
       },
       (set, get) => ({
         addToast: (content: string, duration?: number) => {
@@ -210,10 +209,6 @@ export const uiStore = createStore(
 
         setSidebarWidth: (sidebarWidth: number | null) => {
           set({ sidebarWidth })
-        },
-
-        setSidebarMode: (sidebarMode: 'chat' | 'task') => {
-          set({ sidebarMode })
         },
       })
     ),

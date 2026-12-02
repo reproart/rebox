@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Box, Button, Flex, Image, NavLink, SegmentedControl, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Box, Button, Flex, Image, NavLink, Stack, Text, Tooltip } from '@mantine/core'
 import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
   IconArchive,
@@ -25,7 +25,6 @@ import { ScalableIcon } from './components/common/ScalableIcon'
 import SessionAttachmentRagDevPane from './components/dev/SessionAttachmentRagDevPane'
 import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
-import TaskSessionList from './components/session/TaskSessionList'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
 import useNeedRoomForMacWinControls from './hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen, useSidebarWidth } from './hooks/useScreenChange'
@@ -35,10 +34,8 @@ import { trackingEvent } from './packages/event'
 import platform from './platform'
 import icon from './static/icon.png'
 import { settingsStore, useLanguage } from './stores/settingsStore'
-import { taskSessionStore } from './stores/taskSessionStore'
 import { useUIStore } from './stores/uiStore'
 import { installUpdate, showUpdateInFolder, useUpdateStore } from './stores/updateStore'
-import { featureFlags } from './utils/feature-flags'
 import { CHATBOX_BUILD_PLATFORM, CHATBOX_BUILD_TARGET } from './variables'
 
 export default function Sidebar() {
@@ -49,8 +46,6 @@ export default function Sidebar() {
   const showSidebar = useUIStore((s) => s.showSidebar)
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
   const setSidebarWidth = useUIStore((s) => s.setSidebarWidth)
-  const sidebarMode = useUIStore((s) => s.sidebarMode)
-  const setSidebarMode = useUIStore((s) => s.setSidebarMode)
   const setOpenSearchDialog = useUIStore((s) => s.setOpenSearchDialog)
 
   const sessionListViewportRef = useRef<HTMLDivElement>(null)
@@ -83,15 +78,6 @@ export default function Sidebar() {
       setShowSidebar(false)
     }
     trackingEvent('open_image_creator', { event_category: 'user' })
-  }, [isSmallScreen, setShowSidebar, navigate])
-
-  const handleCreateNewTask = useCallback(() => {
-    taskSessionStore.getState().setCurrentTaskId(null)
-    navigate({ to: '/task' })
-    if (isSmallScreen) {
-      setShowSidebar(false)
-    }
-    trackingEvent('create_new_task', { event_category: 'user' })
   }, [isSmallScreen, setShowSidebar, navigate])
 
   const handleResizeStart = useCallback(
@@ -180,32 +166,30 @@ export default function Sidebar() {
           </Flex>
 
           <Flex align="center" gap="xs">
-            {sidebarMode !== 'task' && (
-              <>
-                <Tooltip label={t('Search')} openDelay={1000} withArrow>
-                  <ActionIcon
-                    variant="subtle"
-                    color="chatbox-tertiary"
-                    size={20}
-                    aria-label={t('Search') ?? 'Search'}
-                    onClick={() => setOpenSearchDialog(true, true)}
-                  >
-                    <IconSearch />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
-                  <ActionIcon
-                    variant="subtle"
-                    color="chatbox-tertiary"
-                    size={20}
-                    aria-label={t('Clear Conversation List') ?? 'Clear Conversation List'}
-                    onClick={() => NiceModal.show('clear-session-list')}
-                  >
-                    <IconArchive />
-                  </ActionIcon>
-                </Tooltip>
-              </>
-            )}
+            <>
+              <Tooltip label={t('Search')} openDelay={1000} withArrow>
+                <ActionIcon
+                  variant="subtle"
+                  color="chatbox-tertiary"
+                  size={20}
+                  aria-label={t('Search') ?? 'Search'}
+                  onClick={() => setOpenSearchDialog(true, true)}
+                >
+                  <IconSearch />
+                </ActionIcon>
+              </Tooltip>
+              <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
+                <ActionIcon
+                  variant="subtle"
+                  color="chatbox-tertiary"
+                  size={20}
+                  aria-label={t('Clear Conversation List') ?? 'Clear Conversation List'}
+                  onClick={() => NiceModal.show('clear-session-list')}
+                >
+                  <IconArchive />
+                </ActionIcon>
+              </Tooltip>
+            </>
             <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
               <ActionIcon variant="subtle" color="chatbox-tertiary" size={20} onClick={() => setShowSidebar(false)}>
                 <IconLayoutSidebarLeftCollapse />
@@ -214,74 +198,30 @@ export default function Sidebar() {
           </Flex>
         </Flex>
 
-        {featureFlags.taskMode && (
-          <SegmentedControl
-            value={sidebarMode}
-            onChange={(val) => {
-              setSidebarMode(val as 'chat' | 'task')
-              const { startupPage } = settingsStore.getState()
-              if (val === 'chat') {
-                const sid = JSON.parse(localStorage.getItem('_currentSessionIdCachedAtom') || '""') as string
-                if (sid && startupPage === 'session') {
-                  navigate({ to: '/session/$sessionId', params: { sessionId: sid } })
-                } else {
-                  navigate({ to: '/' })
-                }
-              } else if (val === 'task') {
-                const taskId = taskSessionStore.getState().currentTaskId
-                if (taskId && startupPage === 'session') {
-                  navigate({ to: '/task/$taskId', params: { taskId } })
-                } else {
-                  navigate({ to: '/task' })
-                }
-              }
-            }}
-            data={[
-              { label: t('Chat'), value: 'chat' },
-              { label: t('Task'), value: 'task' },
-            ]}
-            size="xs"
-            fullWidth
-            mx="xs"
-            mb="xs"
-          />
-        )}
-
-        {sidebarMode === 'task' && featureFlags.taskMode ? (
-          <TaskSessionList />
-        ) : (
-          <SessionList sessionListViewportRef={sessionListViewportRef} />
-        )}
+        <SessionList sessionListViewportRef={sessionListViewportRef} />
 
         <SidebarUpdateBanner />
 
         <Stack gap={0} px="xs" pb={isSmallScreen ? 'md' : 'sm'}>
           <Divider />
           <Stack gap="xs" pt="xs" mb="xs">
-            {sidebarMode === 'task' && featureFlags.taskMode ? (
-              <Button variant="light" fullWidth onClick={handleCreateNewTask}>
+            <Flex gap="xs">
+              <Button variant="light" flex={1} data-testid="new-chat-button" onClick={handleCreateNewSession}>
                 <ScalableIcon icon={IconCirclePlus} className="mr-2" />
-                {t('New Task')}
+                {t('New Chat')}
               </Button>
-            ) : (
-              <Flex gap="xs">
-                <Button variant="light" flex={1} data-testid="new-chat-button" onClick={handleCreateNewSession}>
-                  <ScalableIcon icon={IconCirclePlus} className="mr-2" />
-                  {t('New Chat')}
-                </Button>
-                <Tooltip label={t('Create Image')} openDelay={300}>
-                  <ActionIcon
-                    variant="light"
-                    size="input-sm"
-                    aria-label={t('Create Image') ?? 'Create Image'}
-                    data-testid="new-image-button"
-                    onClick={handleCreateNewPictureSession}
-                  >
-                    <ScalableIcon icon={IconPhotoPlus} size={18} />
-                  </ActionIcon>
-                </Tooltip>
-              </Flex>
-            )}
+              <Tooltip label={t('Create Image')} openDelay={300}>
+                <ActionIcon
+                  variant="light"
+                  size="input-sm"
+                  aria-label={t('Create Image') ?? 'Create Image'}
+                  data-testid="new-image-button"
+                  onClick={handleCreateNewPictureSession}
+                >
+                  <ScalableIcon icon={IconPhotoPlus} size={18} />
+                </ActionIcon>
+              </Tooltip>
+            </Flex>
           </Stack>
 
           {/* One compact row in a card like the input box, so their bottom rows line up */}
