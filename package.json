@@ -56,8 +56,8 @@
   },
   "keywords": [],
   "author": {
-    "name": "bennhuang",
-    "email": "tohuangbin@gmail.com"
+    "name": "reproart",
+    "url": "https://github.com/reproart/rebox"
   },
   "devDependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.83",
