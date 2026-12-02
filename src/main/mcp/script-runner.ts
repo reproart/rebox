@@ -121,7 +121,16 @@ export async function runScript(
     vm.unwrapResult(prelude).dispose()
 
     const started = Date.now()
-    const result = vm.evalCode(code, 'script.js')
+    let result = vm.evalCode(code, 'script.js')
+    if (result.error) {
+      // Models often write `return x` at the top level. A syntax error means nothing ran yet, so
+      // the code is run again as a function body, and what it returns is the result.
+      const err = vm.dump(result.error) as { name?: string; message?: string } | undefined
+      if (err?.name === 'SyntaxError' && /return/i.test(String(err.message))) {
+        result.error.dispose()
+        result = vm.evalCode(`(function () {\n${code}\n})()`, 'script.js')
+      }
+    }
     const parts: string[] = []
     if (output) parts.push(`Output:\n${clip(output.trimEnd())}`)
     if (written.length) parts.push(`Written:\n${written.join('\n')}`)

@@ -342,6 +342,18 @@ describe('run_script', () => {
     expect(secret.text).toMatch(/Access denied/)
   })
 
+  it('accepts a top-level return', async () => {
+    const { call } = await connect(false)
+    const { text, error } = await call('run_script', {
+      code: "const n = JSON.parse(readFile('notes/ideas.txt').length)\nreturn { n }",
+    })
+    expect(error).toBe(false)
+    expect(text).toContain('"n": 21')
+    const bad = await call('run_script', { code: 'return (' })
+    expect(bad.error).toBe(true)
+    expect(bad.text).toMatch(/SyntaxError/)
+  })
+
   it('has no Node APIs and stops runaway scripts', async () => {
     const { call } = await connect(false)
     expect(

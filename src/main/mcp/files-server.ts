@@ -121,7 +121,9 @@ export class FolderSandbox {
     }
     const resolved = path.join(real, ...rest)
     if (!this.contains(resolved)) {
-      throw new Error(`Access denied: ${input} is outside the shared folders (${this.roots.join(', ')})`)
+      throw new Error(
+        `Access denied: ${input} is outside the shared folders (${this.roots.join(', ')}). Ask the user to share that folder in Settings → MCP → Files, or use the Shell tools if they are turned on.`
+      )
     }
     return resolved
   }
@@ -486,7 +488,7 @@ export async function createFilesServer(opts: {
         'Available functions: readFile(path) → string (text files); listDir(path) → [{ name, type: "file"|"dir"|"other", size }]',
         opts.allowWrite ? '; writeFile(path, text) creates or replaces a text file (missing folders are created)' : '',
         '; console.log(...). Paths are absolute or relative to a shared folder.',
-        `The value of the last expression is returned (keep it JSON-serializable and small). Limits: ${SCRIPT_TIMEOUT_MS / 1000} s, 64 MB memory.`,
+        `The value of the last expression (or of a top-level return) is the result (keep it JSON-serializable and small). Limits: ${SCRIPT_TIMEOUT_MS / 1000} s, 64 MB memory.`,
         'For PDF or Office files use read_file instead.',
       ].join(''),
       inputSchema: { code: z.string().describe('JavaScript source; its last expression is the result') },
