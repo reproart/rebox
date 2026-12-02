@@ -171,49 +171,6 @@ describe('preprocessFile local parser fallback', () => {
     mockGetItem.mockClear()
   })
 
-  it('falls back to Chatbox AI when local parsing throws and a license is active', async () => {
-    const file = createFile('report.pdf')
-    blobStore.set('remote-key', 'remote parsed content')
-    mockParseFileLocally.mockRejectedValueOnce(new Error('local failed'))
-    mockUploadAndCreateUserFile.mockResolvedValueOnce('remote-key')
-
-    const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
-
-    expect(mockParseFileLocally).toHaveBeenCalledWith(file)
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote parsed content')
-    expect(result.storageKey).toBe(`file:/tmp/${file.name}-${file.size}-${file.lastModified}`)
-  })
-
-  it('falls back to Chatbox AI when local parsing returns empty content and a license is active', async () => {
-    const file = createFile('empty.pdf')
-    blobStore.set('local-key', '   \n\t')
-    blobStore.set('remote-key', 'remote recovered content')
-    mockParseFileLocally.mockResolvedValueOnce({ isSupported: true, key: 'local-key' })
-    mockUploadAndCreateUserFile.mockResolvedValueOnce('remote-key')
-
-    const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
-
-    expect(mockParseFileLocally).toHaveBeenCalledWith(file)
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote recovered content')
-  })
-
-  it('falls back to Chatbox AI for text files when local parsing fails', async () => {
-    const file = createFile('readme.txt', 'text content')
-    blobStore.set('remote-key', 'remote text content')
-    mockParseFileLocally.mockRejectedValueOnce(new Error('local failed'))
-    mockUploadAndCreateUserFile.mockResolvedValueOnce('remote-key')
-
-    const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
-
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote text content')
-  })
-
   it('keeps local_parser_failed when local parsing throws without a license', async () => {
     const file = createFile('no-license.pdf')
     licenseState.key = undefined

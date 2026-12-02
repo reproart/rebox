@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/layout/Overlay'
 import { useProviders } from '@/hooks/useProviders'
 import { navigateToSettings } from '@/modals/Settings'
-import * as remote from '@/packages/remote'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
 import { useAuthInfoStore } from '@/stores/authInfoStore'
@@ -277,8 +276,6 @@ const KnowledgeBasePage: React.FC = () => {
 
   function formatParserType(parserType?: DocumentParserType): string {
     switch (parserType) {
-      case 'chatbox-ai':
-        return 'Chatbox AI'
       case 'mineru':
         return 'MinerU'
       case 'local':
@@ -317,21 +314,6 @@ const KnowledgeBasePage: React.FC = () => {
     }
     checkPlatform()
   }, [])
-
-  // Fetch Chatbox AI models configuration
-  useEffect(() => {
-    const fetchChatboxAIModels = async () => {
-      try {
-        const config = await remote.getRemoteConfig('knowledge_base_models')
-        if (config.knowledge_base_models) {
-          setChatboxAIModels(config.knowledge_base_models)
-        }
-      } catch (error) {
-        toastError(t('Failed to fetch Chatbox AI models config, Error: {{error}}', { error: error }))
-      }
-    }
-    fetchChatboxAIModels()
-  }, [t])
 
   const createKb = async () => {
     if (!newKbName) return

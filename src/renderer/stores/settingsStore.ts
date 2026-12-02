@@ -124,7 +124,7 @@ export const settingsStore = createStore<Settings & Action>()(
  */
 export function migrateReboxSettingsV5(settings: any) {
   const webSearch = settings.extension?.webSearch
-  if (webSearch?.provider === 'build-in' && !settings.licenseKey) {
+  if (webSearch?.provider === 'build-in') {
     webSearch.provider = 'bing'
   }
   for (const [providerId, providerSettings] of Object.entries<any>(settings.providers ?? {})) {

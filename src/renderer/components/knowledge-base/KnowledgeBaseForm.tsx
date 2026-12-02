@@ -224,12 +224,6 @@ const PARSER_OPTIONS: { value: DocumentParserType; label: string; description: s
       'Uses built-in document parsing feature, supports common file types. Free usage, no compute points will be consumed.',
   },
   {
-    value: 'chatbox-ai',
-    label: 'Chatbox AI',
-    description:
-      'Cloud-based document parsing service, supports PDF, Office files, EPUB and many other file types. Consumes compute points.',
-  },
-  {
     value: 'mineru',
     label: 'MinerU',
     description: 'Third-party cloud parsing service, supports PDF and most Office files. Requires API token.',
@@ -310,11 +304,7 @@ export const DocumentParserSelector: React.FC<DocumentParserSelectorProps> = ({
   }, [mineruToken, t])
 
   const selectedOption = PARSER_OPTIONS.find((opt) => opt.value === parserConfig.type)
-  // Rebox: the Chatbox AI parser needs a Chatbox license; offer it only to those who have one
-  const hasChatboxLicense = useSettingsStore((s) => !!s.licenseKey)
-  const options = PARSER_OPTIONS.filter(
-    (opt) => opt.value !== 'chatbox-ai' || hasChatboxLicense || parserConfig.type === 'chatbox-ai'
-  )
+  const options = PARSER_OPTIONS
 
   return (
     <Stack gap="xs">

@@ -1,11 +1,10 @@
 import { Typography } from '@mui/material'
+import { REBOX_HELP_URL } from '@shared/rebox-links'
 import type { Message } from '@shared/types'
 import { useAtomValue } from 'jotai'
 import { Loader } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
-import { buildChatboxUrl } from '@/packages/remote'
 import * as atoms from '@/stores/atoms'
-import * as settingActions from '@/stores/settingActions'
 import LinkTargetBlank from '../common/Link'
 
 export default function MessageStatuses(props: { statuses: Message['status'] }) {
@@ -44,13 +43,7 @@ function MessageStatus(props: { status: NonNullable<Message['status']>[number] }
             <Trans
               i18nKey="Due to local processing limitations, <Link>Chatbox AI Service</Link> is recommended for enhanced document processing capabilities and better results."
               components={{
-                Link: (
-                  <LinkTargetBlank
-                    href={buildChatboxUrl(
-                      `/redirect_app/advanced_file_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_local_limitation`
-                    )}
-                  ></LinkTargetBlank>
-                ),
+                Link: <LinkTargetBlank href={REBOX_HELP_URL}></LinkTargetBlank>,
               }}
             />
           </Typography>
@@ -76,13 +69,7 @@ function MessageStatus(props: { status: NonNullable<Message['status']>[number] }
             <Trans
               i18nKey="Due to local processing limitations, <Link>Chatbox AI Service</Link> is recommended to enhance webpage parsing capabilities, especially for dynamic pages."
               components={{
-                Link: (
-                  <LinkTargetBlank
-                    href={buildChatboxUrl(
-                      `/redirect_app/advanced_url_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_local_limitation`
-                    )}
-                  ></LinkTargetBlank>
-                ),
+                Link: <LinkTargetBlank href={REBOX_HELP_URL}></LinkTargetBlank>,
               }}
             />
           </Typography>

@@ -1,6 +1,7 @@
 import { ActionIcon, Flex, Loader, Text, Tooltip } from '@mantine/core'
 import { Link } from '@mui/material'
 import { aiProviderNameHash } from '@shared/models'
+import { REBOX_HELP_URL } from '@shared/rebox-links'
 import type { Message } from '@shared/types'
 import { ModelProviderEnum } from '@shared/types/provider'
 import { IconCheck, IconChevronDown, IconChevronUp, IconCopy, IconLanguage, IconReload } from '@tabler/icons-react'
@@ -9,7 +10,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useCopied } from '@/hooks/useCopied'
 import { navigateToSettings } from '@/modals/Settings'
-import { buildChatboxUrl } from '@/packages/remote'
 import { translateTexts } from '@/packages/translation'
 import * as settingActions from '@/stores/settingActions'
 import { useLanguage } from '@/stores/settingsStore'
@@ -272,12 +272,10 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
             LinkToLicensePricing: (
               <LinkTargetBlank
                 className="!font-bold !text-gray-700 hover:!text-blue-600 transition-colors"
-                href={buildChatboxUrl(
-                  `/redirect_app/advanced_url_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_bad_provider`
-                )}
+                href={REBOX_HELP_URL}
               />
             ),
-            a: <a href={buildChatboxUrl(`/redirect_app/faqs/${settingActions.getLanguage()}`)} target="_blank" />,
+            a: <a href={REBOX_HELP_URL} target="_blank" />,
           }}
         />
       )
@@ -317,18 +315,7 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
     )
   } else {
     tips.push(
-      <Trans
-        i18nKey="unknown error tips"
-        components={[
-          <a
-            key="a"
-            href={buildChatboxUrl(
-              `/redirect_app/faqs/${settingActions.getLanguage()}?utm_source=app&utm_content=msg_error_unknown`
-            )}
-            target="_blank"
-          ></a>,
-        ]}
-      />
+      <Trans i18nKey="unknown error tips" components={[<a key="a" href={REBOX_HELP_URL} target="_blank"></a>]} />
     )
   }
   return (

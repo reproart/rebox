@@ -1,6 +1,7 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
 import { Alert, Stack, Text } from '@mantine/core'
 import { ChatboxAIAPIError } from '@shared/models/errors'
+import { REBOX_HELP_URL } from '@shared/rebox-links'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
@@ -8,7 +9,6 @@ import LinkTargetBlank from '@/components/common/Link'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { navigateToSettings } from '@/modals/Settings'
 import { trackingEvent } from '@/packages/event'
-import { buildChatboxUrl } from '@/packages/remote'
 import platform from '@/platform'
 import {
   isSessionAttachmentRagAuthError,
@@ -17,7 +17,6 @@ import {
   SESSION_ATTACHMENT_RAG_REQUIRES_KNOWLEDGE_BASE_ERROR,
   SESSION_ATTACHMENT_RAG_REQUIRES_TOOL_USE_MODEL_ERROR,
 } from '@/stores/sessionHelpers'
-import * as settingActions from '@/stores/settingActions'
 
 interface FileParseErrorProps {
   errorCode: string
@@ -100,11 +99,7 @@ const FileParseError = NiceModal.create(({ errorCode, fileName }: FileParseError
             <a
               className="cursor-pointer underline font-semibold text-blue-600 hover:text-blue-700"
               onClick={() => {
-                platform.openLink(
-                  buildChatboxUrl(
-                    `/redirect_app/view_more_plans/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-                  )
-                )
+                platform.openLink(REBOX_HELP_URL)
                 trackingEvent('click_view_more_plans_button_from_file_parse_error', {
                   event_category: 'user',
                 })
@@ -130,20 +125,8 @@ const FileParseError = NiceModal.create(({ errorCode, fileName }: FileParseError
             />
           ),
           LinkToHomePage: <LinkTargetBlank href="https://chatboxai.app" />,
-          LinkToAdvancedFileProcessing: (
-            <LinkTargetBlank
-              href={buildChatboxUrl(
-                `/redirect_app/advanced_file_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-              )}
-            />
-          ),
-          LinkToAdvancedUrlProcessing: (
-            <LinkTargetBlank
-              href={buildChatboxUrl(
-                `/redirect_app/advanced_url_processing/${settingActions.getLanguage()}?utm_source=app&utm_content=file_parse_error`
-              )}
-            />
-          ),
+          LinkToAdvancedFileProcessing: <LinkTargetBlank href={REBOX_HELP_URL} />,
+          LinkToAdvancedUrlProcessing: <LinkTargetBlank href={REBOX_HELP_URL} />,
         }}
       />
     )

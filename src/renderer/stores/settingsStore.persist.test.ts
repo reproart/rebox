@@ -168,13 +168,13 @@ describe('settingsStore persistence', () => {
     ])
   })
 
-  it('v4 → v5 keeps Chatbox AI web search for license holders', async () => {
+  it('v4 → v5 moves Chatbox AI web search to Bing even with a Chatbox license', async () => {
     const { initSettingsStore } = await loadSettingsStoreModule({
       licenseKey: 'license',
       extension: { webSearch: { provider: 'build-in' } },
       __version: 4,
     })
     const settings = await initSettingsStore()
-    expect(settings.extension.webSearch.provider).toBe('build-in')
+    expect(settings.extension.webSearch.provider).toBe('bing')
   })
 })
