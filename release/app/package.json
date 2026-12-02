@@ -1,7 +1,7 @@
 {
   "name": "rebox",
   "productName": "rebox",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Rebox - a lean desktop client for AI models (fork of Chatbox CE)",
   "author": {
     "name": "reproart",
