@@ -1,6 +1,6 @@
-import * as Sentry from '@sentry/react'
 import { ApiError, NetworkError } from '@shared/models/errors'
 import type { ModelProvider } from '@shared/types'
+import * as Sentry from '@shared/utils/sentry'
 import { createModel } from '@/adapters'
 import { languageNameMap } from '@/i18n/locales'
 import { generateText } from '@/packages/model-calls'

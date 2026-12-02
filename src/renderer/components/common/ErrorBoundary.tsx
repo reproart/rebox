@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react'
 import React from 'react'
 import { getLogger } from '../../lib/utils'
 import { router } from '../../router'
@@ -11,52 +10,40 @@ interface ErrorBoundaryProps {
   name?: string
 }
 
-/**
- * ErrorBoundary component using Sentry's built-in ErrorBoundary
- * Automatically reports errors to Sentry with proper context
- *
- * Implementation:
- * - ErrorBoundary errors are tagged with 'errorBoundary'
- * - These errors are 100% reported to Sentry (see sentry_init.ts)
- * - Other errors are subject to 10% sampling
- */
+class Boundary extends React.Component<
+  { fallback: (props: { error: unknown; resetError: () => void }) => React.ReactNode; children: React.ReactNode },
+  { error: unknown }
+> {
+  state = { error: null as unknown }
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error: error ?? new Error('Unknown error') }
+  }
+
+  resetError = () => this.setState({ error: null })
+
+  render() {
+    return this.state.error !== null
+      ? this.props.fallback({ error: this.state.error, resetError: this.resetError })
+      : this.props.children
+  }
+}
+
+/** Catches render errors in its subtree, logs them locally and shows a fallback with a retry */
 export function ErrorBoundary({ children, fallback: CustomFallback, name = 'ErrorBoundary' }: ErrorBoundaryProps) {
   return (
-    <Sentry.ErrorBoundary
-      fallback={(fallbackProps) => {
-        const { error, resetError } = fallbackProps
+    <Boundary
+      fallback={({ error, resetError }) => {
         const errorObj = error instanceof Error ? error : new Error(String(error))
-
-        // Log error locally
         log.error(`${name} caught an error:`, errorObj)
-
-        // Use custom fallback if provided, otherwise use default
         if (CustomFallback) {
           return <CustomFallback error={errorObj} retry={resetError} />
         }
-
         return <DefaultErrorFallback error={errorObj} retry={resetError} />
       }}
-      beforeCapture={(scope, error, componentStack) => {
-        // Add custom context to Sentry
-        scope.setTag('errorBoundary', name)
-        scope.setLevel('error')
-
-        // Add component stack information if available
-        if (typeof componentStack === 'string' && componentStack) {
-          scope.setContext('react', {
-            componentStack,
-            errorBoundary: name,
-          })
-        }
-
-        // Log error details locally
-        log.error(`${name} caught an error:`, error, componentStack)
-      }}
-      showDialog={false}
     >
       {children}
-    </Sentry.ErrorBoundary>
+    </Boundary>
   )
 }
 
@@ -127,17 +114,3 @@ function DefaultErrorFallback({ error, retry }: DefaultErrorFallbackProps) {
     </div>
   )
 }
-
-// Sentry Error Boundary (alternative approach using Sentry's built-in ErrorBoundary)
-export const SentryErrorBoundary = Sentry.withErrorBoundary(
-  ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  {
-    fallback: ({ error, resetError }) => (
-      <DefaultErrorFallback error={error instanceof Error ? error : new Error(String(error))} retry={resetError} />
-    ),
-    beforeCapture: (scope) => {
-      scope.setTag('errorBoundary', 'sentry')
-      scope.setLevel('error')
-    },
-  }
-)

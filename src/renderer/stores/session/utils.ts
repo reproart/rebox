@@ -1,7 +1,7 @@
-import * as Sentry from '@sentry/react'
 import { AIProviderNoImplementedPaintError, ApiError, BaseError, NetworkError, OCRError } from '@shared/models/errors'
 import type { Message, ModelProvider, Session, SessionSettings, SessionType, Settings } from '@shared/types'
 import { ModelProviderEnum } from '@shared/types'
+import * as Sentry from '@shared/utils/sentry'
 import { identity, pickBy } from 'lodash'
 import { getModelDisplayName } from '@/packages/model-setting-utils'
 import { trackEvent } from '@/utils/track'

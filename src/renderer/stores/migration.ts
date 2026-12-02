@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react'
 import { applyDefaultModelCapabilities } from '@shared/model-registry'
 import {
   type ImageGeneration,
@@ -9,6 +8,7 @@ import {
   type SessionMeta,
   type Settings,
 } from '@shared/types'
+import * as Sentry from '@shared/utils/sentry'
 import dayjs from 'dayjs'
 import { getDefaultStore } from 'jotai'
 import { difference, intersection, keyBy, uniq, uniqBy } from 'lodash'

@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/react'
+import * as Sentry from '@shared/utils/sentry'
 import type { SentryAdapter, SentryScope } from '../../shared/utils/sentry_adapter'
 
 /**

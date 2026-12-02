@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react'
 import {
   AIProviderNoImplementedPaintError,
   ApiError,
@@ -8,6 +7,7 @@ import {
 } from '@shared/models/errors'
 import { createMessage, type Message } from '@shared/types'
 import { countMessageWords } from '@shared/utils/message'
+import * as Sentry from '@shared/utils/sentry'
 import { createModel } from '@/adapters'
 import { getLogger } from '@/lib/utils'
 import { runCompactionWithUIState } from '@/packages/context-management'

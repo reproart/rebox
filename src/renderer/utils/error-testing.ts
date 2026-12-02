@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/react'
+import * as Sentry from '@shared/utils/sentry'
 import { getLogger } from '../lib/utils'
 
 const log = getLogger('ErrorTesting')

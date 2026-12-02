@@ -1,6 +1,6 @@
 import '@mantine/core/styles.css'
 import '@mantine/spotlight/styles.css'
-import * as Sentry from '@sentry/react'
+import * as Sentry from '@shared/utils/sentry'
 import { RouterProvider } from '@tanstack/react-router'
 import { useAtomValue } from 'jotai'
 import 'photoswipe/dist/photoswipe.css'
@@ -30,7 +30,6 @@ const log = getLogger('index')
 import './setup/load_polyfill'
 
 // Sentry 初始化
-import './setup/sentry_init'
 
 // 全局错误处理
 import './setup/global_error_handler'
