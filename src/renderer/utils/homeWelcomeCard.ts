@@ -1,20 +1,6 @@
-export type HomeWelcomeCardMode = 'none' | 'login' | 'no-license' | 'expired-license'
+export type HomeWelcomeCardMode = 'none' | 'setup'
 
-export function getHomeWelcomeCardMode(params: {
-  providerCount: number
-  isLoggedIn: boolean
-  hasLicense: boolean
-  hasExpiredLicense: boolean
-}): HomeWelcomeCardMode {
-  const { providerCount, isLoggedIn, hasLicense, hasExpiredLicense } = params
-
-  if (providerCount > 0 || hasLicense) {
-    return 'none'
-  }
-
-  if (isLoggedIn) {
-    return hasExpiredLicense ? 'expired-license' : 'no-license'
-  }
-
-  return 'login'
+/** The welcome card asks to add a model provider while none is set up */
+export function getHomeWelcomeCardMode(params: { providerCount: number }): HomeWelcomeCardMode {
+  return params.providerCount > 0 ? 'none' : 'setup'
 }

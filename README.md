@@ -48,7 +48,6 @@ Rebox makes just these requests:
 | When you click **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't click **Deploy** |
 | When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |
 | When you install it | `download.kiwix.org` | kiwix-serve for ZIM libraries | don't use ZIM libraries |
-| When you open image creation with OpenAI or Gemini | `api.chatboxai.app` | the list of image models (provider name, app version and OS are sent; no keys, no chats) | don't use image creation with these providers |
 
 Large attachments are indexed with the local embedding model only; without it Rebox says so instead of
 sending them anywhere. Scanned PDFs are recognized by the OCR model you choose in Default Models.

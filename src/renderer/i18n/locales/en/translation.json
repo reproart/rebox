@@ -1078,5 +1078,8 @@
   "Background network requests": "Background network requests",
   "Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.": "Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.",
   "Read tool result": "Read tool result",
-  "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox asks before running MCP tools, so a model cannot change files or data without your approval."
+  "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.",
+  "Welcome to Rebox!": "Welcome to Rebox!",
+  "Add a model provider to start: a cloud API key or a local server such as Ollama or LM Studio.": "Add a model provider to start: a cloud API key or a local server such as Ollama or LM Studio.",
+  "Set up a provider": "Set up a provider"
 }

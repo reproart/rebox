@@ -1,14 +1,12 @@
 import { ActionIcon, Flex, Loader, Text, Tooltip } from '@mantine/core'
 import { Link } from '@mui/material'
 import { aiProviderNameHash } from '@shared/models'
-import { ChatboxAIAPIError } from '@shared/models/errors'
 import type { Message } from '@shared/types'
 import { ModelProviderEnum } from '@shared/types/provider'
 import { IconCheck, IconChevronDown, IconChevronUp, IconCopy, IconLanguage, IconReload } from '@tabler/icons-react'
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { ChatboxAIErrorMessage } from '@/components/common/ChatboxAIErrorMessage'
 import { useCopied } from '@/hooks/useCopied'
 import { navigateToSettings } from '@/modals/Settings'
 import { buildChatboxUrl } from '@/packages/remote'
@@ -194,7 +192,7 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
   }
 
   const tips: React.ReactNode[] = []
-  let onlyShowTips = false // 是否只显示提示，不显示错误信息详情
+  const onlyShowTips = false // 是否只显示提示，不显示错误信息详情
 
   if (isContextLengthError(msg.error) || isContextLengthError(errorMessage)) {
     tips.push(
@@ -317,9 +315,6 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
         ]}
       />
     )
-  } else if (msg.errorCode && ChatboxAIAPIError.getDetail(msg.errorCode)) {
-    onlyShowTips = true
-    tips.push(<ChatboxAIErrorMessage errorCode={msg.errorCode} model={msg.model} />)
   } else {
     tips.push(
       <Trans

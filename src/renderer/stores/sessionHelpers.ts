@@ -22,10 +22,9 @@ import * as remote from '@/packages/remote'
 import { estimateTokens } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
-import { StorageKey, StorageKeyGenerator } from '@/storage/StoreStorage'
-import { authInfoStore } from '@/stores/authInfoStore'
+import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { getMetaStorage } from '@/stores/chatStore'
-import { migrateSession, sortSessions } from '@/utils/session-utils'
+import { migrateSession } from '@/utils/session-utils'
 import * as defaults from '../../shared/defaults'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../shared/session-attachment-rag/logging'
 import { createMessage, type Message, SessionSettingsSchema, TOKEN_CACHE_KEYS } from '../../shared/types'
@@ -52,12 +51,6 @@ const SESSION_ATTACHMENT_RAG_INDEXING_ERROR_PATTERNS = [
   'connectionfailed("unable to open connection to local database',
   'session attachment rag vector store not initialized',
 ]
-let sessionRagCapabilityCache:
-  | {
-      key: string
-      value: boolean
-    }
-  | undefined
 
 type ContentStats = {
   lineCount: number
@@ -149,47 +142,10 @@ export function isSessionAttachmentRagIndexingError(errorCode: string | undefine
   return SESSION_ATTACHMENT_RAG_INDEXING_ERROR_PATTERNS.some((pattern) => normalized.includes(pattern))
 }
 
-function hasUsableSessionAttachmentRagLicense(): boolean {
-  const settings = settingsStore.getState()
-  if (!settings.licenseKey) {
-    return false
-  }
-  if (settings.licenseActivationMethod === 'login') {
-    return !!authInfoStore.getState().getTokens()
-  }
-  return true
-}
-
 async function canUseSessionAttachmentRag(): Promise<boolean> {
-  // Rebox: large attachments are searchable offline once the local embedding model is installed
-  if (await isLocalEmbeddingInstalled()) {
-    return true
-  }
-  const licenseKey = settingActions.getLicenseKey() || ''
-  const hasUsableLicense = hasUsableSessionAttachmentRagLicense()
-  const capabilityCacheKey = `${licenseKey}:${hasUsableLicense ? 'active' : 'inactive'}`
-  if (sessionRagCapabilityCache?.key === capabilityCacheKey) {
-    log.debug(
-      `${SESSION_ATTACHMENT_RAG_LOG_PREFIX} Capability cache hit: embedding=${sessionRagCapabilityCache.value}, hasLicense=${Boolean(licenseKey)}`
-    )
-    return sessionRagCapabilityCache.value
-  }
-
-  if (!hasUsableLicense) {
-    log.debug(
-      `${SESSION_ATTACHMENT_RAG_LOG_PREFIX} Capability skipped: missing active Chatbox license, hasLicense=${Boolean(licenseKey)}, method=${settingsStore.getState().licenseActivationMethod ?? 'none'}, platform=${platform.type}`
-    )
-    sessionRagCapabilityCache = { key: capabilityCacheKey, value: false }
-    return false
-  }
-
-  const value = !!(await remote.getSessionRagConfig({ licenseKey: licenseKey || undefined }).catch(() => undefined))
-    ?.capabilities?.session_attachment_embedding
-  log.debug(
-    `${SESSION_ATTACHMENT_RAG_LOG_PREFIX} Capability fetched: embedding=${value}, hasLicense=${Boolean(licenseKey)}, platform=${platform.type}`
-  )
-  sessionRagCapabilityCache = { key: capabilityCacheKey, value }
-  return value
+  // Rebox: large attachments are searchable offline once the local embedding model is installed;
+  // Chatbox's cloud indexing (with a Chatbox license) is not used
+  return isLocalEmbeddingInstalled()
 }
 
 /**

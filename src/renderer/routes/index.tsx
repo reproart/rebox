@@ -10,10 +10,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
-import { JK_PAGE_NAMES } from '@/analytics/jk-events'
-import { ChatboxWelcomeCard } from '@/components/common/ChatboxWelcomeCard'
 import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import { WelcomeCard } from '@/components/common/WelcomeCard'
 import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
@@ -24,7 +23,6 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { navigateToSettings } from '@/modals/Settings'
 import * as remote from '@/packages/remote'
 import { router } from '@/router'
-import { useAuthInfoStore } from '@/stores/authInfoStore'
 import { createSession as createSessionStore } from '@/stores/chatStore'
 import { submitNewUserMessage, switchCurrentSession } from '@/stores/sessionActions'
 import { initEmptyChatSession } from '@/stores/sessionHelpers'
@@ -65,13 +63,7 @@ function Index() {
   })
 
   const { providers } = useProviders()
-  const hasLicense = useSettingsStore((s) => Boolean(s.licenseKey))
-  const hasExpiredLicense = useSettingsStore((s) => s.hasExpiredLicense)
-  const isLoggedIn = useAuthInfoStore((s) => Boolean(s.accessToken && s.refreshToken))
-  const welcomeCardMode = useMemo(
-    () => getHomeWelcomeCardMode({ providerCount: providers.length, isLoggedIn, hasLicense, hasExpiredLicense }),
-    [providers.length, isLoggedIn, hasLicense, hasExpiredLicense]
-  )
+  const welcomeCardMode = useMemo(() => getHomeWelcomeCardMode({ providerCount: providers.length }), [providers.length])
 
   const selectedModel = useMemo(() => {
     if (session.settings?.provider && session.settings?.modelId) {
@@ -305,9 +297,8 @@ function Index() {
 
         {welcomeCardMode !== 'none' && (
           <Box px="sm">
-            <ChatboxWelcomeCard
+            <WelcomeCard
               mode={welcomeCardMode}
-              pageName={JK_PAGE_NAMES.CHAT_PAGE}
               className={clsx('mb-md', widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto')}
             />
           </Box>

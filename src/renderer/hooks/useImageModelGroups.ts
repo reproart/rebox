@@ -1,9 +1,6 @@
 import { ModelProviderEnum, ModelProviderType, type ProviderModelInfo } from '@shared/types'
-import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { getModelManifest, type RemoteModelInfo } from '@/packages/remote'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
-import useChatboxAIModels from './useChatboxAIModels'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useProviders } from './useProviders'
 
 export interface ImageModelOption {
@@ -18,21 +15,7 @@ export interface ImageModelGroup {
   models: ImageModelOption[]
 }
 
-function remoteImageModelToOption(model: RemoteModelInfo): ImageModelOption {
-  return {
-    modelId: model.modelId,
-    displayName: model.modelName || model.modelId,
-  }
-}
-
 function manualImageModelToOption(model: ProviderModelInfo): ImageModelOption {
-  return {
-    modelId: model.modelId,
-    displayName: model.nickname || model.modelId,
-  }
-}
-
-function providerModelToOption(model: ProviderModelInfo): ImageModelOption {
   return {
     modelId: model.modelId,
     displayName: model.nickname || model.modelId,
@@ -53,45 +36,31 @@ function mergeImageModels(remoteModels: ImageModelOption[], manualModels: ImageM
   return [...modelsById.values()]
 }
 
-function preferChatboxDefaultImageModel(models: ImageModelOption[]): ImageModelOption[] {
-  const preferredModelId = 'gpt-image-1.5'
-  const preferredModel = models.find((model) => model.modelId === preferredModelId)
-  if (!preferredModel) return models
-  return [preferredModel, ...models.filter((model) => model.modelId !== preferredModelId)]
+/**
+ * Image models offered for a provider before the user adds any. Rebox: Chatbox asked
+ * api.chatboxai.app for this list; it is built in now, and models the user adds with the image
+ * type are merged in.
+ */
+const BUILTIN_IMAGE_MODELS: Partial<Record<ModelProviderEnum, ImageModelOption[]>> = {
+  [ModelProviderEnum.OpenAI]: [
+    { modelId: 'gpt-image-1.5', displayName: 'GPT Image 1.5' },
+    { modelId: 'gpt-image-1', displayName: 'GPT Image 1' },
+    { modelId: 'gpt-image-1-mini', displayName: 'GPT Image 1 Mini' },
+  ],
+  [ModelProviderEnum.Gemini]: [
+    { modelId: 'gemini-3-pro-image-preview', displayName: 'Gemini 3 Pro Image' },
+    { modelId: 'gemini-2.5-flash-image', displayName: 'Gemini 2.5 Flash Image' },
+  ],
 }
 
 export function useProviderImageModels(provider: ModelProviderEnum, enabled: boolean): ImageModelOption[] {
-  const language = useLanguage()
-  const licenseKey = useSettingsStore((state) => state.licenseKey)
-
-  const { data } = useQuery({
-    queryKey: [
-      'provider-image-models',
-      provider,
-      language,
-      provider === ModelProviderEnum.ChatboxAI ? licenseKey || '' : '',
-    ],
-    enabled,
-    staleTime: 3600 * 1000,
-    queryFn: async () => {
-      const manifest = await getModelManifest({
-        aiProvider: provider,
-        language,
-        licenseKey: provider === ModelProviderEnum.ChatboxAI ? licenseKey : undefined,
-      })
-      return manifest.imageModels.map(remoteImageModelToOption)
-    },
-  })
-
-  return data || []
+  return enabled ? (BUILTIN_IMAGE_MODELS[provider] ?? []) : []
 }
 
 export function useImageModelGroups(): ImageModelGroup[] {
   const { providers } = useProviders()
-  const { chatboxAIImageModels } = useChatboxAIModels()
   const providerSettingsMap = useSettingsStore((state) => state.providers)
 
-  const chatboxProvider = providers.find((p) => p.id === ModelProviderEnum.ChatboxAI)
   const openAIProvider = providers.find((p) => p.id === ModelProviderEnum.OpenAI)
   const geminiProvider = providers.find((p) => p.id === ModelProviderEnum.Gemini)
   const openRouterProvider = providers.find((p) => p.id === ModelProviderEnum.OpenRouter)
@@ -105,20 +74,6 @@ export function useImageModelGroups(): ImageModelGroup[] {
 
   return useMemo(() => {
     const groups: ImageModelGroup[] = []
-    if (chatboxProvider) {
-      const excluded = new Set(providerSettingsMap?.[ModelProviderEnum.ChatboxAI]?.excludedModels || [])
-      const models = preferChatboxDefaultImageModel(
-        chatboxAIImageModels.map(providerModelToOption).filter((model) => !excluded.has(model.modelId))
-      )
-      if (models.length > 0) {
-        groups.push({
-          label: chatboxProvider.name,
-          providerId: chatboxProvider.id,
-          models,
-        })
-      }
-    }
-
     if (geminiProvider) {
       const manualModels = (providerSettingsMap?.[geminiProvider.id]?.models || [])
         .filter((model) => model.type === 'image')
@@ -178,13 +133,11 @@ export function useImageModelGroups(): ImageModelGroup[] {
 
     return groups
   }, [
-    chatboxProvider,
     openAIProvider,
     geminiProvider,
     openRouterProvider,
     customGeminiProviders,
     providerSettingsMap,
-    chatboxAIImageModels,
     openAIImageModels,
     geminiImageModels,
   ])

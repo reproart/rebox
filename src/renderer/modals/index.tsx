@@ -12,7 +12,6 @@ import JsonViewer from './JsonViewer'
 import MCPToolApproval from './MCPToolApproval'
 import MessageEdit from './MessageEdit'
 import ModelEdit from './ModelEdit'
-import ReportContent from './ReportContent'
 import SessionSettings from './SessionSettings'
 import ThreadNameEdit from './ThreadNameEdit'
 import Welcome from './Welcome'
@@ -29,7 +28,6 @@ NiceModal.register('message-edit', MessageEdit)
 NiceModal.register('json-viewer', JsonViewer)
 NiceModal.register('mcp-tool-approval', MCPToolApproval)
 NiceModal.register('attach-link', AttachLink)
-NiceModal.register('report-content', ReportContent)
 NiceModal.register('model-edit', ModelEdit)
 NiceModal.register('thread-name-edit', ThreadNameEdit)
 NiceModal.register('edgeone-deploy-success', EdgeOneDeploySuccess)

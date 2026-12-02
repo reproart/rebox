@@ -63,6 +63,11 @@ vi.mock('@/storage', () => ({
   },
 }))
 
+const localEmbedding = vi.hoisted(() => ({ installed: false }))
+vi.mock('@/packages/local-embeddings', () => ({
+  isLocalEmbeddingInstalled: async () => localEmbedding.installed,
+}))
+
 vi.mock('@/packages/remote', () => ({
   getSessionRagConfig: mockGetSessionRagConfig,
   uploadAndCreateUserFile: mockUploadAndCreateUserFile,
@@ -237,15 +242,18 @@ describe('preprocessFile local parser fallback', () => {
     expect(result.tokenCountMap?.default).toBe(parsedContent.length)
   })
 
-  it('uses session retrieval for over-threshold attachments when session RAG embedding is available', async () => {
+  it('uses session retrieval for over-threshold attachments when the local embedding model is installed', async () => {
     const file = createFile('licensed-large.pdf')
     const parsedContent = 'a'.repeat(256 * 1024 + 1)
     blobStore.set('local-key', parsedContent)
     mockParseFileLocally.mockResolvedValueOnce({ isSupported: true, key: 'local-key' })
+    localEmbedding.installed = true
 
-    const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
+    const result = await prepareFileAttachment(file, { provider: '', modelId: '' }).finally(() => {
+      localEmbedding.installed = false
+    })
 
-    expect(mockGetSessionRagConfig).toHaveBeenCalledWith({ licenseKey: 'licensed-key' })
+    expect(mockGetSessionRagConfig).not.toHaveBeenCalled()
     expect(result.error).toBeUndefined()
     expect(result.ragMode).toBe('session-retrieval')
     expect(result.sessionAttachmentAvailability).toBe('allowed')

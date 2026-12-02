@@ -1,6 +1,5 @@
 import { ActionIcon, Box, Code, Collapse, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core'
 import type { FilesUndoInfo } from '@shared/mcp-files'
-import { ChatboxAIAPIError } from '@shared/models/errors'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import {
@@ -26,7 +25,6 @@ import clsx from 'clsx'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ChatboxAIErrorMessage } from '@/components/common/ChatboxAIErrorMessage'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
@@ -46,17 +44,7 @@ function extractToolError(part: MessageToolCallPart): { errorCode?: number; erro
 
 const ToolCallErrorDetails: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const { t } = useTranslation()
-  const { errorCode, errorText } = extractToolError(part)
-  // Only render the rich i18n message if the code is one we know about — unknown
-  // codes (e.g. NetworkError, generic ApiError) would render as null and silently
-  // hide the underlying error text.
-  if (errorCode && ChatboxAIAPIError.getDetail(errorCode)) {
-    return (
-      <Text size="sm" c="chatbox-error" component="div">
-        <ChatboxAIErrorMessage errorCode={errorCode} trackingSource="msg_tool_error" />
-      </Text>
-    )
-  }
+  const { errorText } = extractToolError(part)
   return (
     <Text size="sm" c="chatbox-error">
       {errorText || t('Tool call failed')}
