@@ -1,6 +1,5 @@
 import platform from '@/platform'
 import { ApiError, BaseError, NetworkError } from '../../shared/models/errors'
-import { handleMobileRequest } from './mobile-request'
 
 interface RequestOptions {
   method: string
@@ -53,10 +52,6 @@ async function doRequest(url: string, options: RequestOptions): Promise<Response
   // The desktop app has webSecurity disabled, so direct requests work without a proxy.
 
   const makeRequest = async () => {
-    if (platform.type === 'mobile' && useProxy) {
-      return handleMobileRequest(requestUrl, method, headers, body, signal)
-    }
-
     const res = await fetch(requestUrl, { method, headers, body, signal })
     if (!res.ok) {
       const err = await res.text().catch(() => null)

@@ -28,7 +28,6 @@ import { isLegacyDefaultPrompt } from '@/packages/model-calls/working-rules'
 import platform from '@/platform'
 import type { Storage } from '@/platform/interfaces'
 import { getOldVersionStorages } from '@/platform/storages'
-import WebPlatform from '@/platform/web_platform'
 import { initData } from '@/setup/init_data'
 import storage, { StorageKey } from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
@@ -252,25 +251,9 @@ async function migrate_1_to_2(dataStore: MigrateStore) {
   }
 }
 
-async function migrate_2_to_3(dataStore: MigrateStore) {
-  // 原来 Electron 应用存储图片 base64 数据到 IndexedDB，现在改成本地文件存储
-  if (!dataStore.setBlob) {
-    return
-  }
-  if (platform.type !== 'desktop') {
-    return
-  }
-  const ws = new WebPlatform()
-  const blobKeys = await ws.listStoreBlobKeys()
-  for (const key of blobKeys) {
-    const value = await ws.getStoreBlob(key)
-    if (!value) {
-      continue
-    }
-    await dataStore.setBlob(key, value)
-    await ws.delStoreBlob(key)
-  }
-}
+// Chatbox moved image data from IndexedDB to files here. A Rebox profile starts at a later version
+// in its own data folder, so there is nothing to move.
+async function migrate_2_to_3(_dataStore: MigrateStore) {}
 
 async function migrate_3_to_4(dataStore: MigrateStore) {
   const sessions = await dataStore.getData<Session[]>(StorageKey.ChatSessions, [])

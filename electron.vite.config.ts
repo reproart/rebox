@@ -7,65 +7,13 @@ import { visualizer } from 'rollup-plugin-visualizer'
 import type { Plugin } from 'vite'
 import packageJson from './release/app/package.json'
 /**
- * Vite plugin to inject <base href="/"> for web builds
- * This ensures relative paths resolve correctly for SPA routes like /session/xxx
- */
-export function injectBaseTag(): Plugin {
-  return {
-    name: 'inject-base-tag',
-    transformIndexHtml() {
-      return [
-        {
-          tag: 'base',
-          attrs: { href: '/' },
-          injectTo: 'head-prepend', // Inject at the beginning of <head>
-        },
-      ]
-    },
-  }
-}
-
-/**
- * Vite plugin to inject window.chatbox_release_date for web builds
- */
-export function injectReleaseDate(): Plugin {
-  const releaseDate = new Date().toISOString().slice(0, 10)
-  return {
-    name: 'inject-release-date',
-    transformIndexHtml() {
-      return [
-        {
-          tag: 'script',
-          children: `window.chatbox_release_date="${releaseDate}";`,
-          injectTo: 'head-prepend',
-        },
-      ]
-    },
-  }
-}
-
-/**
- * Vite plugin to replace Plausible data-domain for web builds
- */
-export function replacePlausibleDomain(): Plugin {
-  return {
-    name: 'replace-plausible-domain',
-    transformIndexHtml(html) {
-      return html.replace('data-domain="app.chatboxai.app"', 'data-domain="web.chatboxai.app"')
-    },
-  }
-}
-
-/**
  * Vite plugin to inject platform-appropriate viewport meta content.
  * Desktop builds omit `height=device-height` and `viewport-fit=cover` which trigger
  * Chromium's Virtual Keyboard API on macOS, causing an empty bottom margin on input focus.
  * See: https://github.com/chatboxai/chatbox/issues/2023
  */
-export function injectViewportContent(isDesktop: boolean): Plugin {
-  const content = isDesktop
-    ? 'width=device-width, initial-scale=1, user-scalable=no'
-    : 'height=device-height, width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover'
+export function injectViewportContent(): Plugin {
+  const content = 'width=device-width, initial-scale=1, user-scalable=no'
   return {
     name: 'inject-viewport-content',
     transformIndexHtml(html) {
@@ -103,9 +51,6 @@ if (inferredDist) {
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
-  const isWeb = process.env.CHATBOX_BUILD_PLATFORM === 'web'
-  const isMobile = process.env.CHATBOX_BUILD_TARGET === 'mobile_app'
-  const isDesktop = !isWeb && !isMobile
 
   return {
     main: {
@@ -211,10 +156,7 @@ export default defineConfig(({ mode }) => {
         }),
         react({}),
         dvhToVh(),
-        injectViewportContent(isDesktop),
-        isWeb ? injectBaseTag() : undefined,
-        injectReleaseDate(),
-        isWeb ? replacePlausibleDomain() : undefined,
+        injectViewportContent(),
         visualizer({
           filename: 'release/app/dist/renderer/stats.html',
           open: false,
