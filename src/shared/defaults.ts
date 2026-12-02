@@ -151,10 +151,6 @@ export function settings(): Settings {
       servers: [],
       enabledBuiltinServers: [],
     },
-    skills: {
-      enabledSkillNames: [],
-      translationEnabled: true,
-    },
   }
 }
 

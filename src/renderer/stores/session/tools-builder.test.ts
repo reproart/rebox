@@ -1,9 +1,8 @@
 import type { ModelInterface } from '@shared/models/types'
 import type { Message } from '@shared/types'
-import type { SkillInfo } from '@shared/types/skills'
 import { describe, expect, it, vi } from 'vitest'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
-import { buildToolsForSession, generateSkillsXml } from '@/stores/session/tools-builder'
+import { buildToolsForSession } from '@/stores/session/tools-builder'
 
 const mockSettings = vi.hoisted(() => ({
   provider: 'bing',
@@ -31,101 +30,6 @@ vi.mock('@/packages/model-calls/toolsets/session-attachment-rag', () => ({
     },
   })),
 }))
-
-const skills = vi.hoisted(() => ({ executeScript: vi.fn(), approval: vi.fn() }))
-
-vi.mock('@/packages/skills/controller', () => ({
-  skillsController: {
-    discoverSkills: async () => [
-      { name: 'pdf-tools', description: 'PDF tools', path: '/skills/pdf-tools', isBuiltin: false },
-    ],
-    loadSkill: vi.fn(),
-    executeScript: skills.executeScript,
-  },
-}))
-
-vi.mock('@/packages/mcp/approval', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/packages/mcp/approval')>()),
-  requestToolApproval: skills.approval,
-}))
-
-function makeSkill(name: string, description: string): SkillInfo {
-  return {
-    name,
-    description,
-    path: `/skills/${name}`,
-    isBuiltin: false,
-  }
-}
-
-describe('generateSkillsXml', () => {
-  it('should generate valid XML containing skill names and descriptions', () => {
-    const skills: SkillInfo[] = [
-      makeSkill('code-review', 'Review code for bugs and improvements'),
-      makeSkill('translation', 'Translate text between languages'),
-    ]
-
-    const xml = generateSkillsXml(skills)
-
-    expect(xml).toContain('<available_skills>')
-    expect(xml).toContain('</available_skills>')
-    expect(xml).toContain('<name>code-review</name>')
-    expect(xml).toContain('<description>Review code for bugs and improvements</description>')
-    expect(xml).toContain('<name>translation</name>')
-    expect(xml).toContain('<description>Translate text between languages</description>')
-  })
-
-  it('should include all enabled skills', () => {
-    const skills: SkillInfo[] = [
-      makeSkill('skill-a', 'Description A'),
-      makeSkill('skill-b', 'Description B'),
-      makeSkill('skill-c', 'Description C'),
-    ]
-
-    const xml = generateSkillsXml(skills)
-
-    const skillTagCount = (xml.match(/<skill>/g) || []).length
-    expect(skillTagCount).toBe(3)
-  })
-
-  it('should handle empty skills array', () => {
-    const xml = generateSkillsXml([])
-
-    expect(xml).toContain('<available_skills>')
-    expect(xml).toContain('</available_skills>')
-    expect(xml).not.toContain('<skill>')
-  })
-
-  it('should include load_skill usage instruction when toolUseSupported is true', () => {
-    const xml = generateSkillsXml([makeSkill('test', 'Test skill')], true)
-
-    expect(xml).toContain('load_skill')
-  })
-
-  it('should not include load_skill usage instruction when toolUseSupported is false', () => {
-    const xml = generateSkillsXml([makeSkill('test', 'Test skill')])
-
-    expect(xml).not.toContain('load_skill')
-  })
-
-  it('should handle single skill', () => {
-    const xml = generateSkillsXml([makeSkill('only-one', 'The only skill')])
-
-    expect(xml).toContain('<name>only-one</name>')
-    expect(xml).toContain('<description>The only skill</description>')
-    const skillTagCount = (xml.match(/<skill>/g) || []).length
-    expect(skillTagCount).toBe(1)
-  })
-
-  it('should escape XML special characters in skill names and descriptions', () => {
-    const skills: SkillInfo[] = [makeSkill('a&b<c>', 'Use & and < and > in descriptions')]
-
-    const xml = generateSkillsXml(skills)
-
-    expect(xml).toContain('<name>a&amp;b&lt;c&gt;</name>')
-    expect(xml).toContain('<description>Use &amp; and &lt; and &gt; in descriptions</description>')
-  })
-})
 
 describe('buildToolsForSession session attachment RAG', () => {
   function makeModel(toolUseSupported = true): ModelInterface {
@@ -244,50 +148,5 @@ describe('buildToolsForSession web search tools', () => {
     expect(result.tools).toHaveProperty('parse_link')
     expect(result.instructions).toContain('web_search')
     expect(result.instructions).toContain('parse_link')
-  })
-})
-
-describe('buildToolsForSession skill scripts', () => {
-  const model = {
-    name: 'mock',
-    modelId: 'mock-model',
-    isSupportVision: () => false,
-    isSupportToolUse: () => true,
-    isSupportSystemMessage: () => true,
-  } as unknown as ModelInterface
-
-  async function runScript() {
-    const { tools } = await buildToolsForSession(model, {
-      webBrowsing: false,
-      messages: [],
-      enabledSkillNames: ['pdf-tools'],
-    })
-    const execute = tools.execute_skill_script.execute
-    if (!execute) throw new Error('execute_skill_script has no execute')
-    return execute({ skill_name: 'pdf-tools', script_name: 'merge.sh', arguments: ['a.pdf'] }, {} as never)
-  }
-
-  it('asks the user before running a script, per skill and script', async () => {
-    skills.approval.mockResolvedValue('allow')
-    skills.executeScript.mockResolvedValue({ success: true, stdout: 'ok', stderr: '', exitCode: 0 })
-
-    expect(await runScript()).toMatchObject({ success: true, stdout: 'ok' })
-    expect(skills.approval).toHaveBeenCalledWith(
-      expect.objectContaining({
-        serverId: 'rebox-skill:pdf-tools',
-        toolName: 'merge.sh',
-        args: { script: 'scripts/merge.sh', arguments: ['a.pdf'] },
-        readOnly: false,
-      })
-    )
-    expect(skills.executeScript).toHaveBeenCalledWith('pdf-tools', 'merge.sh', ['a.pdf'])
-  })
-
-  it('does not run the script when the user denies it', async () => {
-    skills.executeScript.mockClear()
-    skills.approval.mockResolvedValue('deny')
-
-    expect(await runScript()).toMatchObject({ success: false, stderr: expect.stringMatching(/did not allow/) })
-    expect(skills.executeScript).not.toHaveBeenCalled()
   })
 })

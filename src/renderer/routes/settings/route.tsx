@@ -60,15 +60,6 @@ const ITEMS = [
         },
       ]
     : []),
-  ...(featureFlags.skills
-    ? [
-        {
-          key: 'skills',
-          label: 'Skills',
-          icon: <IconWand className="w-full h-full" />,
-        },
-      ]
-    : []),
   {
     key: 'document-parser',
     label: 'Document Parser',

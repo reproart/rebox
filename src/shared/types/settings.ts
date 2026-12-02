@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { THINKING_LEVELS } from '../models/thinking'
 import { ModelProviderEnum, ModelProviderType } from './provider'
-import { SkillSettingsSchema } from './skills'
 
 // Re-export for backward compatibility
 export { ModelProviderType } from './provider'
@@ -471,10 +470,6 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
     .object({ files: z.array(z.string()) })
     .optional()
     .catch(undefined),
-  skills: SkillSettingsSchema.catch({
-    enabledSkillNames: [],
-    translationEnabled: true,
-  }),
 })
 
 // TODO: provider的 base info 和 settings混在一起了，可以考虑像 session settings 和 global settings一样拆开
@@ -502,6 +497,3 @@ export type ExtensionSettings = z.infer<typeof ExtensionSettingsSchema>
 export type MCPTransportConfig = z.infer<typeof MCPTransportConfigSchema>
 export type MCPServerConfig = z.infer<typeof MCPServerConfigSchema>
 export type MCPSettings = z.infer<typeof MCPSettingsSchema>
-
-// Re-export SkillSettings for convenience
-export type { SkillSettings } from './skills'

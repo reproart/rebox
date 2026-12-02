@@ -2,7 +2,7 @@ import { Flex, NumberInput, Pill, Stack, Switch, Text } from '@mantine/core'
 import { DEFAULT_MAX_TOOL_STEPS } from '@shared/types'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isSkillScriptServer, revokeAllowedTool, SKILL_SCRIPT_SERVER_PREFIX } from '@/packages/mcp/approval'
+import { revokeAllowedTool } from '@/packages/mcp/approval'
 import { BUILTIN_MCP_SERVERS } from '@/packages/mcp/builtin'
 import { useMcpSettings, useSettingsStore } from '@/stores/settingsStore'
 
@@ -12,9 +12,7 @@ export const ToolPermissionsSection: FC = () => {
   const setSettings = useSettingsStore((state) => state.setSettings)
 
   const serverName = (id: string) =>
-    isSkillScriptServer(id)
-      ? t('Skill {{name}}', { name: id.slice(SKILL_SCRIPT_SERVER_PREFIX.length) })
-      : (mcp.servers.find((s) => s.id === id)?.name ?? BUILTIN_MCP_SERVERS.find((s) => s.id === id)?.name ?? id)
+    mcp.servers.find((s) => s.id === id)?.name ?? BUILTIN_MCP_SERVERS.find((s) => s.id === id)?.name ?? id
   const allowed = Object.entries(mcp.allowedTools ?? {}).filter(([, tools]) => tools.length > 0)
 
   return (
@@ -24,9 +22,7 @@ export const ToolPermissionsSection: FC = () => {
           {t('Tool Permissions')}
         </Text>
         <Text size="xs" c="chatbox-tertiary">
-          {t(
-            'Rebox asks before running MCP tools and scripts from skills, so a model cannot change files or data without your approval.'
-          )}
+          {t('Rebox asks before running MCP tools, so a model cannot change files or data without your approval.')}
         </Text>
       </div>
 

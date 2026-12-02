@@ -1078,7 +1078,5 @@
   "Background network requests": "Background network requests",
   "Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.": "Rebox itself only checks GitHub for updates once a day and refreshes the model catalog from models.dev. When off, neither happens on its own: check for updates in About, refresh models with Fetch in the provider settings. Requests to the models you use are not affected.",
   "Read tool result": "Read tool result",
-  "This runs a program that came with the skill, on your computer, with your rights and without a sandbox. Allow it only for skills you trust.": "This runs a program that came with the skill, on your computer, with your rights and without a sandbox. Allow it only for skills you trust.",
-  "Skill {{name}}": "Skill {{name}}",
-  "Rebox asks before running MCP tools and scripts from skills, so a model cannot change files or data without your approval.": "Rebox asks before running MCP tools and scripts from skills, so a model cannot change files or data without your approval."
+  "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox asks before running MCP tools, so a model cannot change files or data without your approval."
 }

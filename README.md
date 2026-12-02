@@ -44,7 +44,6 @@ Rebox makes just these requests:
 | At start, when the cached copy is older than a week | `models.dev` | model catalog: context windows, capabilities, prices | *Background network requests* (the built-in copy is used; **Fetch** in a provider's settings still refreshes it) |
 | When you click **Translate** on an error in a chat | `edge.microsoft.com` and `api-edge.cognitive.microsofttranslator.com` (fallback: `translate.googleapis.com`) | the error text is translated into your language; the text goes with the request | don't click **Translate** |
 | When you preview an HTML artifact | `cdn.tailwindcss.com` | the stylesheet script for that page | don't preview HTML artifacts |
-| When you search for or install a skill | `skills.sh`, `api.github.com`, `raw.githubusercontent.com` | skill search and download | don't use skills |
 | When you pick MinerU as the document parser | `mineru.net` | documents are parsed there, so they are uploaded | keep the local parser (the default) |
 | When you click **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't click **Deploy** |
 | When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |

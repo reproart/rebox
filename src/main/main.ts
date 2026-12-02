@@ -35,7 +35,6 @@ import MenuBuilder from './menu'
 import { registerOAuthHandlers } from './oauth'
 import * as proxy from './proxy'
 import { readability } from './readability'
-import { registerSkillsHandlers } from './skills'
 import {
   delStoreBlob,
   getConfig,
@@ -884,5 +883,4 @@ ipcMain.handle('window:is-maximized', () => {
 
 registerZimHandlers()
 registerFilesHandlers()
-registerSkillsHandlers()
 registerOAuthHandlers()

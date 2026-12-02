@@ -32,7 +32,6 @@ import { RouteComponent as SettingsProviderChatboxAiRouteComponent } from '@/rou
 import { RouteComponent as SettingsProviderIndexRouteComponent } from '@/routes/settings/provider/index'
 import { RouteComponent as SettingsProviderRouteRouteComponent } from '@/routes/settings/provider/route'
 import { SettingsRoot } from '@/routes/settings/route'
-import { RouteComponent as SettingsSkillsRouteComponent } from '@/routes/settings/skills'
 import { RouteComponent as SettingsWebSearchRouteComponent } from '@/routes/settings/web-search'
 
 export type SettingsModalProps = {}
@@ -175,12 +174,6 @@ const SettingsMcpRoute = createRoute({
   getParentRoute: () => RootRoute,
 })
 
-const SettingsSkillsRoute = createRoute({
-  component: SettingsSkillsRouteComponent,
-  path: '/settings/skills',
-  getParentRoute: () => RootRoute,
-})
-
 const SettingsKnowledgeBaseRoute = createRoute({
   component: SettingsKnowledgeBaseRouteComponent,
   path: '/settings/knowledge-base',
@@ -242,7 +235,6 @@ const routeTree = RootRoute.addChildren([
   SettingsChatRoute,
   SettingsWebSearchRoute,
   SettingsMcpRoute,
-  SettingsSkillsRoute,
   SettingsKnowledgeBaseRoute,
   SettingsDocumentParserRoute,
   SettingsHotkeysRoute,
