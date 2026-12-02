@@ -42,7 +42,7 @@ Rebox makes just these requests:
 |---|---|---|---|
 | Once a day | `api.github.com` (this repository's releases) | check for a new version; downloading it is up to you | Settings → General → *Automatic updates* or *Background network requests* |
 | At start, when the cached copy is older than a week | `models.dev` | model catalog: context windows, capabilities, prices | *Background network requests* (the built-in copy is used; **Fetch** in a provider's settings still refreshes it) |
-| With an interface language other than English | `edge.microsoft.com` and `api-edge.cognitive.microsofttranslator.com` (fallback: `translate.googleapis.com`) | error messages and skill names are translated into your language; the text goes with the request | Settings → Skills → *Translate* |
+| When you click **Translate** on an error in a chat | `edge.microsoft.com` and `api-edge.cognitive.microsofttranslator.com` (fallback: `translate.googleapis.com`) | the error text is translated into your language; the text goes with the request | don't click **Translate** |
 | When you preview an HTML artifact | `cdn.tailwindcss.com` | the stylesheet script for that page | don't preview HTML artifacts |
 | When you search for or install a skill | `skills.sh`, `api.github.com`, `raw.githubusercontent.com` | skill search and download | don't use skills |
 | When you pick MinerU as the document parser | `mineru.net` | documents are parsed there, so they are uploaded | keep the local parser (the default) |
