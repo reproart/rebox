@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import { FileDiff } from '@/components/FileDiff'
-import { formatToolArgs, type ToolApprovalChoice } from '@/packages/mcp/approval'
+import { formatToolArgs, isSkillScriptServer, type ToolApprovalChoice } from '@/packages/mcp/approval'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 
@@ -77,6 +77,13 @@ const MCPToolApproval = NiceModal.create(
               </Text>
             )}
           </Text>
+          {isSkillScriptServer(serverId) && (
+            <Text size="sm" c="chatbox-warning">
+              {t(
+                'This runs a program that came with the skill, on your computer, with your rights and without a sandbox. Allow it only for skills you trust.'
+              )}
+            </Text>
+          )}
           {loading && <Loader size="xs" />}
           {diff && (
             <>

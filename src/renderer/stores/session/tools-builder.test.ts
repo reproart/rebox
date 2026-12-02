@@ -32,6 +32,23 @@ vi.mock('@/packages/model-calls/toolsets/session-attachment-rag', () => ({
   })),
 }))
 
+const skills = vi.hoisted(() => ({ executeScript: vi.fn(), approval: vi.fn() }))
+
+vi.mock('@/packages/skills/controller', () => ({
+  skillsController: {
+    discoverSkills: async () => [
+      { name: 'pdf-tools', description: 'PDF tools', path: '/skills/pdf-tools', isBuiltin: false },
+    ],
+    loadSkill: vi.fn(),
+    executeScript: skills.executeScript,
+  },
+}))
+
+vi.mock('@/packages/mcp/approval', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/packages/mcp/approval')>()),
+  requestToolApproval: skills.approval,
+}))
+
 function makeSkill(name: string, description: string): SkillInfo {
   return {
     name,
@@ -227,5 +244,50 @@ describe('buildToolsForSession web search tools', () => {
     expect(result.tools).toHaveProperty('parse_link')
     expect(result.instructions).toContain('web_search')
     expect(result.instructions).toContain('parse_link')
+  })
+})
+
+describe('buildToolsForSession skill scripts', () => {
+  const model = {
+    name: 'mock',
+    modelId: 'mock-model',
+    isSupportVision: () => false,
+    isSupportToolUse: () => true,
+    isSupportSystemMessage: () => true,
+  } as unknown as ModelInterface
+
+  async function runScript() {
+    const { tools } = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: [],
+      enabledSkillNames: ['pdf-tools'],
+    })
+    const execute = tools.execute_skill_script.execute
+    if (!execute) throw new Error('execute_skill_script has no execute')
+    return execute({ skill_name: 'pdf-tools', script_name: 'merge.sh', arguments: ['a.pdf'] }, {} as never)
+  }
+
+  it('asks the user before running a script, per skill and script', async () => {
+    skills.approval.mockResolvedValue('allow')
+    skills.executeScript.mockResolvedValue({ success: true, stdout: 'ok', stderr: '', exitCode: 0 })
+
+    expect(await runScript()).toMatchObject({ success: true, stdout: 'ok' })
+    expect(skills.approval).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serverId: 'rebox-skill:pdf-tools',
+        toolName: 'merge.sh',
+        args: { script: 'scripts/merge.sh', arguments: ['a.pdf'] },
+        readOnly: false,
+      })
+    )
+    expect(skills.executeScript).toHaveBeenCalledWith('pdf-tools', 'merge.sh', ['a.pdf'])
+  })
+
+  it('does not run the script when the user denies it', async () => {
+    skills.executeScript.mockClear()
+    skills.approval.mockResolvedValue('deny')
+
+    expect(await runScript()).toMatchObject({ success: false, stderr: expect.stringMatching(/did not allow/) })
+    expect(skills.executeScript).not.toHaveBeenCalled()
   })
 })

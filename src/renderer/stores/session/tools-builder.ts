@@ -4,6 +4,7 @@ import type { CompactionPoint, KnowledgeBase, Message } from '@shared/types'
 import type { SkillInfo } from '@shared/types/skills'
 import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
+import { requestToolApproval, SKILL_SCRIPT_SERVER_PREFIX } from '@/packages/mcp/approval'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
@@ -244,12 +245,34 @@ export async function buildToolsForSession(
             script_name: z.string().describe('The script filename to execute'),
             arguments: z.array(z.string()).optional().describe('Optional arguments to pass to the script'),
           }),
-          execute: async (input: { skill_name: string; script_name: string; arguments?: string[] }) => {
+          execute: async (
+            input: { skill_name: string; script_name: string; arguments?: string[] },
+            options?: { abortSignal?: AbortSignal }
+          ) => {
             if (!enabledSkillNames.includes(input.skill_name)) {
               return {
                 success: false,
                 stdout: '',
                 stderr: `Skill "${input.skill_name}" is not enabled.`,
+                exitCode: null,
+              }
+            }
+            // Rebox: the script is a program from the skill's author, run with the user's rights and no
+            // sandbox, so the user approves each run (or "Always allow" for this script of this skill)
+            const decision = await requestToolApproval({
+              serverId: `${SKILL_SCRIPT_SERVER_PREFIX}${input.skill_name}`,
+              serverName: `Skill "${input.skill_name}"`,
+              toolName: input.script_name,
+              args: { script: `scripts/${input.script_name}`, arguments: input.arguments ?? [] },
+              readOnly: false,
+              abortSignal: options?.abortSignal,
+            })
+            if (decision === 'deny') {
+              return {
+                success: false,
+                stdout: '',
+                stderr:
+                  'The user did not allow this script to run. Do not retry it; continue without it or ask the user.',
                 exitCode: null,
               }
             }

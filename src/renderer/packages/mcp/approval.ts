@@ -3,6 +3,13 @@ import { settingsStore } from '@/stores/settingsStore'
 
 export const MCP_TOOL_APPROVAL_MODAL_ID = 'mcp-tool-approval'
 
+/**
+ * Scripts from skills go through the same dialog: the "server" is the skill, the "tool" the script,
+ * so "Always allow" covers one script of one skill.
+ */
+export const SKILL_SCRIPT_SERVER_PREFIX = 'rebox-skill:'
+export const isSkillScriptServer = (serverId: string | undefined) => !!serverId?.startsWith(SKILL_SCRIPT_SERVER_PREFIX)
+
 export interface ToolApprovalRequest {
   serverId: string
   serverName: string
