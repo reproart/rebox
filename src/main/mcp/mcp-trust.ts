@@ -20,11 +20,12 @@ import path from 'node:path'
 
 export type StdioParams = { command: string; args?: string[]; env?: Record<string, string> }
 
-type TrustData = { version: 1; commands: string[]; folders: string[] }
+type TrustData = { version: 1; commands: string[]; folders: string[]; writeFolders: string[] }
 
 export type TrustQuestion =
   | { kind: 'command'; command: string; args: string[]; envKeys: string[] }
   | { kind: 'folders'; folders: string[] }
+  | { kind: 'write'; folders: string[] }
 
 export function commandFingerprint(params: StdioParams): string {
   const env = Object.entries(params.env ?? {}).sort(([a], [b]) => a.localeCompare(b))
@@ -44,7 +45,7 @@ export class McpTrust {
     private readonly file: string,
     private readonly ask: (question: TrustQuestion) => Promise<boolean>,
     /** What to trust when the file doesn't exist yet: the servers and folders in the settings */
-    private readonly bootstrap: () => { commands: StdioParams[]; folders: string[] }
+    private readonly bootstrap: () => { commands: StdioParams[]; folders: string[]; writeFolders?: string[] }
   ) {}
 
   private load(): TrustData {
@@ -55,13 +56,17 @@ export class McpTrust {
         version: 1,
         commands: Array.isArray(parsed.commands) ? parsed.commands : [],
         folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+        writeFolders: Array.isArray(parsed.writeFolders) ? parsed.writeFolders : this.bootstrapWriteFolders(),
       }
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
         // a damaged file trusts nothing; the user is asked again
-        this.data = { version: 1, commands: [], folders: [] }
+        this.data = { version: 1, commands: [], folders: [], writeFolders: [] }
       } else {
-        let initial: { commands: StdioParams[]; folders: string[] } = { commands: [], folders: [] }
+        let initial: { commands: StdioParams[]; folders: string[]; writeFolders?: string[] } = {
+          commands: [],
+          folders: [],
+        }
         try {
           initial = this.bootstrap()
         } catch {
@@ -71,11 +76,21 @@ export class McpTrust {
           version: 1,
           commands: [...new Set(initial.commands.map(commandFingerprint))],
           folders: [...new Set(initial.folders.map(normalize))],
+          writeFolders: [...new Set((initial.writeFolders ?? []).map(normalize))],
         }
         this.save()
       }
     }
     return this.data
+  }
+
+  /** A file from before write trust existed: the folders the settings already let change files */
+  private bootstrapWriteFolders(): string[] {
+    try {
+      return [...new Set((this.bootstrap().writeFolders ?? []).map(normalize))]
+    } catch {
+      return []
+    }
   }
 
   private save() {
@@ -120,6 +135,19 @@ export class McpTrust {
       })
       if (!allowed) throw new Error('The user did not allow this MCP server to start.')
       data.commands.push(fingerprint)
+      this.save()
+    })
+  }
+
+  /** Resolves when the Files server may change files in all these folders; rejects when the user says no */
+  allowWrite(folders: string[]): Promise<void> {
+    return this.serially(async () => {
+      const data = this.load()
+      const unknown = [...new Set(folders.map(normalize))].filter((f) => !data.writeFolders.includes(f))
+      if (!unknown.length) return
+      const allowed = await this.ask({ kind: 'write', folders: unknown })
+      if (!allowed) throw new Error('The user did not allow the Files tools to change files in these folders.')
+      data.writeFolders.push(...unknown)
       this.save()
     })
   }

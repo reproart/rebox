@@ -1081,5 +1081,6 @@
   "Rebox asks before running MCP tools, so a model cannot change files or data without your approval.": "Rebox спрашивает перед запуском инструментов MCP, чтобы модель не могла менять файлы или данные без вашего согласия.",
   "Welcome to Rebox!": "Добро пожаловать в Rebox!",
   "Add a model provider to start: a cloud API key or a local server such as Ollama or LM Studio.": "Чтобы начать, добавьте провайдера моделей: ключ облачного API или локальный сервер вроде Ollama или LM Studio.",
-  "Set up a provider": "Настроить провайдера"
+  "Set up a provider": "Настроить провайдера",
+  "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.": "Команды оболочки и Python на этом компьютере, с вашими правами. Каждый запуск сначала показывается вам в отдельном окне."
 }

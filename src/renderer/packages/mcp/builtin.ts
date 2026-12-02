@@ -2,6 +2,7 @@ import type { Settings } from '@shared/types'
 import i18n from '@/i18n'
 import platform from '@/platform'
 import { FILES_SERVER_COMMAND, FILES_SERVER_ID, filesServerArgs } from '../../../shared/mcp-files'
+import { SHELL_SERVER_COMMAND, SHELL_SERVER_ID } from '../../../shared/mcp-shell'
 import type { MCPServerConfig } from './types'
 
 export interface BuildinMCPServerConfig {
@@ -26,6 +27,13 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
           id: FILES_SERVER_ID,
           name: 'Files',
           description: i18n.t('Files in the folders you choose.'),
+        },
+        {
+          id: SHELL_SERVER_ID,
+          name: 'Shell',
+          description: i18n.t(
+            'Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.'
+          ),
         },
       ]
     : []),
@@ -53,6 +61,14 @@ export function getBuiltinServerConfig(id: string, mcp?: Pick<Settings['mcp'], '
         command: FILES_SERVER_COMMAND,
         args: filesServerArgs([...access.folders], access.allowWrite),
       },
+    }
+  }
+  if (id === SHELL_SERVER_ID) {
+    return {
+      id,
+      name: config.name,
+      enabled: true,
+      transport: { type: 'stdio', command: SHELL_SERVER_COMMAND, args: [] },
     }
   }
   if (!config.url) {

@@ -5,6 +5,7 @@ import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { ToolSet } from 'ai'
 import Emittery from 'emittery'
 import { isEqual } from 'lodash'
+import { SHELL_SERVER_ID } from '../../../shared/mcp-shell'
 import { requestToolApproval, toolDeniedResult } from './approval'
 import { IPCStdioTransport } from './ipc-stdio-transport'
 import type { MCPServerConfig, MCPServerStatus } from './types'
@@ -210,6 +211,14 @@ export const mcpController = {
         toolSet[normalizeToolName(config.name, toolName)] = {
           ...tool,
           execute: async (args, options) => {
+            // Rebox: the Shell server asks before every run in a native dialog of the main process
+            if (config.id === SHELL_SERVER_ID) {
+              try {
+                return await rawExecute?.(args, options)
+              } catch (err) {
+                return err
+              }
+            }
             const decision = await requestToolApproval({
               serverId: config.id,
               serverName: config.name,

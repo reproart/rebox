@@ -1,5 +1,6 @@
 // 和 renderer/packages/mcp/ipc-stdio-transport.ts 配套的main进程ipc handler
 
+import os from 'node:os'
 import path from 'node:path'
 import { StdioClientTransport, type StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -11,11 +12,14 @@ import iconv from 'iconv-lite'
 import { isEmpty } from 'lodash'
 import { v4 as uuidv4 } from 'uuid'
 import { FILES_SERVER_COMMAND, parseFilesServerArgs } from '../../shared/mcp-files'
+import { SHELL_SERVER_COMMAND } from '../../shared/mcp-shell'
+import { getSettings } from '../store-node'
 import { getLogger } from '../util'
 import { getFilesUndo } from './files-ipc'
 import { createFilesServer } from './files-server'
-import { getMcpTrust } from './mcp-trust-electron'
+import { askToRun, getMcpTrust } from './mcp-trust-electron'
 import { shellEnv } from './shell-env'
+import { createShellServer } from './shell-server'
 
 async function enhanceEnv(configEnv?: Record<string, string>) {
   let env = await shellEnv().catch((err) => {
@@ -67,12 +71,32 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
   let stderrMessage = ''
   // Rebox: the main process, not the page, decides what may start (mcp-trust.ts)
   if (serverParams.command === FILES_SERVER_COMMAND) {
-    await getMcpTrust().allowFolders(parseFilesServerArgs(serverParams.args ?? []).folders)
+    const files = parseFilesServerArgs(serverParams.args ?? [])
+    await getMcpTrust().allowFolders(files.folders)
+    if (files.allowWrite) await getMcpTrust().allowWrite(files.folders)
+  } else if (serverParams.command === SHELL_SERVER_COMMAND) {
+    await getMcpTrust().allowCommand({ command: SHELL_SERVER_COMMAND })
   } else {
     await getMcpTrust().allowCommand(serverParams)
   }
 
-  if (serverParams.command === FILES_SERVER_COMMAND) {
+  if (serverParams.command === SHELL_SERVER_COMMAND) {
+    // Rebox's built-in Shell server: in this process; every run is confirmed in a native dialog
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    const server = createShellServer({
+      confirm: askToRun,
+      env: async () => ({ ...process.env, ...((await enhanceEnv()) ?? {}) }),
+      defaultCwd: () => {
+        try {
+          return getSettings().mcp?.fileAccess?.folders?.[0] || os.homedir()
+        } catch {
+          return os.homedir()
+        }
+      },
+    })
+    await server.connect(serverSide)
+    transport = clientSide
+  } else if (serverParams.command === FILES_SERVER_COMMAND) {
     // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
     const server = await createFilesServer({

@@ -68,6 +68,17 @@ describe('McpTrust', () => {
     expect(ask).toHaveBeenCalledWith({ kind: 'folders', folders: ['/etc'] })
   })
 
+  it('asks once per folder before the Files tools may change files there', async () => {
+    const ask = vi.fn(async () => true)
+    const trust = new McpTrust(file, ask, () => ({ commands: [], folders: [], writeFolders: ['/home/me/notes'] }))
+    await trust.allowWrite(['/home/me/notes'])
+    expect(ask).not.toHaveBeenCalled()
+    await trust.allowWrite(['/home/me/notes', '/home/me/work'])
+    await trust.allowWrite(['/home/me/work'])
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(ask).toHaveBeenCalledWith({ kind: 'write', folders: ['/home/me/work'] })
+  })
+
   it('asks once when the same server starts twice at the same time', async () => {
     let answer: (yes: boolean) => void = () => undefined
     const ask = vi.fn(
@@ -83,6 +94,14 @@ describe('McpTrust', () => {
     answer(true)
     await Promise.all([first, second])
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the write folders from the settings when the file is from before write trust', async () => {
+    fs.writeFileSync(file, JSON.stringify({ version: 1, commands: [], folders: ['/home/me/notes'] }))
+    const ask = vi.fn(async () => false)
+    const trust = new McpTrust(file, ask, () => ({ commands: [], folders: [], writeFolders: ['/home/me/notes'] }))
+    await trust.allowWrite(['/home/me/notes'])
+    expect(ask).not.toHaveBeenCalled()
   })
 
   it('trusts nothing from a damaged file', async () => {
