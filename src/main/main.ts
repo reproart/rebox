@@ -404,8 +404,13 @@ async function createWindow() {
   menuBuilder.buildMenu()
 
   // Open urls in the user's browser
+  // Rebox: target=_blank links come from model replies and artifacts too, so only web and mail links open
   mainWindow.webContents.setWindowOpenHandler((edata) => {
-    shell.openExternal(edata.url)
+    if (isOpenableLink(edata.url)) {
+      void shell.openExternal(edata.url)
+    } else {
+      log.warn('window open: refused a link that is not http, https or mailto')
+    }
     return { action: 'deny' }
   })
 
