@@ -29,7 +29,7 @@ import { parseFile } from './file-parser'
 import Locale from './locales'
 import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
-import { getMcpTrust } from './mcp/mcp-trust-electron'
+import { getMcpTrust, registerShellAutoRunHandlers } from './mcp/mcp-trust-electron'
 import MenuBuilder from './menu'
 import { registerOAuthHandlers } from './oauth'
 import * as proxy from './proxy'
@@ -874,5 +874,6 @@ ipcMain.handle('window:is-maximized', () => {
 })
 
 registerZimHandlers()
+registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerOAuthHandlers()

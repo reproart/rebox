@@ -113,6 +113,9 @@ export interface Platform extends Storage {
   filesPreviewChange?(folders: string[], toolName: string, args: unknown): Promise<FilesChangePreview | null>
   filesUndoStatus?(id: string): Promise<FilesUndoStatus>
   filesRevert?(id: string): Promise<{ ok: boolean; error?: string }>
+  /** Shell runs without the per-run question; turning it on is confirmed in a native dialog */
+  shellGetAutoRun?(): Promise<boolean>
+  shellSetAutoRun?(on: boolean): Promise<boolean>
   /** Runs JavaScript in the QuickJS sandbox without file access (the calculate tool) */
   calculate?(code: string): Promise<{ result?: string; error?: string }>
 

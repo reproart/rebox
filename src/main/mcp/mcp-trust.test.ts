@@ -104,6 +104,15 @@ describe('McpTrust', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
+  it('remembers running Shell commands without asking, and forgets it when turned off', async () => {
+    const trust = new McpTrust(file, vi.fn(), () => ({ commands: [], folders: [] }))
+    expect(trust.shellAutoRun).toBe(false)
+    trust.setShellAutoRun(true)
+    expect(new McpTrust(file, vi.fn(), () => ({ commands: [], folders: [] })).shellAutoRun).toBe(true)
+    trust.setShellAutoRun(false)
+    expect(new McpTrust(file, vi.fn(), () => ({ commands: [], folders: [] })).shellAutoRun).toBe(false)
+  })
+
   it('trusts nothing from a damaged file', async () => {
     fs.writeFileSync(file, '{not json')
     const ask = vi.fn(async () => false)

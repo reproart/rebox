@@ -1082,5 +1082,7 @@
   "Welcome to Rebox!": "Welcome to Rebox!",
   "Add a model provider to start: a cloud API key or a local server such as Ollama or LM Studio.": "Add a model provider to start: a cloud API key or a local server such as Ollama or LM Studio.",
   "Set up a provider": "Set up a provider",
-  "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.": "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window."
+  "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.": "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.",
+  "Ask before every command": "Ask before every command",
+  "Commands and Python run without being shown to you first.": "Commands and Python run without being shown to you first."
 }

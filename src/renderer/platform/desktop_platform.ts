@@ -349,6 +349,14 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('files:undo-status', id)
   }
 
+  public async shellGetAutoRun(): Promise<boolean> {
+    return this.ipc.invoke('shell:get-auto-run')
+  }
+
+  public async shellSetAutoRun(on: boolean): Promise<boolean> {
+    return this.ipc.invoke('shell:set-auto-run', on)
+  }
+
   public async filesRevert(id: string) {
     return this.ipc.invoke('files:revert', id)
   }

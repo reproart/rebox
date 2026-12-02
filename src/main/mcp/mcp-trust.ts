@@ -20,7 +20,14 @@ import path from 'node:path'
 
 export type StdioParams = { command: string; args?: string[]; env?: Record<string, string> }
 
-type TrustData = { version: 1; commands: string[]; folders: string[]; writeFolders: string[] }
+type TrustData = {
+  version: 1
+  commands: string[]
+  folders: string[]
+  writeFolders: string[]
+  /** Shell commands run without the per-run question (set only from a native dialog) */
+  shellAutoRun?: boolean
+}
 
 export type TrustQuestion =
   | { kind: 'command'; command: string; args: string[]; envKeys: string[] }
@@ -57,6 +64,7 @@ export class McpTrust {
         commands: Array.isArray(parsed.commands) ? parsed.commands : [],
         folders: Array.isArray(parsed.folders) ? parsed.folders : [],
         writeFolders: Array.isArray(parsed.writeFolders) ? parsed.writeFolders : this.bootstrapWriteFolders(),
+        shellAutoRun: parsed.shellAutoRun === true,
       }
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -103,6 +111,18 @@ export class McpTrust {
   trustedFolders(folders: string[]): string[] {
     const data = this.load()
     return folders.filter((f) => data.folders.includes(normalize(f)))
+  }
+
+  get shellAutoRun(): boolean {
+    return this.load().shellAutoRun === true
+  }
+
+  /** Call only after the user chose it in a native dialog, or to turn it off */
+  setShellAutoRun(on: boolean) {
+    const data = this.load()
+    if (data.shellAutoRun === on) return
+    data.shellAutoRun = on
+    this.save()
   }
 
   /** A folder the user picked in a native dialog */

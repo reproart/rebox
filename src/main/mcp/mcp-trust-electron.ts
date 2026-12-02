@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { FILES_SERVER_COMMAND } from '../../shared/mcp-files'
 import { SHELL_SERVER_COMMAND } from '../../shared/mcp-shell'
 import { getSettings } from '../store-node'
@@ -28,6 +28,10 @@ const TEXT = {
     runPythonTitle: 'Run this Python code?',
     runIn: 'Folder',
     run: 'Run',
+    runAlways: 'Run without asking',
+    autoRunTitle: 'Run Shell commands without asking?',
+    autoRun:
+      'From now on the model will run commands and Python on this computer without showing them to you first. You can turn the questions back on in Settings → MCP → Shell.',
     allow: 'Allow',
     cancel: 'Cancel',
   },
@@ -51,6 +55,10 @@ const TEXT = {
     runPythonTitle: 'Выполнить код на Python?',
     runIn: 'Папка',
     run: 'Выполнить',
+    runAlways: 'Выполнять без вопросов',
+    autoRunTitle: 'Выполнять команды Shell без вопросов?',
+    autoRun:
+      'С этого момента модель будет запускать команды и Python на этом компьютере, не показывая их вам. Вопросы можно снова включить в Settings → MCP → Shell.',
     allow: 'Разрешить',
     cancel: 'Отмена',
   },
@@ -66,30 +74,60 @@ function texts() {
   return language.startsWith('ru') ? TEXT.ru : TEXT.en
 }
 
-async function showQuestion(message: string, detail: string, allowLabel: string): Promise<boolean> {
-  const t = texts()
+/** A native question; resolves with the index of the button (0 is Cancel) */
+async function showButtons(message: string, detail: string, buttons: string[]): Promise<number> {
   const options = {
     type: 'warning' as const,
     title: 'Rebox',
     message,
     detail,
-    buttons: [t.cancel, allowLabel],
+    buttons,
     defaultId: 0,
     cancelId: 0,
     noLink: true,
   }
   const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
-  return response === 1
+  return response
+}
+
+async function showQuestion(message: string, detail: string, allowLabel: string): Promise<boolean> {
+  return (await showButtons(message, detail, [texts().cancel, allowLabel])) === 1
 }
 
 const MAX_SHOWN_CHARS = 3000
 
-/** Asks before each Shell run, in a native dialog the page can't click */
-export function askToRun(run: ShellRun): Promise<boolean> {
+/**
+ * Asks before each Shell run, in a native dialog the page can't click. "Run without asking" turns
+ * the questions off (kept in the trust file, which only main writes).
+ */
+export async function askToRun(run: ShellRun): Promise<boolean> {
+  if (getMcpTrust().shellAutoRun) return true
   const t = texts()
   const code = run.text.length > MAX_SHOWN_CHARS ? `${run.text.slice(0, MAX_SHOWN_CHARS)}\n…` : run.text
-  return showQuestion(run.kind === 'python' ? t.runPythonTitle : t.runTitle, `${t.runIn}: ${run.cwd}\n\n${code}`, t.run)
+  const answer = await showButtons(
+    run.kind === 'python' ? t.runPythonTitle : t.runTitle,
+    `${t.runIn}: ${run.cwd}\n\n${code}`,
+    [t.cancel, t.run, t.runAlways]
+  )
+  if (answer === 2) getMcpTrust().setShellAutoRun(true)
+  return answer === 1 || answer === 2
+}
+
+/** Settings → MCP → Shell: asking again is one click; not asking needs a native confirmation */
+export function registerShellAutoRunHandlers() {
+  ipcMain.handle('shell:get-auto-run', () => getMcpTrust().shellAutoRun)
+  ipcMain.handle('shell:set-auto-run', async (_event, on: unknown) => {
+    if (on !== true) {
+      getMcpTrust().setShellAutoRun(false)
+      return false
+    }
+    if (getMcpTrust().shellAutoRun) return true
+    const t = texts()
+    const allowed = await showQuestion(t.autoRunTitle, t.autoRun, t.allow)
+    if (allowed) getMcpTrust().setShellAutoRun(true)
+    return getMcpTrust().shellAutoRun
+  })
 }
 
 async function askInNativeDialog(question: TrustQuestion): Promise<boolean> {

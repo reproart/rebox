@@ -1,13 +1,15 @@
 import { ActionIcon, Button, Flex, Paper, SimpleGrid, Stack, Switch, Text } from '@mantine/core'
 import { IconFolder, IconFolderPlus, IconX } from '@tabler/icons-react'
-import type { FC } from 'react'
+import { type FC, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useMCPServerStatus, useToggleMCPServer } from '@/hooks/mcp'
 import { BUILTIN_MCP_SERVERS, type BuildinMCPServerConfig, DEFAULT_FILE_ACCESS } from '@/packages/mcp/builtin'
 import { addSharedFolder, removeSharedFolder, setFilesAllowWrite } from '@/packages/mcp/files'
+import platform from '@/platform'
 import { useMcpSettings } from '@/stores/settingsStore'
 import { FILES_SERVER_ID } from '../../../../shared/mcp-files'
+import { SHELL_SERVER_ID } from '../../../../shared/mcp-shell'
 
 const ServerCard: FC<{
   config: BuildinMCPServerConfig
@@ -29,7 +31,37 @@ const ServerCard: FC<{
       <Text size="xs" mt="sm" c="chatbox-tertiary">
         {props.config.description}
       </Text>
+      {props.config.id === SHELL_SERVER_ID && props.enabled && <ShellAskSwitch />}
     </Paper>
+  )
+}
+
+/** Shell: whether every run is shown first (the setting lives in the main process) */
+const ShellAskSwitch: FC = () => {
+  const { t } = useTranslation()
+  const [ask, setAsk] = useState<boolean | null>(null)
+  useEffect(() => {
+    platform.shellGetAutoRun?.().then((autoRun) => setAsk(!autoRun))
+  }, [])
+  if (ask === null) return null
+  return (
+    <Stack gap={4} mt="sm">
+      <Switch
+        size="xs"
+        label={t('Ask before every command')}
+        checked={ask}
+        onChange={async (e) => {
+          const wantAsk = e.currentTarget.checked
+          const autoRun = await platform.shellSetAutoRun?.(!wantAsk)
+          setAsk(!autoRun)
+        }}
+      />
+      {!ask && (
+        <Text size="xs" c="chatbox-warning">
+          {t('Commands and Python run without being shown to you first.')}
+        </Text>
+      )}
+    </Stack>
   )
 }
 
