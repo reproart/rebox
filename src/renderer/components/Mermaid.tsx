@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/security/noDangerouslySetInnerHtml: <explanation> */
 import DataObjectIcon from '@mui/icons-material/DataObject'
 import { ChartBarStacked } from 'lucide-react'
 import mermaid from 'mermaid'
@@ -15,17 +14,27 @@ import * as toastActions from '../stores/toastActions'
 export function MessageMermaid(props: { source: string; theme: 'light' | 'dark'; generating?: boolean }) {
   const { source, theme, generating } = props
 
-  const [svgId, setSvgId] = useState('')
-  const [svgCode, setSvgCode] = useState('')
+  const [image, setImage] = useState<MermaidImage | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (generating) {
       return
     }
-    ;(async () => {
-      const { id, svg } = await mermaidCodeToSvgCode(source, theme)
-      setSvgCode(svg)
-      setSvgId(id)
-    })()
+    let cancelled = false
+    mermaidCodeToImage(source, theme)
+      .then((result) => {
+        if (!cancelled) {
+          setImage(result)
+          setFailed(false)
+        }
+      })
+      .catch((error) => {
+        console.error('mermaid render failed', error)
+        if (!cancelled) setFailed(true)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [source, theme, generating])
 
   if (generating) {
@@ -33,11 +42,13 @@ export function MessageMermaid(props: { source: string; theme: 'light' | 'dark';
     // 如果根据 mermaid 是否正常渲染来判断，有时候残缺的 mermaid 也可以渲染出部分图形，这会造成视觉上的闪屏混乱。
     return <Loading />
   }
-
-  return (
-    // <SVGPreview xmlCode={svgCode} />
-    <MermaidSVGPreviewDangerous svgId={svgId} svgCode={svgCode} mermaidCode={source} />
-  )
+  if (failed) {
+    return <pre className="whitespace-pre-wrap text-xs">{source}</pre>
+  }
+  if (!image) {
+    return <Loading />
+  }
+  return <MermaidImagePreview image={image} mermaidCode={source} />
 }
 
 export function Loading() {
@@ -49,35 +60,22 @@ export function Loading() {
   )
 }
 
+type MermaidImage = picUtils.SvgImage
+
 /**
- * 直接将 svg 代码注入到页面中，通过浏览器自身的修复能力处理 svg 代码，再通过 serializeToString 得到规范的 svg 代码。
- * 经过各种测试，发现有时候 mermaid 生成的 svg 代码并不规范，直接转化 base64 将无法完整显示。
- * 这里的做法是直接将 svg 代码注入到页面中，通过浏览器自身的修复能力处理 svg 代码，再通过 serializeToString 得到规范的 svg 代码。
+ * Rebox: the diagram is shown as an <img>, never put into the page as HTML. A diagram comes from
+ * the model's reply, so it may come from a prompt injection; an SVG inside <img> runs no scripts
+ * and can't reach the page. On click it opens as a PNG in the picture viewer, as before.
  */
-export function MermaidSVGPreviewDangerous(props: {
-  svgCode: string
-  svgId: string
-  mermaidCode: string
-  className?: string
-  generating?: boolean
-}) {
-  const { svgId, svgCode, mermaidCode, className, generating } = props
+function MermaidImagePreview(props: { image: MermaidImage; mermaidCode: string; className?: string }) {
+  const { image, mermaidCode, className } = props
   const { t } = useTranslation()
   const setPictureShow = useUIStore((s) => s.setPictureShow)
-  if (!svgCode.includes('</svg') && generating) {
-    return <Loading />
-  }
   return (
     <div
       className={cn('cursor-pointer my-2', className)}
       onClick={async () => {
-        const svg = document.getElementById(svgId)
-        if (!svg) {
-          return
-        }
-        const serializedSvgCode = new XMLSerializer().serializeToString(svg)
-        const base64 = picUtils.svgCodeToBase64(serializedSvgCode)
-        const pngBase64 = await picUtils.svgToPngBase64(base64)
+        const pngBase64 = await picUtils.svgToPngBase64(image.src)
         setPictureShow({
           picture: {
             url: pngBase64,
@@ -94,8 +92,12 @@ export function MermaidSVGPreviewDangerous(props: {
         })
       }}
     >
-      {/* 这里直接注入了 svg 代码 */}
-      <div dangerouslySetInnerHTML={{ __html: svgCode }} />
+      <img
+        src={image.src}
+        alt="mermaid diagram"
+        className="block w-full"
+        style={image.width ? { maxWidth: image.width } : undefined}
+      />
     </div>
   )
 }
@@ -185,13 +187,9 @@ export function SVGPreview(props: { xmlCode: string; className?: string; generat
   )
 }
 
-async function mermaidCodeToSvgCode(source: string, theme: 'light' | 'dark') {
-  mermaid.initialize({ theme: theme === 'light' ? 'default' : 'dark' })
+async function mermaidCodeToImage(source: string, theme: 'light' | 'dark'): Promise<MermaidImage> {
+  mermaid.initialize({ theme: theme === 'light' ? 'default' : 'dark', securityLevel: 'strict' })
   const id = 'mermaidtmp' + Math.random().toString(36).substring(2, 15)
   const result = await mermaid.render(id, source)
-  // 考虑到 mermaid 工具内部本身已经使用了 dompurify 进行处理，因此可以先假设它的输出是安全的
-  // 经过测试，发现 dompurify.sanitize 有时候会导致最终的 svg 显示不完整
-  // 考虑到现代浏览器都不会执行 svg 中的 script 标签，所以这里不进行 sanitize。参考：https://stackoverflow.com/questions/7917008/xss-when-loading-untrusted-svg-using-img-tag
-  // return dompurify.sanitize(result.svg, { USE_PROFILES: { svg: true, svgFilters: true } })
-  return { id, svg: result.svg }
+  return picUtils.svgMarkupToImage(result.svg)
 }

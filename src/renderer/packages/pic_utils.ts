@@ -120,3 +120,31 @@ export async function svgToPngBase64(svgBase64: string): Promise<string> {
     img.src = svgBase64
   })
 }
+
+export type SvgImage = { src: string; width: number }
+
+/**
+ * An SVG (Mermaid's) as a data URL for <img>. Mermaid's markup is not always well-formed XML (an <img>
+ * would show it cut), so it is parsed as HTML in an inert document, where nothing runs, and written
+ * back as XML. The width for display comes from the viewBox.
+ */
+export function svgMarkupToImage(svg: string): SvgImage {
+  const doc = new DOMParser().parseFromString(`<!doctype html><body>${svg}`, 'text/html')
+  const el = doc.querySelector('svg')
+  if (!el) {
+    throw new Error('no svg in the markup')
+  }
+  // no xmlns attribute here: XMLSerializer writes the SVG namespace itself (setting it too duplicates it)
+  const viewBox = (el.getAttribute('viewBox') ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  const width = viewBox.length === 4 && Number.isFinite(viewBox[2]) ? Math.ceil(viewBox[2]) : 0
+  if (width) {
+    // with width="100%" an <img> would size the picture by its container's default, not the diagram
+    el.setAttribute('width', String(width))
+    el.setAttribute('height', String(Math.ceil(viewBox[3])))
+    el.removeAttribute('style')
+  }
+  return { src: svgCodeToBase64(new XMLSerializer().serializeToString(el)), width }
+}
