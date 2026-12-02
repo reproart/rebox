@@ -46,7 +46,11 @@ function getTransport(transportId: string) {
 }
 
 ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioServerParameters) => {
-  logger.info('create', serverParams)
+  // args and env values can carry tokens: the command and the env key names are enough to debug a start
+  logger.info('create', serverParams.command, {
+    args: serverParams.args?.length ?? 0,
+    env: Object.keys(serverParams.env ?? {}),
+  })
 
   const postMessage = (channel: string, ...args: any[]) => {
     try {

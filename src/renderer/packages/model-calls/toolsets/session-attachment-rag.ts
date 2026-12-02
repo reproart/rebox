@@ -1,18 +1,11 @@
 import type { SessionAttachmentQueryPlan } from '@shared/types'
 import { tool } from 'ai'
 import { z } from 'zod'
-import * as remote from '@/packages/remote'
 import platform from '@/platform'
-import * as settingActions from '@/stores/settingActions'
 
 export async function getToolSet(attachmentIds: number[]) {
   const controller = platform.getSessionAttachmentRagController()
   const attachments = await controller.getAttachments(attachmentIds)
-  const sessionRagConfig = await remote
-    .getSessionRagConfig({ licenseKey: settingActions.getLicenseKey() || undefined })
-    .catch(() => undefined)
-  const useRerank = !!sessionRagConfig?.capabilities?.session_attachment_rerank
-  const rerankModel = useRerank ? sessionRagConfig?.models?.rerank : undefined
   const readyAttachments = attachments.filter((attachment) => attachment.status === 'ready')
   const indexingAttachments = attachments.filter(
     (attachment) => attachment.status === 'pending' || attachment.status === 'indexing'
@@ -30,13 +23,12 @@ export async function getToolSet(attachmentIds: number[]) {
   const failedList =
     failedAttachments.length > 0 ? failedAttachments.map((attachment) => `- "${attachment.filename}"`).join('\n') : ''
 
+  // Rebox: the plan used to come from Chatbox (api.chatboxai.app/api/session_rag/config) on every reply;
+  // there is no cloud rerank here, so nothing is asked
   const buildQueryPlan = (limit?: number): SessionAttachmentQueryPlan => ({
     recallTopK: 20,
     finalTopK: Math.max(1, Math.min(limit ?? 8, 12)),
-    rerank: {
-      enabled: !!(useRerank && rerankModel),
-      model: rerankModel,
-    },
+    rerank: { enabled: false },
   })
 
   return {

@@ -52,7 +52,6 @@ export function isCompactionInProgress(sessionId: string): boolean {
 }
 
 export async function needsCompaction(sessionId: string): Promise<boolean> {
-  // ===== Keep existing early returns (do not modify) =====
   const session = await chatStore.getSession(sessionId)
   if (!session) {
     return false
@@ -70,11 +69,9 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     return false
   }
 
-  // ===== NEW: Get merged settings =====
   const mergedSettings = await chatStore.getSessionSettings(sessionId)
   const maxContextMessageCount = mergedSettings.maxContextMessageCount ?? Number.MAX_SAFE_INTEGER
 
-  // ===== NEW: Construct cache key =====
   const contextMessages = getContextMessagesForTokenEstimation(session, { settings: mergedSettings })
   const model = providerId && modelId ? { provider: providerId, modelId } : undefined
   const tokenizerType = getTokenizerType(model)
@@ -87,7 +84,6 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     tokenizerType,
   })
 
-  // ===== NEW: Read from cache =====
   const cachedResult = queryClient.getQueryData<ContextTokensCacheValue>(cacheKey)
   if (!cachedResult) {
     // L2 cache miss: Use L1 cache aggregation (do NOT trigger calculation tasks)
@@ -106,10 +102,9 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     }).isOverflow
   }
 
-  // ===== Keep existing: checkOverflow call (only replace tokens source) =====
   const contextWindow = getModelContextWindowFromSettings(providerId, modelId, globalSettings)
   const overflowResult = checkOverflow({
-    tokens: cachedResult.contextTokens, // ← Changed: from cache
+    tokens: cachedResult.contextTokens,
     modelId,
     settings: { compactionThreshold: globalSettings.compactionThreshold },
     contextWindow,

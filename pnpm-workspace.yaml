@@ -4,8 +4,6 @@ packages:
 
 # Supply chain security: only install packages published at least 7 days ago
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  - "@ruguoapp/*"
 
 # Install native optional deps (@libsql/*, sharp, etc.) for every target we package
 supportedArchitectures:

@@ -5,7 +5,8 @@ export function handleDeepLink(mainWindow: BrowserWindow, link: string) {
   const normalizedLink = link.replace(/^rebox-dev:\/\//, 'rebox://')
   const url = new URL(normalizedLink)
 
-  log.info('🔗 Parsed URL:', { hostname: url.hostname, pathname: url.pathname, params: url.searchParams.toString() })
+  // Rebox: the query can carry a provider config or an MCP server config with keys, so it stays out of the log
+  log.info('🔗 Parsed URL:', { hostname: url.hostname, pathname: url.pathname })
 
   // handle `rebox://mcp/install?server=`
   if (url.hostname === 'mcp' && url.pathname === '/install') {

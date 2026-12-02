@@ -21,6 +21,20 @@ export function sliceTextWithEllipsis(text: string, maxLength: number) {
   return head + tail
 }
 
+const OPEN_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
+
+/**
+ * Whether a link from the renderer may go to `shell.openExternal`. Links come from what the user clicks,
+ * but also from what the model or a web page wrote, so only web and mail links open.
+ */
+export function isOpenableLink(link: string): boolean {
+  try {
+    return OPEN_LINK_PROTOCOLS.has(new URL(link).protocol)
+  } catch {
+    return false
+  }
+}
+
 // 初始化后，dev 模式可以收集到 renderer 层日志，但 electron 打包后无法正常工作
 // log.initialize()
 

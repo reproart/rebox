@@ -45,6 +45,7 @@ import {
   setStoreBlob,
   store,
 } from './store-node'
+import { isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { registerZimHandlers, stopKiwix } from './zim'
 
@@ -676,6 +677,11 @@ ipcMain.handle('getLocale', () => {
   }
 })
 ipcMain.handle('openLink', (event, link) => {
+  // Rebox: a link can come from what the model or a web page wrote, so only web and mail links open
+  if (typeof link !== 'string' || !isOpenableLink(link)) {
+    log.warn('openLink: refused a link that is not http, https or mailto')
+    return
+  }
   return shell.openExternal(link)
 })
 ipcMain.handle('ensureShortcutConfig', (event, json) => {

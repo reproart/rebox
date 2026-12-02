@@ -41,7 +41,12 @@ Rebox makes just these requests:
 | When | Where | Why | How to turn off |
 |---|---|---|---|
 | Once a day | `api.github.com` (this repository's releases) | check for a new version; downloading it is up to you | Settings → General → *Automatic updates* or *Background network requests* |
-| At start, when the cached copy is older than a day | `models.dev` | model catalog: context windows, capabilities, prices | *Background network requests* (the built-in copy is used; **Fetch** in a provider's settings still refreshes it) |
+| At start, when the cached copy is older than a week | `models.dev` | model catalog: context windows, capabilities, prices | *Background network requests* (the built-in copy is used; **Fetch** in a provider's settings still refreshes it) |
+| With an interface language other than English | `edge.microsoft.com` and `api-edge.cognitive.microsofttranslator.com` (fallback: `translate.googleapis.com`) | error messages and skill names are translated into your language; the text goes with the request | Settings → Skills → *Translate* |
+| When you preview an HTML artifact | `cdn.tailwindcss.com` | the stylesheet script for that page | don't preview HTML artifacts |
+| When you search for or install a skill | `skills.sh`, `api.github.com`, `raw.githubusercontent.com` | skill search and download | don't use skills |
+| When you pick MinerU as the document parser | `mineru.net` | documents are parsed there, so they are uploaded | keep the local parser (the default) |
+| When you click **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't click **Deploy** |
 | When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |
 | When you install it | `download.kiwix.org` | kiwix-serve for ZIM libraries | don't use ZIM libraries |
 | When you open image creation with OpenAI or Gemini | `api.chatboxai.app` | the list of image models (provider name, app version and OS are sent; no keys, no chats) | don't use image creation with these providers |

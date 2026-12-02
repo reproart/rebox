@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest'
 
-import { sliceTextWithEllipsis } from './util'
+import { isOpenableLink, sliceTextWithEllipsis } from './util'
+
+describe('isOpenableLink', () => {
+  it('allows web and mail links', () => {
+    expect(isOpenableLink('https://github.com/reproart/rebox')).toBe(true)
+    expect(isOpenableLink('HTTPS://github.com/reproart/rebox')).toBe(true)
+    expect(isOpenableLink('http://127.0.0.1:11434')).toBe(true)
+    expect(isOpenableLink('mailto:support@example.com')).toBe(true)
+  })
+
+  it('refuses other protocols and what is not a link', () => {
+    expect(isOpenableLink('file:///etc/passwd')).toBe(false)
+    expect(isOpenableLink('javascript:alert(1)')).toBe(false)
+    expect(isOpenableLink('rebox://mcp/install?server=x')).toBe(false)
+    expect(isOpenableLink('')).toBe(false)
+    expect(isOpenableLink('not a link')).toBe(false)
+  })
+})
 
 describe('sliceTextWithEllipsis', () => {
   it('returns original text if length <= maxLength', () => {
