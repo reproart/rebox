@@ -1,9 +1,11 @@
 import type { ModelInterface } from '@shared/models/types'
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
+import type { CopilotDetail } from '@shared/types'
 import { getModelSettings } from '@shared/utils/model_settings'
 import { type ModelMessage, type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { createModel } from '@/adapters'
+import storage, { StorageKey } from '@/storage'
 import { settingsStore } from '@/stores/settingsStore'
 import { WORKING_RULES } from '../working-rules'
 
@@ -74,13 +76,22 @@ export function describeArgs(args: unknown): string {
   return clip(stringify(args), 120)
 }
 
-function systemPrompt(toolInstructions: string) {
+/** The prompt of the copilot chosen in Settings → Default Models → Agent instructions, if it still exists */
+async function agentCopilotPrompt(): Promise<string> {
+  const id = settingsStore.getState().getSettings().agentCopilotId
+  if (!id) return ''
+  const copilots = await storage.getItem<CopilotDetail[]>(StorageKey.MyCopilots, []).catch(() => [])
+  return copilots.find((c) => c.id === id)?.prompt?.trim() ?? ''
+}
+
+function systemPrompt(toolInstructions: string, copilotPrompt: string) {
   const rules = settingsStore.getState().getSettings().workingRules !== false ? `${WORKING_RULES}\n\n` : ''
+  const extra = copilotPrompt ? `\n\n## Instructions from the user for this agent\n${copilotPrompt}` : ''
   return `${rules}You are a worker agent. Another assistant gave you a task: do it on your own with the tools, step by step, then reply with a final report. Nobody will answer questions: if something is unclear, make a reasonable assumption and say so in the report.
 The report is the only thing the assistant will see, so make it complete and exact: the findings with exact data (file paths, line numbers, numbers, names, short quotes), what you changed if anything, and what you could not find or do. No preamble. Keep it as short as the task allows.
 You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
 Current date: ${new Date().toISOString().slice(0, 10)}
-${toolInstructions}`
+${toolInstructions}${extra}`
 }
 
 function agentModel(chatModel: ModelInterface): Promise<ModelInterface> {
@@ -120,7 +131,7 @@ export async function* runAgent(
   yield snapshot()
 
   const task = input.context ? `${input.task}\n\n<context>\n${input.context}\n</context>` : input.task
-  const system = systemPrompt(toolInstructions)
+  const system = systemPrompt(toolInstructions, await agentCopilotPrompt())
   const messages: ModelMessage[] = model.isSupportSystemMessage()
     ? [
         { role: 'system', content: system },

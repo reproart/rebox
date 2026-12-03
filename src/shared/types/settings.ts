@@ -356,6 +356,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
     })
     .optional()
     .catch(undefined),
+  // A "My Copilots" entry whose prompt is added to the agent's instructions; unset = the default ones
+  agentCopilotId: z.string().optional().catch(undefined),
   // Strong model the chat and the agent consult without the conversation (ask_expert); unset = off
   expertModel: z
     .object({

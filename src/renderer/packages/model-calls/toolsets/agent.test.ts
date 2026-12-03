@@ -3,8 +3,16 @@ import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/adapters', () => ({ createModel: vi.fn() }))
+const state = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
+  copilots: [] as { id: string; name: string; prompt: string }[],
+}))
 vi.mock('@/stores/settingsStore', () => ({
-  settingsStore: { getState: () => ({ getSettings: () => ({}) }) },
+  settingsStore: { getState: () => ({ getSettings: () => state.settings }) },
+}))
+vi.mock('@/storage', () => ({
+  default: { getItem: async () => state.copilots },
+  StorageKey: { MyCopilots: 'myCopilots' },
 }))
 
 const { describeArgs, getAgentToolSet, runAgent } = await import('./agent')
@@ -88,6 +96,42 @@ describe('runAgent', () => {
     const last = (await collect(runAgent(broken, {}, '', { task: 't' }))).at(-1)
     expect(last?.error).toBe('The agent failed: connection reset')
     expect(last?.[TOOL_RESULT_UI_KEY].status).toBe('error')
+  })
+})
+
+describe('agent instructions from My Copilots', () => {
+  async function systemPromptFor(settings: Record<string, unknown>) {
+    state.settings = settings
+    let system = ''
+    const model = {
+      name: 'fake',
+      modelId: 'fake-model',
+      isSupportToolUse: () => true,
+      isSupportSystemMessage: () => true,
+      isSupportVision: () => false,
+      chat: vi.fn(),
+      chatStream: function* (messages: { role: string; content: string }[]) {
+        system = messages.find((m) => m.role === 'system')?.content ?? ''
+        yield { type: 'text-delta', text: 'done' }
+      },
+      paint: vi.fn(),
+    } as unknown as ModelInterface
+    await collect(runAgent(model, {}, '', { task: 'x' }))
+    state.settings = {}
+    return system
+  }
+
+  it("adds the chosen copilot's prompt after the agent's own instructions", async () => {
+    state.copilots = [{ id: 'c1', name: 'Reviewer', prompt: 'Report in Russian, as a table.' }]
+    const system = await systemPromptFor({ agentCopilotId: 'c1' })
+    expect(system).toContain('You are a worker agent.')
+    expect(system).toMatch(/## Instructions from the user for this agent\nReport in Russian, as a table\.$/)
+  })
+
+  it('uses the default instructions when the copilot was deleted or none is chosen', async () => {
+    state.copilots = []
+    expect(await systemPromptFor({ agentCopilotId: 'gone' })).not.toContain('Instructions from the user')
+    expect(await systemPromptFor({})).not.toContain('Instructions from the user')
   })
 })
 

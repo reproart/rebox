@@ -1084,5 +1084,7 @@
   "Set up a provider": "Set up a provider",
   "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.": "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.",
   "Ask before every command": "Ask before every command",
-  "Commands and Python run without being shown to you first.": "Commands and Python run without being shown to you first."
+  "Commands and Python run without being shown to you first.": "Commands and Python run without being shown to you first.",
+  "Agent instructions": "Agent instructions",
+  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project."
 }

@@ -1084,5 +1084,7 @@
   "Set up a provider": "Настроить провайдера",
   "Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.": "Команды оболочки и Python на этом компьютере, с вашими правами. Каждый запуск сначала показывается вам в отдельном окне.",
   "Ask before every command": "Спрашивать перед каждой командой",
-  "Commands and Python run without being shown to you first.": "Команды и Python выполняются, не показываясь вам заранее."
+  "Commands and Python run without being shown to you first.": "Команды и Python выполняются, не показываясь вам заранее.",
+  "Agent instructions": "Инструкции агента",
+  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "Промпт копилота из «Моих копилотов» добавляется к собственным инструкциям агента: например, стиль отчёта или правила проекта."
 }

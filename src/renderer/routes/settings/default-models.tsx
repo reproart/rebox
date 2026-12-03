@@ -1,5 +1,5 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: <todo> */
-import { Flex, NumberInput, Stack, Switch, Text, Title } from '@mantine/core'
+import { Flex, NumberInput, Select, Stack, Switch, Text, Title } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
 import { IconSelector } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
@@ -7,6 +7,7 @@ import { forwardRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import ModelSelector from '@/components/ModelSelector'
+import { useMyCopilots } from '@/hooks/useCopilots'
 import { DEFAULT_EXPERT_CALLS_PER_DAY } from '@/packages/model-calls/toolsets/expert'
 import { enrichModelsFromRegistry, useModelRegistryVersion } from '@/packages/model-registry'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/settings/default-models')({
 export function RouteComponent() {
   const { t } = useTranslation()
   const { setSettings, ...settings } = useSettingsStore((state) => state)
+  const { copilots: myCopilots } = useMyCopilots()
 
   return (
     <Stack p="md" gap="xl">
@@ -193,6 +195,24 @@ export function RouteComponent() {
         <Text c="chatbox-tertiary" size="xs">
           {t(
             'The chat hands bulky work (reading many files, searching) to an agent that starts with a clean context and returns only the result. The agent runs on this model.'
+          )}
+        </Text>
+
+        <Select
+          maw={320}
+          size="xs"
+          label={t('Agent instructions')}
+          data={[
+            { value: '', label: t('Default') },
+            ...myCopilots.map((c) => ({ value: c.id, label: c.name || t('Untitled') })),
+          ]}
+          value={myCopilots.some((c) => c.id === settings.agentCopilotId) ? settings.agentCopilotId : ''}
+          onChange={(value) => setSettings({ agentCopilotId: value || undefined })}
+          allowDeselect={false}
+        />
+        <Text c="chatbox-tertiary" size="xs">
+          {t(
+            "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project."
           )}
         </Text>
       </Stack>
