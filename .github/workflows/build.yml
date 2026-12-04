@@ -59,7 +59,7 @@ jobs:
           for f in $(find release/build/linux-arm64-unpacked -path '*linux-arm64-gnu*' -name '*.node'); do file "$f" | grep -q aarch64; done
           file release/build/linux-arm64-unpacked/rebox | grep -q aarch64
           file release/build/linux-unpacked/rebox | grep -q x86-64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rebox-linux
           path: |
@@ -101,7 +101,7 @@ jobs:
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_ID_PASS APPLE_TEAM_ID
           fi
           pnpm exec electron-builder --publish never --mac dmg --arm64 --x64 $EXTRA
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rebox-macos
           path: release/build/*.dmg
@@ -138,7 +138,7 @@ jobs:
           for d in release/build/win-unpacked release/build/win-arm64-unpacked; do
             echo "== $d"; find "$d" -name '*.node' | sed 's#.*/node_modules/##'
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rebox-windows
           path: release/build/*-Setup.exe
