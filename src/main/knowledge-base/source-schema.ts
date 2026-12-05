@@ -23,7 +23,14 @@ export async function initSourceSchema(db: Client): Promise<void> {
       PRIMARY KEY (source_id, rel_path)
     )`,
   ])
-  for (const column of ['source_id INTEGER', 'rel_path TEXT', 'mtime_ms INTEGER', 'content_hash TEXT']) {
+  for (const column of [
+    'source_id INTEGER',
+    'rel_path TEXT',
+    'mtime_ms INTEGER',
+    'content_hash TEXT',
+    // 1: the file's content changed and its new vectors are being staged; the old ones still answer (vector-swap.ts)
+    'reindexing INTEGER DEFAULT 0',
+  ]) {
     await db.execute(`ALTER TABLE kb_file ADD COLUMN ${column}`).catch((error) => {
       if (!(error instanceof Error) || !error.message.includes('duplicate column name')) throw error
     })

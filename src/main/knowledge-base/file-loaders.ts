@@ -28,6 +28,7 @@ import {
 } from './hybrid-search'
 import { getEmbeddingProvider, getRerankProvider } from './model-providers'
 import { getEffectiveParserConfig, type ParserFileMeta, parseFileWithRouter } from './parsers'
+import { deleteFileVectors, deleteStaged, stageName, swapStaged, type VectorDb } from './vector-swap'
 
 const log = getLogger('knowledge-base:file-loaders')
 
@@ -108,11 +109,28 @@ export async function processFileWithMastra(
     const db = getDatabase()
 
     // Check current processing status and get processed chunk count
-    const fileRecord = await db.execute('SELECT chunk_count, total_chunks, status FROM kb_file WHERE id = ?', [
-      fileMeta.fileId,
-    ])
+    const fileRecord = await db.execute(
+      'SELECT chunk_count, total_chunks, status, reindexing FROM kb_file WHERE id = ?',
+      [fileMeta.fileId]
+    )
     const currentChunkCount = (fileRecord.rows[0]?.chunk_count as number) || 0
     const currentTotalChunks = (fileRecord.rows[0]?.total_chunks as number) || 0
+    // A changed file whose old vectors are still live: the new ones are staged and swapped in at the end (vector-swap.ts)
+    const reindexing = Number(fileRecord.rows[0]?.reindexing ?? 0) === 1
+    // biome-ignore lint/suspicious/noExplicitAny: the vector store keeps its client in an internal field
+    const vectorDb = (getVectorStore() as any).turso as VectorDb
+    const finishFile = async () => {
+      if (reindexing) {
+        const live = await swapStaged(vectorDb, kbId, fileMeta.fileId)
+        log.info(
+          `[FILE] Re-indexed file swapped in: ${fileMeta.filename} (id=${fileMeta.fileId}), live vectors: ${live}`
+        )
+      }
+      await db.execute({
+        sql: 'UPDATE kb_file SET status = ?, processing_started_at = NULL, reindexing = 0 WHERE id = ?',
+        args: ['done', fileMeta.fileId],
+      })
+    }
 
     // 1. Parse file using the parser router
     const parseResult = await parseFileToDocumentWithRouter(filePath, fileMeta, kbId, parserConfig)
@@ -132,8 +150,10 @@ export async function processFileWithMastra(
       // Cloud parsing (MinerU) resulted in 0 chunks - mark as done (truly empty file)
       // Local parsing resulted in 0 chunks - mark as failed so the user can retry
       if (parserConfig.type === 'mineru') {
+        // the new content is empty: what the old content left in the index goes
+        if (reindexing) await deleteFileVectors(vectorDb, kbId, fileMeta.fileId)
         await db.execute({
-          sql: 'UPDATE kb_file SET chunk_count = 0, status = ? WHERE id = ?',
+          sql: 'UPDATE kb_file SET chunk_count = 0, status = ?, reindexing = 0 WHERE id = ?',
           args: ['done', fileMeta.fileId],
         })
       } else {
@@ -156,6 +176,7 @@ export async function processFileWithMastra(
     // 3. Check if processing is already complete
     if (currentChunkCount >= allChunks.length) {
       log.info(`[FILE] File already fully processed: ${fileMeta.filename} (id=${fileMeta.fileId})`)
+      await finishFile()
       return
     }
 
@@ -166,13 +187,16 @@ export async function processFileWithMastra(
     // 5. If no remaining chunks, processing is complete
     if (remainingChunks.length === 0) {
       log.info(`[FILE] File processing already complete: ${fileMeta.filename} (id=${fileMeta.fileId})`)
+      await finishFile()
       return
     }
 
     // 6. Process remaining chunks in batches
     const embeddingInstance = await getEmbeddingProvider(kbId)
     const vectorStore = getVectorStore()
-    const indexName = `kb_${kbId}`
+    // a re-index writes to the staging index and starts it empty
+    const indexName = reindexing ? stageName(kbId) : `kb_${kbId}`
+    if (reindexing && currentChunkCount === 0) await deleteStaged(vectorDb, kbId, fileMeta.fileId)
     const BATCH_SIZE = 50 // Process chunks in batches of 50
 
     // Ensure vector index exists by getting dimension from first remaining chunk
@@ -249,11 +273,8 @@ export async function processFileWithMastra(
     log.info(
       `[FILE] File processed successfully: ${fileMeta.filename} (id=${fileMeta.fileId}), total chunks: ${allChunks.length}, duration: ${duration}ms`
     )
-    // Mark as done and clear processing timestamp
-    await db.execute({
-      sql: 'UPDATE kb_file SET status = ?, processing_started_at = NULL WHERE id = ?',
-      args: ['done', fileMeta.fileId],
-    })
+    // Swap the staged vectors in (a re-index) and mark as done
+    await finishFile()
   } catch (error: unknown) {
     const errMsg =
       error instanceof Error

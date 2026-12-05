@@ -187,8 +187,10 @@ export async function planSync(args: {
 
 export interface SyncDeps {
   db: Client
-  /** deletes the vectors of one file from the knowledge base's index */
+  /** deletes the vectors of one file from the knowledge base's index, live and staged */
   deleteVectors(kbId: number, fileId: number): Promise<void>
+  /** deletes only what was staged for the file: its live vectors keep answering until the new ones are ready */
+  deleteStaged(kbId: number, fileId: number): Promise<void>
   hash?: (file: string) => Promise<string>
   now?: () => number
 }
@@ -292,13 +294,24 @@ export async function runSync(
           break
         }
         case 'reindex': {
-          await deps.deleteVectors(source.kbId, action.row.id)
+          // A file that is searchable now keeps its vectors while the new ones are made; the others have none to keep.
+          const searchable = action.row.status === 'done' || action.row.status === 'paused'
+          if (searchable) await deps.deleteStaged(source.kbId, action.row.id)
+          else await deps.deleteVectors(source.kbId, action.row.id)
           // a paused file stays paused: the user stopped it on purpose
           const status = action.row.status === 'paused' ? 'paused' : 'pending'
           await db.execute({
             sql: `UPDATE kb_file SET filepath = ?, file_size = ?, mtime_ms = ?, content_hash = ?, status = ?, error = NULL,
-                  chunk_count = 0, total_chunks = 0, processing_started_at = NULL WHERE id = ?`,
-            args: [action.file.abs, action.file.size, action.file.mtimeMs, action.hash, status, action.row.id],
+                  chunk_count = 0, total_chunks = 0, processing_started_at = NULL, reindexing = ? WHERE id = ?`,
+            args: [
+              action.file.abs,
+              action.file.size,
+              action.file.mtimeMs,
+              action.hash,
+              status,
+              searchable ? 1 : 0,
+              action.row.id,
+            ],
           })
           summary.changed++
           break

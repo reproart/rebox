@@ -7,6 +7,7 @@ import { getLogger } from '../util'
 import { getDatabase, getVectorStore, parseSQLiteTimestamp, withTransaction } from './db'
 import { getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
 import { MineruParser, testMineruConnection } from './parsers'
+import { deleteStaged, stageName } from './vector-swap'
 
 const log = getLogger('knowledge-base:ipc-handlers')
 
@@ -215,6 +216,7 @@ export function registerKnowledgeBaseHandlers() {
 
         // 3. Delete vector index
         await vectorStore.deleteIndex({ indexName: `kb_${kbId}` })
+        await vectorStore.deleteIndex({ indexName: stageName(kbId) }).catch(() => undefined) // there may be none
         log.info(`[IPC] Deleted vector index for kbId=${kbId}`)
       })
 
@@ -697,6 +699,9 @@ export function registerKnowledgeBaseHandlers() {
           })
           const vectorCount = Number(countResult.rows[0]?.count || 0)
           log.info(`[IPC] Found ${vectorCount} vectors to delete`)
+
+          // what a re-index of this file had staged goes too
+          await deleteStaged((vectorStore as any).turso, Number(file.kb_id), fileId)
 
           if (vectorCount > 0) {
             // Delete vector data

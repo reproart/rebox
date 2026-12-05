@@ -12,6 +12,7 @@ const EXT = kbSupportedExtensions({ extended: false, images: false })
 let dir: string
 let db: Client
 let deleted: [number, number][]
+let staged: [number, number][]
 let sourceId: number
 
 async function setup() {
@@ -31,7 +32,11 @@ async function setup() {
 
 const sync = (opts: { confirmRemovals?: boolean; maxFiles?: number } = {}) =>
   runSync(
-    { db, deleteVectors: async (kb, file) => void deleted.push([kb, file]) },
+    {
+      db,
+      deleteVectors: async (kb, file) => void deleted.push([kb, file]),
+      deleteStaged: async (kb, file) => void staged.push([kb, file]),
+    },
     { id: sourceId, kbId: 1, path: dir },
     EXT,
     opts
@@ -54,6 +59,7 @@ const rows = async () =>
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kbsrc-'))
   deleted = []
+  staged = []
   await setup()
 })
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -165,7 +171,7 @@ describe('runSync', () => {
     expect(deleted).toEqual([])
   })
 
-  it('re-indexes a changed file: vectors dropped, progress reset, same row', async () => {
+  it('re-indexes a changed file that is searchable: its vectors stay until the new ones are ready', async () => {
     write('a.md', 'alpha', 1000)
     await sync()
     await db.execute("UPDATE kb_file SET status = 'done', chunk_count = 7")
@@ -173,8 +179,31 @@ describe('runSync', () => {
     write('a.md', 'alpha changed', 2000)
     const r = await sync()
     expect(r.changed).toBe(1)
-    expect(deleted).toEqual([[1, Number(id)]])
+    expect(deleted).toEqual([]) // the live vectors are not touched
+    expect(staged).toEqual([[1, Number(id)]]) // only an earlier attempt's staging is cleared
     expect((await rows())[0]).toMatchObject({ id, status: 'pending', chunk_count: 0 })
+    const flag = await db.execute('SELECT reindexing FROM kb_file')
+    expect(Number(flag.rows[0].reindexing)).toBe(1)
+  })
+
+  it('drops the vectors of a changed file that never finished indexing (there is nothing to keep)', async () => {
+    write('a.md', 'alpha', 1000)
+    await sync()
+    await db.execute("UPDATE kb_file SET status = 'failed', chunk_count = 3")
+    const id = (await rows())[0].id
+    write('a.md', 'alpha changed', 2000)
+    await sync()
+    expect(deleted).toEqual([[1, Number(id)]])
+    expect(Number((await db.execute('SELECT reindexing FROM kb_file')).rows[0].reindexing)).toBe(0)
+  })
+
+  it('keeps a paused file paused when it changes', async () => {
+    write('a.md', 'alpha', 1000)
+    await sync()
+    await db.execute("UPDATE kb_file SET status = 'paused', chunk_count = 2")
+    write('a.md', 'alpha changed', 2000)
+    await sync()
+    expect((await rows())[0].status).toBe('paused')
   })
 
   it('only refreshes the time when a file was touched but not changed', async () => {

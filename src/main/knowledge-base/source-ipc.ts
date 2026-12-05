@@ -10,6 +10,7 @@ import { getLogger } from '../util'
 import { getDatabase, getVectorStore, withTransaction } from './db'
 import { getEffectiveParserConfig } from './parsers'
 import { runSync, scanFolder } from './source-sync'
+import { deleteFileVectors, deleteStaged, type VectorDb } from './vector-swap'
 
 const log = getLogger('knowledge-base:source')
 
@@ -44,18 +45,11 @@ async function extensionsFor(kbId: number): Promise<Set<string>> {
   })
 }
 
-async function deleteVectors(kbId: number, fileId: number): Promise<void> {
-  try {
-    // biome-ignore lint/suspicious/noExplicitAny: the vector store keeps its client in an internal field
-    await (getVectorStore() as any).turso.execute({
-      sql: `DELETE FROM kb_${Number(kbId)} WHERE json_extract(metadata, '$.fileId') = ?`,
-      args: [fileId],
-    })
-  } catch (e) {
-    // the index is created with the first embedding: nothing to delete before that
-    if (!message(e).includes('no such table')) throw e
-  }
-}
+// biome-ignore lint/suspicious/noExplicitAny: the vector store keeps its client in an internal field
+const vectorDb = (): VectorDb => (getVectorStore() as any).turso
+
+const deleteVectors = (kbId: number, fileId: number) => deleteFileVectors(vectorDb(), kbId, fileId)
+const deleteStagedVectors = (kbId: number, fileId: number) => deleteStaged(vectorDb(), kbId, fileId)
 
 async function loadSource(sourceId: number) {
   const rs = await getDatabase().execute({
@@ -73,7 +67,12 @@ function syncSource(sourceId: number, opts: { confirmRemovals?: boolean } = {}):
   if (running) return running
   const job = (async () => {
     const source = await loadSource(sourceId)
-    return runSync({ db: getDatabase(), deleteVectors }, source, await extensionsFor(source.kbId), opts)
+    return runSync(
+      { db: getDatabase(), deleteVectors, deleteStaged: deleteStagedVectors },
+      source,
+      await extensionsFor(source.kbId),
+      opts
+    )
   })().finally(() => syncing.delete(sourceId))
   syncing.set(sourceId, job)
   return job
