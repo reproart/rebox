@@ -1,4 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
+
+import type { ConfigBackupInfo } from '@shared/config-backups'
 import type { UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { FilesChangePreview, FilesUndoStatus } from '@shared/mcp-files'
 import type { Config, Language, Settings, ShortcutSetting } from '@shared/types'
@@ -116,6 +118,9 @@ export interface Platform extends Storage {
   /** Shell runs without the per-run question; turning it on is confirmed in a native dialog */
   shellGetAutoRun?(): Promise<boolean>
   shellSetAutoRun?(on: boolean): Promise<boolean>
+  /** Automatic copies of the settings (Desktop only); restoring is confirmed in a native dialog */
+  configBackupsList?(): Promise<ConfigBackupInfo[]>
+  configBackupRestore?(filename: string): Promise<{ ok: boolean; error?: string }>
   /** Runs JavaScript in the QuickJS sandbox without file access (the calculate tool) */
   calculate?(code: string): Promise<{ result?: string; error?: string }>
 

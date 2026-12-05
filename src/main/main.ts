@@ -26,6 +26,8 @@ import { AppUpdater } from './app-updater'
 import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
+import { registerConfigBackupHandlers } from './config-backups'
+import { grantPath } from './granted-paths'
 import Locale from './locales'
 import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
@@ -803,6 +805,11 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
   }
 })
 
+// Paths from a file dialog or a drop, reported by the preload; the page has no `send`, so it cannot add any
+ipcMain.on('file-path-granted', (_event, filePath: unknown) => {
+  if (typeof filePath === 'string') grantPath(filePath)
+})
+
 ipcMain.handle('parseUrl', async (event, url: string) => {
   // Rebox: parse links locally instead of via upstream cors-proxy
   const result = await readability(url)
@@ -904,4 +911,5 @@ ipcMain.handle('window:is-maximized', () => {
 registerZimHandlers()
 registerShellAutoRunHandlers()
 registerFilesHandlers()
+registerConfigBackupHandlers()
 registerOAuthHandlers()

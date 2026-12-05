@@ -234,7 +234,11 @@ export async function clearBackups() {
  * 检查配置文件是否是合法的JSON文件
  * @returns 配置文件是否合法
  */
-function checkConfigValid(filepath: string) {
+export function getConfigPath() {
+  return configPath
+}
+
+export function checkConfigValid(filepath: string) {
   try {
     JSON.parse(fs.readFileSync(filepath, 'utf8'))
   } catch (err) {

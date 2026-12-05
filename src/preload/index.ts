@@ -15,7 +15,12 @@ function createListener<T extends unknown[]>(channel: string) {
 
 const electronHandler: ElectronIPC = {
   invoke: ipcRenderer.invoke,
-  getPathForFile: (file: File) => webUtils.getPathForFile(file),
+  getPathForFile: (file: File) => {
+    const filePath = webUtils.getPathForFile(file)
+    // the main process remembers paths the user handed over (see src/main/granted-paths.ts)
+    if (filePath) ipcRenderer.send('file-path-granted', filePath)
+    return filePath
+  },
   onSystemThemeChange: (callback: () => void) => {
     ipcRenderer.on('system-theme-updated', callback)
     return () => ipcRenderer.off('system-theme-updated', callback)

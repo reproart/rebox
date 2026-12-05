@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
 
+import type { ConfigBackupInfo } from '@shared/config-backups'
 import type { ElectronIPC, UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { Config, Settings, ShortcutSetting } from '@shared/types'
 import { cache } from '@shared/utils/cache'
@@ -361,6 +362,14 @@ export default class DesktopPlatform implements Platform {
 
   public async filesUndoStatus(id: string) {
     return this.ipc.invoke('files:undo-status', id)
+  }
+
+  public async configBackupsList(): Promise<ConfigBackupInfo[]> {
+    return this.ipc.invoke('config-backups:list')
+  }
+
+  public async configBackupRestore(filename: string): Promise<{ ok: boolean; error?: string }> {
+    return this.ipc.invoke('config-backups:restore', filename)
   }
 
   public async shellGetAutoRun(): Promise<boolean> {

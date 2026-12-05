@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import type { FileMeta } from 'src/shared/types'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE } from '../../shared/knowledge-base'
 import { sentry } from '../adapters/sentry'
+import { isPathGranted } from '../granted-paths'
 import { getLogger } from '../util'
 import { getDatabase, getVectorStore, parseSQLiteTimestamp, withTransaction } from './db'
 import { getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
@@ -434,6 +435,10 @@ export function registerKnowledgeBaseHandlers() {
       }
       if (file.size < 0 || file.size > KNOWLEDGE_BASE_MAX_FILE_SIZE) {
         throw new Error('Invalid file size')
+      }
+      // Rebox: only a file the user picked or dropped (see granted-paths.ts), not any path the page names
+      if (!isPathGranted(file.path)) {
+        throw new Error('This file was not chosen in a file dialog or dropped on the window; add it again')
       }
 
       const db = getDatabase()

@@ -92,7 +92,11 @@ async function showButtons(message: string, detail: string, buttons: string[]): 
   return response
 }
 
-async function showQuestion(message: string, detail: string, allowLabel: string): Promise<boolean> {
+export function isRussianUi(): boolean {
+  return texts() === TEXT.ru
+}
+
+export async function showQuestion(message: string, detail: string, allowLabel: string): Promise<boolean> {
   return (await showButtons(message, detail, [texts().cancel, allowLabel])) === 1
 }
 
@@ -163,7 +167,10 @@ function fromSettings(): { commands: StdioParams[]; folders: string[]; writeFold
   const mcp = getSettings().mcp
   const commands = (mcp?.servers ?? [])
     .map((s) => s.transport)
-    .filter((t): t is Extract<typeof t, { type: 'stdio' }> => t?.type === 'stdio' && t.command !== FILES_SERVER_COMMAND && t.command !== DOCS_SERVER_COMMAND)
+    .filter(
+      (t): t is Extract<typeof t, { type: 'stdio' }> =>
+        t?.type === 'stdio' && t.command !== FILES_SERVER_COMMAND && t.command !== DOCS_SERVER_COMMAND
+    )
   const folders = mcp?.fileAccess?.folders ?? []
   return { commands, folders, writeFolders: mcp?.fileAccess?.allowWrite ? folders : [] }
 }

@@ -12,17 +12,18 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { type Language, type ProviderInfo, type Settings, Theme } from '@shared/types'
+import type { ConfigBackupInfo } from '@shared/config-backups'
+import { type Language, Theme } from '@shared/types'
 import { formatFileSize } from '@shared/utils'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import dayjs from 'dayjs'
-import { mapValues } from 'lodash'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import LazySlider from '@/components/common/LazySlider'
 import { languageNameMap, languages } from '@/i18n/locales'
+import { backupFilename, createBackupExport, ExportDataItem, type ExportReport } from '@/packages/backup/export'
 import platform from '@/platform'
 import storage, { StorageKey } from '@/storage'
 import { getMetaStorage, recoverSessionList } from '@/stores/chatStore'
@@ -313,6 +314,8 @@ const ImportExportDataSection = () => {
   const [importTips, setImportTips] = useState('')
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
+  const [exportReport, setExportReport] = useState<ExportReport | null>(null)
+  const [exportError, setExportError] = useState('')
   const [exportItems, setExportItems] = useState<ExportDataItem[]>([
     ExportDataItem.Setting,
     ExportDataItem.Conversations,
@@ -325,116 +328,24 @@ const ImportExportDataSection = () => {
     if (isLoading) return
 
     setIsExporting(true)
+    setExportReport(null)
+    setExportError('')
     try {
       const date = new Date()
-      const dateStr = dayjs(date).format('YYYY-M-D')
-
-      const streamingDataGenerator = async function* () {
-        yield '{'
-
-        let isFirstItem = true
-
-        // 导出metadata
-        if (!isFirstItem) yield ','
-        yield `"__exported_items":${JSON.stringify(exportItems)}`
-        isFirstItem = false
-
-        if (!isFirstItem) yield ','
-        yield `"__exported_at":"${date.toISOString()}"`
-
-        // 获取所有存储的keys
-        try {
-          const allKeys = await storage.getAllKeys()
-
-          for (const key of allKeys) {
-            let shouldExport = false
-
-            // 判断是否需要导出这个key
-            if (key === StorageKey.Settings && exportItems.includes(ExportDataItem.Setting)) {
-              shouldExport = true
-            } else if (key.startsWith('session:') && exportItems.includes(ExportDataItem.Conversations)) {
-              shouldExport = true
-            } else if (key === StorageKey.MyCopilots && exportItems.includes(ExportDataItem.Copilot)) {
-              shouldExport = true
-            } else if (key === StorageKey.ChatSessionsList) {
-              // Skip: session meta is now exported from DB below
-              shouldExport = false
-            } else if (key === StorageKey.ChatSessionSettings && exportItems.includes(ExportDataItem.Conversations)) {
-              shouldExport = true
-            } else if (
-              key === StorageKey.PictureSessionSettings &&
-              exportItems.includes(ExportDataItem.Conversations)
-            ) {
-              shouldExport = true
-            } else if (key === StorageKey.ConfigVersion) {
-              shouldExport = true
-            }
-
-            // 跳过不需要导出的key
-            if (key === StorageKey.Configs) {
-              shouldExport = false // 不导出 uuid
-            }
-
-            if (shouldExport) {
-              try {
-                const value = await storage.getItem(key, null)
-                if (value !== null) {
-                  // 对settings进行特殊处理，清理敏感数据
-                  if (key === StorageKey.Settings) {
-                    const cleanedSettings = { ...(value as Settings) }
-                    cleanedSettings.licenseDetail = undefined
-                    cleanedSettings.licenseInstances = undefined
-
-                    if (!exportItems.includes(ExportDataItem.Key)) {
-                      delete cleanedSettings.licenseKey
-                      if (cleanedSettings.providers) {
-                        cleanedSettings.providers = mapValues(cleanedSettings.providers, (provider: ProviderInfo) => {
-                          const cleanedProvider = { ...provider }
-                          delete cleanedProvider.apiKey
-                          delete cleanedProvider.accessKey
-                          delete cleanedProvider.secretKey
-                          delete cleanedProvider.sessionToken
-                          return cleanedProvider
-                        }) as unknown as { [key: string]: ProviderInfo }
-                      }
-                    }
-
-                    yield ','
-                    yield `"${key}":${JSON.stringify(cleanedSettings)}`
-                  } else {
-                    yield ','
-                    yield `"${key}":${JSON.stringify(value)}`
-                  }
-                }
-              } catch (error) {
-                console.warn(`Failed to export key ${key}:`, error)
-              }
-            }
-          }
-        } catch (error) {
-          console.error('Failed to get storage keys:', error)
-        }
-
-        // Export session meta from DB (no longer in key-value storage)
-        if (exportItems.includes(ExportDataItem.Conversations)) {
-          try {
-            const metaStorage = await getMetaStorage()
-            const allMeta = await metaStorage.getAll()
-            if (allMeta.length > 0) {
-              yield ','
-              yield `"${StorageKey.ChatSessionsList}":${JSON.stringify(allMeta)}`
-            }
-          } catch (error) {
-            console.error('Failed to export session meta from DB:', error)
-          }
-        }
-
-        yield '}'
-      }
-
-      await platform.exporter.exportStreamingJson(`chatbox-exported-data-${dateStr}.json`, streamingDataGenerator)
+      const { generate, report } = createBackupExport(
+        exportItems,
+        {
+          getAllKeys: () => storage.getAllKeys(),
+          getItem: (key) => storage.getItem(key, null),
+          getChatList: async () => (await getMetaStorage()).getAll(),
+        },
+        date
+      )
+      await platform.exporter.exportStreamingJson(backupFilename(date), generate)
+      setExportReport({ ...report, skipped: [...report.skipped] })
     } catch (error) {
       console.error('Export failed:', error)
+      setExportError(error instanceof Error ? error.message : String(error))
     } finally {
       setIsExporting(false)
     }
@@ -574,7 +485,51 @@ const ImportExportDataSection = () => {
         <Button className="self-start" onClick={onExport} disabled={isLoading} loading={isExporting}>
           {isExporting ? t('Exporting...') : t('Export Selected Data')}
         </Button>
+        {exportItems.includes(ExportDataItem.Key) && (
+          <Text size="xs" c="chatbox-warning">
+            {t('API keys are saved in the file as plain text. Keep it private.')}
+          </Text>
+        )}
+        {exportError && (
+          <Alert variant="light" color="red" title={t('Export failed')} icon={<IconInfoCircle />}>
+            {exportError}
+          </Alert>
+        )}
+        {exportReport && (
+          <Alert
+            variant="light"
+            color={exportReport.skipped.length ? 'yellow' : 'green'}
+            title={
+              exportReport.skipped.length
+                ? t('Saved, but {{count}} item(s) could not be read', { count: exportReport.skipped.length })
+                : t('Saved')
+            }
+            icon={<IconInfoCircle />}
+          >
+            <Stack gap={2}>
+              <Text size="sm">
+                {t('Chats: {{count}}', { count: exportReport.chats })}
+                {exportReport.settings ? ` · ${t('Settings')}` : ''}
+                {exportReport.copilots ? ` · ${t('My Copilots')}` : ''}
+              </Text>
+              {exportReport.skipped.map((entry) => (
+                <Text key={entry.key} size="xs">
+                  {entry.key}: {entry.reason}
+                </Text>
+              ))}
+              <Text size="xs" c="chatbox-tertiary">
+                {t(
+                  'Not included: attachments and generated images, knowledge bases, ZIM libraries, models, and folder and command permissions (Rebox asks for those again).'
+                )}
+              </Text>
+            </Stack>
+          </Alert>
+        )}
       </Stack>
+
+      <Divider />
+
+      <ConfigBackupsSection />
 
       <Divider />
 
@@ -606,11 +561,79 @@ const ImportExportDataSection = () => {
   )
 }
 
-enum ExportDataItem {
-  Setting = 'setting',
-  Key = 'key',
-  Conversations = 'conversations',
-  Copilot = 'copilot',
+/** The automatic copies of the settings the app keeps by itself, with a restore */
+const ConfigBackupsSection = () => {
+  const { t } = useTranslation()
+  const [backups, setBackups] = useState<ConfigBackupInfo[] | null>(null)
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open || !platform.configBackupsList) return
+    platform
+      .configBackupsList()
+      .then(setBackups)
+      .catch(() => setBackups([]))
+  }, [open])
+
+  if (!platform.configBackupsList) return null
+
+  const restore = async (filename: string) => {
+    setBusy(true)
+    setMessage('')
+    const result = await platform.configBackupRestore?.(filename)
+    // on success the app restarts; "cancelled" is the user saying no in the native window
+    if (result && !result.ok && result.error !== 'cancelled') setMessage(result.error || String(t('Unknown error')))
+    setBusy(false)
+  }
+
+  return (
+    <Stack gap="sm">
+      <Stack gap="xxs">
+        <Title order={5}>{t('Automatic copies of settings')}</Title>
+        <Text c="chatbox-tertiary">
+          {t(
+            'Rebox keeps copies of your settings and My Copilots by itself (every few hours, up to 30 days). Chats are not in them. Use Export for chats.'
+          )}
+        </Text>
+      </Stack>
+      {!open ? (
+        <Button className="self-start" variant="light" onClick={() => setOpen(true)}>
+          {t('Show copies')}
+        </Button>
+      ) : (
+        <Stack gap={4}>
+          {message && (
+            <Alert variant="light" color="red" icon={<IconInfoCircle />}>
+              {message}
+            </Alert>
+          )}
+          {backups === null && <Text size="sm">{t('Loading...')}</Text>}
+          {backups?.length === 0 && <Text size="sm">{t('No copies yet')}</Text>}
+          {backups?.slice(0, 20).map((b) => (
+            <Flex key={b.filename} align="center" justify="space-between" gap="sm">
+              <Stack gap={0}>
+                <Text size="sm">{new Date(b.createdAt).toLocaleString()}</Text>
+                <Text size="xs" c="chatbox-tertiary">
+                  {b.valid
+                    ? t('{{providers}} providers, {{copilots}} copilots, {{size}}', {
+                        providers: b.providers,
+                        copilots: b.copilots,
+                        size: formatFileSize(b.size),
+                      })
+                    : t('Damaged')}
+                </Text>
+              </Stack>
+              <Button size="xs" variant="default" disabled={!b.valid || busy} onClick={() => restore(b.filename)}>
+                {t('Restore')}
+              </Button>
+            </Flex>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  )
 }
 
 const ExportLogsSection = () => {
