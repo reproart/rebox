@@ -51,6 +51,36 @@ export default function Sidebar() {
   const sessionListViewportRef = useRef<HTMLDivElement>(null)
 
   const sidebarWidth = useSidebarWidth()
+  const footerObserver = useRef<ResizeObserver | null>(null)
+
+  // Narrow sidebar: hide the "Settings" label instead of letting the icons run into the next block.
+  // A callback ref, so it works whenever the row is mounted; it re-runs when the language (and so the
+  // label's width) changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `language` is the trigger, not a value used inside
+  const footerRowRef = useCallback(
+    (row: HTMLDivElement | null) => {
+      footerObserver.current?.disconnect()
+      footerObserver.current = null
+      if (!row) return
+      const update = () => {
+        const label = row.querySelector<HTMLElement>('.mantine-NavLink-label')
+        const body = row.querySelector<HTMLElement>('.mantine-NavLink-body')
+        if (!label || !body) return
+        // the text's own width against the room its box has (the label itself is inline: no width of its own)
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        row.dataset.labelClipped = String(range.getBoundingClientRect().width > body.clientWidth + 0.5)
+      }
+      footerObserver.current = new ResizeObserver(update)
+      footerObserver.current.observe(row)
+      // the label's room also changes when the icons beside it appear or the font loads
+      for (const child of Array.from(row.children)) footerObserver.current.observe(child)
+      update()
+      // once more after the first layout, when the widths are final
+      requestAnimationFrame(update)
+    },
+    [language]
+  )
 
   const isSmallScreen = useIsSmallScreen()
 
@@ -221,9 +251,10 @@ export default function Sidebar() {
 
           {/* One compact row in a card like the input box, so their bottom rows line up */}
           <Flex
+            ref={footerRowRef}
             align="center"
             gap={2}
-            className="rounded-2xl px-1.5 py-0.5"
+            className="rounded-2xl px-1.5 py-0.5 [&[data-label-clipped=true]_.mantine-NavLink-label]:invisible"
             style={{
               background: 'var(--rebox-surface)',
               border: '1px solid var(--rebox-surface-border)',
@@ -234,6 +265,7 @@ export default function Sidebar() {
               c="chatbox-secondary"
               className="rounded"
               label={t('Settings')}
+              title={String(t('Settings'))}
               leftSection={<ScalableIcon icon={IconSettingsFilled} size={18} />}
               onClick={() => {
                 navigateToSettings()
@@ -242,6 +274,11 @@ export default function Sidebar() {
               variant="light"
               p="xs"
               style={{ flex: 1 }}
+              // the label gives way to the icons: it may shrink, and is hidden once it no longer fits
+              styles={{
+                root: { minWidth: 0 },
+                body: { minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
+              }}
             />
             <Tooltip label={t('My Copilots')} openDelay={300}>
               <ActionIcon
