@@ -293,6 +293,19 @@ export default class DesktopPlatform implements Platform {
     return JSON.parse(json)
   }
 
+  public async webFetch(
+    url: string,
+    requestId: string
+  ): Promise<
+    { ok: true; url: string; title: string; content: string; sourceTruncated: boolean } | { ok: false; error: string }
+  > {
+    return this.ipc.invoke('web-fetch', url, requestId)
+  }
+
+  public async cancelWebFetch(requestId: string): Promise<void> {
+    await this.ipc.invoke('web-fetch:cancel', requestId)
+  }
+
   public async isFullscreen() {
     return this.ipc.invoke('isFullscreen')
   }

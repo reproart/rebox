@@ -11,6 +11,7 @@ import { BingNewsSearch } from './bing-news'
 import { BochaSearch } from './bocha'
 import { BraveSearch } from './brave'
 import { DeepSeekSearch } from './deepseek'
+import { isLocalReaderAvailable } from './local-reader'
 import { QueritSearch } from './querit'
 import { TavilySearch } from './tavily'
 
@@ -148,6 +149,21 @@ export const webSearchExecutor = async (
  * Keep in sync with the provider classes' `supportsParseLink` flags.
  */
 export const PROVIDERS_WITH_PARSE_LINK: ReadonlySet<string> = new Set(['tavily', 'deepseek'])
+
+/**
+ * Whether parse_link reads pages in this app: on desktop, when the user chose so (the default) or
+ * when the search provider has no extract API of its own.
+ */
+export function isLocalPageReaderActive(provider = getExtensionSettings().webSearch.provider): boolean {
+  if (!isLocalReaderAvailable()) return false
+  const mode = getExtensionSettings().webSearch.pageReader ?? 'local'
+  return mode === 'local' || !PROVIDERS_WITH_PARSE_LINK.has(provider)
+}
+
+/** Whether the model gets parse_link with this search provider. */
+export function canReadPages(provider = getExtensionSettings().webSearch.provider): boolean {
+  return isLocalPageReaderActive(provider) || PROVIDERS_WITH_PARSE_LINK.has(provider)
+}
 
 /**
  * Returns the first configured search provider that supports parseLink.

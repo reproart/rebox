@@ -7,6 +7,8 @@ const parseUserLinkProMock = vi.fn()
 const getStoreBlobMock = vi.fn()
 const getParseLinkProviderMock = vi.fn()
 const webSearchExecutorMock = vi.fn()
+const isLocalPageReaderActiveMock = vi.fn()
+const readPageLocallyMock = vi.fn()
 
 vi.mock('@/stores/settingActions', () => ({
   getLicenseKey: () => getLicenseKeyMock(),
@@ -25,13 +27,18 @@ vi.mock('@/platform', () => ({
 
 vi.mock('@/packages/web-search', () => ({
   getParseLinkProvider: () => getParseLinkProviderMock(),
+  isLocalPageReaderActive: () => isLocalPageReaderActiveMock(),
   webSearchExecutor: (...args: unknown[]) => webSearchExecutorMock(...args),
+}))
+
+vi.mock('@/packages/web-search/local-reader', () => ({
+  readPageLocally: (...args: unknown[]) => readPageLocallyMock(...args),
 }))
 
 // Import after mocks are registered
 import { parseLinkTool } from '@/packages/model-calls/toolsets/web-search'
 
-type ParseLinkInput = { url: string; maxLength?: number }
+type ParseLinkInput = { url: string; maxLength?: number; offset?: number }
 
 type ParseLinkToolLike = {
   execute: (
@@ -43,6 +50,7 @@ type ParseLinkToolLike = {
     content: string
     originalLength: number
     truncated: boolean
+    nextOffset?: number
   }>
 }
 
@@ -58,6 +66,8 @@ describe('parseLinkTool', () => {
     parseUserLinkProMock.mockReset()
     getStoreBlobMock.mockReset()
     getParseLinkProviderMock.mockReset()
+    isLocalPageReaderActiveMock.mockReset().mockReturnValue(false)
+    readPageLocallyMock.mockReset()
   })
 
   afterEach(() => {
@@ -134,6 +144,49 @@ describe('parseLinkTool', () => {
       expect(result.content.length).toBe(5_000)
       expect(result.originalLength).toBe(15_000)
       expect(result.truncated).toBe(true)
+    })
+  })
+  describe('local page reader (any search provider)', () => {
+    beforeEach(() => {
+      getExtensionSettingsMock.mockReturnValue({ webSearch: { provider: 'brave' } })
+      isLocalPageReaderActiveMock.mockReturnValue(true)
+    })
+
+    it('reads in this app and never asks a provider', async () => {
+      readPageLocallyMock.mockResolvedValue({ url: 'https://example.com/a', title: 'T', content: 'Local text' })
+      const controller = new AbortController()
+
+      const result = await execParseLink({ url: 'https://example.com/a' }, controller.signal)
+
+      expect(readPageLocallyMock).toHaveBeenCalledWith('https://example.com/a', controller.signal)
+      expect(getParseLinkProviderMock).not.toHaveBeenCalled()
+      expect(result).toEqual({
+        url: 'https://example.com/a',
+        title: 'T',
+        content: 'Local text',
+        originalLength: 10,
+        truncated: false,
+      })
+    })
+
+    it('returns a long page in parts and says where to continue', async () => {
+      const content = 'a'.repeat(1_200) + 'b'.repeat(1_200)
+      readPageLocallyMock.mockResolvedValue({ url: 'https://example.com', title: 'T', content })
+
+      const first = await execParseLink({ url: 'https://example.com', maxLength: 1_200 })
+      expect(first.content).toBe('a'.repeat(1_200))
+      expect(first.truncated).toBe(true)
+      expect(first.nextOffset).toBe(1_200)
+
+      const second = await execParseLink({ url: 'https://example.com', maxLength: 1_200, offset: first.nextOffset })
+      expect(second.content).toBe('b'.repeat(1_200))
+      expect(second.truncated).toBe(false)
+      expect(second.nextOffset).toBeUndefined()
+    })
+
+    it('passes the reader error to the model', async () => {
+      readPageLocallyMock.mockRejectedValue(new Error('HTTP 403 from https://example.com/'))
+      await expect(execParseLink({ url: 'https://example.com' })).rejects.toThrow('HTTP 403')
     })
   })
 })

@@ -1,0 +1,222 @@
+import { Readability } from '@mozilla/readability'
+import { parseHTML } from 'linkedom'
+
+type Node_ = {
+  nodeType: number
+  nodeName: string
+  textContent: string | null
+  childNodes: ArrayLike<Node_>
+  getAttribute?: (name: string) => string | null
+  tagName?: string
+}
+
+const SKIP = new Set(['script', 'style', 'noscript', 'template', 'svg', 'iframe', 'canvas', 'head', 'form', 'button'])
+const BLOCK = new Set([
+  'p',
+  'div',
+  'section',
+  'article',
+  'main',
+  'header',
+  'footer',
+  'aside',
+  'nav',
+  'figure',
+  'figcaption',
+  'details',
+  'summary',
+  'address',
+  'dl',
+  'dt',
+  'dd',
+  'fieldset',
+])
+
+/** Collapse runs of blank lines and trailing spaces. */
+function tidy(text: string): string {
+  return text
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function inline(node: Node_, base: string): string {
+  return tidy(children(node, base, { list: 0, pre: false })).replace(/\n+/g, ' ')
+}
+
+interface Ctx {
+  list: number
+  pre: boolean
+}
+
+function absolute(href: string | null | undefined, base: string): string {
+  if (!href) return ''
+  const value = href.trim()
+  if (!value || value.startsWith('#') || /^(javascript|data|mailto|tel):/i.test(value)) return ''
+  try {
+    return new URL(value, base).toString()
+  } catch {
+    return ''
+  }
+}
+
+function children(node: Node_, base: string, ctx: Ctx): string {
+  let out = ''
+  for (const child of Array.from(node.childNodes)) out += walk(child, base, ctx)
+  return out
+}
+
+function walk(node: Node_, base: string, ctx: Ctx): string {
+  if (node.nodeType === 3) {
+    const text = node.textContent ?? ''
+    return ctx.pre ? text : text.replace(/\s+/g, ' ')
+  }
+  if (node.nodeType !== 1) return ''
+  const tag = node.nodeName.toLowerCase()
+  if (
+    SKIP.has(tag) ||
+    node.getAttribute?.('aria-hidden') === 'true' ||
+    (node.getAttribute?.('hidden') !== null && node.getAttribute?.('hidden') !== undefined)
+  ) {
+    return ''
+  }
+  switch (tag) {
+    case 'h1':
+    case 'h2':
+    case 'h3':
+    case 'h4':
+    case 'h5':
+    case 'h6': {
+      const text = inline(node, base)
+      return text ? `\n\n${'#'.repeat(Number(tag[1]))} ${text}\n\n` : ''
+    }
+    case 'br':
+      return '\n'
+    case 'hr':
+      return '\n\n---\n\n'
+    case 'strong':
+    case 'b': {
+      const text = children(node, base, ctx).trim()
+      return text ? `**${text}**` : ''
+    }
+    case 'em':
+    case 'i': {
+      const text = children(node, base, ctx).trim()
+      return text ? `*${text}*` : ''
+    }
+    case 'a': {
+      const text = children(node, base, ctx).replace(/\s+/g, ' ').trim()
+      const href = absolute(node.getAttribute?.('href'), base)
+      if (!text) return ''
+      return href ? `[${text}](${href})` : text
+    }
+    case 'img': {
+      const alt = (node.getAttribute?.('alt') ?? '').trim()
+      return alt ? `[image: ${alt}]` : ''
+    }
+    case 'code': {
+      const text = node.textContent ?? ''
+      return ctx.pre ? text : text.trim() ? `\`${text.replace(/\s+/g, ' ').trim()}\`` : ''
+    }
+    case 'pre': {
+      const text = (node.textContent ?? '').replace(/\n+$/, '')
+      return text.trim() ? `\n\n\`\`\`\n${text}\n\`\`\`\n\n` : ''
+    }
+    case 'blockquote': {
+      const text = tidy(children(node, base, ctx))
+      return text
+        ? `\n\n${text
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n')}\n\n`
+        : ''
+    }
+    case 'ul':
+    case 'ol': {
+      let index = 0
+      let out = '\n'
+      for (const li of Array.from(node.childNodes)) {
+        if (li.nodeName.toLowerCase() !== 'li') continue
+        index++
+        const marker = tag === 'ol' ? `${index}. ` : '- '
+        const body = tidy(children(li, base, { list: ctx.list + 1, pre: false }))
+        if (!body) continue
+        const pad = ' '.repeat(marker.length)
+        out += `${'  '.repeat(ctx.list)}${marker}${body.split('\n').join(`\n${'  '.repeat(ctx.list)}${pad}`)}\n`
+      }
+      return ctx.list ? out : `${out}\n`
+    }
+    case 'table':
+      return renderTable(node, base)
+    case 'li':
+      return `\n- ${tidy(children(node, base, ctx))}\n`
+    default:
+      break
+  }
+  const body = children(node, base, ctx)
+  return BLOCK.has(tag) || tag === 'tr' ? `\n\n${body}\n\n` : body
+}
+
+function renderTable(table: Node_, base: string): string {
+  const rows: string[][] = []
+  const collect = (node: Node_) => {
+    for (const child of Array.from(node.childNodes)) {
+      const name = child.nodeName.toLowerCase()
+      if (name === 'tr') {
+        const cells: string[] = []
+        for (const cell of Array.from(child.childNodes)) {
+          const cn = cell.nodeName.toLowerCase()
+          if (cn === 'td' || cn === 'th') cells.push(inline(cell, base).replace(/\|/g, '\\|'))
+        }
+        if (cells.some(Boolean)) rows.push(cells)
+      } else if (name === 'thead' || name === 'tbody' || name === 'tfoot') {
+        collect(child)
+      }
+    }
+  }
+  collect(table)
+  if (rows.length === 0) return ''
+  const width = Math.max(...rows.map((r) => r.length))
+  const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? '').join(' | ')} |`
+  const out = [line(rows[0]), `| ${Array(width).fill('---').join(' | ')} |`, ...rows.slice(1).map(line)]
+  return `\n\n${out.join('\n')}\n\n`
+}
+
+export function htmlFragmentToMarkdown(html: string, baseUrl: string): string {
+  const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`)
+  return tidy(walk(document.body as unknown as Node_, baseUrl, { list: 0, pre: false }))
+}
+
+export interface ExtractedPage {
+  title: string
+  markdown: string
+}
+
+/**
+ * HTML page → title + Markdown. Readability picks the article; when it finds almost nothing
+ * (docs, forums, listings, tables) the whole body is converted without nav, header and footer.
+ */
+export function extractPage(html: string, baseUrl: string): ExtractedPage {
+  const { document } = parseHTML(html)
+  const docTitle = document.querySelector('title')?.textContent?.trim() || ''
+
+  let article: { title?: string | null; content?: string | null } | null = null
+  try {
+    // Readability changes the document, so give it a copy
+    const copy = parseHTML(html).document
+    article = new Readability(copy as unknown as Document, { charThreshold: 200 }).parse()
+  } catch {
+    article = null
+  }
+  const articleMd = article?.content ? htmlFragmentToMarkdown(article.content, baseUrl) : ''
+
+  let markdown = articleMd
+  if (articleMd.length < 400) {
+    for (const el of Array.from(document.querySelectorAll('nav, header, footer, aside, [role="navigation"]'))) {
+      el.remove()
+    }
+    const bodyMd = htmlFragmentToMarkdown(document.body?.innerHTML ?? '', baseUrl)
+    if (bodyMd.length > articleMd.length) markdown = bodyMd
+  }
+  return { title: article?.title?.trim() || docTitle, markdown }
+}

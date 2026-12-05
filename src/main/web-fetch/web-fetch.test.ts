@@ -1,0 +1,162 @@
+// @vitest-environment node
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import zlib from 'node:zlib'
+import iconv from 'iconv-lite'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { fetchPage } from './fetch-page'
+import { webFetch } from './index'
+import { BlockedUrlError, guardedLookup } from './ssrf-guard'
+
+let server: http.Server
+let base = ''
+const opts = { allowPrivate: true }
+
+const article = `<!doctype html><html><head><title>Docs page</title></head><body>
+<nav><a href="/menu">menu</a></nav>
+<article><h1>Hello Rebox</h1>
+<p>${'This is the main article text that Readability should keep. '.repeat(12)}</p>
+<h2>Install</h2><ul><li>first <a href="/rel">item</a></li><li>second</li></ul>
+<pre>npm install rebox</pre>
+<table><tr><th>Name</th><th>Size</th></tr><tr><td>a</td><td>1</td></tr></table>
+<script>alert(1)</script>
+</article><footer>footer junk</footer></body></html>`
+
+beforeAll(async () => {
+  server = http.createServer((req, res) => {
+    const url = req.url ?? ''
+    if (url === '/article') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(article)
+    } else if (url === '/gzip') {
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Content-Encoding': 'gzip' })
+      res.end(zlib.gzipSync(article))
+    } else if (url === '/cp1251') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=windows-1251' })
+      res.end(
+        iconv.encode(
+          `<html><head><title>Привет</title></head><body><p>${'Русский текст страницы. '.repeat(30)}</p></body></html>`,
+          'win1251'
+        )
+      )
+    } else if (url === '/meta-cp1251') {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      res.end(
+        iconv.encode(
+          `<html><head><meta charset="windows-1251"><title>Мета</title></head><body><p>${'Кодировка из meta. '.repeat(30)}</p></body></html>`,
+          'win1251'
+        )
+      )
+    } else if (url === '/redirect') {
+      res.writeHead(302, { Location: '/article' })
+      res.end()
+    } else if (url === '/loop') {
+      res.writeHead(302, { Location: '/loop' })
+      res.end()
+    } else if (url === '/big') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' })
+      res.end('x'.repeat(200_000))
+    } else if (url === '/image') {
+      res.writeHead(200, { 'Content-Type': 'image/png' })
+      res.end(Buffer.from([1, 2, 3]))
+    } else if (url === '/doc.pdf') {
+      res.writeHead(200, { 'Content-Type': 'application/pdf' })
+      res.end(Buffer.from('%PDF-fake'))
+    } else if (url === '/slow') {
+      // never answers
+    } else if (url === '/json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('{"a":1}')
+    } else {
+      res.writeHead(404)
+      res.end()
+    }
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+
+afterAll(() => {
+  server.closeAllConnections()
+  server.close()
+})
+
+describe('webFetch', () => {
+  it('turns an article into markdown and drops nav, footer and scripts', async () => {
+    const r = await webFetch(`${base}/article`, opts)
+    expect(r.title).toMatch(/Hello Rebox|Docs page/)
+    expect(r.content).toContain('main article text')
+    expect(r.content).toContain('## Install')
+    expect(r.content).toMatch(/- first \[item\]\(http:\/\/127\.0\.0\.1:\d+\/rel\)/)
+    expect(r.content).toContain('```\nnpm install rebox\n```')
+    expect(r.content).toContain('| Name | Size |')
+    expect(r.content).not.toContain('alert(1)')
+    expect(r.content).not.toContain('footer junk')
+  })
+
+  it('decompresses gzip', async () => {
+    const r = await webFetch(`${base}/gzip`, opts)
+    expect(r.content).toContain('main article text')
+  })
+
+  it('decodes windows-1251 from the header and from <meta>', async () => {
+    expect((await webFetch(`${base}/cp1251`, opts)).content).toContain('Русский текст')
+    expect((await webFetch(`${base}/meta-cp1251`, opts)).content).toContain('Кодировка из meta')
+  })
+
+  it('follows redirects and reports the final url', async () => {
+    const r = await webFetch(`${base}/redirect`, opts)
+    expect(r.url).toBe(`${base}/article`)
+  })
+
+  it('gives up on redirect loops', async () => {
+    await expect(webFetch(`${base}/loop`, opts)).rejects.toThrow(/Too many redirects/)
+  })
+
+  it('reports HTTP errors', async () => {
+    await expect(webFetch(`${base}/nope`, opts)).rejects.toThrow(/HTTP 404/)
+  })
+
+  it('refuses images and other binary content', async () => {
+    await expect(webFetch(`${base}/image`, opts)).rejects.toThrow(/Cannot read/)
+  })
+
+  it('returns plain text and json as is', async () => {
+    expect((await webFetch(`${base}/json`, opts)).content).toBe('{"a":1}')
+  })
+
+  it('hands documents to the injected parser', async () => {
+    const r = await webFetch(`${base}/doc.pdf`, { ...opts, parseDocument: async () => 'parsed pdf text' })
+    expect(r.content).toBe('parsed pdf text')
+    expect(r.title).toBe('doc.pdf')
+  })
+
+  it('aborts on signal and on timeout', async () => {
+    const ctrl = new AbortController()
+    const p = webFetch(`${base}/slow`, { ...opts, signal: ctrl.signal })
+    setTimeout(() => ctrl.abort(), 50)
+    await expect(p).rejects.toThrow()
+    await expect(webFetch(`${base}/slow`, { ...opts, timeoutMs: 100 })).rejects.toThrow()
+  })
+})
+
+describe('fetchPage size cap', () => {
+  it('stops at maxBytes and says so', async () => {
+    const page = await fetchPage(`${base}/big`, { ...opts, maxBytes: 1000 })
+    expect(page.body.length).toBe(1000)
+    expect(page.truncated).toBe(true)
+  })
+})
+
+describe('SSRF protection is on by default', () => {
+  it('refuses the local test server', async () => {
+    await expect(webFetch(`${base}/article`)).rejects.toThrow(/private address|local address/)
+  })
+
+  it('refuses, at connect time, a name that resolves to loopback (DNS rebinding)', async () => {
+    const result = await new Promise<{ err: Error | null }>((resolve) =>
+      guardedLookup('localhost', {}, (err) => resolve({ err }))
+    )
+    expect(result.err).toBeInstanceOf(BlockedUrlError)
+  })
+})

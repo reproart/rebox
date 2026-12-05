@@ -811,6 +811,32 @@ ipcMain.handle('parseUrl', async (event, url: string) => {
   return JSON.stringify({ key, title: result.title })
 })
 
+// Rebox: local page reader for the model's parse_link tool (any search provider, no third-party API).
+// Unlike `parseUrl` (links the user attaches) it refuses private addresses, see web-fetch/ssrf-guard.ts
+const webFetchRequests = new Map<string, AbortController>()
+
+ipcMain.handle('web-fetch', async (_event, url: string, requestId: string) => {
+  const controller = new AbortController()
+  webFetchRequests.set(requestId, controller)
+  try {
+    const { webFetch } = await import('./web-fetch')
+    const result = await webFetch(url, {
+      signal: controller.signal,
+      parseDocument: (filePath) => parseFile(filePath),
+    })
+    return { ok: true as const, ...result }
+  } catch (e) {
+    log.warn(`web-fetch failed: ${url}`, e)
+    return { ok: false as const, error: (e as Error)?.message || String(e) }
+  } finally {
+    webFetchRequests.delete(requestId)
+  }
+})
+
+ipcMain.handle('web-fetch:cancel', (_event, requestId: string) => {
+  webFetchRequests.get(requestId)?.abort()
+})
+
 ipcMain.handle('isFullscreen', () => {
   return mainWindow?.isFullScreen() || false
 })

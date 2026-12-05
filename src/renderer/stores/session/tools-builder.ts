@@ -13,7 +13,7 @@ import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-c
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
-import { PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
+import { canReadPages } from '@/packages/web-search'
 import * as settingActions from '@/stores/settingActions'
 import { settingsStore } from '@/stores/settingsStore'
 
@@ -73,7 +73,7 @@ export async function buildToolsForSession(
   const kbSupported = knowledgeBase && model.isSupportToolUse('knowledge-base')
   const webSupported = webBrowsing && model.isSupportToolUse('web-browsing')
   const searchProvider = settingActions.getExtensionSettings().webSearch.provider
-  const includeParseLinkTool = webSupported && PROVIDERS_WITH_PARSE_LINK.has(searchProvider)
+  const includeParseLinkTool = webSupported && canReadPages(searchProvider)
 
   let kbToolSet: Awaited<ReturnType<typeof getKBToolSet>> | null = null
   if (knowledgeBase && kbSupported) {

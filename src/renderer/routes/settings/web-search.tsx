@@ -5,11 +5,12 @@ import { ofetch } from 'ofetch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
-import { getDeepSeekSearchApiKey, PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
+import { canReadPages, getDeepSeekSearchApiKey, PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
 import type WebSearch from '@/packages/web-search/base'
 import { BochaSearch } from '@/packages/web-search/bocha'
 import { BraveSearch } from '@/packages/web-search/brave'
 import { DeepSeekSearch } from '@/packages/web-search/deepseek'
+import { isLocalReaderAvailable } from '@/packages/web-search/local-reader'
 import { QUERIT_SEARCH_URL } from '@/packages/web-search/querit'
 import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -123,12 +124,36 @@ export function RouteComponent() {
         label={t('Search Provider')}
         maw={320}
       />
+      {isLocalReaderAvailable() && PROVIDERS_WITH_PARSE_LINK.has(extension.webSearch.provider) && (
+        <AdaptiveSelect
+          comboboxProps={{ withinPortal: true, withArrow: true }}
+          data={[
+            { value: 'local', label: t('In this app') },
+            { value: 'provider', label: t('Through the search provider') },
+          ]}
+          value={extension.webSearch.pageReader ?? 'local'}
+          onChange={(e) =>
+            e &&
+            setSettings({
+              extension: {
+                ...extension,
+                webSearch: { ...extension.webSearch, pageReader: e as 'local' | 'provider' },
+              },
+            })
+          }
+          label={t('Read webpages')}
+          description={t(
+            'In this app: pages are downloaded straight from the site and no third party sees the address. Through the search provider: the address is sent to its API.'
+          )}
+          maw={320}
+        />
+      )}
       <Stack gap={4}>
         <Text size="xs" c="chatbox-gray">
           {t('Provided tools')}
         </Text>
         {(() => {
-          const supportsParseLink = PROVIDERS_WITH_PARSE_LINK.has(extension.webSearch.provider)
+          const supportsParseLink = canReadPages(extension.webSearch.provider)
           const tools: { label: string; supported: boolean }[] = [
             { label: t('Web Search'), supported: true },
             { label: t('Read Webpage'), supported: supportsParseLink },

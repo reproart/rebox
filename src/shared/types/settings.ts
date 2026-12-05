@@ -229,6 +229,8 @@ const ShortcutSettingSchema = z.object({
 const ExtensionSettingsSchema = z.object({
   webSearch: z.object({
     provider: z.enum(['bing', 'tavily', 'bocha', 'querit', 'deepseek', 'brave']).catch('bing'),
+    /** who reads pages for parse_link: this app (desktop only) or the search provider's API (Tavily, DeepSeek) */
+    pageReader: z.enum(['local', 'provider']).catch('local'),
     tavilyApiKey: z.string().optional(),
     deepseekApiKey: z.string().optional(),
     braveApiKey: z.string().optional(),
