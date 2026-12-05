@@ -6,6 +6,7 @@ import { addSharedFolder } from '@/packages/mcp/files'
 import type { MCPServerConfig, MCPServerStatus } from '@/packages/mcp/types'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
+import { DOCS_SERVER_ID } from '../../shared/mcp-docs'
 import { FILES_SERVER_ID } from '../../shared/mcp-files'
 
 export function useMCPServerStatus(id: string) {
@@ -18,13 +19,20 @@ export function useMCPServerStatus(id: string) {
 
 export function useToggleMCPServer() {
   const setSettings = useSettingsStore((state) => state.setSettings)
-  return useCallback(
+  const toggle = useCallback(
     (id: string, enabled: boolean) => {
       let effect = null as { action: 'start'; config: MCPServerConfig } | { action: 'stop'; id: string } | null
       const isBuiltin = BUILTIN_MCP_SERVERS.some((s) => s.id === id)
       // Files without a shared folder has nothing to offer: ask for one first (it turns Files on)
       if (id === FILES_SERVER_ID && enabled && !settingsStore.getState().mcp.fileAccess?.folders.length) {
         void addSharedFolder()
+        return
+      }
+      // Docs reads the Files folders too: choose one first, then turn Docs on
+      if (id === DOCS_SERVER_ID && enabled && !settingsStore.getState().mcp.fileAccess?.folders.length) {
+        void addSharedFolder().then((added) => {
+          if (added) toggle(id, true)
+        })
         return
       }
       if (isBuiltin) {
@@ -69,4 +77,5 @@ export function useToggleMCPServer() {
     },
     [setSettings]
   )
+  return toggle
 }

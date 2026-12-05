@@ -1,6 +1,7 @@
 import type { Settings } from '@shared/types'
 import i18n from '@/i18n'
 import platform from '@/platform'
+import { DOCS_SERVER_COMMAND, DOCS_SERVER_ID } from '../../../shared/mcp-docs'
 import { FILES_SERVER_COMMAND, FILES_SERVER_ID, filesServerArgs } from '../../../shared/mcp-files'
 import { SHELL_SERVER_COMMAND, SHELL_SERVER_ID } from '../../../shared/mcp-shell'
 import type { MCPServerConfig } from './types'
@@ -27,6 +28,13 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
           id: FILES_SERVER_ID,
           name: 'Files',
           description: i18n.t('Files in the folders you choose.'),
+        },
+        {
+          id: DOCS_SERVER_ID,
+          name: 'Docs',
+          description: i18n.t(
+            'Ranked search and reading by section in the notes and documentation (markdown and text files) of the folders shared with Files. Read-only.'
+          ),
         },
         {
           id: SHELL_SERVER_ID,
@@ -60,6 +68,18 @@ export function getBuiltinServerConfig(id: string, mcp?: Pick<Settings['mcp'], '
         type: 'stdio',
         command: FILES_SERVER_COMMAND,
         args: filesServerArgs([...access.folders], access.allowWrite),
+      },
+    }
+  }
+  if (id === DOCS_SERVER_ID) {
+    return {
+      id,
+      name: config.name,
+      enabled: true,
+      transport: {
+        type: 'stdio',
+        command: DOCS_SERVER_COMMAND,
+        args: [...(mcp?.fileAccess?.folders ?? DEFAULT_FILE_ACCESS.folders)],
       },
     }
   }

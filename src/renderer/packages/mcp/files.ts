@@ -1,6 +1,7 @@
 import type { Settings } from '@shared/types'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
+import { DOCS_SERVER_ID } from '../../../shared/mcp-docs'
 import { FILES_SERVER_ID } from '../../../shared/mcp-files'
 import { DEFAULT_FILE_ACCESS, getBuiltinServerConfig } from './builtin'
 import { mcpController } from './controller'
@@ -16,6 +17,19 @@ export async function syncFilesServer() {
   }
   const config = getBuiltinServerConfig(FILES_SERVER_ID, mcp)
   if (config) await mcpController.updateServer(config)
+  await syncDocsServer()
+}
+
+/** The Docs server reads the Files folders: restart it when they change, stop it when none are left. */
+async function syncDocsServer() {
+  const { mcp } = settingsStore.getState()
+  if (!mcp.enabledBuiltinServers.includes(DOCS_SERVER_ID)) return
+  if (!mcp.fileAccess?.folders.length) {
+    await mcpController.stopServer(DOCS_SERVER_ID)
+    return
+  }
+  const config = getBuiltinServerConfig(DOCS_SERVER_ID, mcp)
+  if (config) await mcpController.updateServer(config)
 }
 
 function updateFileAccess(update: (access: FileAccess) => void) {
@@ -27,6 +41,9 @@ function updateFileAccess(update: (access: FileAccess) => void) {
     // sharing a folder turns Files on; removing the last one turns it off
     if (draft.mcp.fileAccess.folders.length > 0 && index === -1) enabled.push(FILES_SERVER_ID)
     if (draft.mcp.fileAccess.folders.length === 0 && index !== -1) enabled.splice(index, 1)
+    // Docs reads the same folders: without any it has nothing to offer
+    const docs = enabled.indexOf(DOCS_SERVER_ID)
+    if (draft.mcp.fileAccess.folders.length === 0 && docs !== -1) enabled.splice(docs, 1)
   })
   void syncFilesServer()
 }

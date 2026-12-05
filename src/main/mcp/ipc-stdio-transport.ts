@@ -12,10 +12,12 @@ import iconv from 'iconv-lite'
 import { isEmpty } from 'lodash'
 import { v4 as uuidv4 } from 'uuid'
 import { FILES_SERVER_COMMAND, parseFilesServerArgs } from '../../shared/mcp-files'
+import { DOCS_SERVER_COMMAND } from '../../shared/mcp-docs'
 import { SHELL_SERVER_COMMAND } from '../../shared/mcp-shell'
 import { getSettings } from '../store-node'
 import { getLogger } from '../util'
 import { getFilesUndo } from './files-ipc'
+import { createDocsServer } from './docs-server'
 import { createFilesServer } from './files-server'
 import { askToRun, getMcpTrust } from './mcp-trust-electron'
 import { shellEnv } from './shell-env'
@@ -74,6 +76,9 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
     const files = parseFilesServerArgs(serverParams.args ?? [])
     await getMcpTrust().allowFolders(files.folders)
     if (files.allowWrite) await getMcpTrust().allowWrite(files.folders)
+  } else if (serverParams.command === DOCS_SERVER_COMMAND) {
+    // read-only, but it reads the same folders: the user must have shared them with Rebox
+    await getMcpTrust().allowFolders(serverParams.args ?? [])
   } else if (serverParams.command === SHELL_SERVER_COMMAND) {
     await getMcpTrust().allowCommand({ command: SHELL_SERVER_COMMAND })
   } else {
@@ -95,6 +100,11 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
       },
     })
     await server.connect(serverSide)
+    transport = clientSide
+  } else if (serverParams.command === DOCS_SERVER_COMMAND) {
+    // Rebox's built-in Docs server: in this process, read-only
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+    await createDocsServer({ folders: serverParams.args ?? [] }).connect(serverSide)
     transport = clientSide
   } else if (serverParams.command === FILES_SERVER_COMMAND) {
     // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server

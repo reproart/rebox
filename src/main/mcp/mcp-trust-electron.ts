@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { DOCS_SERVER_COMMAND } from '../../shared/mcp-docs'
 import { FILES_SERVER_COMMAND } from '../../shared/mcp-files'
 import { SHELL_SERVER_COMMAND } from '../../shared/mcp-shell'
 import { getSettings } from '../store-node'
@@ -162,7 +163,7 @@ function fromSettings(): { commands: StdioParams[]; folders: string[]; writeFold
   const mcp = getSettings().mcp
   const commands = (mcp?.servers ?? [])
     .map((s) => s.transport)
-    .filter((t): t is Extract<typeof t, { type: 'stdio' }> => t?.type === 'stdio' && t.command !== FILES_SERVER_COMMAND)
+    .filter((t): t is Extract<typeof t, { type: 'stdio' }> => t?.type === 'stdio' && t.command !== FILES_SERVER_COMMAND && t.command !== DOCS_SERVER_COMMAND)
   const folders = mcp?.fileAccess?.folders ?? []
   return { commands, folders, writeFolders: mcp?.fileAccess?.allowWrite ? folders : [] }
 }
