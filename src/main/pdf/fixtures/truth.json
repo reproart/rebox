@@ -1,0 +1,205 @@
+[
+  {
+    "file": "numbers-ruled",
+    "header": ["Name", "Qty", "Price", "Status"],
+    "rows": [
+      ["Item 1", "48", "145.62", "backorder"],
+      ["Item 2", "43", "119.65", "discontinued"],
+      ["Item 3", "49", "887.03", "discontinued"],
+      ["Item 4", "55", "345.29", "backorder"],
+      ["Item 5", "99", "470.48", "in stock"],
+      ["Item 6", "45", "374.90", "backorder"],
+      ["Item 7", "29", "604.55", "in stock"],
+      ["Item 8", "28", "721.88", "discontinued"]
+    ]
+  },
+  {
+    "file": "numbers-plain",
+    "header": ["Name", "Qty", "Price", "Status"],
+    "rows": [
+      ["Item 1", "27", "190.58", "backorder"],
+      ["Item 2", "66", "361.11", "backorder"],
+      ["Item 3", "61", "386.32", "discontinued"],
+      ["Item 4", "58", "414.12", "discontinued"],
+      ["Item 5", "52", "742.65", "in stock"],
+      ["Item 6", "82", "658.15", "in stock"],
+      ["Item 7", "81", "902.24", "in stock"],
+      ["Item 8", "26", "924.28", "backorder"]
+    ]
+  },
+  {
+    "file": "numbers-booktabs",
+    "header": ["Name", "Qty", "Price", "Status"],
+    "rows": [
+      ["Item 1", "23", "245.64", "in stock"],
+      ["Item 2", "73", "841.90", "in stock"],
+      ["Item 3", "64", "921.80", "discontinued"],
+      ["Item 4", "99", "922.18", "discontinued"],
+      ["Item 5", "72", "607.19", "discontinued"],
+      ["Item 6", "61", "203.91", "in stock"],
+      ["Item 7", "23", "594.31", "in stock"],
+      ["Item 8", "84", "748.77", "discontinued"]
+    ]
+  },
+  {
+    "file": "numbers-zebra",
+    "header": ["Name", "Qty", "Price", "Status"],
+    "rows": [
+      ["Item 1", "48", "470.87", "backorder"],
+      ["Item 2", "27", "558.15", "backorder"],
+      ["Item 3", "31", "506.00", "in stock"],
+      ["Item 4", "80", "505.87", "in stock"],
+      ["Item 5", "46", "608.69", "in stock"],
+      ["Item 6", "25", "893.49", "backorder"],
+      ["Item 7", "56", "754.95", "in stock"],
+      ["Item 8", "82", "114.74", "discontinued"]
+    ]
+  },
+  {
+    "file": "wide-8-columns",
+    "header": ["Model", "Params", "Layers", "Heads", "Dim", "Batch", "LR", "Score"],
+    "rows": [
+      ["M-1", "125M", "12", "8", "512", "0.50M", "6.0e-4", "66.2"],
+      ["M-2", "250M", "14", "9", "640", "0.75M", "5.7e-4", "88.9"],
+      ["M-3", "375M", "16", "10", "768", "1.00M", "5.4e-4", "82.0"],
+      ["M-4", "500M", "18", "11", "896", "1.25M", "5.1e-4", "72.0"],
+      ["M-5", "625M", "20", "12", "1024", "1.50M", "4.8e-4", "71.6"],
+      ["M-6", "750M", "22", "13", "1152", "1.75M", "4.5e-4", "67.0"],
+      ["M-7", "875M", "24", "14", "1280", "2.00M", "4.2e-4", "66.3"],
+      ["M-8", "1000M", "26", "15", "1408", "2.25M", "3.9e-4", "66.4"],
+      ["M-9", "1125M", "28", "16", "1536", "2.50M", "3.6e-4", "75.5"],
+      ["M-10", "1250M", "30", "17", "1664", "2.75M", "3.3e-4", "84.7"]
+    ]
+  },
+  {
+    "file": "russian",
+    "header": ["Наименование", "Кол-во", "Цена, руб.", "Сумма, руб."],
+    "rows": [
+      ["Болт М8", "400", "19,14", "7 655,63"],
+      ["Гайка М8", "2 000", "23,40", "46 793,12"],
+      ["Шайба 8", "1 800", "41,06", "73 906,57"],
+      ["Винт М6", "300", "16,48", "4 944,55"],
+      ["Саморез 4х40", "1 300", "9,63", "12 520,36"],
+      ["Дюбель 6х30", "500", "3,78", "1 892,15"]
+    ]
+  },
+  {
+    "file": "wrapped-top",
+    "header": ["Feature", "Description", "Notes"],
+    "rows": [
+      [
+        "Latency",
+        "The system answers within hotel delta delta hotel india bravo foxtrot lima lima alpha kilo delta in the typical case, but may take longer under load.",
+        "p95"
+      ],
+      [
+        "Throughput",
+        "Up to ten thousand requests per second per node, golf golf lima bravo lima.",
+        "measured on 8 cores"
+      ],
+      [
+        "Storage",
+        "Data is kept for ninety days and then archived to cold storage, bravo foxtrot bravo kilo bravo juliet lima india kilo.",
+        "configurable"
+      ],
+      ["Security", "Everything is encrypted in transit and at rest; golf kilo foxtrot foxtrot golf delta.", "AES-256"]
+    ]
+  },
+  {
+    "file": "wrapped-middle",
+    "header": ["Feature", "Description", "Notes"],
+    "rows": [
+      [
+        "Latency",
+        "The system answers within alpha golf echo delta juliet echo golf charlie echo foxtrot golf hotel in the typical case, but may take longer under load.",
+        "p95"
+      ],
+      [
+        "Throughput",
+        "Up to ten thousand requests per second per node, juliet kilo juliet lima bravo.",
+        "measured on 8 cores"
+      ],
+      [
+        "Storage",
+        "Data is kept for ninety days and then archived to cold storage, india bravo juliet bravo charlie golf alpha golf echo.",
+        "configurable"
+      ],
+      ["Security", "Everything is encrypted in transit and at rest; hotel alpha delta alpha juliet juliet.", "AES-256"]
+    ]
+  },
+  {
+    "file": "years-first-column",
+    "header": ["Year", "North", "South", "East"],
+    "rows": [
+      ["2020", "852", "431", "117"],
+      ["2021", "343", "220", "599"],
+      ["2022", "640", "113", "895"],
+      ["2023", "848", "91", "357"],
+      ["2024", "379", "574", "116"]
+    ]
+  },
+  {
+    "file": "empty-cells",
+    "header": ["Id", "x", "y", "z"],
+    "rows": [
+      ["A", "1.0", "", "3.0"],
+      ["B", "", "2.5", "3.5"],
+      ["C", "1.2", "2.2", ""],
+      ["D", "", "", "4.0"],
+      ["E", "1.5", "2.5", "4.5"]
+    ]
+  },
+  {
+    "file": "two-columns-words",
+    "header": ["Term", "Meaning"],
+    "rows": [
+      ["Latency", "Time to first answer"],
+      ["Throughput", "Requests per second"],
+      ["Capacity", "Maximum stored data"],
+      ["Uptime", "Share of time in service"]
+    ]
+  },
+  {
+    "file": "merged-header",
+    "header": ["Region", "2025 Q1", "2025 Q2", "2026 Q1", "2026 Q2"],
+    "rows": [
+      ["North", "68", "89", "55", "88"],
+      ["South", "62", "11", "61", "12"],
+      ["East", "48", "65", "61", "59"],
+      ["West", "98", "60", "39", "58"]
+    ]
+  },
+  {
+    "file": "two-tables",
+    "header": ["Key", "One", "Two"],
+    "rows": [["a0", "1", "2"], ["a1", "4", "9"], ["a2", "7", "16"], ["a3", "10", "23"]]
+  },
+  {
+    "file": "two-tables",
+    "header": ["Key", "First", "Second"],
+    "rows": [["b0", "x0", "y0"], ["b1", "x1", "y1"], ["b2", "x2", "y2"], ["b3", "x3", "y3"]]
+  },
+  {
+    "file": "contents",
+    "header": ["", ""],
+    "rows": [
+      ["1. Introduction", "3"],
+      ["2. Methods", "10"],
+      ["3. Results", "17"],
+      ["4. Discussion", "24"],
+      ["5. References", "31"]
+    ]
+  },
+  {
+    "file": "prose-two-columns",
+    "prose": true
+  },
+  {
+    "file": "prose-bullets",
+    "prose": true
+  },
+  {
+    "file": "prose-text",
+    "prose": true
+  }
+]

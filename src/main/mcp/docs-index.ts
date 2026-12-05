@@ -52,8 +52,34 @@ export function words(text: string): string[] {
   return out
 }
 
+const TABLE_ROW = /^\s*\|.*\|\s*$/
+const TABLE_SEPARATOR = /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/
+
+/** A long Markdown table is cut by rows, and every piece starts with the header: a row alone says little. */
+function splitTable(body: string): string[] | null {
+  const lines = body.split('\n')
+  if (lines.length < 4 || !lines.every((l) => TABLE_ROW.test(l)) || !TABLE_SEPARATOR.test(lines[1])) return null
+  const lead = lines.slice(0, 2).join('\n')
+  const pieces: string[] = []
+  let cur: string[] = []
+  let size = lead.length
+  for (const row of lines.slice(2)) {
+    if (cur.length && size + row.length + 1 > MAX_CHARS) {
+      pieces.push([lead, ...cur].join('\n'))
+      cur = []
+      size = lead.length
+    }
+    cur.push(row)
+    size += row.length + 1
+  }
+  if (cur.length) pieces.push([lead, ...cur].join('\n'))
+  return pieces
+}
+
 function splitLong(body: string): string[] {
   if (body.length <= MAX_CHARS) return [body]
+  const table = splitTable(body)
+  if (table) return table
   const pieces: string[] = []
   let cur = ''
   for (const para of body.split(/\n\s*\n/)) {

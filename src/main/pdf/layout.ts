@@ -11,6 +11,11 @@
  * outline when it matches, else by font size), join hyphenated line breaks, add page markers.
  */
 
+import { extractTables, type TableBlock } from './table'
+import { cleanText, median } from './text'
+
+export { cleanText }
+
 export interface TextRun {
   str: string
   x: number
@@ -49,12 +54,8 @@ interface Block {
   y: number
   text: string
   heading?: number
-}
-
-const median = (values: number[]) => {
-  if (values.length === 0) return 0
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.floor(sorted.length / 2)]
+  /** a Markdown table, or rows with a note, from table.ts: the text is final */
+  table?: boolean
 }
 
 /** Runs on the same baseline become a line; a wide horizontal gap splits it (column gutter, table cell). */
@@ -167,12 +168,6 @@ export function buildBlocks(lines: Line[]): Block[] {
 }
 
 /** Joins lines of a paragraph, gluing words hyphenated across a line break ("инвер-" + "сия"). */
-/** Control characters and private-use glyphs (math/icon fonts) carry no text. */
-export function cleanText(s: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point
-  return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ue000-\uf8ff\ufffd]/g, '')
-}
-
 export function joinLines(lines: string[]): string {
   let out = ''
   for (const line of lines) {
@@ -223,10 +218,14 @@ const normalizeTitle = (s: string) =>
     .trim()
 
 /** Marks headings: outline titles when they match the text, otherwise by font size. Returns heading count. */
-export function markHeadings(blocks: Block[], outline: OutlineEntry[]): void {
+export function markHeadings(allBlocks: Block[], outline: OutlineEntry[]): void {
+  // tables are not text a heading can be: they also must not decide what the body font size is
+  const blocks = allBlocks.filter((b) => !b.table)
+  // a page of only a title and a table has no prose to tell the body size: the table's own text then
+  const proseChars = blocks.reduce((n, b) => n + b.text.length, 0)
   const bodySize = (() => {
     const weight = new Map<number, number>()
-    for (const b of blocks) {
+    for (const b of proseChars < 300 ? allBlocks : blocks) {
       const size = Math.round(b.size * 2) / 2
       weight.set(size, (weight.get(size) ?? 0) + b.text.length)
     }
@@ -313,12 +312,46 @@ export interface PdfMarkdown {
   headings: number
 }
 
+const NOTE_FLATTENED =
+  '> Note: the text below looks like a table that the PDF layout flattened into running text; values may be detached from their row and column labels.'
+
+/** Mostly numbers and no sentences: a table that was not recognised as one. */
+export function looksFlattenedTable(text: string): boolean {
+  const tokens = text.split(/\s+/).filter(Boolean)
+  if (tokens.length < 14) return false
+  const numeric = tokens.filter((t) => /^[(+\-−]?\d[\d.,%)]*$/.test(t)).length
+  const sentences = (text.match(/[.!?]\s+\p{Lu}/gu) ?? []).length
+  return numeric >= 10 && numeric / tokens.length >= 0.4 && sentences <= 1
+}
+
+/** Puts each table into the page's blocks, before the first block under it in the same horizontal band. */
+function withTables(prose: Block[], tables: TableBlock[], page: number): Block[] {
+  const out = [...prose]
+  const overlaps = (b: Block, t: TableBlock) => {
+    if (b.table || b.lines.length === 0) return false
+    const left = Math.min(...b.lines.map((l) => l.x))
+    const right = Math.max(...b.lines.map((l) => l.right))
+    return left < t.right && right > t.left
+  }
+  for (const t of [...tables].sort((a, b) => b.top - a.top)) {
+    const block: Block = { lines: [], page, size: t.size, y: t.top, text: t.markdown, table: true }
+    const at = out.findIndex((b) => b.y < t.top - 0.5 && overlaps(b, t))
+    out.splice(at === -1 ? out.length : at, 0, block)
+  }
+  return out
+}
+
 export function pagesToMarkdown(
   pages: PageText[],
   outline: OutlineEntry[] = [],
   options: { pageMarkers?: boolean } = {}
 ): PdfMarkdown {
-  const pageLines = pages.map((p, i) => ({ lines: orderLines(buildLines(p, i + 1), p.width), height: p.height }))
+  // tables first: their runs leave the prose, which is laid out as before
+  const pageTables = pages.map((p) => extractTables(p))
+  const pageLines = pages.map((p, i) => ({
+    lines: orderLines(buildLines({ ...p, runs: pageTables[i].rest }, i + 1), p.width),
+    height: p.height,
+  }))
   const repeated = findRepeatedEdgeText(pageLines)
   const blocks: Block[] = []
   for (const [i, page] of pageLines.entries()) {
@@ -326,7 +359,8 @@ export function pagesToMarkdown(
       const nearEdge = l.y > page.height * 0.9 || l.y < page.height * 0.1
       return !(nearEdge && (repeated.has(normalizeRepeat(l.text)) || isPageNumber(l.text)))
     })
-    for (const b of buildBlocks(kept)) blocks.push({ ...b, page: i + 1 })
+    const prose = buildBlocks(kept).map((b) => ({ ...b, page: i + 1 }))
+    blocks.push(...withTables(prose, pageTables[i].tables, i + 1))
   }
   markHeadings(blocks, outline)
   const structured = blocks.some((b) => b.heading) ? blocks : splitNumberedClauses(blocks)
@@ -345,6 +379,7 @@ export function pagesToMarkdown(
       headings++
       out.push(`${'#'.repeat(b.heading)} ${b.text}`)
     } else {
+      if (!b.table && looksFlattenedTable(b.text)) out.push(NOTE_FLATTENED)
       out.push(b.text)
     }
   }

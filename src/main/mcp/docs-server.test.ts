@@ -81,6 +81,20 @@ describe('words', () => {
   })
 })
 
+describe('long tables', () => {
+  it('are cut by rows with the header at the start of every piece', () => {
+    const table = [
+      '| Name | Qty |',
+      '| --- | --- |',
+      ...Array.from({ length: 120 }, (_, i) => `| Item number ${i} | ${i} |`),
+    ].join('\n')
+    const parts = chunkMarkdown(`# T\n\n${table}`)
+    expect(parts.length).toBeGreaterThan(1)
+    for (const p of parts) expect(p.body.startsWith('| Name | Qty |\n| --- | --- |')).toBe(true)
+    expect(parts.flatMap((p) => p.body.split('\n')).filter((l) => l.startsWith('| Item')).length).toBe(120)
+  })
+})
+
 describe('chunkMarkdown', () => {
   it('keeps the heading trail and ignores # inside code fences', () => {
     const parts = chunkMarkdown('# A\n\nintro\n\n## B\n\n```\n# not a heading\n```\n\n# C\n\nend')

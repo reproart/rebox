@@ -78,6 +78,46 @@ export function splitSections(markdown: string): Section[] {
   return sections.filter((s) => s.body.length > 0)
 }
 
+const TABLE_ROW = /^\s*\|.*\|\s*$/
+const TABLE_SEPARATOR = /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/
+
+/** A Markdown pipe table: a header line, a separator line, rows. */
+export function isTable(text: string): boolean {
+  const lines = text.split('\n')
+  return lines.length >= 3 && lines.every((l) => TABLE_ROW.test(l)) && TABLE_SEPARATOR.test(lines[1])
+}
+
+/**
+ * Splits a table by rows into pieces of about CHUNK_TARGET; every piece after the first carries the
+ * header (`lead`), which is embedded with it but is not part of its own text.
+ */
+export function splitTable(text: string): { text: string; lead: string }[] {
+  const lines = text.split('\n')
+  const lead = lines.slice(0, 2).join('\n')
+  const rows = lines.slice(2)
+  const total = rows.reduce((n, r) => n + r.length + 1, 0)
+  const budget = Math.max(CHUNK_TARGET - lead.length, Math.ceil(total / Math.max(1, Math.ceil(total / CHUNK_TARGET))))
+  const pieces: { text: string; lead: string }[] = []
+  let cur: string[] = []
+  let size = 0
+  const flush = () => {
+    if (cur.length)
+      pieces.push({
+        text: pieces.length === 0 ? [lead, ...cur].join('\n') : cur.join('\n'),
+        lead: pieces.length === 0 ? '' : lead,
+      })
+    cur = []
+    size = 0
+  }
+  for (const row of rows) {
+    if (cur.length && size + row.length + 1 > budget) flush()
+    cur.push(row)
+    size += row.length + 1
+  }
+  flush()
+  return pieces
+}
+
 /** Paragraphs separated by blank lines; a code fence is one block even with blank lines inside. */
 function splitBlocks(body: string): { text: string; code: boolean }[] {
   const blocks: { text: string; code: boolean }[] = []
@@ -155,27 +195,52 @@ export function chunkDocument(markdown: string, filename = ''): DocChunk[] {
   splitSections(markdown).forEach((section, sectionIndex) => {
     // pack blocks into chunks
     const texts: string[] = []
+    const leads: string[] = [] // a table's header, embedded with the pieces that follow its first
     let cur = ''
+    let curLead = ''
+    const flush = () => {
+      if (cur) {
+        texts.push(cur)
+        leads.push(curLead)
+      }
+      cur = ''
+      curLead = ''
+    }
     for (const block of splitBlocks(section.body)) {
-      const oversized = block.code ? block.text.length > SPLIT_ABOVE : block.text.length > CHUNK_MAX
+      const table = !block.code && isTable(block.text)
+      if (table && block.text.length > SPLIT_ABOVE) {
+        // a long table is cut by rows, the header repeated for the search
+        const pieces = splitTable(block.text)
+        pieces.forEach((piece, k) => {
+          if (k === 0 && cur && cur.length + piece.text.length + 2 <= CHUNK_TARGET) {
+            cur = `${cur}\n\n${piece.text}`
+            return
+          }
+          flush()
+          cur = piece.text
+          curLead = piece.lead
+        })
+        continue
+      }
+      const oversized = block.code ? block.text.length > SPLIT_ABOVE : !table && block.text.length > CHUNK_MAX
       const parts = oversized ? splitBalanced(block.text, block.code) : [block.text]
       for (const part of parts) {
         if (cur && cur.length + part.length + 2 > CHUNK_TARGET) {
-          texts.push(cur)
+          flush()
           cur = part
         } else {
           cur = cur ? `${cur}\n\n${part}` : part
         }
       }
     }
-    if (cur) texts.push(cur)
+    flush()
 
     const label = [filename, section.path].filter(Boolean).join(' › ')
     texts.forEach((text, i) => {
-      const overlap = i > 0 ? `${overlapTail(texts[i - 1])}\n` : ''
+      const overlap = i > 0 && !leads[i] ? `${overlapTail(texts[i - 1])}\n` : ''
       chunks.push({
         text,
-        embedText: `${label ? `${label}\n` : ''}${overlap}${text}`,
+        embedText: `${label ? `${label}\n` : ''}${leads[i] ? `${leads[i]}\n` : ''}${overlap}${text}`,
         section: section.path,
         sectionIndex,
       })
