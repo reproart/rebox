@@ -92,6 +92,8 @@ function Markdown(props: {
   forceColorScheme?: 'light' | 'dark'
   onCodeCopy?: () => void
   onPreviewWebpage?: () => void
+  /** handles a link to a place inside the app (`#page`); the link then does not open a browser */
+  onInternalLink?: (href: string) => void
 }) {
   const {
     children,
@@ -104,6 +106,7 @@ function Markdown(props: {
     forceColorScheme,
     onCodeCopy,
     onPreviewWebpage,
+    onInternalLink,
   } = props
 
   const codeFences = useMemo(() => (children.match(/```/g) || []).length, [children])
@@ -139,16 +142,23 @@ function Markdown(props: {
               />
             )
           },
-          a: ({ node, ...props }) => (
-            <a
-              {...props}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(e) => {
-                e.stopPropagation()
-              }}
-            />
-          ),
+          a: ({ node, ...props }) => {
+            const internal = !!onInternalLink && !!props.href?.startsWith('#')
+            return (
+              <a
+                {...props}
+                target={internal ? undefined : '_blank'}
+                rel="noreferrer"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (internal && props.href) {
+                    e.preventDefault()
+                    onInternalLink?.(props.href)
+                  }
+                }}
+              />
+            )
+          },
         }),
         [
           uniqueId,
@@ -159,6 +169,7 @@ function Markdown(props: {
           forceColorScheme,
           onCodeCopy,
           onPreviewWebpage,
+          onInternalLink,
         ]
       )}
     >

@@ -302,7 +302,7 @@ export default function Sidebar() {
                   size={32}
                   aria-label={t('Help') ?? 'Help'}
                   onClick={() => {
-                    platform.openLink('https://github.com/reproart/rebox#readme')
+                    navigate({ to: '/manual' })
                     if (isSmallScreen) setShowSidebar(false)
                   }}
                 >

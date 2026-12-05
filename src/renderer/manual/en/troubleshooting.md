@@ -1,0 +1,53 @@
+# If something does not work
+
+## The model does not use tools
+
+- The model must support **tool use**. Rebox turns it on for models it does not know and turns it off after a server rejects tools (for vLLM start the server with `--enable-auto-tool-choice`). Check it in the model's settings under the provider.
+- Look at the **hammer** in the input box: is the server on for this chat?
+- A reply that stops with *tool step limit reached*: answer "continue", or raise the limit in Settings → MCP → Tool Permissions.
+
+## An empty reply from a small model
+
+If a reply ends with reasoning only, Rebox continues it once and asks for the answer. If it is still empty, try a larger model or lower the thinking level (lightbulb).
+
+## Web search says "no results" or asks for a key
+
+Choose another provider in Settings → Web Search, or enter the key the message names. Bing needs none but may have limits.
+
+## A page could not be read
+
+Sites behind a login or a captcha cannot be read. If the page needs JavaScript, check that *Open pages that need JavaScript in a hidden browser window* is on. Some sites simply forbid automated access: ask the model to try another source.
+
+## A PDF has no text, or tables look wrong
+
+- A scan needs an **OCR model** (Settings → Default Models).
+- A table that could not be rebuilt reliably is shown as rows with a note. Open the PDF and check the numbers that matter.
+
+## The knowledge base does not find a file
+
+- Is it indexed? The list shows the status; failed files can be retried.
+- A changed file in a connected folder is indexed again after the next update (automatic, or press **Update**).
+- Large PDFs or scans need a Vision Model on the base.
+- Did you select the base for this chat (the **book**)?
+
+## A folder is not updating
+
+- *The folder cannot be read now*: a disk is not connected, or the folder was renamed.
+- *Changes cannot be followed in this folder*: a system limit; it is checked every few minutes instead.
+- Turn on **Update automatically** or press **Update**.
+
+## The Linux AppImage does not start
+
+On Ubuntu 24.04: `sudo apt install libfuse2t64`.
+
+## macOS says the app is damaged or cannot be verified
+
+Builds are not notarized. After copying to Applications run `xattr -cr /Applications/Rebox.app`, or right-click → Open.
+
+## Windows shows "Windows protected your PC"
+
+The installer is not code-signed: **More info → Run anyway**.
+
+## Logs and reports
+
+**Settings → General → Export Logs** saves the log file. Tool arguments and results are not written to it.

@@ -1,6 +1,6 @@
 import { Anchor, Box, Button, Container, Divider, Flex, Image, Progress, Stack, Text, Title } from '@mantine/core'
-import { IconChevronRight, IconDownload, IconFileText, IconPencil, IconRefresh } from '@tabler/icons-react'
-import { createFileRoute } from '@tanstack/react-router'
+import { IconBook, IconChevronRight, IconDownload, IconFileText, IconPencil, IconRefresh } from '@tabler/icons-react'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Fragment, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
@@ -27,6 +27,7 @@ export const Route = createFileRoute('/about')({
 
 function RouteComponent() {
   const { t, i18n: _i18n } = useTranslation()
+  const navigate = useNavigate()
   const version = useVersion()
   const isSmallScreen = useIsSmallScreen()
 
@@ -79,6 +80,11 @@ function RouteComponent() {
           </Flex>
 
           <List>
+            <ListItem
+              icon={<IconBook className="w-full h-full" />}
+              title={t('Manual')}
+              onClick={() => navigate({ to: '/manual' })}
+            />
             <ListItem
               icon={<BrandGithub className="w-full h-full" />}
               title={t('Github')}
@@ -263,12 +269,14 @@ function ListItem({
   link,
   value,
   right,
+  onClick,
 }: {
   icon: ReactElement
   title: string
   link?: string
   value?: string
   right?: ReactElement
+  onClick?: () => void
 }) {
   return (
     <Flex
@@ -276,8 +284,8 @@ function ListItem({
       py="sm"
       gap="xs"
       align="center"
-      className={link ? 'cursor-pointer' : ''}
-      onClick={() => link && platform.openLink(link)}
+      className={link || onClick ? 'cursor-pointer' : ''}
+      onClick={() => (onClick ? onClick() : link && platform.openLink(link))}
       c="chatbox-tertiary"
     >
       <Box w={20} h={20} className="flex-shrink-0 " c="chatbox-primary">
@@ -296,7 +304,7 @@ function ListItem({
               {value}
             </Text>
           )}
-          {link && <ScalableIcon icon={IconChevronRight} size={20} className="!text-inherit" />}
+          {(link || onClick) && <ScalableIcon icon={IconChevronRight} size={20} className="!text-inherit" />}
         </>
       )}
     </Flex>

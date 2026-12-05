@@ -1,0 +1,42 @@
+# Tools
+
+A **tool** is something the model can do besides writing text: read a file, search the web, run a calculation, query a knowledge base. Tools come from **MCP servers**. Rebox has several built in and can connect others.
+
+Open **Settings → MCP**. The hammer button in the input box shows which servers are on for the current chat; the number is how many tools the model has.
+
+> A model needs *tool use*. Rebox turns it on by default for models it does not know. If a server rejects tools, Rebox turns tool use off for that model and retries; you can turn it back on in the model's settings.
+
+## Built-in servers
+
+| Server | What it gives the model | Off by default? |
+|---|---|---|
+| **Files** | read, search and (if you allow) change files in folders you choose; run small scripts on them | on once you add a folder |
+| **Shell** | run commands and Python on your computer | yes |
+| **Docs** | fast ranked search and reading by section in the notes and documents of the Files folders | yes |
+| **Context7** | up-to-date library documentation (a public service) | yes |
+
+Details: [Files](#files), [Shell and Docs](#shell-docs).
+
+Without the Files server the model also has **calculate**: exact arithmetic, percentages, dates and statistics in a sandbox with no access to files.
+
+## Asking before it acts
+
+Rebox asks before running an MCP tool: **Deny**, **Allow once** or **Always allow**. Tools the server marks as read-only (reading, searching) run without asking. In **Settings → MCP → Tool Permissions** you can:
+
+- see and **Revoke** the tools you allowed for good;
+- turn *Run read-only tools without asking* off;
+- set **Max tool steps per reply** (30 by default). When the limit is reached the reply stops with a note: answer "continue" to let the model go on.
+
+Two servers decide on their own: every **change to a file** and every **Shell command** asks you in a separate system window, whatever you allowed before.
+
+## Other servers
+
+**Custom MCP Servers → Add Server** connects any MCP server: a *Local (stdio)* one (a command that Rebox starts) or a *Remote (http/sse)* one (an address). You can import servers from JSON in your clipboard, or look through the lists of community and official servers. Use **Test** before saving. Rebox asks you once, in a system window, before it starts a new server command.
+
+## Big results
+
+A very large result (a long log, a big file) reaches the model as its beginning and end with a note on what is hidden. The model reads or searches the rest with **read_tool_result** instead of running the tool again. Results from earlier turns are replaced with a short note that says how to get them back.
+
+## Unknown parameters
+
+If a model names a parameter wrongly (`lineOffset` instead of `offset`), Rebox accepts the usual other names. For any other unknown name the call is **not run**; the model gets a message with the real parameter names and tries again, instead of silently reading the wrong part of a file.
