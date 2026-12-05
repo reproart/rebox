@@ -1,17 +1,4 @@
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Divider,
-  FileButton,
-  Flex,
-  Radio,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core'
+import { Alert, Button, Checkbox, Divider, Flex, Radio, Stack, Switch, Text, TextInput, Title } from '@mantine/core'
 import type { ConfigBackupInfo } from '@shared/config-backups'
 import { type Language, Theme } from '@shared/types'
 import { formatFileSize } from '@shared/utils'
@@ -22,12 +9,19 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import LazySlider from '@/components/common/LazySlider'
+import { BackupImport } from '@/components/settings/BackupImport'
 import { languageNameMap, languages } from '@/i18n/locales'
-import { backupFilename, createBackupExport, ExportDataItem, type ExportReport } from '@/packages/backup/export'
+import {
+  backupFilename,
+  createBackupExport,
+  ExportDataItem,
+  type ExportReport,
+  exportToArchive,
+} from '@/packages/backup/export'
+import { getArchiveBridge } from '@/packages/backup/platform-bridge'
 import platform from '@/platform'
-import storage, { StorageKey } from '@/storage'
+import storage from '@/storage'
 import { getMetaStorage, recoverSessionList } from '@/stores/chatStore'
-import { migrateOnData } from '@/stores/migration'
 import { useSettingsStore } from '@/stores/settingsStore'
 
 export const Route = createFileRoute('/settings/general')({
@@ -311,11 +305,20 @@ const DataRecoverySection = () => {
 const ImportExportDataSection = () => {
   const { t } = useTranslation()
 
-  const [importTips, setImportTips] = useState('')
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [exportReport, setExportReport] = useState<ExportReport | null>(null)
   const [exportError, setExportError] = useState('')
+  const [includeBlobs, setIncludeBlobs] = useState(true)
+  const [blobsInfo, setBlobsInfo] = useState<{ count: number; bytes: number } | null>(null)
+  const archiveBridge = getArchiveBridge()
+
+  useEffect(() => {
+    platform
+      .backupBlobsInfo?.()
+      .then(setBlobsInfo)
+      .catch(() => undefined)
+  }, [])
   const [exportItems, setExportItems] = useState<ExportDataItem[]>([
     ExportDataItem.Setting,
     ExportDataItem.Conversations,
@@ -332,107 +335,33 @@ const ImportExportDataSection = () => {
     setExportError('')
     try {
       const date = new Date()
-      const { generate, report } = createBackupExport(
-        exportItems,
-        {
-          getAllKeys: () => storage.getAllKeys(),
-          getItem: (key) => storage.getItem(key, null),
-          getChatList: async () => (await getMetaStorage()).getAll(),
-        },
-        date
-      )
-      await platform.exporter.exportStreamingJson(backupFilename(date), generate)
-      setExportReport({ ...report, skipped: [...report.skipped] })
+      const sources = {
+        getAllKeys: () => storage.getAllKeys(),
+        getItem: (key: string) => storage.getItem(key, null),
+        getChatList: async () => (await getMetaStorage()).getAll(),
+      }
+      if (archiveBridge) {
+        // zip written by the main process: chats and settings plus the attachments
+        const done = await exportToArchive(
+          exportItems,
+          includeBlobs && exportItems.includes(ExportDataItem.Conversations),
+          sources,
+          archiveBridge,
+          date
+        )
+        if (!('cancelled' in done))
+          setExportReport({ ...done.report, skipped: [...done.report.skipped], blobs: done.result.blobs.count })
+      } else {
+        const { generate, report } = createBackupExport(exportItems, sources, date)
+        await platform.exporter.exportStreamingJson(backupFilename(date), generate)
+        setExportReport({ ...report, skipped: [...report.skipped] })
+      }
     } catch (error) {
       console.error('Export failed:', error)
       setExportError(error instanceof Error ? error.message : String(error))
     } finally {
       setIsExporting(false)
     }
-  }
-
-  const onImport = (file: File | null) => {
-    if (isLoading) return
-
-    const errTip = t('Import failed, unsupported data format')
-    if (!file) {
-      return
-    }
-
-    setIsImporting(true)
-    setImportTips('')
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      void (async () => {
-        try {
-          const result = event.target?.result
-          if (typeof result !== 'string') {
-            throw new Error('FileReader result is not string')
-          }
-          const importData = JSON.parse(result)
-          // 如果导入数据中包含了老的版本号，应该仅仅针对老的版本号进行迁移
-          await migrateOnData(
-            {
-              getData: (key, defaultValue) => Promise.resolve(importData[key] ?? defaultValue),
-              setData: (key, value) => {
-                importData[key] = value
-                return Promise.resolve()
-              },
-              setAll: (data) => {
-                Object.assign(importData, data)
-                return Promise.resolve()
-              },
-            },
-            false
-          )
-
-          const entriesToImport = Object.entries(importData).filter(
-            ([key]) => key !== StorageKey.ChatSessionsList && key !== StorageKey.ConfigVersion && !key.startsWith('__')
-          )
-
-          const importedChatSessions = Array.isArray(importData[StorageKey.ChatSessionsList])
-            ? importData[StorageKey.ChatSessionsList]
-            : undefined
-
-          for (const [key, value] of entriesToImport) {
-            await storage.setItemNow(key, value)
-          }
-
-          if (importedChatSessions) {
-            const metaStorage = await getMetaStorage()
-            for (const item of importedChatSessions) {
-              const existing = await metaStorage.getById(item.id)
-              if (!existing) {
-                await metaStorage.create({
-                  ...item,
-                  sortOrder: item.sortOrder ?? Date.now(),
-                  createdAt: item.createdAt ?? Date.now(),
-                })
-              }
-            }
-          }
-
-          // 由于即将重启应用，这里不需要清理loading状态
-          // props.onCancel() // 导入成功后立即关闭设置窗口，防止用户点击保存、导致设置数据被覆盖
-          platform.relaunch() // 重启应用以生效
-        } catch (err) {
-          setImportTips(errTip)
-          setIsImporting(false)
-          throw err
-        }
-      })()
-    }
-    reader.onerror = (event) => {
-      setImportTips(errTip)
-      setIsImporting(false)
-      const err = event.target?.error
-      if (!err) {
-        throw new Error('FileReader error but no error message')
-      }
-      throw err
-    }
-    reader.readAsText(file)
   }
 
   const [showStorageInfo, setShowStorageInfo] = useState(false)
@@ -482,6 +411,21 @@ const ImportExportDataSection = () => {
             }}
           />
         ))}
+        {archiveBridge && (
+          <Checkbox
+            checked={includeBlobs && exportItems.includes(ExportDataItem.Conversations)}
+            label={
+              blobsInfo
+                ? t('Attachments and generated images ({{count}} files, {{size}})', {
+                    count: blobsInfo.count,
+                    size: formatFileSize(blobsInfo.bytes),
+                  })
+                : t('Attachments and generated images')
+            }
+            disabled={isLoading || !exportItems.includes(ExportDataItem.Conversations)}
+            onChange={(e) => setIncludeBlobs(e.currentTarget.checked)}
+          />
+        )}
         <Button className="self-start" onClick={onExport} disabled={isLoading} loading={isExporting}>
           {isExporting ? t('Exporting...') : t('Export Selected Data')}
         </Button>
@@ -511,6 +455,7 @@ const ImportExportDataSection = () => {
                 {t('Chats: {{count}}', { count: exportReport.chats })}
                 {exportReport.settings ? ` · ${t('Settings')}` : ''}
                 {exportReport.copilots ? ` · ${t('My Copilots')}` : ''}
+                {exportReport.blobs ? ` · ${t('Attachments: {{count}}', { count: exportReport.blobs })}` : ''}
               </Text>
               {exportReport.skipped.map((entry) => (
                 <Text key={entry.key} size="xs">
@@ -518,9 +463,13 @@ const ImportExportDataSection = () => {
                 </Text>
               ))}
               <Text size="xs" c="chatbox-tertiary">
-                {t(
-                  'Not included: attachments and generated images, knowledge bases, ZIM libraries, models, and folder and command permissions (Rebox asks for those again).'
-                )}
+                {exportReport.blobs !== undefined
+                  ? t(
+                      'Not included: knowledge bases, ZIM libraries, models, and folder and command permissions (Rebox asks for those again).'
+                    )
+                  : t(
+                      'Not included: attachments and generated images, knowledge bases, ZIM libraries, models, and folder and command permissions (Rebox asks for those again).'
+                    )}
               </Text>
             </Stack>
           </Alert>
@@ -540,22 +489,7 @@ const ImportExportDataSection = () => {
             {t('Upon import, changes will take effect immediately and existing data will be overwritten')}
           </Text>
         </Stack>
-        {importTips && (
-          <Alert
-            className=" self-start"
-            variant="light"
-            color="yellow"
-            title={importTips}
-            icon={<IconInfoCircle />}
-          ></Alert>
-        )}
-        <FileButton accept="application/json" onChange={onImport} disabled={isLoading}>
-          {(props) => (
-            <Button {...props} className="self-start" disabled={isLoading} loading={isImporting}>
-              {isImporting ? t('Importing...') : t('Import and Restore')}
-            </Button>
-          )}
-        </FileButton>
+        <BackupImport disabled={isExporting} onBusyChange={setIsImporting} />
       </Stack>
     </>
   )

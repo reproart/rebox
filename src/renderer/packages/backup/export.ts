@@ -1,3 +1,4 @@
+import type { BackupExportResult } from '@shared/backup'
 import type { ProviderInfo, Settings } from '@shared/types'
 import { mapValues } from 'lodash'
 import { StorageKey } from '@/storage/StoreStorage'
@@ -19,6 +20,8 @@ export interface ExportReport {
   chats: number
   settings: boolean
   copilots: boolean
+  /** attachments and pictures in the archive (zip exports only) */
+  blobs?: number
   /** everything that was meant to be in the file but is not */
   skipped: SkippedEntry[]
 }
@@ -127,4 +130,61 @@ export function createBackupExport(items: ExportDataItem[], sources: ExportSourc
 export function backupFilename(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `rebox-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`
+}
+
+/** The main process's side of an archive export (see src/main/backup/ipc.ts). */
+export interface ArchiveBridge {
+  start(opts: { includeBlobs: boolean }): Promise<{ token?: string; cancelled?: true; error?: string }>
+  chunk(token: string, text: string): Promise<void>
+  finish(
+    token: string,
+    args: {
+      items: string[]
+      counts: { chats: number; settings: boolean; copilots: boolean }
+      skipped: SkippedEntry[]
+    }
+  ): Promise<BackupExportResult>
+  abort(token: string): Promise<void>
+}
+
+const CHUNK_CHARS = 1024 * 1024
+
+/**
+ * Exports to a zip the main process writes: the key-value data goes over in pieces of about 1 MB
+ * (each waits for the disk), the attachments are added there from the blob folder.
+ */
+export async function exportToArchive(
+  items: ExportDataItem[],
+  includeBlobs: boolean,
+  sources: ExportSources,
+  bridge: ArchiveBridge,
+  date = new Date()
+): Promise<{ cancelled: true } | { report: ExportReport; result: BackupExportResult }> {
+  const started = await bridge.start({ includeBlobs })
+  if (started.cancelled) return { cancelled: true }
+  if (!started.token) throw new Error(started.error || 'Could not start the export')
+  const token = started.token
+  try {
+    const { generate, report } = createBackupExport(items, sources, date)
+    let pending = ''
+    for await (const piece of generate()) {
+      pending += piece
+      if (pending.length >= CHUNK_CHARS) {
+        await bridge.chunk(token, pending)
+        pending = ''
+      }
+    }
+    if (pending) await bridge.chunk(token, pending)
+    const result = await bridge.finish(token, {
+      items,
+      counts: { chats: report.chats, settings: report.settings, copilots: report.copilots },
+      skipped: report.skipped,
+    })
+    // attachments that could not be read are listed with the other skipped items
+    for (const blob of result.blobs.unreadable) report.skipped.push({ key: `blob:${blob.name}`, reason: blob.reason })
+    return { report, result }
+  } catch (e) {
+    await bridge.abort(token).catch(() => {})
+    throw e
+  }
 }

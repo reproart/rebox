@@ -247,6 +247,10 @@ export function checkConfigValid(filepath: string) {
   return true
 }
 
+export function getBlobsDir() {
+  return path.resolve(app.getPath('userData'), 'chatbox-blobs')
+}
+
 export async function getStoreBlob(key: string) {
   const filename = path.resolve(app.getPath('userData'), 'chatbox-blobs', sanitizeFilename(key))
   const exists = await fs.pathExists(filename)

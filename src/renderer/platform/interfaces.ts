@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
 
+import type { BackupExportResult, BackupManifest } from '@shared/backup'
 import type { ConfigBackupInfo } from '@shared/config-backups'
 import type { UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { FilesChangePreview, FilesUndoStatus } from '@shared/mcp-files'
@@ -118,6 +119,25 @@ export interface Platform extends Storage {
   /** Shell runs without the per-run question; turning it on is confirmed in a native dialog */
   shellGetAutoRun?(): Promise<boolean>
   shellSetAutoRun?(on: boolean): Promise<boolean>
+  /** Backups as zip archives with attachments (Desktop only); see src/main/backup/ipc.ts */
+  backupBlobsInfo?(): Promise<{ count: number; bytes: number }>
+  backupExportStart?(opts: { includeBlobs: boolean }): Promise<{ token?: string; cancelled?: true; error?: string }>
+  backupExportChunk?(token: string, text: string): Promise<void>
+  backupExportFinish?(
+    token: string,
+    args: {
+      items: string[]
+      counts: { chats: number; settings: boolean; copilots: boolean }
+      skipped: { key: string; reason: string }[]
+    }
+  ): Promise<BackupExportResult>
+  backupExportAbort?(token: string): Promise<void>
+  backupInspect?(file: string): Promise<{ ok: true; manifest: BackupManifest; data: string } | { ok: false; error: string }>
+  backupImportBlobs?(file: string): Promise<{ ok: true; created: number; existing: number } | { ok: false; error: string }>
+  backupUndoBlobs?(): Promise<{ deleted: number }>
+  backupUndoSave?(json: string): Promise<void>
+  backupUndoLoad?(): Promise<string | null>
+  backupUndoClear?(): Promise<void>
   /** Automatic copies of the settings (Desktop only); restoring is confirmed in a native dialog */
   configBackupsList?(): Promise<ConfigBackupInfo[]>
   configBackupRestore?(filename: string): Promise<{ ok: boolean; error?: string }>

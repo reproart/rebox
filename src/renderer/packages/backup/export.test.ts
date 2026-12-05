@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/platform', () => ({ default: {} }))
 
-import { backupFilename, createBackupExport, ExportDataItem, type ExportSources, shouldExportKey } from './export'
+import {
+  type ArchiveBridge,
+  backupFilename,
+  createBackupExport,
+  ExportDataItem,
+  type ExportSources,
+  exportToArchive,
+  shouldExportKey,
+} from './export'
 
 async function run(items: ExportDataItem[], sources: Partial<ExportSources>) {
   const full: ExportSources = {
@@ -115,5 +123,57 @@ describe('createBackupExport', () => {
 describe('backupFilename', () => {
   it('names the file after Rebox and the date', () => {
     expect(backupFilename(new Date(2026, 11, 5))).toBe('rebox-backup-2026-12-05.json')
+  })
+})
+
+describe('exportToArchive', () => {
+  const sources: ExportSources = {
+    getAllKeys: async () => ['settings', 'session:a'],
+    getItem: async (k) => (k === 'settings' ? { a: 1 } : { id: 'a', big: 'x'.repeat(3 * 1024 * 1024) }),
+    getChatList: async () => [],
+  }
+  const result = { path: '/x.zip', size: 1, blobs: { count: 1, bytes: 5, unreadable: [{ name: 'f', reason: 'EIO' }] } }
+
+  function bridge(over: Partial<ArchiveBridge> = {}) {
+    const chunks: string[] = []
+    const calls: string[] = []
+    const b: ArchiveBridge = {
+      start: async () => ({ token: 't' }),
+      chunk: async (_t, text) => void chunks.push(text),
+      finish: async (_t, args) => {
+        calls.push(`finish:${args.counts.chats}:${args.skipped.length}`)
+        return result
+      },
+      abort: async () => void calls.push('abort'),
+      ...over,
+    }
+    return { b, chunks, calls }
+  }
+
+  it('sends valid JSON in pieces of about 1 MB and reports unreadable attachments', async () => {
+    const { b, chunks, calls } = bridge()
+    const r = await exportToArchive(ALL, true, sources, b)
+    if ('cancelled' in r) throw new Error('unexpected')
+    expect(chunks.length).toBeGreaterThan(1)
+    const json = JSON.parse(chunks.join(''))
+    expect(json.settings).toEqual({ a: 1 })
+    expect(calls).toEqual(['finish:1:0'])
+    expect(r.report.skipped).toEqual([{ key: 'blob:f', reason: 'EIO' }])
+  })
+
+  it('does nothing when the user cancels the save dialog', async () => {
+    const { b, chunks } = bridge({ start: async () => ({ cancelled: true }) })
+    expect(await exportToArchive(ALL, true, sources, b)).toEqual({ cancelled: true })
+    expect(chunks).toEqual([])
+  })
+
+  it('aborts, so no partial file is left, when anything fails', async () => {
+    const { b, calls } = bridge({
+      chunk: async () => {
+        throw new Error('disk full')
+      },
+    })
+    await expect(exportToArchive(ALL, true, sources, b)).rejects.toThrow('disk full')
+    expect(calls).toEqual(['abort'])
   })
 })

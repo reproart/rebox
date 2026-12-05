@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/suspicious/noExplicitAny: <any> */
 
+import type { BackupExportResult, BackupManifest } from '@shared/backup'
 import type { ConfigBackupInfo } from '@shared/config-backups'
 import type { ElectronIPC, UpdateAvailablePayload, UpdateDownloadedPayload, UpdaterState } from '@shared/electron-types'
 import type { Config, Settings, ShortcutSetting } from '@shared/types'
@@ -362,6 +363,51 @@ export default class DesktopPlatform implements Platform {
 
   public async filesUndoStatus(id: string) {
     return this.ipc.invoke('files:undo-status', id)
+  }
+
+  public async backupBlobsInfo(): Promise<{ count: number; bytes: number }> {
+    return this.ipc.invoke('backup:blobs-info')
+  }
+  public async backupExportStart(opts: { includeBlobs: boolean }) {
+    return this.ipc.invoke('backup:export-start', opts)
+  }
+  public async backupExportChunk(token: string, text: string): Promise<void> {
+    return this.ipc.invoke('backup:export-chunk', token, text)
+  }
+  public async backupExportFinish(
+    token: string,
+    args: {
+      items: string[]
+      counts: { chats: number; settings: boolean; copilots: boolean }
+      skipped: { key: string; reason: string }[]
+    }
+  ): Promise<BackupExportResult> {
+    return this.ipc.invoke('backup:export-finish', token, args)
+  }
+  public async backupExportAbort(token: string): Promise<void> {
+    return this.ipc.invoke('backup:export-abort', token)
+  }
+  public async backupInspect(
+    file: string
+  ): Promise<{ ok: true; manifest: BackupManifest; data: string } | { ok: false; error: string }> {
+    return this.ipc.invoke('backup:inspect', file)
+  }
+  public async backupImportBlobs(
+    file: string
+  ): Promise<{ ok: true; created: number; existing: number } | { ok: false; error: string }> {
+    return this.ipc.invoke('backup:import-blobs', file)
+  }
+  public async backupUndoBlobs(): Promise<{ deleted: number }> {
+    return this.ipc.invoke('backup:undo-blobs')
+  }
+  public async backupUndoSave(json: string): Promise<void> {
+    return this.ipc.invoke('backup:undo-save', json)
+  }
+  public async backupUndoLoad(): Promise<string | null> {
+    return this.ipc.invoke('backup:undo-load')
+  }
+  public async backupUndoClear(): Promise<void> {
+    return this.ipc.invoke('backup:undo-clear')
   }
 
   public async configBackupsList(): Promise<ConfigBackupInfo[]> {

@@ -26,6 +26,7 @@ import { AppUpdater } from './app-updater'
 import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
+import { registerBackupHandlers } from './backup/ipc'
 import { registerConfigBackupHandlers } from './config-backups'
 import { grantPath } from './granted-paths'
 import Locale from './locales'
@@ -912,4 +913,5 @@ registerZimHandlers()
 registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerConfigBackupHandlers()
+registerBackupHandlers()
 registerOAuthHandlers()
