@@ -31,6 +31,7 @@ import {
   IconCircleCheck,
   IconExclamationCircle,
   IconFile,
+  IconFolder,
   IconLoader,
   IconPlayerPause,
   IconPlayerPlay,
@@ -919,6 +920,11 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
                                 {doc.filename}
                               </Text>
                               <Group gap="md" mt={2}>
+                                {doc.source_id != null && (
+                                  <Tooltip label={`${t('From a connected folder')}: ${doc.rel_path ?? ''}`} withArrow>
+                                    <IconFolder size={14} color="var(--chatbox-tint-gray)" />
+                                  </Tooltip>
+                                )}
                                 <Text size="xs" c="dimmed">
                                   {formatDate(doc.createdAt)}
                                 </Text>

@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Flex, Group, Paper, Stack, Text } from '@mantine/core'
+import { ActionIcon, Alert, Box, Button, Flex, Group, Paper, Stack, Switch, Text } from '@mantine/core'
 import type { KbSourceInfo, KbSourcePick, KbSyncSummary } from '@shared/knowledge-base'
 import { formatFileSize } from '@shared/utils'
 import { IconFolder, IconFolderPlus, IconRefresh, IconX } from '@tabler/icons-react'
@@ -6,6 +6,7 @@ import { type FC, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
+import { useSettingsStore } from '@/stores/settingsStore'
 
 /**
  * Folders kept in step with the disk: the files of a folder are added to the knowledge base, and
@@ -42,7 +43,16 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
 
   useEffect(() => {
     void load()
-  }, [load])
+    // folders not looked at for a while are brought up to date when the knowledge base is opened
+    controller
+      .sourceSyncStale?.(kbId)
+      .then(() => load())
+      .catch(() => undefined)
+  }, [load, controller, kbId])
+
+  const extension = useSettingsStore((state) => state.extension)
+  const setSettings = useSettingsStore((state) => state.setSettings)
+  const autoUpdate = extension.knowledgeBase?.autoUpdateFolders !== false
 
   // while files of a folder are being indexed, watch the counts move
   const active = sources.some((s) => s.syncing || ACTIVE.some((k) => (s.counts[k] ?? 0) > 0))
@@ -120,6 +130,22 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
           <Text size="sm" fw={600}>
             {t('Folders')}
           </Text>
+          <Switch
+            size="xs"
+            label={t('Update automatically')}
+            checked={autoUpdate}
+            onChange={(e) =>
+              setSettings({
+                extension: {
+                  ...extension,
+                  knowledgeBase: {
+                    models: extension.knowledgeBase?.models ?? {},
+                    autoUpdateFolders: e.currentTarget.checked,
+                  },
+                },
+              })
+            }
+          />
           <Button
             variant="subtle"
             size="xs"
@@ -135,7 +161,7 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
         {sources.length === 0 && !found && (
           <Text size="xs" c="dimmed" mt={4}>
             {t(
-              'Connect a folder of notes or documents: its files are indexed, and Update brings in what was added, changed, moved or deleted since.'
+              'Connect a folder of notes or documents: its files are indexed, and Update brings in what was added, changed, moved or deleted since. This also happens by itself at start and when you open the knowledge base.'
             )}
           </Text>
         )}

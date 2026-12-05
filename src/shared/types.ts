@@ -338,6 +338,9 @@ export interface KnowledgeBaseFile {
   createdAt: number
   parsed_remotely: number
   parser_type?: DocumentParserType
+  /** the folder source the file belongs to, and its path inside that folder (files added by hand have none) */
+  source_id?: number | null
+  rel_path?: string | null
 }
 
 export interface KnowledgeBaseSearchResult {

@@ -259,6 +259,8 @@ export function registerKnowledgeBaseHandlers() {
         createdAt: parseSQLiteTimestamp(row.created_at as string),
         parsed_remotely: row.parsed_remotely || 0,
         parser_type: row.parser_type || 'local',
+        source_id: row.source_id ?? null,
+        rel_path: row.rel_path ?? null,
       }))
     } catch (error: unknown) {
       log.error(`ipcMain: kb:file:list failed for kbId=${kbId}`, error)
@@ -328,6 +330,8 @@ export function registerKnowledgeBaseHandlers() {
         createdAt: parseSQLiteTimestamp(row.created_at as string),
         parsed_remotely: row.parsed_remotely || 0,
         parser_type: row.parser_type || 'local',
+        source_id: row.source_id ?? null,
+        rel_path: row.rel_path ?? null,
       }))
     } catch (error: unknown) {
       log.error(`ipcMain: kb:file:list-paginated failed for kbId=${kbId}`, error)

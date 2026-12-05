@@ -243,6 +243,8 @@ const ExtensionSettingsSchema = z.object({
   }),
   knowledgeBase: z
     .object({
+      /** bring folders connected to a knowledge base up to date at start and when it is opened (default: yes) */
+      autoUpdateFolders: z.boolean().optional(),
       models: z.object({
         embedding: z
           .object({

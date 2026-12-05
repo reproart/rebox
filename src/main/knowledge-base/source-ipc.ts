@@ -5,6 +5,7 @@ import path from 'node:path'
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { kbSupportedExtensions, type KbSyncSummary as SyncSummary } from '../../shared/knowledge-base'
 import type { DocumentParserConfig } from '../../shared/types/settings'
+import { getSettings } from '../store-node'
 import { getLogger } from '../util'
 import { getDatabase, getVectorStore, withTransaction } from './db'
 import { getEffectiveParserConfig } from './parsers'
@@ -78,7 +79,57 @@ function syncSource(sourceId: number, opts: { confirmRemovals?: boolean } = {}):
   return job
 }
 
+/** A folder is not scanned again at start or on opening within this time of its last scan. */
+export const STALE_AFTER_MS = 10 * 60 * 1000
+
+function autoUpdateEnabled(): boolean {
+  try {
+    return getSettings().extension?.knowledgeBase?.autoUpdateFolders !== false
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Brings the folders of one knowledge base (or of all) up to date when their last scan is old. One
+ * after the other, so embedding is not started for many folders at once. A folder that cannot be read
+ * is skipped, and a mass disappearance is never confirmed here: that stays the user's call.
+ */
+export async function syncStaleSources(kbId?: number, now = Date.now()): Promise<number> {
+  if (!autoUpdateEnabled()) return 0
+  const rs = await getDatabase().execute({
+    sql: `SELECT id, path, last_scan_at FROM kb_source ${kbId ? 'WHERE kb_id = ?' : ''} ORDER BY id`,
+    args: kbId ? [kbId] : [],
+  })
+  let scanned = 0
+  for (const s of rs.rows) {
+    const id = Number(s.id)
+    if (syncing.has(id)) continue
+    if (s.last_scan_at !== null && now - Number(s.last_scan_at) < STALE_AFTER_MS) continue
+    try {
+      if (!(await fs.promises.stat(String(s.path))).isDirectory()) continue
+    } catch {
+      continue
+    }
+    try {
+      await syncSource(id)
+      scanned++
+    } catch (e) {
+      log.warn(`automatic update of folder ${id} failed`, e)
+    }
+  }
+  return scanned
+}
+
 export function registerKnowledgeBaseSourceHandlers() {
+  ipcMain.handle('kb:source:sync-stale', async (_event, kbId: number) => {
+    try {
+      return { ok: true as const, scanned: await syncStaleSources(kbId) }
+    } catch (e) {
+      return { ok: false as const, error: message(e) }
+    }
+  })
+
   ipcMain.handle('kb:source:list', async (_event, kbId: number) => {
     const db = getDatabase()
     const sources = await db.execute({

@@ -63,6 +63,10 @@ class DesktopKnowledgeBaseController implements KnowledgeBaseController {
     return await this.ipc.invoke('kb:source:remove', sourceId, deleteFiles)
   }
 
+  async sourceSyncStale(kbId: number) {
+    return await this.ipc.invoke('kb:source:sync-stale', kbId)
+  }
+
   async sourceRestoreExcluded(sourceId: number) {
     return await this.ipc.invoke('kb:source:restore-excluded', sourceId)
   }

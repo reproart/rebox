@@ -4,6 +4,7 @@ import { getLogger } from '../util'
 import { initializeDatabase } from './db'
 import { startWorkerLoop } from './file-loaders'
 import { registerKnowledgeBaseHandlers } from './ipc-handlers'
+import { syncStaleSources } from './source-ipc'
 
 const log = getLogger('knowledge-base:index')
 
@@ -26,6 +27,11 @@ async function initializeKnowledgeBase() {
     // Start background file processing worker
     startWorkerLoop()
     log.debug('[KB] Worker loop started')
+
+    // folders connected to knowledge bases: bring them up to date a little after start, off the critical path
+    setTimeout(() => {
+      syncStaleSources().catch((error) => log.warn('[KB] Automatic folder update failed:', error))
+    }, 20_000).unref?.()
 
     const duration = Date.now() - startTime
     log.info(`[KB] Knowledge base system initialized successfully in ${duration}ms`)

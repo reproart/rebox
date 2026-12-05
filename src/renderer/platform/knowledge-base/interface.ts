@@ -62,6 +62,7 @@ export interface KnowledgeBaseController {
     opts?: { confirmRemovals?: boolean }
   ): Promise<{ ok: true; summary: KbSyncSummary } | { ok: false; error: string }>
   sourceRemove?(sourceId: number, deleteFiles: boolean): Promise<{ ok: true } | { ok: false; error: string }>
+  sourceSyncStale?(kbId: number): Promise<{ ok: true; scanned: number } | { ok: false; error: string }>
   sourceRestoreExcluded?(sourceId: number): Promise<{ ok: true; summary: KbSyncSummary } | { ok: false; error: string }>
   /** Sections of a file in order (desktop only) */
   getFileOutline?(kbId: number, fileId: number): Promise<{ section: string; chunks: number[]; chars: number }[]>
