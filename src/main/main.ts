@@ -815,7 +815,7 @@ ipcMain.handle('parseUrl', async (event, url: string) => {
 // Unlike `parseUrl` (links the user attaches) it refuses private addresses, see web-fetch/ssrf-guard.ts
 const webFetchRequests = new Map<string, AbortController>()
 
-ipcMain.handle('web-fetch', async (_event, url: string, requestId: string) => {
+ipcMain.handle('web-fetch', async (_event, url: string, requestId: string, opts?: { render?: boolean }) => {
   const controller = new AbortController()
   webFetchRequests.set(requestId, controller)
   try {
@@ -823,6 +823,8 @@ ipcMain.handle('web-fetch', async (_event, url: string, requestId: string) => {
     const result = await webFetch(url, {
       signal: controller.signal,
       parseDocument: (filePath) => parseFile(filePath),
+      // pages built by scripts or refused to plain clients open in a hidden, sandboxed window
+      renderPage: opts?.render === false ? undefined : (await import('./web-fetch/render-page')).renderPage,
     })
     return { ok: true as const, ...result }
   } catch (e) {

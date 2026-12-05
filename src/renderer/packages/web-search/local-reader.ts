@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
 import platform from '@/platform'
+import { getExtensionSettings } from '@/stores/settingActions'
 import type { ParseLinkResult } from './base'
 
 // Rebox: reads a web page in the main process (see src/main/web-fetch), so parse_link works with
@@ -8,7 +9,8 @@ import type { ParseLinkResult } from './base'
 type DesktopWebFetch = {
   webFetch(
     url: string,
-    requestId: string
+    requestId: string,
+    opts?: { render?: boolean }
   ): Promise<
     { ok: true; url: string; title: string; content: string; sourceTruncated: boolean } | { ok: false; error: string }
   >
@@ -33,7 +35,9 @@ export async function readPageLocally(url: string, signal?: AbortSignal): Promis
   if (signal?.aborted) throw signal.reason ?? new Error('aborted')
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    const result = await desktop.webFetch(url, requestId)
+    const result = await desktop.webFetch(url, requestId, {
+      render: getExtensionSettings().webSearch.renderJsPages !== false,
+    })
     if (signal?.aborted) throw signal.reason ?? new Error('aborted')
     if (!result.ok) throw new Error(result.error)
     const content = result.sourceTruncated
@@ -41,7 +45,7 @@ export async function readPageLocally(url: string, signal?: AbortSignal): Promis
       : result.content
     if (!content.trim()) {
       throw new Error(
-        'The page has no readable text. It may need JavaScript to show its content or may block automated requests; try another source.'
+        'The page has no readable text. It may block automated requests or need a login; try another source.'
       )
     }
     const value: ParseLinkResult = { url: result.url, title: result.title, content }

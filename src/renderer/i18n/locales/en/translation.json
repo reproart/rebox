@@ -728,6 +728,8 @@
   "In this app": "In this app",
   "Through the search provider": "Through the search provider",
   "Read webpages": "Read webpages",
+  "Open pages that need JavaScript in a hidden browser window": "Open pages that need JavaScript in a hidden browser window",
+  "Used only when a plain download fails or returns no text. The window has no access to your chats or logins, blocks local addresses and is closed right after reading.": "Used only when a plain download fails or returns no text. The window has no access to your chats or logins, blocks local addresses and is closed right after reading.",
   "In this app: pages are downloaded straight from the site and no third party sees the address. Through the search provider: the address is sent to its API.": "In this app: pages are downloaded straight from the site and no third party sees the address. Through the search provider: the address is sent to its API.",
   "Search providers...": "Search providers...",
   "Search Results": "Search Results",

@@ -2,7 +2,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { extractPage } from './extract'
-import { decodeBody, fetchPage } from './fetch-page'
+import { decodeBody, fetchPage, HttpStatusError } from './fetch-page'
+import type { RenderedPage } from './render-page'
 
 export interface WebFetchResult {
   url: string
@@ -19,7 +20,18 @@ export interface WebFetchOptions {
   allowPrivate?: boolean
   /** turns a downloaded document (PDF, Office, EPUB) into text; injected so tests need no Electron */
   parseDocument?: (filePath: string) => Promise<string>
+  /**
+   * Loads a page in a hidden browser and returns its HTML after scripts ran. Used when the plain
+   * download is refused (403, 429, 503) or gives a page with no text; injected so tests need no Electron.
+   */
+  renderPage?: (url: string, options: { signal?: AbortSignal }) => Promise<Pick<RenderedPage, 'url' | 'html'>>
 }
+
+/** Status codes that bot protection answers with; a real browser often gets through */
+const BLOCKED_STATUSES = new Set([403, 429, 503])
+/** Below this many characters a page is treated as an empty shell of a script-built site */
+const MIN_STATIC_CHARS = 300
+const CHALLENGE = /just a moment|attention required|verify you are human|are you a robot|captcha|access denied/i
 
 const DOCUMENT_TYPES: { match: RegExp; ext: string }[] = [
   { match: /application\/pdf/i, ext: '.pdf' },
@@ -41,12 +53,37 @@ function documentExtension(contentType: string, url: string): string | null {
   return null
 }
 
+async function viaBrowser(url: string, options: WebFetchOptions): Promise<WebFetchResult | null> {
+  if (!options.renderPage) return null
+  const rendered = await options.renderPage(url, { signal: options.signal })
+  const { title, markdown } = extractPage(rendered.html, rendered.url)
+  if (CHALLENGE.test(title) && markdown.length < MIN_STATIC_CHARS) {
+    throw new Error('The site shows an anti-bot check that this app cannot pass; try another source')
+  }
+  if (!markdown.trim()) return null
+  return {
+    url: rendered.url,
+    title: title || new URL(rendered.url).hostname,
+    content: markdown,
+    sourceTruncated: false,
+  }
+}
+
 export async function webFetch(url: string, options: WebFetchOptions = {}): Promise<WebFetchResult> {
-  const page = await fetchPage(url, {
-    signal: options.signal,
-    timeoutMs: options.timeoutMs,
-    allowPrivate: options.allowPrivate,
-  })
+  let page: Awaited<ReturnType<typeof fetchPage>>
+  try {
+    page = await fetchPage(url, {
+      signal: options.signal,
+      timeoutMs: options.timeoutMs,
+      allowPrivate: options.allowPrivate,
+    })
+  } catch (err) {
+    if (err instanceof HttpStatusError && BLOCKED_STATUSES.has(err.status)) {
+      const result = await viaBrowser(url, options).catch(() => null)
+      if (result) return result
+    }
+    throw err
+  }
   const contentType = page.contentType
   const hostname = new URL(page.url).hostname
 
@@ -77,6 +114,10 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
   const text = decodeBody(page.body, contentType)
   if (/html/i.test(contentType) || /^\s*(<!doctype html|<html)/i.test(text)) {
     const { title, markdown } = extractPage(text, page.url)
+    if (markdown.length < MIN_STATIC_CHARS && /<script/i.test(text)) {
+      const rendered = await viaBrowser(page.url, options)
+      if (rendered && rendered.content.length > markdown.length) return rendered
+    }
     return { url: page.url, title: title || hostname, content: markdown, sourceTruncated: page.truncated }
   }
   return { url: page.url, title: hostname, content: text.trim(), sourceTruncated: page.truncated }

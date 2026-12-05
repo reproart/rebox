@@ -1,11 +1,16 @@
-import { Button, Flex, PasswordInput, Select, Stack, Text, Title, Tooltip } from '@mantine/core'
+import { Button, Flex, PasswordInput, Select, Stack, Switch, Text, Title, Tooltip } from '@mantine/core'
 import { IconCheck, IconX } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { ofetch } from 'ofetch'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
-import { canReadPages, getDeepSeekSearchApiKey, PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
+import {
+  canReadPages,
+  getDeepSeekSearchApiKey,
+  isLocalPageReaderActive,
+  PROVIDERS_WITH_PARSE_LINK,
+} from '@/packages/web-search'
 import type WebSearch from '@/packages/web-search/base'
 import { BochaSearch } from '@/packages/web-search/bocha'
 import { BraveSearch } from '@/packages/web-search/brave'
@@ -146,6 +151,23 @@ export function RouteComponent() {
             'In this app: pages are downloaded straight from the site and no third party sees the address. Through the search provider: the address is sent to its API.'
           )}
           maw={320}
+        />
+      )}
+      {isLocalPageReaderActive(extension.webSearch.provider) && (
+        <Switch
+          checked={extension.webSearch.renderJsPages !== false}
+          onChange={(e) =>
+            setSettings({
+              extension: {
+                ...extension,
+                webSearch: { ...extension.webSearch, renderJsPages: e.currentTarget.checked },
+              },
+            })
+          }
+          label={t('Open pages that need JavaScript in a hidden browser window')}
+          description={t(
+            'Used only when a plain download fails or returns no text. The window has no access to your chats or logins, blocks local addresses and is closed right after reading.'
+          )}
         />
       )}
       <Stack gap={4}>

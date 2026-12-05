@@ -46,7 +46,7 @@ Rebox makes just these requests:
 | When you preview an HTML artifact | `cdn.tailwindcss.com` | the stylesheet script for that page | don't preview HTML artifacts |
 | When you pick MinerU as the document parser | `mineru.net` | documents are parsed there, so they are uploaded | keep the local parser (the default) |
 | When you click **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't click **Deploy** |
-| When the model reads a link with `parse_link` (Brave, Bing and other providers without their own reader) | the site itself | the page is downloaded directly from your machine, not through a third party; only public sites are allowed (local and private addresses are refused) | Settings → Web Search → *Read webpages* → *Through the search provider* (Tavily, DeepSeek), or turn web search off |
+| When the model reads a link with `parse_link` (Brave, Bing and other providers without their own reader) | the site itself | the page is downloaded directly from your machine, not through a third party; only public sites are allowed (local and private addresses are refused). If the plain download is refused or has no text, the page opens in a hidden, sandboxed browser window with no access to your chats or logins | Settings → Web Search → *Read webpages* → *Through the search provider* (Tavily, DeepSeek); the hidden window has its own switch; or turn web search off |
 | When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |
 | When you install it | `download.kiwix.org` | kiwix-serve for ZIM libraries | don't use ZIM libraries |
 

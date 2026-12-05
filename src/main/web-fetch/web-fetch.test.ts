@@ -62,6 +62,12 @@ beforeAll(async () => {
     } else if (url === '/doc.pdf') {
       res.writeHead(200, { 'Content-Type': 'application/pdf' })
       res.end(Buffer.from('%PDF-fake'))
+    } else if (url === '/spa') {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      res.end('<html><head><title>App</title></head><body><div id="root"></div><script>1</script></body></html>')
+    } else if (url === '/forbidden') {
+      res.writeHead(403)
+      res.end('no bots')
     } else if (url === '/slow') {
       // never answers
     } else if (url === '/json') {
@@ -137,6 +143,66 @@ describe('webFetch', () => {
     setTimeout(() => ctrl.abort(), 50)
     await expect(p).rejects.toThrow()
     await expect(webFetch(`${base}/slow`, { ...opts, timeoutMs: 100 })).rejects.toThrow()
+  })
+})
+
+describe('browser fallback', () => {
+  const rendered = (html: string) => async (u: string) => ({ url: u, html })
+  const body = `<html><head><title>Rendered</title></head><body><main><h1>Built by script</h1><p>${'Real content. '.repeat(40)}</p></main></body></html>`
+
+  it('renders a page that is an empty shell', async () => {
+    const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered(body) })
+    expect(r.content).toContain('Built by script')
+  })
+
+  it('keeps the plain result when the rendered page is no better', async () => {
+    const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered('<html><body></body></html>') })
+    expect(r.title).toBe('App')
+  })
+
+  it('does not open the browser for a page that already has text', async () => {
+    let called = false
+    await webFetch(`${base}/article`, {
+      ...opts,
+      renderPage: async (u) => {
+        called = true
+        return { url: u, html: body }
+      },
+    })
+    expect(called).toBe(false)
+  })
+
+  it('tries the browser after 403 and gives the original error when it fails too', async () => {
+    const ok = await webFetch(`${base}/forbidden`, { ...opts, renderPage: rendered(body) })
+    expect(ok.content).toContain('Built by script')
+    await expect(
+      webFetch(`${base}/forbidden`, {
+        ...opts,
+        renderPage: async () => {
+          throw new Error('window failed')
+        },
+      })
+    ).rejects.toThrow(/HTTP 403/)
+  })
+
+  it('does not use the browser for 404', async () => {
+    let called = false
+    await expect(
+      webFetch(`${base}/nope`, {
+        ...opts,
+        renderPage: async (u) => {
+          called = true
+          return { url: u, html: body }
+        },
+      })
+    ).rejects.toThrow(/HTTP 404/)
+    expect(called).toBe(false)
+  })
+
+  it('reports an anti-bot challenge instead of its text', async () => {
+    const challenge =
+      '<html><head><title>Just a moment...</title></head><body><p>Checking your browser</p></body></html>'
+    await expect(webFetch(`${base}/spa`, { ...opts, renderPage: rendered(challenge) })).rejects.toThrow(/anti-bot/)
   })
 })
 

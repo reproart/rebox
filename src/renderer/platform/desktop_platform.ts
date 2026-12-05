@@ -295,11 +295,12 @@ export default class DesktopPlatform implements Platform {
 
   public async webFetch(
     url: string,
-    requestId: string
+    requestId: string,
+    opts?: { render?: boolean }
   ): Promise<
     { ok: true; url: string; title: string; content: string; sourceTruncated: boolean } | { ok: false; error: string }
   > {
-    return this.ipc.invoke('web-fetch', url, requestId)
+    return this.ipc.invoke('web-fetch', url, requestId, opts)
   }
 
   public async cancelWebFetch(requestId: string): Promise<void> {

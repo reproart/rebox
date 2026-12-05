@@ -129,6 +129,7 @@ export function settings(): Settings {
       webSearch: {
         provider: 'bing', // Rebox: free, no key
         pageReader: 'local',
+        renderJsPages: true,
         tavilyApiKey: '',
         bochaApiKey: '',
         queritApiKey: '',

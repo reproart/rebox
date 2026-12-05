@@ -728,6 +728,8 @@
   "In this app": "В этом приложении",
   "Through the search provider": "Через поисковый сервис",
   "Read webpages": "Чтение веб-страниц",
+  "Open pages that need JavaScript in a hidden browser window": "Открывать страницы, которым нужен JavaScript, в скрытом окне браузера",
+  "Used only when a plain download fails or returns no text. The window has no access to your chats or logins, blocks local addresses and is closed right after reading.": "Только когда обычная загрузка не удалась или вернула пустой текст. У окна нет доступа к вашим чатам и входам, локальные адреса заблокированы, после чтения окно закрывается.",
   "In this app: pages are downloaded straight from the site and no third party sees the address. Through the search provider: the address is sent to its API.": "В этом приложении: страницы скачиваются напрямую с сайта, адрес не видит никто третий. Через поисковый сервис: адрес отправляется в его API.",
   "Search providers...": "Поиск провайдеров...",
   "Search Results": "Результаты поиска",
