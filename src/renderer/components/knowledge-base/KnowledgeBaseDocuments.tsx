@@ -52,6 +52,7 @@ import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
 import ChunksPreviewModal from './ChunksPreviewModal'
+import { KnowledgeBaseSources } from './KnowledgeBaseSources'
 import { RemoteRetryModal } from './RemoteRetryModal'
 
 interface KnowledgeBaseDocumentsProps {
@@ -698,6 +699,8 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
           }
         `}
       </style>
+
+      {knowledgeBase?.id ? <KnowledgeBaseSources kbId={knowledgeBase.id} /> : null}
 
       {/* Documents Section */}
       <Box>

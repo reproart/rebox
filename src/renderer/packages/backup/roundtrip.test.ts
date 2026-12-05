@@ -202,7 +202,7 @@ describe('export -> import round trip', () => {
     await exportToArchive(ITEMS, true, a.sources(), bridge(a, out))
     const bytes = fs.readFileSync(out)
     // flip one byte inside the stored (uncompressed) attachment
-    const at = bytes.indexOf(Buffer.from('data:image/png;base64,AAAA'))
+    const at = bytes.indexOf('data:image/png;base64,AAAA')
     expect(at).toBeGreaterThan(0)
     bytes[at + 20] = bytes[at + 20] ^ 0xff
     fs.writeFileSync(out, bytes as unknown as Uint8Array)

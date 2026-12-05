@@ -27,6 +27,7 @@ import * as autoLauncher from './autoLauncher'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
 import { registerBackupHandlers } from './backup/ipc'
+import { registerKnowledgeBaseSourceHandlers } from './knowledge-base/source-ipc'
 import { registerConfigBackupHandlers } from './config-backups'
 import { grantPath } from './granted-paths'
 import Locale from './locales'
@@ -914,4 +915,5 @@ registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerConfigBackupHandlers()
 registerBackupHandlers()
+registerKnowledgeBaseSourceHandlers()
 registerOAuthHandlers()

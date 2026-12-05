@@ -5,6 +5,7 @@ import { LibSQLVector } from '@mastra/libsql'
 import { app } from 'electron'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { initSourceSchema } from './source-schema'
 
 const log = getLogger('knowledge-base:db')
 
@@ -99,6 +100,8 @@ async function initDB(db: Client) {
         log.error('[DB] Failed to add provider_mode column', error)
       }
     })
+
+    await initSourceSchema(db)
 
     log.info('[DB] Database initialized')
   } catch (error) {

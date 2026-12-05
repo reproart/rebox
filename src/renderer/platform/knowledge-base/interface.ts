@@ -1,3 +1,4 @@
+import type { KbSourceInfo, KbSourcePick, KbSyncSummary } from '@shared/knowledge-base'
 import type {
   FileMeta,
   KnowledgeBase,
@@ -49,6 +50,19 @@ export interface KnowledgeBaseController {
     chunks: { fileId: number; chunkIndex: number }[]
   ): Promise<{ fileId: number; filename: string; chunkIndex: number; text: string }[]>
   testMineruConnection(apiToken: string): Promise<{ success: boolean; error?: string }>
+  /** Folder sources (desktop only): a folder kept in step with the disk */
+  sourceList?(kbId: number): Promise<KbSourceInfo[]>
+  sourcePick?(kbId: number): Promise<KbSourcePick>
+  sourceAdd?(
+    kbId: number,
+    token: string
+  ): Promise<{ ok: true; sourceId: number; summary: KbSyncSummary } | { ok: false; error: string }>
+  sourceSync?(
+    sourceId: number,
+    opts?: { confirmRemovals?: boolean }
+  ): Promise<{ ok: true; summary: KbSyncSummary } | { ok: false; error: string }>
+  sourceRemove?(sourceId: number, deleteFiles: boolean): Promise<{ ok: true } | { ok: false; error: string }>
+  sourceRestoreExcluded?(sourceId: number): Promise<{ ok: true; summary: KbSyncSummary } | { ok: false; error: string }>
   /** Sections of a file in order (desktop only) */
   getFileOutline?(kbId: number, fileId: number): Promise<{ section: string; chunks: number[]; chars: number }[]>
   /** A whole section by heading path (desktop only) */

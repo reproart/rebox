@@ -192,6 +192,13 @@ export function registerKnowledgeBaseHandlers() {
           throw new Error(`Knowledge base ${kbId} not found`)
         }
 
+        // 0. Folder sources of this knowledge base and their exclusions
+        await db.execute({
+          sql: 'DELETE FROM kb_source_exclusion WHERE source_id IN (SELECT id FROM kb_source WHERE kb_id = ?)',
+          args: [kbId],
+        })
+        await db.execute({ sql: 'DELETE FROM kb_source WHERE kb_id = ?', args: [kbId] })
+
         // 1. Delete associated files from kb_file
         await db.execute({
           sql: 'DELETE FROM kb_file WHERE kb_id = ?',
@@ -663,6 +670,14 @@ export function registerKnowledgeBaseHandlers() {
         const file = rs.rows[0]
         if (!file) {
           throw new Error('File not found')
+        }
+
+        // A file of a folder source that the user removes by hand must not come back at the next scan
+        if (file.source_id !== null && file.source_id !== undefined && file.rel_path) {
+          await db.execute({
+            sql: 'INSERT OR IGNORE INTO kb_source_exclusion (source_id, rel_path) VALUES (?, ?)',
+            args: [file.source_id, file.rel_path],
+          })
         }
 
         const indexName = `kb_${file.kb_id}`

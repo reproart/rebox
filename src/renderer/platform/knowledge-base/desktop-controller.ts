@@ -43,6 +43,30 @@ class DesktopKnowledgeBaseController implements KnowledgeBaseController {
     return await this.ipc.invoke('kb:file:upload', kbId, file)
   }
 
+  async sourceList(kbId: number) {
+    return await this.ipc.invoke('kb:source:list', kbId)
+  }
+
+  async sourcePick(kbId: number) {
+    return await this.ipc.invoke('kb:source:pick', kbId)
+  }
+
+  async sourceAdd(kbId: number, token: string) {
+    return await this.ipc.invoke('kb:source:add', kbId, token)
+  }
+
+  async sourceSync(sourceId: number, opts?: { confirmRemovals?: boolean }) {
+    return await this.ipc.invoke('kb:source:sync', sourceId, opts)
+  }
+
+  async sourceRemove(sourceId: number, deleteFiles: boolean) {
+    return await this.ipc.invoke('kb:source:remove', sourceId, deleteFiles)
+  }
+
+  async sourceRestoreExcluded(sourceId: number) {
+    return await this.ipc.invoke('kb:source:restore-excluded', sourceId)
+  }
+
   async deleteFile(fileId: number) {
     return await this.ipc.invoke('kb:file:delete', fileId)
   }
