@@ -9,7 +9,12 @@ let db: Client
 const settings = { extension: { knowledgeBase: {} as { autoUpdateFolders?: boolean } } }
 const runSync = vi.fn()
 
-vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() }, BrowserWindow: {}, dialog: {} }))
+const handlers = new Map<string, (...args: unknown[]) => Promise<any>>()
+vi.mock('electron', () => ({
+  ipcMain: { handle: (channel: string, fn: (...args: unknown[]) => Promise<any>) => handlers.set(channel, fn) },
+  BrowserWindow: {},
+  dialog: {},
+}))
 vi.mock('../util', () => ({ getLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) }))
 vi.mock('../store-node', () => ({ getSettings: () => settings }))
 vi.mock('./parsers', () => ({ getEffectiveParserConfig: () => ({ type: 'local' }) }))
@@ -20,7 +25,7 @@ vi.mock('./db', () => ({
 }))
 vi.mock('./source-sync', () => ({ runSync: (...args: unknown[]) => runSync(...args), scanFolder: vi.fn() }))
 
-import { STALE_AFTER_MS, syncStaleSources } from './source-ipc'
+import { refreshWatchers, registerKnowledgeBaseSourceHandlers, STALE_AFTER_MS, syncStaleSources } from './source-ipc'
 import { initSourceSchema } from './source-schema'
 
 let dir: string
@@ -95,5 +100,46 @@ describe('automatic update of folders', () => {
     expect(await syncStaleSources(undefined, NOW)).toBe(1)
     expect(runSync).toHaveBeenCalledTimes(2)
     expect([a, b]).toContain(runSync.mock.calls[1][1].id)
+  })
+})
+
+describe('following changes', () => {
+  const call = (channel: string, ...args: unknown[]) =>
+    (handlers.get(channel) as (...a: unknown[]) => Promise<any>)({}, ...args)
+
+  beforeEach(() => registerKnowledgeBaseSourceHandlers())
+  afterEach(async () => {
+    await call('kb:source:watch-refresh', false) // stops the watchers of this test
+  })
+
+  it('watches the connected folders when asked, and stops when asked not to', async () => {
+    const id = await addSource(1, dir, null)
+    expect((await call('kb:source:list', 1))[0].watch).toBe('off')
+    await call('kb:source:watch-refresh', true)
+    const on = (await call('kb:source:list', 1))[0]
+    expect(on.id).toBe(id)
+    expect(['on', 'failed']).toContain(on.watch) // 'failed' on a system without recursive watching
+    await call('kb:source:watch-refresh', false)
+    expect((await call('kb:source:list', 1))[0].watch).toBe('off')
+  })
+
+  it('does not watch a folder that cannot be read', async () => {
+    await addSource(1, path.join(dir, 'gone'), null)
+    await call('kb:source:watch-refresh', true)
+    expect((await call('kb:source:list', 1))[0].watch).toBe('off')
+  })
+
+  it('scans the folders it could not watch on a timer, whatever the switch for automatic updates says', async () => {
+    const a = await addSource(1, dir, null)
+    fs.mkdirSync(path.join(dir, 'b'))
+    await addSource(2, path.join(dir, 'b'), null)
+    settings.extension.knowledgeBase = { autoUpdateFolders: false }
+    expect(await syncStaleSources(undefined, NOW, { ids: [a] })).toBe(1)
+    expect(runSync.mock.calls.map((c) => c[1].id)).toEqual([a])
+  })
+
+  it('refreshing with nothing connected is harmless', async () => {
+    await call('kb:source:watch-refresh', true)
+    await expect(refreshWatchers()).resolves.toBeUndefined()
   })
 })

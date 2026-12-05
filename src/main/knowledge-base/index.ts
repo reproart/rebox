@@ -4,7 +4,7 @@ import { getLogger } from '../util'
 import { initializeDatabase } from './db'
 import { startWorkerLoop } from './file-loaders'
 import { registerKnowledgeBaseHandlers } from './ipc-handlers'
-import { syncStaleSources } from './source-ipc'
+import { startSourceWatching, syncStaleSources } from './source-ipc'
 
 const log = getLogger('knowledge-base:index')
 
@@ -27,6 +27,9 @@ async function initializeKnowledgeBase() {
     // Start background file processing worker
     startWorkerLoop()
     log.debug('[KB] Worker loop started')
+
+    // follow changes in the connected folders, when the user asked for it
+    startSourceWatching()
 
     // folders connected to knowledge bases: bring them up to date a little after start, off the critical path
     setTimeout(() => {

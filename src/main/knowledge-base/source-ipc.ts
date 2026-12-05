@@ -10,6 +10,7 @@ import { getLogger } from '../util'
 import { getDatabase, getVectorStore, withTransaction } from './db'
 import { getEffectiveParserConfig } from './parsers'
 import { runSync, scanFolder } from './source-sync'
+import { SourceWatcher, type WatchTarget } from './source-watch'
 import { deleteFileVectors, deleteStaged, type VectorDb } from './vector-swap'
 
 const log = getLogger('knowledge-base:source')
@@ -94,8 +95,9 @@ function autoUpdateEnabled(): boolean {
  * after the other, so embedding is not started for many folders at once. A folder that cannot be read
  * is skipped, and a mass disappearance is never confirmed here: that stays the user's call.
  */
-export async function syncStaleSources(kbId?: number, now = Date.now()): Promise<number> {
-  if (!autoUpdateEnabled()) return 0
+export async function syncStaleSources(kbId?: number, now = Date.now(), only?: { ids: number[] }): Promise<number> {
+  // folders the system could not watch are scanned on a timer whatever the switch for automatic updates says
+  if (!only && !autoUpdateEnabled()) return 0
   const rs = await getDatabase().execute({
     sql: `SELECT id, path, last_scan_at FROM kb_source ${kbId ? 'WHERE kb_id = ?' : ''} ORDER BY id`,
     args: kbId ? [kbId] : [],
@@ -103,7 +105,7 @@ export async function syncStaleSources(kbId?: number, now = Date.now()): Promise
   let scanned = 0
   for (const s of rs.rows) {
     const id = Number(s.id)
-    if (syncing.has(id)) continue
+    if (syncing.has(id) || (only && !only.ids.includes(id))) continue
     if (s.last_scan_at !== null && now - Number(s.last_scan_at) < STALE_AFTER_MS) continue
     try {
       if (!(await fs.promises.stat(String(s.path))).isDirectory()) continue
@@ -120,7 +122,80 @@ export async function syncStaleSources(kbId?: number, now = Date.now()): Promise
   return scanned
 }
 
+// --- following changes in the folders (source-watch.ts) ---
+
+/** What the page last asked for; null until it does, then the saved setting counts (the file may lag behind the page). */
+let watchWanted: boolean | null = null
+
+function watchEnabled(): boolean {
+  if (watchWanted !== null) return watchWanted
+  try {
+    return getSettings().extension?.knowledgeBase?.watchFolders === true
+  } catch {
+    return false
+  }
+}
+
+const watcher = new SourceWatcher({
+  onDue: (id) => {
+    syncSource(id).catch((e) => log.warn(`update of folder ${id} after a change failed`, e))
+  },
+})
+
+/** Starts, stops and restarts the watchers so that they match the connected folders and the switch. */
+export async function refreshWatchers(): Promise<void> {
+  if (!watchEnabled()) {
+    watcher.stopAll()
+    return
+  }
+  const rs = await getDatabase().execute('SELECT id, kb_id, path FROM kb_source ORDER BY id')
+  const targets: WatchTarget[] = []
+  const extensionsByKb = new Map<number, Set<string>>()
+  for (const s of rs.rows) {
+    try {
+      if (!(await fs.promises.stat(String(s.path))).isDirectory()) continue
+      const kb = Number(s.kb_id)
+      if (!extensionsByKb.has(kb)) extensionsByKb.set(kb, await extensionsFor(kb))
+      targets.push({ id: Number(s.id), path: String(s.path), extensions: extensionsByKb.get(kb) as Set<string> })
+    } catch {
+      // a folder that cannot be read now is tried again at the next refresh
+    }
+  }
+  watcher.sync(targets)
+}
+
+/**
+ * Called once after the knowledge base is up. Every few minutes the watchers are refreshed (a folder
+ * that came back, a watch that failed gets another try) and the folders that cannot be watched are
+ * scanned on a timer instead.
+ */
+export function startSourceWatching(): void {
+  const tick = async () => {
+    try {
+      await refreshWatchers()
+      if (!watchEnabled()) return
+      const rs = await getDatabase().execute('SELECT id FROM kb_source')
+      const failed = rs.rows.map((r) => Number(r.id)).filter((id) => watcher.status(id) === 'failed')
+      if (failed.length) await syncStaleSources(undefined, Date.now(), { ids: failed })
+    } catch (e) {
+      log.warn('refreshing the folder watchers failed', e)
+    }
+  }
+  void tick()
+  setInterval(() => void tick(), 5 * 60 * 1000).unref?.()
+}
+
 export function registerKnowledgeBaseSourceHandlers() {
+  ipcMain.handle('kb:source:watch-refresh', async (_event, enabled: unknown) => {
+    if (typeof enabled === 'boolean') watchWanted = enabled
+    try {
+      await refreshWatchers()
+      return { ok: true as const }
+    } catch (e) {
+      return { ok: false as const, error: message(e) }
+    }
+  })
+
   ipcMain.handle('kb:source:sync-stale', async (_event, kbId: number) => {
     try {
       return { ok: true as const, scanned: await syncStaleSources(kbId) }
@@ -167,6 +242,7 @@ export function registerKnowledgeBaseSourceHandlers() {
         lastScan,
         counts: Object.fromEntries(counts.rows.map((r) => [String(r.status), Number(r.n)])),
         excluded: Number(excluded.rows[0]?.n ?? 0),
+        watch: watcher.status(id),
       })
     }
     return out
@@ -219,7 +295,9 @@ export function registerKnowledgeBaseSourceHandlers() {
         args: [kbId, pick.path],
       })
       const sourceId = Number(rs.lastInsertRowid)
-      return { ok: true as const, sourceId, summary: await syncSource(sourceId) }
+      const summary = await syncSource(sourceId)
+      void refreshWatchers().catch(() => undefined)
+      return { ok: true as const, sourceId, summary }
     } catch (e) {
       log.error('add failed', e)
       return { ok: false as const, error: message(e) }
@@ -257,6 +335,7 @@ export function registerKnowledgeBaseSourceHandlers() {
         await db.execute({ sql: 'DELETE FROM kb_source_exclusion WHERE source_id = ?', args: [sourceId] })
         await db.execute({ sql: 'DELETE FROM kb_source WHERE id = ?', args: [sourceId] })
       })
+      void refreshWatchers().catch(() => undefined)
       return { ok: true as const }
     } catch (e) {
       log.error('remove failed', e)

@@ -53,6 +53,7 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
   const extension = useSettingsStore((state) => state.extension)
   const setSettings = useSettingsStore((state) => state.setSettings)
   const autoUpdate = extension.knowledgeBase?.autoUpdateFolders !== false
+  const watching = extension.knowledgeBase?.watchFolders === true
 
   // while files of a folder are being indexed, watch the counts move
   const active = sources.some((s) => s.syncing || ACTIVE.some((k) => (s.counts[k] ?? 0) > 0))
@@ -130,6 +131,26 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
           <Text size="sm" fw={600}>
             {t('Folders')}
           </Text>
+          <Switch
+            size="xs"
+            label={t('Watch for changes')}
+            checked={watching}
+            onChange={(e) => {
+              const checked = e.currentTarget.checked
+              setSettings({
+                extension: {
+                  ...extension,
+                  knowledgeBase: {
+                    ...extension.knowledgeBase,
+                    models: extension.knowledgeBase?.models ?? {},
+                    watchFolders: checked,
+                  },
+                },
+              })
+              // the saved setting may lag behind: the main process is told directly
+              void controller.sourceWatchRefresh?.(checked).then(() => load())
+            }}
+          />
           <Switch
             size="xs"
             label={t('Update automatically')}
@@ -233,6 +254,18 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
                   {s.lastScanAt ? ` · ${t('Updated {{date}}', { date: new Date(s.lastScanAt).toLocaleString() })}` : ''}
                   {s.lastScan ? ` (${summaryLine(s.lastScan, t)})` : ''}
                 </Text>
+                {watching && s.watch === 'on' && (
+                  <Text size="xs" c="dimmed" mt={2}>
+                    {t('Following changes: a minute after the last one, the folder is updated.')}
+                  </Text>
+                )}
+                {watching && s.watch === 'failed' && (
+                  <Text size="xs" c="yellow.8" mt={2}>
+                    {t(
+                      'Changes cannot be followed in this folder (a system limit); it is checked every few minutes instead.'
+                    )}
+                  </Text>
+                )}
                 {!s.available && (
                   <Text size="xs" c="red" mt={2}>
                     {t(

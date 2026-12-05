@@ -245,6 +245,8 @@ const ExtensionSettingsSchema = z.object({
     .object({
       /** bring folders connected to a knowledge base up to date at start and when it is opened (default: yes) */
       autoUpdateFolders: z.boolean().optional(),
+      /** follow changes in the connected folders while the app runs (default: no) */
+      watchFolders: z.boolean().optional(),
       models: z.object({
         embedding: z
           .object({

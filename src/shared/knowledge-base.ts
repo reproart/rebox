@@ -75,6 +75,8 @@ export interface KbSourceInfo {
   counts: Record<string, number>
   /** files the user removed by hand, which a scan does not bring back */
   excluded: number
+  /** changes in the folder are followed: 'on'; 'failed' when the system cannot watch it; 'off' when not asked for */
+  watch: 'on' | 'failed' | 'off'
 }
 
 export type KbSourcePick =
