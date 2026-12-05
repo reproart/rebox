@@ -156,11 +156,6 @@ export default function Sidebar() {
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
                 Rebox
               </Text>
-              {/\d/.test(versionHook.version) && (
-                <Text span c="chatbox-tertiary" size="sm">
-                  {versionHook.version}
-                </Text>
-              )}
             </Flex>
             {FORCE_ENABLE_DEV_PAGES && <ThemeSwitchButton size="xs" />}
           </Flex>
