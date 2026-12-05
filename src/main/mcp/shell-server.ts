@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { registerStrictTool } from './tool-args'
 
 /**
  * Built-in "Shell" MCP server (see src/shared/mcp-shell.ts): run_command runs a shell command,
@@ -131,7 +132,8 @@ export function createShellServer(opts: ShellServerOptions): McpServer {
     return dir
   }
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'run_command',
     {
       description: `Run a shell command on the user's computer (${path.basename(shell.file)}) and get its output and exit code. The user confirms every run. Use it for what the other tools can't do: git, tests, package tools, unzip, file, checksums, converters. Prefer one command that does the whole job; keep output short (pipe to head, grep).`,
@@ -165,7 +167,8 @@ export function createShellServer(opts: ShellServerOptions): McpServer {
     }
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'run_python',
     {
       description: `Run Python code (${python}, with whatever packages the user has installed) on the user's computer and get what it prints. The user confirms every run. Use print() for results; files are read and written with normal Python.`,

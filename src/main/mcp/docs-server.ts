@@ -3,6 +3,7 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { DocsLibrary } from './docs-index'
+import { registerStrictTool } from './tool-args'
 
 /**
  * Built-in "Docs" MCP server (see src/shared/mcp-docs.ts): docs_search finds the best passages in
@@ -60,7 +61,8 @@ export function createDocsServer(opts: { folders: string[]; recheckMs?: number }
     }
   }
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'docs_search',
     {
       title: 'Search the notes and documentation',
@@ -95,7 +97,8 @@ export function createDocsServer(opts: { folders: string[]; recheckMs?: number }
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'docs_read',
     {
       title: 'Read a document',
@@ -142,7 +145,8 @@ export function createDocsServer(opts: { folders: string[]; recheckMs?: number }
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'docs_files',
     {
       title: 'List the documents',

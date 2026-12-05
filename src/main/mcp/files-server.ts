@@ -29,6 +29,7 @@ import {
 } from './file-inspect'
 import type { FilesUndo } from './files-undo'
 import { runScript, SCRIPT_TIMEOUT_MS } from './script-runner'
+import { registerStrictTool } from './tool-args'
 
 /**
  * Built-in "Files" MCP server (see src/shared/mcp-files.ts): reads, searches and, when allowed,
@@ -227,7 +228,8 @@ export async function createFilesServer(opts: {
   const readOnly = { readOnlyHint: true, openWorldHint: false }
   const pathArg = z.string().describe('Absolute path, ~/path, or a path relative to a shared folder')
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'list_folders',
     {
       description:
@@ -243,7 +245,8 @@ export async function createFilesServer(opts: {
       )
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'list_directory',
     {
       description: 'List files and subfolders of a folder, with sizes.',
@@ -272,7 +275,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'read_file',
     {
       description:
@@ -313,7 +317,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'search_files',
     {
       description:
@@ -381,7 +386,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'get_file_info',
     {
       description:
@@ -412,7 +418,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'find_duplicates',
     {
       description:
@@ -441,7 +448,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'compare',
     {
       description:
@@ -479,7 +487,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'run_script',
     {
       description: [
@@ -502,7 +511,8 @@ export async function createFilesServer(opts: {
 
   const write = { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'write_file',
     {
       description:
@@ -534,7 +544,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'edit_file',
     {
       description:
@@ -563,7 +574,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'create_directory',
     {
       description: 'Create a folder (and missing parents).',
@@ -578,7 +590,8 @@ export async function createFilesServer(opts: {
       })
   )
 
-  server.registerTool(
+  registerStrictTool(
+    server,
     'move_file',
     {
       description: 'Move or rename a file or folder. The destination must not exist.',
