@@ -18,6 +18,8 @@ Choose another provider in Settings → Web Search, or enter the key the message
 
 Sites behind a login or a captcha cannot be read. If the page needs JavaScript, check that *Open pages that need JavaScript in a hidden browser window* is on. Some sites simply forbid automated access: ask the model to try another source.
 
+If the site shows an anti-bot check ("Just a moment…", "Performing security verification", "blocked by network security"), Rebox waits a few seconds in case the check passes by itself; if it does not, the model gets the message *The site shows an anti-bot check that this app cannot pass* instead of the text of the check page, and should try another source. A different network (home instead of a server or VPN) often helps.
+
 ## A PDF has no text, or tables look wrong
 
 - A scan needs an **OCR model** (Settings → Default Models).

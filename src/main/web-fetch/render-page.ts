@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, session } from 'electron'
+import { CHALLENGE_TITLE } from './challenge'
 import { USER_AGENT } from './fetch-page'
 import { createRequestPolicy, type RequestPolicy } from './request-policy'
 
@@ -13,6 +14,8 @@ const MAX_HTML_CHARS = 5 * 1024 * 1024
 const MAX_PARALLEL = 2
 const SETTLE_POLL_MS = 400
 const SETTLE_MAX_POLLS = 15
+// An anti-bot interstitial often solves itself in a few seconds and then reloads the real page
+const CHALLENGE_WAIT_MS = 12_000
 
 export interface RenderedPage {
   url: string
@@ -134,13 +137,22 @@ export async function renderPage(url: string, options: RenderOptions = {}): Prom
         // ERR_ABORTED is a redirect or a script replacing the navigation; the page may still be there
         if (!/ERR_ABORTED/.test(String((err as Error)?.message))) throw err
       }
-      let previous = -1
-      let stable = 0
-      for (let i = 0; i < SETTLE_MAX_POLLS && stable < 2; i++) {
-        await sleep(SETTLE_POLL_MS)
-        const length: number = await wc.executeJavaScript('document.body ? document.body.innerText.length : 0')
-        stable = length === previous && length > 0 ? stable + 1 : 0
-        previous = length
+      const settle = async () => {
+        let previous = -1
+        let stable = 0
+        for (let i = 0; i < SETTLE_MAX_POLLS && stable < 2; i++) {
+          await sleep(SETTLE_POLL_MS)
+          const length: number = await wc.executeJavaScript('document.body ? document.body.innerText.length : 0')
+          stable = length === previous && length > 0 ? stable + 1 : 0
+          previous = length
+        }
+      }
+      await settle()
+      if (CHALLENGE_TITLE.test(wc.getTitle())) {
+        // wait while the title still says so; if it changes, the real page is loading
+        const until = Date.now() + CHALLENGE_WAIT_MS
+        while (Date.now() < until && CHALLENGE_TITLE.test(wc.getTitle())) await sleep(500)
+        await settle()
       }
       const html: string = await wc.executeJavaScript('document.documentElement.outerHTML')
       return { url: wc.getURL(), title: wc.getTitle(), html: html.slice(0, MAX_HTML_CHARS) }

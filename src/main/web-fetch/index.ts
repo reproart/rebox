@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { isChallengePage } from './challenge'
 import { extractPage } from './extract'
 import { decodeBody, fetchPage, HttpStatusError } from './fetch-page'
 import type { RenderedPage } from './render-page'
@@ -31,8 +32,6 @@ export interface WebFetchOptions {
 const BLOCKED_STATUSES = new Set([403, 429, 503])
 /** Below this many characters a page is treated as an empty shell of a script-built site */
 const MIN_STATIC_CHARS = 300
-const CHALLENGE = /just a moment|attention required|verify you are human|are you a robot|captcha|access denied/i
-
 const DOCUMENT_TYPES: { match: RegExp; ext: string }[] = [
   { match: /application\/pdf/i, ext: '.pdf' },
   { match: /wordprocessingml/i, ext: '.docx' },
@@ -53,12 +52,14 @@ function documentExtension(contentType: string, url: string): string | null {
   return null
 }
 
+const ANTI_BOT_MESSAGE = 'The site shows an anti-bot check that this app cannot pass; try another source'
+
 async function viaBrowser(url: string, options: WebFetchOptions): Promise<WebFetchResult | null> {
   if (!options.renderPage) return null
   const rendered = await options.renderPage(url, { signal: options.signal })
   const { title, markdown } = extractPage(rendered.html, rendered.url)
-  if (CHALLENGE.test(title) && markdown.length < MIN_STATIC_CHARS) {
-    throw new Error('The site shows an anti-bot check that this app cannot pass; try another source')
+  if (isChallengePage(title, markdown)) {
+    throw new Error(ANTI_BOT_MESSAGE)
   }
   if (!markdown.trim()) return null
   return {
@@ -79,7 +80,13 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
     })
   } catch (err) {
     if (err instanceof HttpStatusError && BLOCKED_STATUSES.has(err.status)) {
-      const result = await viaBrowser(url, options).catch(() => null)
+      let result: WebFetchResult | null = null
+      try {
+        result = await viaBrowser(url, options)
+      } catch (browserErr) {
+        // the browser got further than the plain request: say what it met, not just "403"
+        if (browserErr instanceof Error && browserErr.message === ANTI_BOT_MESSAGE) throw browserErr
+      }
       if (result) return result
     }
     throw err
@@ -114,6 +121,12 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
   const text = decodeBody(page.body, contentType)
   if (/html/i.test(contentType) || /^\s*(<!doctype html|<html)/i.test(text)) {
     const { title, markdown } = extractPage(text, page.url)
+    if (isChallengePage(title, markdown)) {
+      // a browser may pass it; viaBrowser reports it if it does not
+      const rendered = await viaBrowser(page.url, options)
+      if (rendered) return rendered
+      throw new Error(ANTI_BOT_MESSAGE)
+    }
     if (markdown.length < MIN_STATIC_CHARS && /<script/i.test(text)) {
       const rendered = await viaBrowser(page.url, options)
       if (rendered && rendered.content.length > markdown.length) return rendered

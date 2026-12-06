@@ -204,6 +204,33 @@ describe('browser fallback', () => {
       '<html><head><title>Just a moment...</title></head><body><p>Checking your browser</p></body></html>'
     await expect(webFetch(`${base}/spa`, { ...opts, renderPage: rendered(challenge) })).rejects.toThrow(/anti-bot/)
   })
+
+  it('reports a challenge page that is longer than the old 300-character limit', async () => {
+    const text = 'This website uses a security service to protect itself from bots. '.repeat(6)
+    const challenge = `<html><head><title>Just a moment...</title></head><body><h2>Performing security verification</h2><p>${text}</p></body></html>`
+    expect(text.length).toBeGreaterThan(300)
+    await expect(webFetch(`${base}/spa`, { ...opts, renderPage: rendered(challenge) })).rejects.toThrow(/anti-bot/)
+  })
+
+  it('says anti-bot, not just 403, when the browser meets a challenge after a refused download', async () => {
+    const challenge =
+      '<html><head><title>Just a moment...</title></head><body><p>Checking your browser</p></body></html>'
+    await expect(webFetch(`${base}/forbidden`, { ...opts, renderPage: rendered(challenge) })).rejects.toThrow(
+      /anti-bot/
+    )
+  })
+
+  it('reports a block page by its text when the title says nothing', async () => {
+    const page =
+      "<html><head><title>www.reddit.com</title></head><body><p>You've been blocked by network security.</p><p>To continue, log in to your Reddit account or use your developer token.</p></body></html>"
+    await expect(webFetch(`${base}/spa`, { ...opts, renderPage: rendered(page) })).rejects.toThrow(/anti-bot/)
+  })
+
+  it('does not mistake a long article for a challenge', async () => {
+    const article = `<html><head><title>How CAPTCHA works</title></head><body><article><h1>How CAPTCHA works</h1>${'<p>A CAPTCHA asks you to verify you are human by solving a puzzle that is easy for people and hard for programs.</p>'.repeat(30)}</article></body></html>`
+    const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered(article) })
+    expect(r.content).toContain('CAPTCHA asks you')
+  })
 })
 
 describe('fetchPage size cap', () => {
