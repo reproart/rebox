@@ -27,8 +27,18 @@ By default the **page is downloaded by Rebox itself**, straight from the site, a
 
 For Tavily and DeepSeek you can choose **Read webpages → Through the search provider**: the address is then sent to that provider's API. The default, *In this app*, sends it nowhere but to the site.
 
+## Hard cases
+
+Some sites are difficult for any program. What works, tested on real pages:
+
+- **Reddit.** Open a **community** (`https://www.reddit.com/r/programming/`) or a **post** (an address with `/comments/` in it): you get the posts, the text and the comments. The usual way: let the model search ("reddit electron webview"), then open the post links it finds. The `.json` and `old.reddit.com` addresses are closed to programs and give an error. Reddit's own search page opens, but its result list is noisy. A check that Reddit runs before the page can take a few seconds; Rebox waits for it.
+- **Long pages and documents.** The model gets about 12 000 characters at a time and continues by itself; you can say "read on" or "read the section about tables". For a long PDF the table you need may be in a later part: name the section or page. A file larger than 5 MB is not read from a link: download it and attach it ([Attachments and links](#attachments)).
+- **Sites with an anti-bot check or a login.** Some open (npm, Medium), some do not (Quora, Glassdoor, Stack Overflow, NYT, G2); a network at home works better than a server or VPN. If the model reports *The site shows an anti-bot check*, ask it for another source: the official documentation, a repository, another article. Pages behind a login show only what is public (X shows the profile header, no posts).
+- **Searching well.** Short queries, one topic each; English finds more. `site:github.com name` limits the results to a site (Brave and Bing). An answer of 10 loosely related results for a nonsense query is how Brave works, not a sign that something was found. If the model says the search failed with a reason (for example *429*), the provider's limit was reached: wait a few seconds or choose another provider.
+- **Check the numbers.** The model reads what the page says, including a page of another company with the same name. For figures that matter, open the source it names.
+
 ## Good to know
 
 - Search results are cached for 5 minutes.
 - Working rules ask the model to prefer primary sources and to say what it could not verify; look at the sources it names.
-- "No search results" usually means the provider has a limit: choose another one.
+- An empty list now means the provider really found nothing; a failure (a limit, a wrong key) is reported with its reason. See *Hard cases* above for what to try next.

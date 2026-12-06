@@ -17,3 +17,20 @@ export function isChallengePage(title: string, markdown: string, url = ''): bool
   if (text.length >= CHALLENGE_MAX_CHARS) return false
   return CHALLENGE_TITLE.test(title) || CHALLENGE_TEXT.test(text) || CHALLENGE_URL.test(url)
 }
+
+const CHALLENGE_PARAMS = ['solution', 'js_challenge', 'jsc_token', 'jsc_orig_r']
+
+/**
+ * The address a page ended at, without the parameters of a proof-of-work check that Reddit and
+ * others add (an opaque token that only costs the model tokens). Other addresses are untouched.
+ */
+export function withoutChallengeParams(url: string): string {
+  if (!CHALLENGE_URL.test(url)) return url
+  try {
+    const u = new URL(url)
+    for (const name of CHALLENGE_PARAMS) u.searchParams.delete(name)
+    return u.toString()
+  } catch {
+    return url
+  }
+}

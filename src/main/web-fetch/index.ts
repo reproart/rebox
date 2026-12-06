@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { isChallengePage } from './challenge'
+import { isChallengePage, withoutChallengeParams } from './challenge'
 import { extractPage } from './extract'
 import { decodeBody, fetchPage, HttpStatusError } from './fetch-page'
 import type { RenderedPage } from './render-page'
@@ -63,7 +63,7 @@ async function viaBrowser(url: string, options: WebFetchOptions): Promise<WebFet
   }
   if (!markdown.trim()) return null
   return {
-    url: rendered.url,
+    url: withoutChallengeParams(rendered.url),
     title: title || new URL(rendered.url).hostname,
     content: markdown,
     sourceTruncated: false,

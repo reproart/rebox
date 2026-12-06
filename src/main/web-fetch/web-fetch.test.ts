@@ -241,6 +241,18 @@ describe('browser fallback', () => {
     ).rejects.toThrow(/anti-bot/)
   })
 
+  it('returns the address without the parameters of a solved check', async () => {
+    const page = `<html><head><title>programming</title></head><body><main><h1>r/programming</h1>${'<p>A post title that is long enough to be real page text for the reader. </p>'.repeat(40)}</main></body></html>`
+    const r = await webFetch(`${base}/spa`, {
+      ...opts,
+      renderPage: async () => ({
+        url: 'https://www.reddit.com/r/programming/?sort=new&solution=ab12&js_challenge=1&jsc_token=cd34&jsc_orig_r=',
+        html: page,
+      }),
+    })
+    expect(r.url).toBe('https://www.reddit.com/r/programming/?sort=new')
+  })
+
   it('does not mistake a long article for a challenge', async () => {
     const article = `<html><head><title>How CAPTCHA works</title></head><body><article><h1>How CAPTCHA works</h1>${'<p>A CAPTCHA asks you to verify you are human by solving a puzzle that is easy for people and hard for programs.</p>'.repeat(30)}</article></body></html>`
     const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered(article) })
@@ -280,7 +292,7 @@ describe('extractPage on pages without a single article', () => {
 
   it('still extracts a single article without its menus', () => {
     const links = Array.from({ length: 50 }, (_, i) => `<a href="/m/${i}">menu ${i}</a>`).join(' ')
-    const html = `<html><head><title>One</title></head><body><nav>${links}</nav><article><h1>The article</h1>${'<p>A long paragraph of the real article text that matters to the reader. </p>'.repeat(20)}</article></body></html>`
+    const html = `<html><head><title>One</title></head><body><nav>${links}</nav><article><h1>The article</h1>${'<p>A long paragraph of the real article text that matters to the reader. </p>'.repeat(40)}</article></body></html>`
     const { markdown } = extractPage(html, 'https://example.test/')
     expect(markdown).toContain('real article text')
     expect(markdown).not.toContain('menu 49')
