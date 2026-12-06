@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import zlib from 'node:zlib'
 import iconv from 'iconv-lite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { extractPage } from './extract'
 import { fetchPage } from './fetch-page'
 import { webFetch } from './index'
 import { BlockedUrlError, guardedLookup } from './ssrf-guard'
@@ -226,6 +227,20 @@ describe('browser fallback', () => {
     await expect(webFetch(`${base}/spa`, { ...opts, renderPage: rendered(page) })).rejects.toThrow(/anti-bot/)
   })
 
+  it('reports a proof-of-work check page by its address and cookie text', async () => {
+    const page =
+      '<html><head><title>Reddit</title></head><body><p>Let us know your cookie preferences. Reddit uses cookies and similar technologies to deliver our services.</p></body></html>'
+    await expect(
+      webFetch(`${base}/spa`, {
+        ...opts,
+        renderPage: async () => ({
+          url: 'https://www.reddit.com/r/x/?solution=ab&js_challenge=1&jsc_token=cd',
+          html: page,
+        }),
+      })
+    ).rejects.toThrow(/anti-bot/)
+  })
+
   it('does not mistake a long article for a challenge', async () => {
     const article = `<html><head><title>How CAPTCHA works</title></head><body><article><h1>How CAPTCHA works</h1>${'<p>A CAPTCHA asks you to verify you are human by solving a puzzle that is easy for people and hard for programs.</p>'.repeat(30)}</article></body></html>`
     const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered(article) })
@@ -251,5 +266,31 @@ describe('SSRF protection is on by default', () => {
       guardedLookup('localhost', {}, (err) => resolve({ err }))
     )
     expect(result.err).toBeInstanceOf(BlockedUrlError)
+  })
+})
+
+describe('extractPage on pages without a single article', () => {
+  it('keeps every item of a listing, not the one Readability prefers', () => {
+    const item = (i: number) =>
+      `<article><h2><a href="/post/${i}">Post number ${i} about something</a></h2><p>${`Item ${i} summary text goes here. `.repeat(8)}</p></article>`
+    const html = `<html><head><title>All posts</title></head><body><main>${Array.from({ length: 30 }, (_, i) => item(i)).join('')}</main></body></html>`
+    const { markdown } = extractPage(html, 'https://example.test/')
+    for (const i of [0, 15, 29]) expect(markdown).toContain(`Post number ${i} about`)
+  })
+
+  it('still extracts a single article without its menus', () => {
+    const links = Array.from({ length: 50 }, (_, i) => `<a href="/m/${i}">menu ${i}</a>`).join(' ')
+    const html = `<html><head><title>One</title></head><body><nav>${links}</nav><article><h1>The article</h1>${'<p>A long paragraph of the real article text that matters to the reader. </p>'.repeat(20)}</article></body></html>`
+    const { markdown } = extractPage(html, 'https://example.test/')
+    expect(markdown).toContain('real article text')
+    expect(markdown).not.toContain('menu 49')
+  })
+
+  it('reads a bare <pre> document with no html or body tags', () => {
+    const { markdown } = extractPage(
+      '<pre>Network Working Group  R. Fielding\nRequest for Comments: 2616</pre>',
+      'https://example.test/rfc'
+    )
+    expect(markdown).toContain('Request for Comments: 2616')
   })
 })

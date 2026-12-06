@@ -196,7 +196,12 @@ export interface ExtractedPage {
  * HTML page → title + Markdown. Readability picks the article; when it finds almost nothing
  * (docs, forums, listings, tables) the whole body is converted without nav, header and footer.
  */
-export function extractPage(html: string, baseUrl: string): ExtractedPage {
+/** On a page with many links an "article" smaller than this share of the page text is probably one item of a list */
+const LISTING_ARTICLE_SHARE = 0.25
+
+export function extractPage(source: string, baseUrl: string): ExtractedPage {
+  // a bare fragment (an RFC is one <pre> with no <html> or <body>) would become the document element itself
+  const html = /<(html|body)[\s>]/i.test(source) ? source : `<html><body>${source}</body></html>`
   const { document } = parseHTML(html)
   const docTitle = document.querySelector('title')?.textContent?.trim() || ''
 
@@ -211,12 +216,20 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
   const articleMd = article?.content ? htmlFragmentToMarkdown(article.content, baseUrl) : ''
 
   let markdown = articleMd
-  if (articleMd.length < 400) {
+  // A listing (front page, feed, search results) has no single article: Readability then takes one
+  // item and drops the rest. Compare with the whole page text before trusting it.
+  const bodyText = (document.body?.textContent ?? '').replace(/\s+/g, ' ').length
+  const linkHeavy = document.querySelectorAll('a[href]').length > 40
+  if (articleMd.length < 400 || (linkHeavy && articleMd.length < bodyText * LISTING_ARTICLE_SHARE)) {
     for (const el of Array.from(document.querySelectorAll('nav, header, footer, aside, [role="navigation"]'))) {
       el.remove()
     }
-    const bodyMd = htmlFragmentToMarkdown(document.body?.innerHTML ?? '', baseUrl)
-    if (bodyMd.length > articleMd.length) markdown = bodyMd
+    // a bare fragment (an RFC is one <pre> with no <html> or <body>) has no body element
+    const bodyMd = htmlFragmentToMarkdown(
+      document.body?.innerHTML ?? document.documentElement?.innerHTML ?? html,
+      baseUrl
+    )
+    if (bodyMd.length > articleMd.length * (articleMd.length < 400 ? 1 : 2)) markdown = bodyMd
   }
   return { title: article?.title?.trim() || docTitle, markdown }
 }

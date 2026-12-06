@@ -97,10 +97,16 @@ async function _searchRelatedResults(query: string, signal?: AbortSignal) {
         return result
       } catch (err) {
         console.error(err)
-        return { items: [] }
+        // Rebox: keep the reason; an API error must not look like "nothing found" to the model
+        return { items: [], error: err instanceof Error ? err.message : String(err) }
       }
     })
   )
+
+  if (results.length > 0 && results.every((r) => 'error' in r && r.error)) {
+    const reason = truncate(results.map((r) => ('error' in r ? r.error : '')).join('; '), { length: 300 })
+    throw new Error(`Web search failed: ${reason}`)
+  }
 
   const items: SearchResultItem[] = []
 
@@ -141,7 +147,13 @@ export const webSearchExecutor = async (
     ttl: 1000 * 60 * 5,
     getFreshValue: () => _searchRelatedResults(query, abortSignal),
   })
-  return { query, searchResults }
+  return searchResults.length > 0
+    ? { query, searchResults }
+    : {
+        query,
+        searchResults,
+        note: 'The search worked but found nothing for this query. Try other wording, a shorter query or another language.',
+      }
 }
 
 /**

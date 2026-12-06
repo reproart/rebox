@@ -58,7 +58,7 @@ async function viaBrowser(url: string, options: WebFetchOptions): Promise<WebFet
   if (!options.renderPage) return null
   const rendered = await options.renderPage(url, { signal: options.signal })
   const { title, markdown } = extractPage(rendered.html, rendered.url)
-  if (isChallengePage(title, markdown)) {
+  if (isChallengePage(title, markdown, rendered.url)) {
     throw new Error(ANTI_BOT_MESSAGE)
   }
   if (!markdown.trim()) return null

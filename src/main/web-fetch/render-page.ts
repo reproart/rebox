@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, session } from 'electron'
-import { CHALLENGE_TITLE } from './challenge'
+import { CHALLENGE_TITLE, CHALLENGE_URL } from './challenge'
 import { USER_AGENT } from './fetch-page'
 import { createRequestPolicy, type RequestPolicy } from './request-policy'
 
@@ -148,10 +148,11 @@ export async function renderPage(url: string, options: RenderOptions = {}): Prom
         }
       }
       await settle()
-      if (CHALLENGE_TITLE.test(wc.getTitle())) {
-        // wait while the title still says so; if it changes, the real page is loading
+      const onChallenge = () => CHALLENGE_TITLE.test(wc.getTitle()) || CHALLENGE_URL.test(wc.getURL())
+      if (onChallenge()) {
+        // wait while the title or address still says so; if it changes, the real page is loading
         const until = Date.now() + CHALLENGE_WAIT_MS
-        while (Date.now() < until && CHALLENGE_TITLE.test(wc.getTitle())) await sleep(500)
+        while (Date.now() < until && onChallenge()) await sleep(500)
         await settle()
       }
       const html: string = await wc.executeJavaScript('document.documentElement.outerHTML')
