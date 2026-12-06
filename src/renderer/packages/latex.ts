@@ -16,13 +16,18 @@ export function processLaTeX(content: string): string {
 
   // Step 2: Protect existing LaTeX expressions
   const latexExpressions: string[] = []
-  content = content.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]*?\$|\\\[[\s\S]*?\\\]|\\\(.*?\\\))/g, (match) => {
-    latexExpressions.push(match)
-    return `<<LATEX_${latexExpressions.length - 1}>>`
-  })
+  // A single-dollar formula follows Pandoc's rules: the opening $ is followed by a non-space, the
+  // closing $ follows a non-space and is not followed by a digit. "$0.04 in / $0.30 out" is two prices.
+  content = content.replace(
+    /(\$\$[\s\S]*?\$\$|\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)|\$[^\s$]\$(?!\d)|\\\[[\s\S]*?\\\]|\\\(.*?\\\))/g,
+    (match) => {
+      latexExpressions.push(match)
+      return `<<LATEX_${latexExpressions.length - 1}>>`
+    }
+  )
 
-  // Step 3: Escape dollar signs that are likely currency indicators
-  content = content.replace(/\$(?=\d)/g, '\\$')
+  // Step 3: Every single $ left over belongs to no formula (a price, "US$", an unfinished formula): escape it
+  content = content.replace(/(?<![\\$])\$(?!\$)/g, '\\$')
 
   // Step 4: Restore LaTeX expressions
   content = content.replace(/<<LATEX_(\d+)>>/g, (_, index) => latexExpressions[parseInt(index)])
