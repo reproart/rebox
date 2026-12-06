@@ -21,7 +21,16 @@ abstract class WebSearch {
   }
 
   async fetch(url: string, options: FetchOptions) {
-    return ofetch(url, options)
+    return ofetch(url, {
+      // Rebox: a rate-limited or briefly failing search API is tried again instead of giving an empty result
+      retry: 2,
+      retryDelay: (context) => {
+        const seconds = Number(context.response?.headers.get('retry-after'))
+        return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 4000) : 1500
+      },
+      retryStatusCodes: [408, 409, 425, 429, 500, 502, 503, 504],
+      ...options,
+    })
   }
 }
 

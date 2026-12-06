@@ -14,6 +14,8 @@ If a reply ends with reasoning only, Rebox continues it once and asks for the an
 
 Choose another provider in Settings → Web Search, or enter the key the message names. Bing needs none but may have limits.
 
+Search services limit how often they answer (Brave's free plan: one request per second). Rebox spaces its searches a little over a second apart and tries again after a "too many requests" answer. If the service still fails, the model now gets the reason (for example *Web search failed: 429*) instead of an empty list, and an empty list means the service really found nothing.
+
 ## A page could not be read
 
 Sites behind a login or a captcha cannot be read. If the page needs JavaScript, check that *Open pages that need JavaScript in a hidden browser window* is on. Some sites simply forbid automated access: ask the model to try another source.

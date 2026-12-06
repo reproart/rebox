@@ -13,9 +13,12 @@ import { BraveSearch } from './brave'
 import { DeepSeekSearch } from './deepseek'
 import { isLocalReaderAvailable } from './local-reader'
 import { QueritSearch } from './querit'
+import { createRateGate } from './rate-gate'
 import { TavilySearch } from './tavily'
 
 const MAX_CONTEXT_ITEMS = 10
+// one request per second per provider is the strictest limit among them (Brave, free plan)
+const searchGate = createRateGate(1100)
 
 /**
  * DeepSeek search uses the regular DeepSeek API key: prefer the one entered in web search
@@ -92,7 +95,7 @@ async function _searchRelatedResults(query: string, signal?: AbortSignal) {
   const results = await Promise.all(
     providers.map(async (provider) => {
       try {
-        const result = await provider.search(query, signal)
+        const result = await searchGate(() => provider.search(query, signal), signal)
         console.debug(`web search result for "${query}":`, result.items)
         return result
       } catch (err) {
