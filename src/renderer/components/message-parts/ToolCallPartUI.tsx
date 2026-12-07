@@ -1,5 +1,6 @@
 import { ActionIcon, Box, Code, Collapse, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core'
 import type { FilesUndoInfo } from '@shared/mcp-files'
+import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import {
@@ -29,7 +30,7 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
-import { AgentTaskUI, ExpertUI } from './AgentToolCallUI'
+import { AgentTaskUI, ExpertUI, SecondPassUI } from './AgentToolCallUI'
 import { RevertFileChange } from './RevertFileChange'
 
 // ─── Tool Error Result ──────────────────────────────────────────────
@@ -491,6 +492,9 @@ export const ToolCallPartUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   }
   if (part.toolName === 'ask_expert') {
     return <ExpertUI part={part} />
+  }
+  if (part.toolName === SECOND_PASS_TOOL) {
+    return <SecondPassUI part={part} />
   }
   return <GeneralToolCallUI part={part} />
 }

@@ -1,3 +1,4 @@
+import { isSecondPassPart } from './second-pass'
 import { stripToolResultUi } from './tool-result-ui'
 import type { CompactionPoint, Message } from './types'
 
@@ -94,6 +95,7 @@ function stringifyJson(value: unknown) {
 export function historyMessageText(message: Message): string {
   const parts: string[] = []
   for (const part of message.contentParts ?? []) {
+    if (isSecondPassPart(part)) continue // the check's card: the final answer in the message is what counts
     if (part.type === 'text') parts.push(part.text)
     else if (part.type === 'image') parts.push(part.ocrResult ? `[image; text in it: ${part.ocrResult}]` : '[image]')
     else if (part.type === 'tool-call') {

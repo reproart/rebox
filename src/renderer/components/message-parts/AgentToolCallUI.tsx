@@ -3,6 +3,7 @@ import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { MessageToolCallPart } from '@shared/types'
 import {
   IconCheck,
+  IconChecks,
   IconChevronDown,
   IconCircleXFilled,
   IconLoader,
@@ -236,6 +237,84 @@ export const ExpertUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
             result?.answer && (
               <Section label={t('Answer')}>
                 <Answer id={`expert-${part.toolCallId}`} text={result.answer} />
+              </Section>
+            )
+          )}
+        </Body>
+      </Collapse>
+    </Stack>
+  )
+}
+
+/**
+ * The second pass (see shared/second-pass.ts): the card holds the draft that was checked, what the
+ * fresh reviewer did, and its report. The answer below the card is the final one.
+ */
+export const SecondPassUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const ui = (part.result as Record<string, unknown> | undefined)?.[TOOL_RESULT_UI_KEY] as AgentRunUi | undefined
+  const error = errorText(part)
+  const status = partStatus(part, !!error || ui?.status === 'error')
+  const steps = ui?.steps ?? []
+  const current = status === 'running' ? steps.at(-1) : undefined
+  const summary = [
+    status === 'running' ? t('Checking the answer with a fresh pass…') : undefined,
+    steps.length ? t('{{count}} steps', { count: steps.length }) : undefined,
+    current ? `${toolLabel(current.tool)} ${current.detail}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <Stack gap={6} mb="xs">
+      <Pill
+        icon={IconChecks}
+        title={t('Second pass')}
+        status={status}
+        summary={summary}
+        expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+      />
+      <Collapse in={expanded}>
+        <Body status={status}>
+          {ui?.draft && (
+            <Section label={t('Draft that was checked')}>
+              <Answer id={`second-pass-draft-${part.toolCallId}`} text={ui.draft} />
+            </Section>
+          )}
+          {steps.length > 0 && (
+            <Section label={t('Steps')}>
+              <Stack gap={2}>
+                {steps.map((step, i) => (
+                  <Group key={`${i}-${step.tool}`} gap={6} wrap="nowrap">
+                    {step.state === 'running' ? (
+                      <IconLoader size={11} className="animate-spin" color="var(--chatbox-tint-brand)" />
+                    ) : step.state === 'error' ? (
+                      <IconCircleXFilled size={11} color="var(--chatbox-tint-error)" />
+                    ) : (
+                      <IconCheck size={11} color="var(--chatbox-tint-success)" />
+                    )}
+                    <Text size="xs" ff="monospace" style={{ flexShrink: 0 }}>
+                      {toolLabel(step.tool)}
+                    </Text>
+                    <Text size="xs" c="chatbox-tertiary" truncate="end">
+                      {step.detail}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            </Section>
+          )}
+          {status === 'error' ? (
+            <Text size="sm" c="chatbox-error">
+              {error ?? ui?.text ?? t('The check did not work; the answer above is the draft.')}
+            </Text>
+          ) : (
+            status === 'done' &&
+            ui?.text && (
+              <Section label={t('Review report')}>
+                <Answer id={`second-pass-report-${part.toolCallId}`} text={ui.text} />
               </Section>
             )
           )}

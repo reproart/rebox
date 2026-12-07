@@ -1166,5 +1166,13 @@
   "All chats": "Все чаты",
   "The model sees only what is in its context: the summary and the latest messages.": "Модель видит только то, что в её контексте: сводку и последние сообщения.",
   "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.": "Вы всегда видите весь чат, а модель получает сводку и последние сообщения. Когда вы спрашиваете «а помнишь…», она может искать и читать более раннюю часть этого чата.",
-  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Дополнительно позволяет модели искать в ваших других чатах, когда вы спрашиваете о том, что обсуждалось там. Прочитанные фрагменты отправляются провайдеру модели, как любое сообщение."
+  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Дополнительно позволяет модели искать в ваших других чатах, когда вы спрашиваете о том, что обсуждалось там. Прочитанные фрагменты отправляются провайдеру модели, как любое сообщение.",
+  "Second pass": "Второй проход",
+  "Second pass is on for the next message. Click to turn it off.": "Второй проход включён для следующего сообщения. Нажмите, чтобы выключить.",
+  "Second pass for the next message: a fresh run of the same model checks the answer against sources and the model corrects it. About twice the time and tokens.": "Второй проход для следующего сообщения: свежий запуск той же модели проверяет ответ по источникам, и модель его исправляет. Примерно вдвое больше времени и токенов.",
+  "Checking the answer with a fresh pass…": "Проверяю ответ свежим проходом…",
+  "Draft that was checked": "Проверенный черновик",
+  "Review report": "Отчёт проверки",
+  "The check did not work; the answer above is the draft.": "Проверка не удалась; ответ выше это черновик.",
+  "The answer to this message was checked by a second pass.": "Ответ на это сообщение проверен вторым проходом."
 }

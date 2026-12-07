@@ -207,3 +207,27 @@ describe('search across chats', () => {
     expect(doc.text.length).toBeLessThan(long.length)
   })
 })
+
+describe('the second pass card in searchable text', () => {
+  it('is left out: the final answer is what is searched', () => {
+    const reply: Message = {
+      id: 'r',
+      role: 'assistant',
+      contentParts: [
+        {
+          type: 'tool-call',
+          state: 'result',
+          toolCallId: 'sp',
+          toolName: 'second_pass',
+          args: {},
+          result: { report: 'REPORT-WORD', rebox_ui: { draft: 'DRAFT-WORD' } },
+        },
+        { type: 'text', text: 'Final answer about invoices.' },
+      ],
+    }
+    const [doc] = chatDocuments('A', 'Chat', [reply])
+    expect(doc.text).toContain('Final answer')
+    expect(doc.text).not.toContain('REPORT-WORD')
+    expect(doc.text).not.toContain('DRAFT-WORD')
+  })
+})

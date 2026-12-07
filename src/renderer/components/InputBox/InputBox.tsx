@@ -29,6 +29,7 @@ import {
   IconAlertCircle,
   IconArrowBackUp,
   IconArrowUp,
+  IconChecks,
   IconChevronRight,
   IconCirclePlus,
   IconFilePencil,
@@ -280,6 +281,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       },
       [currentSessionId, setSessionWebBrowsing]
     )
+
+    // Rebox: second pass for the next message only (see shared/second-pass.ts)
+    const secondPassNext = useUIStore((s) => s.secondPassNext)
+    const setSecondPassNext = useUIStore((s) => s.setSecondPassNext)
 
     // messageInput lives inside the MessageInputField child component to avoid
     // re-rendering the entire InputBox (20+ hooks, 1300+ lines) on every keystroke.
@@ -1655,6 +1660,36 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       size={toolbarIconSize}
                       strokeWidth={1.5}
                       className={webBrowsingMode ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
+                    />
+                  </UnstyledButton>
+                </Tooltip>
+
+                <Tooltip
+                  label={
+                    secondPassNext
+                      ? t('Second pass is on for the next message. Click to turn it off.')
+                      : t(
+                          'Second pass for the next message: a fresh run of the same model checks the answer against sources and the model corrects it. About twice the time and tokens.'
+                        )
+                  }
+                  position="top"
+                  withArrow
+                  multiline
+                  w={260}
+                  disabled={isSmallScreen}
+                >
+                  <UnstyledButton
+                    onClick={() => {
+                      setSecondPassNext(!secondPassNext)
+                      dom.focusMessageInput()
+                    }}
+                    aria-pressed={secondPassNext}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+                  >
+                    <IconChecks
+                      size={toolbarIconSize}
+                      strokeWidth={1.5}
+                      className={secondPassNext ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                     />
                   </UnstyledButton>
                 </Tooltip>

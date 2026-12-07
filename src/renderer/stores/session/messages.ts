@@ -19,6 +19,7 @@ import * as chatStore from '../chatStore'
 import { ensureMessageFileSessionAttachment } from '../sessionAttachmentRagIndexing'
 import * as settingActions from '../settingActions'
 import { settingsStore } from '../settingsStore'
+import { uiStore } from '../uiStore'
 import { getSessionWebBrowsing } from './utils'
 
 const log = getLogger('session-messages')
@@ -208,6 +209,12 @@ export async function submitNewUserMessage(
   let { newUserMsg } = params
   const { needGenerating } = params
   const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
+
+  // Rebox: the second pass was switched on for this message; it is one-shot, so the switch goes off
+  if (needGenerating && uiStore.getState().secondPassNext) {
+    newUserMsg = { ...newUserMsg, secondPass: true }
+    uiStore.getState().setSecondPassNext(false)
+  }
 
   // 先在聊天列表中插入发送的用户消息
   await insertMessage(sessionId, newUserMsg)

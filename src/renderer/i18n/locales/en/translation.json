@@ -1166,5 +1166,13 @@
   "All chats": "All chats",
   "The model sees only what is in its context: the summary and the latest messages.": "The model sees only what is in its context: the summary and the latest messages.",
   "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.": "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.",
-  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message."
+  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.",
+  "Second pass": "Second pass",
+  "Second pass is on for the next message. Click to turn it off.": "Second pass is on for the next message. Click to turn it off.",
+  "Second pass for the next message: a fresh run of the same model checks the answer against sources and the model corrects it. About twice the time and tokens.": "Second pass for the next message: a fresh run of the same model checks the answer against sources and the model corrects it. About twice the time and tokens.",
+  "Checking the answer with a fresh pass…": "Checking the answer with a fresh pass…",
+  "Draft that was checked": "Draft that was checked",
+  "Review report": "Review report",
+  "The check did not work; the answer above is the draft.": "The check did not work; the answer above is the draft.",
+  "The answer to this message was checked by a second pass.": "The answer to this message was checked by a second pass."
 }

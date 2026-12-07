@@ -55,7 +55,7 @@ export const MANUAL: ManualPage[] = [
   { id: 'web', title: { en: 'Web search', ru: 'Веб-поиск' }, text: { en: webEn, ru: webRu } },
   {
     id: 'agent',
-    title: { en: 'Agent and expert', ru: 'Агент и эксперт' },
+    title: { en: 'Agent, expert, second pass', ru: 'Агент, эксперт, второй проход' },
     text: { en: agentEn, ru: agentRu },
   },
   {

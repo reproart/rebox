@@ -27,6 +27,8 @@ export const uiStore = createStore(
         openAboutDialog: false, // 是否展示相关信息的窗口
         inputBoxWebBrowsingMode: false,
         sessionWebBrowsingMap: {} as Record<string, boolean | undefined>,
+        // Rebox: the second pass is on for the next message to be sent (anywhere), then it goes off
+        secondPassNext: false,
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
         sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'> | undefined>,
@@ -137,6 +139,8 @@ export const uiStore = createStore(
         getSessionWebBrowsing: (sessionId: string) => {
           return get().sessionWebBrowsingMap[sessionId]
         },
+
+        setSecondPassNext: (on: boolean) => set({ secondPassNext: on }),
 
         setSessionWebBrowsing: (sessionId: string, enabled: boolean) => {
           set((state) => ({

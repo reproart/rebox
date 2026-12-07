@@ -34,6 +34,8 @@ export interface AgentRunUi {
   steps: AgentStep[]
   /** the agent's current text (its final report once done) */
   text?: string
+  /** second pass only: the answer that was checked, kept for the chat window */
+  draft?: string
 }
 
 export interface AgentResult {
@@ -84,8 +86,23 @@ async function agentCopilotPrompt(): Promise<string> {
   return copilots.find((c) => c.id === id)?.prompt?.trim() ?? ''
 }
 
-function systemPrompt(toolInstructions: string, copilotPrompt: string) {
+/** The role of the second pass: a fresh reviewer that must check against sources, not re-think */
+const REVIEWER_PREAMBLE = `You are a fresh reviewer. Another assistant wrote a draft answer to a user's request. You see the request and the draft, but not how the draft was produced.
+Check the draft. For every claim that matters (a fact, a number, a name, a date, a quotation, what some code or file does, a conclusion), verify it against a primary source with your tools: open the page, read the file, run the search, run the code. Do not trust the draft, and do not "verify" by reasoning alone; if you cannot reach a source, say the claim is unverified. Also look for what the draft got wrong or left out that the request needs.
+Do not rewrite the answer. Reply with a report in this form:
+1. Checked: each claim, then "confirmed", "wrong" or "unverified", with the evidence (a short quote, file and line, URL).
+2. Corrections: what must change in the answer. Only what you have evidence for.
+3. Missing: important points the draft does not have.
+Nobody will answer questions: if something is unclear, make a reasonable assumption and say so. Be exact and short.`
+
+function systemPrompt(toolInstructions: string, copilotPrompt: string, reviewer = false) {
   const rules = settingsStore.getState().getSettings().workingRules !== false ? `${WORKING_RULES}\n\n` : ''
+  if (reviewer) {
+    return `${rules}${REVIEWER_PREAMBLE}
+You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
+Current date: ${new Date().toISOString().slice(0, 10)}
+${toolInstructions}`
+  }
   const extra = copilotPrompt ? `\n\n## Instructions from the user for this agent\n${copilotPrompt}` : ''
   return `${rules}You are a worker agent. Another assistant gave you a task: do it on your own with the tools, step by step, then reply with a final report. Nobody will answer questions: if something is unclear, make a reasonable assumption and say so in the report.
 The report is the only thing the assistant will see, so make it complete and exact: the findings with exact data (file paths, line numbers, numbers, names, short quotes), what you changed if anything, and what you could not find or do. No preamble. Keep it as short as the task allows.
@@ -94,7 +111,8 @@ Current date: ${new Date().toISOString().slice(0, 10)}
 ${toolInstructions}${extra}`
 }
 
-function agentModel(chatModel: ModelInterface): Promise<ModelInterface> {
+function agentModel(chatModel: ModelInterface, sameModel = false): Promise<ModelInterface> {
+  if (sameModel) return Promise.resolve(chatModel)
   const settings = settingsStore.getState().getSettings()
   const ref = settings.agentModel
   if (!ref?.provider || !ref.model) return Promise.resolve(chatModel)
@@ -110,20 +128,24 @@ export async function* runAgent(
   tools: ToolSet,
   toolInstructions: string,
   input: { task: string; context?: string },
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** `reviewer`: the second pass, which runs on the chat model itself and also works without tool use */
+  options?: { reviewer?: boolean }
 ): AsyncGenerator<AgentResult> {
+  const reviewer = options?.reviewer === true
   const ui: AgentRunUi = { status: 'running', model: '', steps: [] }
   const snapshot = (): AgentResult => ({ [TOOL_RESULT_UI_KEY]: { ...ui, steps: ui.steps.map((s) => ({ ...s })) } })
   let model: ModelInterface
   try {
-    model = await agentModel(chatModel)
+    model = await agentModel(chatModel, reviewer)
   } catch (err) {
     const error = `The agent model is not available: ${err instanceof Error ? err.message : String(err)}`
     yield { error, [TOOL_RESULT_UI_KEY]: { ...ui, status: 'error', text: error } }
     return
   }
   ui.model = model.modelId
-  if (!model.isSupportToolUse()) {
+  const useTools = model.isSupportToolUse() && Object.keys(tools).length > 0
+  if (!model.isSupportToolUse() && !reviewer) {
     const error = `The agent model ${model.modelId} cannot use tools. Choose another one in Settings → Default Models.`
     yield { error, [TOOL_RESULT_UI_KEY]: { ...ui, status: 'error', text: error } }
     return
@@ -131,7 +153,7 @@ export async function* runAgent(
   yield snapshot()
 
   const task = input.context ? `${input.task}\n\n<context>\n${input.context}\n</context>` : input.task
-  const system = systemPrompt(toolInstructions, await agentCopilotPrompt())
+  const system = systemPrompt(toolInstructions, reviewer ? '' : await agentCopilotPrompt(), reviewer)
   const messages: ModelMessage[] = model.isSupportSystemMessage()
     ? [
         { role: 'system', content: system },
@@ -146,7 +168,8 @@ export async function* runAgent(
   let lastYield = 0
 
   try {
-    for await (const chunk of model.chatStream(messages, { tools, maxSteps: AGENT_MAX_STEPS, signal })) {
+    const streamOptions = useTools ? { tools, maxSteps: AGENT_MAX_STEPS, signal } : { signal }
+    for await (const chunk of model.chatStream(messages, streamOptions)) {
       let changed = false
       switch (chunk.type) {
         case 'text-delta':
@@ -189,7 +212,7 @@ export async function* runAgent(
     }
   } catch (err) {
     if (signal?.aborted) throw err
-    const error = `The agent failed: ${err instanceof Error ? err.message : String(err)}`
+    const error = `The ${reviewer ? 'check' : 'agent'} failed: ${err instanceof Error ? err.message : String(err)}`
     ui.status = 'error'
     ui.text = error
     yield { error, [TOOL_RESULT_UI_KEY]: { ...ui } }

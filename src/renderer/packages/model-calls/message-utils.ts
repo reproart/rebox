@@ -1,5 +1,6 @@
 import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
+import { isSecondPassPart } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
@@ -306,11 +307,17 @@ export async function convertToModelMessages(
         break
       }
       case 'assistant':
-        await emitAssistantMessages(m.contentParts || [], dependencies, output, {
-          preserveReasoning: options?.preserveReasoning,
-          omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
-          revertedToolCalls: options?.revertedToolCalls,
-        })
+        // the second pass's card (draft and review report) is for the chat window; the final answer stands alone
+        await emitAssistantMessages(
+          (m.contentParts || []).filter((p) => !isSecondPassPart(p)),
+          dependencies,
+          output,
+          {
+            preserveReasoning: options?.preserveReasoning,
+            omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
+            revertedToolCalls: options?.revertedToolCalls,
+          }
+        )
         break
       case 'tool':
         // Tool results are now handled inline from assistant message tool-call parts

@@ -2,7 +2,9 @@ import { buildContext } from '@shared/context'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
-import { type Message, type MessageContentParts, ModelProviderEnum } from '@shared/types'
+import { SECOND_PASS_TOOL } from '@shared/second-pass'
+import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
+import { type Message, type MessageContentParts, type MessageToolCallPart, ModelProviderEnum } from '@shared/types'
 import { cancelUnfinishedToolCalls, getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { t } from 'i18next'
@@ -11,7 +13,9 @@ import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
 import { ANSWER_NUDGE, endedWithoutAnswer } from '@/packages/model-calls/answer-nudge'
 import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
+import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls/second-pass'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
+import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { applyWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
@@ -193,7 +197,7 @@ export async function orchestrateGeneration(
     })
     promptMsgs = updatedMsgs
 
-    const { tools, instructions } = await buildToolsForSession(model, {
+    const { tools, instructions, agentTools, agentInstructions } = await buildToolsForSession(model, {
       webBrowsing,
       knowledgeBase,
       zimBooks,
@@ -333,6 +337,79 @@ export async function orchestrateGeneration(
       await consume(
         model.chatStream([...coreMessages, ...continuation], chatOptions) as AsyncGenerator<ModelStreamPart<ToolSet>>
       )
+    }
+
+    // Rebox: second pass, switched on by the user for this message (see shared/second-pass.ts). A fresh
+    // run of this model checks the draft against sources; then the model writes the final answer from
+    // its report. The draft moves into the check's card; if the check fails, the draft stays.
+    const askedForSecondPass = [...messagesForPrompt].reverse().find((m) => m.role === 'user')?.secondPass === true
+    const draft = splitDraft(processorState.contentParts)
+    if (askedForSecondPass && !controller.signal.aborted && draft.text) {
+      const callId = `second-pass-${targetMsg.id}`
+      const passPart = (state: MessageToolCallPart['state'], result: unknown): MessageToolCallPart => ({
+        type: 'tool-call',
+        state,
+        toolCallId: callId,
+        toolName: SECOND_PASS_TOOL,
+        args: {},
+        result,
+      })
+      const show = (parts: MessageContentParts) => {
+        targetMsg = { ...targetMsg, contentParts: [...infoParts, ...parts] }
+        updateStreamingCache(sessionId, targetMsg)
+      }
+      const draftParts = processorState.contentParts
+      let last: AgentResult | undefined
+      try {
+        for await (const r of runSecondPass(
+          model,
+          agentTools,
+          agentInstructions,
+          messagesForPrompt,
+          draft.text,
+          controller.signal
+        )) {
+          last = r
+          show([...draftParts, passPart('call', r)])
+        }
+      } catch (err) {
+        if (controller.signal.aborted) throw err
+        last = {
+          error: `The check failed: ${err instanceof Error ? err.message : String(err)}`,
+        } as AgentResult
+      }
+      if (last && !last.error && last.report) {
+        const ui = last[TOOL_RESULT_UI_KEY]
+        const checked = passPart('result', { ...last, [TOOL_RESULT_UI_KEY]: { ...ui, draft: draft.text } })
+        processorState = {
+          ...processorState,
+          contentParts: [...draftParts.filter((_, i) => !draft.indexes.includes(i)), checked],
+          currentTextPart: undefined,
+          currentReasoningPart: undefined,
+          finishReason: undefined,
+        }
+        const partial: Message = { id: targetMsg.id, role: 'assistant', contentParts: draftParts }
+        const review: Message = {
+          id: `${targetMsg.id}-review`,
+          role: 'user',
+          contentParts: [{ type: 'text', text: buildFollowUp(last.report) }],
+        }
+        const continuation = await convertToModelMessages([partial, review], {
+          modelSupportVision: model.isSupportVision(),
+          preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
+        })
+        await consume(
+          model.chatStream([...coreMessages, ...continuation], chatOptions) as AsyncGenerator<ModelStreamPart<ToolSet>>
+        )
+      } else {
+        // the check did not work: the draft stays as the answer, with the reason on the card
+        const failed = passPart('error', {
+          error: last?.error ?? 'The check produced no report.',
+          [TOOL_RESULT_UI_KEY]: last?.[TOOL_RESULT_UI_KEY],
+        })
+        processorState = { ...processorState, contentParts: [...draftParts, failed] }
+        show(processorState.contentParts)
+      }
     }
 
     for (const part of processorState.contentParts) {

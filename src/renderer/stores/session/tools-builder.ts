@@ -41,6 +41,9 @@ export interface BuildToolsOptions {
 export interface BuildToolsResult {
   tools: ToolSet
   instructions: string
+  /** What a sub-agent gets: the same tools without the ones that need the conversation or an agent */
+  agentTools: ToolSet
+  agentInstructions: string
 }
 
 function getSessionAttachmentRagIds(messages: Message[]): number[] {
@@ -206,5 +209,5 @@ export async function buildToolsForSession(
     tools = { ...tools, ...agentToolSet.tools }
   }
 
-  return { tools, instructions }
+  return { tools, instructions, agentTools, agentInstructions }
 }

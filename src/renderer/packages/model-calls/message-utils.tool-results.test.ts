@@ -82,3 +82,29 @@ describe('reverted file changes', () => {
     expect(toolOutputs(out)).toEqual([{ type: 'text', value: `${JSON.stringify(small)}\n\n${REVERTED_NOTE}` }])
   })
 })
+
+describe('the second pass card in history', () => {
+  it('is not sent to a model: the final answer stands alone', async () => {
+    const reply: Message = {
+      id: 'a1',
+      role: 'assistant',
+      contentParts: [
+        {
+          type: 'tool-call',
+          state: 'result',
+          toolCallId: 'sp',
+          toolName: 'second_pass',
+          args: {},
+          result: { report: 'REPORT', rebox_ui: { draft: 'DRAFT' } },
+        },
+        { type: 'text', text: 'Final answer.' },
+      ],
+    }
+    const out = await convertToModelMessages([user('u1'), reply, user('u2')], { modelSupportVision: true })
+    const sent = JSON.stringify(out)
+    expect(sent).toContain('Final answer.')
+    expect(sent).not.toContain('REPORT')
+    expect(sent).not.toContain('DRAFT')
+    expect(out.some((m) => m.role === 'tool')).toBe(false)
+  })
+})

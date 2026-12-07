@@ -213,6 +213,13 @@ const _Message: FC<Props> = (props) => {
     }
   }
 
+  if (msg.role === 'user' && msg.secondPass) {
+    tips.unshift({
+      label: t('Second pass'),
+      tooltip: t('The answer to this message was checked by a second pass.') as string,
+    })
+  }
+
   if (msg.finishReason && ['content-filter', 'length', 'error'].includes(msg.finishReason)) {
     tips.push({ label: msg.finishReason })
   }
