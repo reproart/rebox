@@ -139,6 +139,7 @@ export function RouteComponent() {
             searchable
             allowDeselect={false}
             nothingFoundMessage={t('Nothing found')}
+            placeholder={t('Start a chat first, then link it here')}
           />
           {error && (
             <Text size="sm" c="red">

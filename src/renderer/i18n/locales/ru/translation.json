@@ -1198,5 +1198,6 @@
   "Waiting for your Telegram account": "Ожидание вашего аккаунта Telegram",
   "Problem": "Проблема",
   "Sent from Telegram. The answer ran without Shell and without changing files.": "Отправлено из Telegram. Ответ работал без Shell и без изменения файлов.",
-  "Sent from Telegram.": "Отправлено из Telegram."
+  "Sent from Telegram.": "Отправлено из Telegram.",
+  "Start a chat first, then link it here": "Сначала начните чат, потом свяжите его здесь"
 }

@@ -30,6 +30,7 @@ import { RouteComponent as SettingsProviderProviderIdRouteComponent } from '@/ro
 import { RouteComponent as SettingsProviderIndexRouteComponent } from '@/routes/settings/provider/index'
 import { RouteComponent as SettingsProviderRouteRouteComponent } from '@/routes/settings/provider/route'
 import { SettingsRoot } from '@/routes/settings/route'
+import { RouteComponent as SettingsTelegramRouteComponent } from '@/routes/settings/telegram'
 import { RouteComponent as SettingsWebSearchRouteComponent } from '@/routes/settings/web-search'
 
 export type SettingsModalProps = {}
@@ -178,6 +179,12 @@ const SettingsDocumentParserRoute = createRoute({
   getParentRoute: () => RootRoute,
 })
 
+const SettingsTelegramRoute = createRoute({
+  component: SettingsTelegramRouteComponent,
+  path: '/settings/telegram',
+  getParentRoute: () => RootRoute,
+})
+
 const SettingsHotkeysRoute = createRoute({
   component: SettingsHotkeysRouteComponent,
   path: '/settings/hotkeys',
@@ -218,6 +225,7 @@ const routeTree = RootRoute.addChildren([
   SettingsMcpRoute,
   SettingsKnowledgeBaseRoute,
   SettingsDocumentParserRoute,
+  SettingsTelegramRoute,
   SettingsHotkeysRoute,
   SettingsDefaultModelsRoute,
   SettingsProviderRouteRoute,

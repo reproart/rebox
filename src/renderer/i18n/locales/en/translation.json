@@ -1198,5 +1198,6 @@
   "Waiting for your Telegram account": "Waiting for your Telegram account",
   "Problem": "Problem",
   "Sent from Telegram. The answer ran without Shell and without changing files.": "Sent from Telegram. The answer ran without Shell and without changing files.",
-  "Sent from Telegram.": "Sent from Telegram."
+  "Sent from Telegram.": "Sent from Telegram.",
+  "Start a chat first, then link it here": "Start a chat first, then link it here"
 }
