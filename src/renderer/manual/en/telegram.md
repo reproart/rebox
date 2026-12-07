@@ -34,6 +34,16 @@ A bot's name is public, and a message from Telegram is a **remote input** into y
 - With **Send answers to messages typed on the computer to Telegram too** the answers to your computer messages go there as well (off by default). Regenerating an answer on the computer does not send the new one by itself (unless that switch is on).
 - **Second pass** and the other chat settings work as in the chat; the second-pass icon is not used for messages from Telegram.
 
+## Instructions for the answers
+
+A message from Telegram is read on a phone, and Telegram cannot draw everything a chat on the computer can: **Mermaid diagrams, formulas and wide tables do not render there**. So Rebox adds a short instruction to every message that comes from Telegram, and only to those. **Settings → Telegram → Instructions for answers to Telegram messages** holds it:
+
+- By default it says: you are read in Telegram on a phone, answer briefly, no Mermaid, no LaTeX, no wide tables, use only formatting Telegram has (bold, italics, code, links, quotes, lists), and offer to continue if the answer is long. Edit it as you like, or press **Restore the default text**.
+- An empty field means no instruction at all.
+- The instruction goes to the model with the request, next to the date and the tool notes, and not into your message: your message in the chat stays as you wrote it, and the history is not changed. It works for the whole answer, with tools and a second pass.
+- Ask for length in **words or paragraphs** ("at most 120 words", "two short paragraphs"). A model cannot count tokens, so "about 300 tokens" is not followed reliably.
+- The text is saved on the message together with the *Telegram* mark, so regenerating that answer on the computer uses the same instruction, and a later edit does not change old answers. Up to 2000 characters.
+
 ## If it does not work
 
 - *Telegram does not accept this token*: copy it again from @BotFather (`/mybots`).

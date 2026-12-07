@@ -1199,5 +1199,8 @@
   "Problem": "Problem",
   "Sent from Telegram. The answer ran without Shell and without changing files.": "Sent from Telegram. The answer ran without Shell and without changing files.",
   "Sent from Telegram.": "Sent from Telegram.",
-  "Start a chat first, then link it here": "Start a chat first, then link it here"
+  "Start a chat first, then link it here": "Start a chat first, then link it here",
+  "Instructions for answers to Telegram messages": "Instructions for answers to Telegram messages",
+  "Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.": "Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.",
+  "Restore the default text": "Restore the default text"
 }

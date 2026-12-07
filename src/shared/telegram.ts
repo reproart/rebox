@@ -18,6 +18,8 @@ export interface TelegramStatus {
   restrictedTools: boolean
   /** answers to messages typed on the computer go to Telegram too (default off) */
   mirrorAll: boolean
+  /** instructions added to the request of every message that comes from Telegram; '' for none */
+  answerPrompt: string
   error?: string
   /** messages that wait for the Rebox window to open */
   pending: number
@@ -28,6 +30,8 @@ export interface TelegramIncoming {
   sessionId: string
   text: string
   restricted: boolean
+  /** the instructions for answering it (see TelegramStatus.answerPrompt); '' for none */
+  prompt: string
 }
 
 export interface TelegramReply {
@@ -39,3 +43,15 @@ export interface TelegramReply {
 }
 
 export const TELEGRAM_MAX_MESSAGE = 4096
+
+export const TELEGRAM_PROMPT_MAX = 2000
+
+/**
+ * What the model is told about a message from Telegram, unless the user wrote something else.
+ * These are limits of Telegram, not tastes: a diagram or a formula does not render there.
+ */
+export const TELEGRAM_DEFAULT_PROMPT =
+  'You are being read in Telegram on a phone. Answer briefly and to the point, in a few short paragraphs. ' +
+  'Do not use Mermaid diagrams, LaTeX formulas or tables wider than a phone screen: Telegram does not draw them. ' +
+  'Bold, italics, inline code, code blocks, links, quotes and simple lists work. ' +
+  'If the full answer is long, give the main points and offer to continue.'

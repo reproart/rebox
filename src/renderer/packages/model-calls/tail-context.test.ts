@@ -58,3 +58,16 @@ describe('injectTailContext', () => {
     expect(out[1]).toMatchObject({ role: 'user', contentParts: [{ type: 'text', text: 'BLOCK' }] })
   })
 })
+
+describe('answer notes', () => {
+  it('go into the tail block after the instructions, and only when there are some', () => {
+    const block = buildTailBlock({
+      modelId: 'm',
+      includeMetadata: false,
+      instructions: 'TOOLS',
+      answerNotes: '  Be brief.  ',
+    })
+    expect(block).toBe('TOOLS\n\n## How to answer this message\nBe brief.')
+    expect(buildTailBlock({ modelId: 'm', includeMetadata: false, answerNotes: '   ' })).toBe('')
+  })
+})

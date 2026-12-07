@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { TelegramIncoming, TelegramStatus } from '../../shared/telegram'
+import {
+  TELEGRAM_DEFAULT_PROMPT,
+  TELEGRAM_PROMPT_MAX,
+  type TelegramIncoming,
+  type TelegramStatus,
+} from '../../shared/telegram'
 import { TelegramApiError, type TelegramUpdate } from './api'
 import { type ApiLike, type Deps, type PersistedTelegram, TelegramConnector } from './connector'
 
@@ -246,11 +251,36 @@ describe('messages from the linked account', () => {
   it('go into the chat, restricted by default', async () => {
     const t = await paired()
     await t.connector.handleUpdate(t.message(5, 'What is the weather?'))
-    expect(t.incoming).toEqual([{ sessionId: 'chat-1', text: 'What is the weather?', restricted: true }])
+    expect(t.incoming).toEqual([
+      { sessionId: 'chat-1', text: 'What is the weather?', restricted: true, prompt: TELEGRAM_DEFAULT_PROMPT },
+    ])
     t.connector.setOptions({ restrictedTools: false })
     await t.connector.handleUpdate(t.message(5, 'and now?'))
     expect(t.incoming.at(-1)?.restricted).toBe(false)
     t.connector.stop()
+  })
+
+  it("carry the instructions for the answer: the default text, the user's own, or none", async () => {
+    const t = await paired()
+    expect(t.connector.status().answerPrompt).toBe(TELEGRAM_DEFAULT_PROMPT)
+    t.connector.setOptions({ answerPrompt: '  Answer in two sentences.  ' })
+    await t.connector.handleUpdate(t.message(5, 'q1'))
+    expect(t.incoming.at(-1)?.prompt).toBe('Answer in two sentences.')
+    t.connector.setOptions({ answerPrompt: '' })
+    await t.connector.handleUpdate(t.message(5, 'q2'))
+    expect(t.incoming.at(-1)?.prompt).toBe('')
+    expect(t.connector.status().answerPrompt).toBe('')
+    t.connector.setOptions({ answerPrompt: null })
+    expect(t.connector.status().answerPrompt).toBe(TELEGRAM_DEFAULT_PROMPT)
+    t.connector.stop()
+  })
+
+  it('cap the instructions at the limit, and keep them over a disconnect', async () => {
+    const t = await paired()
+    t.connector.setOptions({ answerPrompt: 'x'.repeat(TELEGRAM_PROMPT_MAX + 500) })
+    expect(t.connector.status().answerPrompt).toHaveLength(TELEGRAM_PROMPT_MAX)
+    t.connector.disconnect()
+    expect(t.connector.status().answerPrompt).toHaveLength(TELEGRAM_PROMPT_MAX)
   })
 
   it('refuses what is not text, and answers /help, /status and unknown commands itself', async () => {

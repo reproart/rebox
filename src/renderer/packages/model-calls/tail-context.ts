@@ -26,6 +26,8 @@ export const EPHEMERAL_TOOL_RESULTS_NOTE =
 export function buildTailBlock(options: {
   modelId: string
   instructions?: string
+  /** how to answer this particular message (e.g. the user's notes for messages from Telegram) */
+  answerNotes?: string
   includeMetadata: boolean
   /** Tools are offered and their results are ephemeral: tell the model to state what it needs */
   ephemeralToolResults?: boolean
@@ -42,6 +44,10 @@ export function buildTailBlock(options: {
   }
   if (options.ephemeralToolResults) {
     lines.push(EPHEMERAL_TOOL_RESULTS_NOTE)
+  }
+  const notes = options.answerNotes?.trim()
+  if (notes) {
+    lines.push(`## How to answer this message\n${notes}`)
   }
   return lines.join('\n\n')
 }

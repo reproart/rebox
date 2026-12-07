@@ -1,5 +1,11 @@
 import crypto from 'node:crypto'
-import type { TelegramIncoming, TelegramReply, TelegramStatus } from '../../shared/telegram'
+import {
+  TELEGRAM_DEFAULT_PROMPT,
+  TELEGRAM_PROMPT_MAX,
+  type TelegramIncoming,
+  type TelegramReply,
+  type TelegramStatus,
+} from '../../shared/telegram'
 import { type TelegramApi, TelegramApiError, type TelegramMessage, type TelegramUpdate } from './api'
 import { telegramChunks } from './format'
 
@@ -22,6 +28,8 @@ export interface PersistedTelegram {
   restrictedTools?: boolean
   /** default false */
   mirrorAll?: boolean
+  /** instructions for answering messages from Telegram; unset means the default text, '' means none */
+  answerPrompt?: string
 }
 
 export type ApiLike = Pick<TelegramApi, 'getMe' | 'getUpdates' | 'sendMessage' | 'sendChatAction'>
@@ -100,9 +108,14 @@ export class TelegramConnector {
       sessionId: p.sessionId,
       restrictedTools: p.restrictedTools !== false,
       mirrorAll: p.mirrorAll === true,
+      answerPrompt: this.answerPrompt(),
       error: this.error,
       pending: this.pending.length,
     }
+  }
+
+  private answerPrompt() {
+    return this.persisted.answerPrompt ?? TELEGRAM_DEFAULT_PROMPT
   }
 
   private publish() {
@@ -159,6 +172,7 @@ export class TelegramConnector {
       sessionName: input.sessionName,
       restrictedTools: this.persisted.restrictedTools,
       mirrorAll: this.persisted.mirrorAll,
+      answerPrompt: this.persisted.answerPrompt,
     }
     this.code = this.deps.randomCode()
     this.failedPairs = []
@@ -173,6 +187,7 @@ export class TelegramConnector {
     this.persisted = {
       restrictedTools: this.persisted.restrictedTools,
       mirrorAll: this.persisted.mirrorAll,
+      answerPrompt: this.persisted.answerPrompt,
     }
     this.token = undefined
     this.me = undefined
@@ -191,7 +206,14 @@ export class TelegramConnector {
     this.setState(this.state === 'error' ? 'error' : 'waiting-pairing', this.error)
   }
 
-  setOptions(options: { sessionId?: string; sessionName?: string; restrictedTools?: boolean; mirrorAll?: boolean }) {
+  setOptions(options: {
+    sessionId?: string
+    sessionName?: string
+    restrictedTools?: boolean
+    mirrorAll?: boolean
+    /** null: back to the default text */
+    answerPrompt?: string | null
+  }) {
     const p = this.persisted
     if (options.sessionId !== undefined) {
       p.sessionId = options.sessionId
@@ -199,6 +221,9 @@ export class TelegramConnector {
     }
     if (options.restrictedTools !== undefined) p.restrictedTools = options.restrictedTools
     if (options.mirrorAll !== undefined) p.mirrorAll = options.mirrorAll
+    if (options.answerPrompt === null) p.answerPrompt = undefined
+    else if (options.answerPrompt !== undefined)
+      p.answerPrompt = options.answerPrompt.trim().slice(0, TELEGRAM_PROMPT_MAX)
     this.save()
     this.publish()
   }
@@ -322,7 +347,12 @@ export class TelegramConnector {
   private accept(text: string) {
     const p = this.persisted
     if (!p.sessionId) return
-    const incoming: TelegramIncoming = { sessionId: p.sessionId, text, restricted: p.restrictedTools !== false }
+    const incoming: TelegramIncoming = {
+      sessionId: p.sessionId,
+      text,
+      restricted: p.restrictedTools !== false,
+      prompt: this.answerPrompt(),
+    }
     if (this.rendererReady && this.deps.deliver(incoming)) return
     this.pending.push({ incoming, at: this.deps.now() })
     if (this.pending.length > MAX_PENDING) this.pending.shift()

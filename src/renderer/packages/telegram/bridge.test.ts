@@ -9,6 +9,7 @@ const status = (over: Partial<TelegramStatus> = {}): TelegramStatus => ({
   sessionId: 'chat-1',
   restrictedTools: true,
   mirrorAll: false,
+  answerPrompt: '',
   pending: 0,
   ...over,
 })
@@ -72,7 +73,12 @@ function setup(options: { exists?: boolean; generating?: boolean; initial?: Tele
   }
 }
 
-const incoming = (text: string, restricted = true): TelegramIncoming => ({ sessionId: 'chat-1', text, restricted })
+const incoming = (text: string, restricted = true, prompt = 'Be brief.'): TelegramIncoming => ({
+  sessionId: 'chat-1',
+  text,
+  restricted,
+  prompt,
+})
 
 describe('replyText', () => {
   it('is the answer text, without reasoning and <think> blocks', () => {
@@ -106,7 +112,7 @@ describe('the bridge', () => {
     await t.settle()
     expect(t.submitted).toHaveLength(1)
     expect(t.submitted[0].sessionId).toBe('chat-1')
-    expect(t.submitted[0].message).toMatchObject({ role: 'user', telegram: { restricted: true } })
+    expect(t.submitted[0].message).toMatchObject({ role: 'user', telegram: { restricted: true, prompt: 'Be brief.' } })
     expect(t.submitted[0].message.contentParts).toEqual([{ type: 'text', text: 'What is new?' }])
     expect(t.busy()).toEqual([true])
   })
@@ -123,7 +129,7 @@ describe('the bridge', () => {
     await t.settle()
     expect(t.replies()).toEqual([{ sessionId: 'chat-1', origin: 'telegram', text: 'Answer one' }])
     expect(t.submitted).toHaveLength(2)
-    expect(t.submitted[1].message.telegram).toEqual({ restricted: false })
+    expect(t.submitted[1].message.telegram).toEqual({ restricted: false, prompt: 'Be brief.' })
     expect(t.busy()).toEqual([true, false, true])
   })
 

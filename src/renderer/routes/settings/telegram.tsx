@@ -1,5 +1,18 @@
-import { Alert, Badge, Button, Code, Group, PasswordInput, Select, Stack, Switch, Text, Title } from '@mantine/core'
-import type { TelegramStatus } from '@shared/telegram'
+import {
+  Alert,
+  Badge,
+  Button,
+  Code,
+  Group,
+  PasswordInput,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  Title,
+} from '@mantine/core'
+import { TELEGRAM_PROMPT_MAX, type TelegramStatus } from '@shared/telegram'
 import { IconAlertTriangle, IconBrandTelegram, IconCopy } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -81,6 +94,18 @@ export function RouteComponent() {
   }
 
   const dataChats = useMemo(() => chats, [chats])
+
+  // the instructions for answers: edited here, saved when the field loses focus
+  const [promptDraft, setPromptDraft] = useState('')
+  const [promptDirty, setPromptDirty] = useState(false)
+  const savedPrompt = status?.answerPrompt
+  useEffect(() => {
+    if (savedPrompt !== undefined && !promptDirty) setPromptDraft(savedPrompt)
+  }, [savedPrompt, promptDirty])
+  const savePrompt = () => {
+    setPromptDirty(false)
+    void invoke('telegram:options', { answerPrompt: promptDraft })
+  }
 
   return (
     <Stack gap="lg" p="md">
@@ -242,6 +267,39 @@ export function RouteComponent() {
             checked={status.mirrorAll}
             onChange={(e) => void invoke('telegram:options', { mirrorAll: e.currentTarget.checked })}
           />
+
+          <Stack gap={4}>
+            <Textarea
+              label={t('Instructions for answers to Telegram messages')}
+              description={t(
+                'Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.'
+              )}
+              value={promptDraft}
+              onChange={(e) => {
+                setPromptDirty(true)
+                setPromptDraft(e.currentTarget.value.slice(0, TELEGRAM_PROMPT_MAX))
+              }}
+              onBlur={() => promptDirty && savePrompt()}
+              autosize
+              minRows={4}
+              maxRows={12}
+            />
+            <Group justify="space-between">
+              <Button
+                size="xs"
+                variant="subtle"
+                onClick={() => {
+                  setPromptDirty(false)
+                  void invoke('telegram:options', { answerPrompt: null })
+                }}
+              >
+                {t('Restore the default text')}
+              </Button>
+              <Text size="xs" c="chatbox-tertiary">
+                {promptDraft.length} / {TELEGRAM_PROMPT_MAX}
+              </Text>
+            </Group>
+          </Stack>
 
           <Group>
             {status.user && (

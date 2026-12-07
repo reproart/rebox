@@ -51,7 +51,7 @@ export function createTelegramBridge(deps: BridgeDeps) {
       return
     }
     const message = createMessage('user', incoming.text)
-    message.telegram = { restricted: incoming.restricted }
+    message.telegram = { restricted: incoming.restricted, prompt: incoming.prompt }
     inFlight.set(sessionId, message.id)
     void deps.invoke('telegram:busy', sessionId, true).catch(() => {})
     try {

@@ -222,6 +222,7 @@ export async function orchestrateGeneration(
     const tailBlock = buildTailBlock({
       modelId: model.modelId,
       instructions,
+      answerNotes: answeredUserMessage?.telegram?.prompt,
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && Object.keys(tools).length > 0,
     })
