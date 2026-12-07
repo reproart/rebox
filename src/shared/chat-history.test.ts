@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { getCompactedHistory, numberMessages, readHistory, searchHistory } from './chat-history'
+import {
+  chatDocuments,
+  getCompactedHistory,
+  getHiddenHistory,
+  numberMessages,
+  readHistory,
+  searchChats,
+  searchHistory,
+  wholeHistory,
+} from './chat-history'
 import type { Message } from './types'
 
 const msg = (id: string, role: Message['role'], text: string, extra: Partial<Message> = {}): Message => ({
@@ -102,5 +111,99 @@ describe('chat history', () => {
     expect(first).toMatch(/read it alone with from=1, offset=40000/)
     expect(first).not.toContain('[#2]')
     expect(readHistory(history, 1, 1, 40_000)).toContain('(from character 40000)')
+  })
+})
+
+describe('what the model cannot see', () => {
+  const chat: Message[] = [
+    msg('s', 'system', 'You are helpful'),
+    msg('a', 'user', 'first question about invoices'),
+    msg('b', 'assistant', 'first answer'),
+    msg('c', 'user', 'second question'),
+    msg('d', 'assistant', 'second answer'),
+    msg('e', 'user', 'third question'),
+  ]
+
+  it('is nothing when the model gets everything', () => {
+    expect(getHiddenHistory(chat, chat)).toBeNull()
+  })
+
+  it('is what the context limit cut off, without any compaction', () => {
+    const context = [chat[0], chat[4], chat[5]]
+    const hidden = getHiddenHistory(chat, context)
+    expect(hidden?.messages.map((m) => [m.n, m.message.id])).toEqual([
+      [1, 'a'],
+      [2, 'b'],
+      [3, 'c'],
+    ])
+    expect(hidden?.last).toBe(3)
+  })
+
+  it('is what compaction took out, and the summary itself is not part of it', () => {
+    const list = [...chat.slice(0, 4), msg('sum', 'assistant', 'summary', { isSummary: true }), chat[4], chat[5]]
+    const context = [list[4], list[5], list[6]]
+    expect(getHiddenHistory(list, context)?.messages.map((m) => m.message.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('skips error messages, which were never content', () => {
+    const list = [...chat, msg('x', 'assistant', 'failed', { error: 'boom' })]
+    expect(getHiddenHistory(list, [chat[0], chat[5]])?.messages.map((m) => m.message.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('is searchable and readable like a compacted part', () => {
+    const hidden = getHiddenHistory(chat, [chat[0], chat[5]])
+    if (!hidden) throw new Error('nothing hidden')
+    expect(searchHistory(hidden, 'invoices')[0].n).toBe(1)
+    expect(readHistory(hidden, 2, 2)).toContain('first answer')
+  })
+})
+
+describe('search across chats', () => {
+  const chatA = chatDocuments('A', 'Rent', [
+    msg('1', 'user', 'Рассчитай аренду: ставка 1450 евро в месяц', { timestamp: Date.UTC(2026, 10, 3) }),
+    msg('2', 'assistant', 'Итого 52 200 евро', { timestamp: Date.UTC(2026, 10, 3) }),
+  ])
+  const chatB = chatDocuments('B', 'Python', [
+    msg('1', 'user', 'parse invoices with pandas'),
+    msg('sum', 'assistant', 'summary of invoices', { isSummary: true }),
+    msg('2', 'assistant', 'use read_csv for the invoices file'),
+  ])
+  const docs = [...chatA, ...chatB]
+
+  it('numbers messages like the chat and leaves summaries out', () => {
+    expect(chatB.map((d) => d.n)).toEqual([1, 2])
+  })
+
+  it('finds a message with its chat, number and date', () => {
+    const [hit] = searchChats(docs, 'аренда ставка')
+    expect(hit).toMatchObject({ chat: 'Rent', chatId: 'A', n: 1, role: 'user', date: '2026-11-03' })
+    expect(hit.snippet).toContain('1450')
+  })
+
+  it('ranks the rarer word higher across the whole corpus', () => {
+    const hits = searchChats(docs, 'invoices pandas')
+    expect(hits[0]).toMatchObject({ chatId: 'B', n: 1 })
+  })
+
+  it('finds nothing for a word that is not there, and is safe with odd input', () => {
+    expect(searchChats(docs, 'kubernetes')).toEqual([])
+    expect(searchChats(docs, '   ')).toEqual([])
+    expect(searchChats(docs, '(((')).toEqual([])
+  })
+
+  it('reads a whole chat by message numbers', () => {
+    const whole = wholeHistory([
+      msg('x', 'user', 'hello'),
+      msg('sum', 'assistant', 's', { isSummary: true }),
+      msg('y', 'assistant', 'hi'),
+    ])
+    expect(whole.last).toBe(2)
+    expect(readHistory(whole, 1, 2)).toContain('hi')
+  })
+
+  it('cuts a long message for the index but not for reading', () => {
+    const long = 'word '.repeat(5000)
+    const [doc] = chatDocuments('C', 'Long', [msg('1', 'user', long)])
+    expect(doc.text.length).toBeLessThan(long.length)
   })
 })

@@ -20,6 +20,7 @@ export interface CompactedHistory {
 }
 
 const isHistoryMessage = (m: Message) => m.role !== 'system' && !m.isSummary && !m.generating
+const isContent = (m: Message) => isHistoryMessage(m) && !m.error && !m.errorCode
 
 /** Chat numbers (#1, #2…) of the messages, by id */
 export function numberMessages(messages: Message[]): Map<string, number> {
@@ -27,6 +28,21 @@ export function numberMessages(messages: Message[]): Map<string, number> {
   let n = 0
   for (const m of messages) if (isHistoryMessage(m)) numbers.set(m.id, ++n)
   return numbers
+}
+
+/**
+ * Everything of this conversation the model cannot see now: what compaction took out of the context
+ * plus what the context limit (number of messages) cuts off. The user sees all of it; the model
+ * gets what is in `context` and can look the rest up. Null when the model sees everything.
+ */
+export function getHiddenHistory(messages: Message[], context: Message[]): CompactedHistory | null {
+  const inContext = new Set(context.map((m) => m.id))
+  const numbers = numberMessages(messages)
+  const hidden = messages
+    .filter((m) => isContent(m) && !inContext.has(m.id))
+    .map((message) => ({ n: numbers.get(message.id) as number, message }))
+  if (hidden.length === 0) return null
+  return { messages: hidden, last: hidden[hidden.length - 1].n }
 }
 
 function latestPoint(points?: CompactionPoint[]) {
@@ -111,33 +127,116 @@ export interface HistorySearchHit {
   snippet: string
 }
 
-/** Keyword search over the compacted messages: rarer words weigh more, the whole phrase weighs most */
-export function searchHistory(history: CompactedHistory, query: string, limit = 8): HistorySearchHit[] {
+/** A message prepared for searching: its text and the same text in lower case */
+export interface SearchDocument {
+  text: string
+  lower: string
+}
+
+export function toSearchDocument(text: string): SearchDocument {
+  return { text, lower: text.toLowerCase() }
+}
+
+const wordStart = (term: string) => new RegExp(`(?<![\\p{L}\\p{N}])${term}`, 'u')
+
+/**
+ * Ranks documents for a query: rarer words weigh more, the whole phrase weighs most. Terms match at
+ * the start of a word, so word forms are found. Returns document indexes, best first, with the
+ * parameters the snippet needs.
+ */
+function rank(docs: SearchDocument[], query: string, limit: number) {
   const terms = [...new Set(tokenize(query).filter((t) => t.length > 1 || /\p{N}/u.test(t)))].map(stem)
-  if (terms.length === 0) return []
-  const docs = history.messages.map((m) => {
-    const text = historyMessageText(m.message)
-    return { m, text, words: tokenize(text) }
-  })
-  const matches = (words: string[], term: string) => words.some((w) => w.startsWith(term))
-  const idf = terms.map((term) => {
-    const df = docs.filter((d) => matches(d.words, term)).length
+  if (terms.length === 0) return { terms, phrase: '', ranked: [] as number[] }
+  const patterns = terms.map(wordStart)
+  const found = docs.map((d) => patterns.map((re) => re.test(d.lower)))
+  const idf = terms.map((_, i) => {
+    const df = found.filter((f) => f[i]).length
     return df ? Math.log(1 + docs.length / df) : 0
   })
   const phrase = query.trim().toLowerCase()
-  const scored = docs
-    .map((d) => {
-      let score = 0
-      terms.forEach((term, i) => {
-        if (matches(d.words, term)) score += idf[i]
-      })
-      if (score > 0 && phrase.includes(' ') && d.text.toLowerCase().includes(phrase)) score *= 2
-      return { d, score }
+  const scored: { i: number; score: number }[] = []
+  docs.forEach((d, i) => {
+    let score = 0
+    terms.forEach((_, k) => {
+      if (found[i][k]) score += idf[k]
     })
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score || a.d.m.n - b.d.m.n)
-    .slice(0, limit)
-  return scored.map(({ d }) => ({ n: d.m.n, role: d.m.message.role, snippet: snippet(d.text, terms, phrase) }))
+    if (score > 0 && phrase.includes(' ') && d.lower.includes(phrase)) score *= 2
+    if (score > 0) scored.push({ i, score })
+  })
+  scored.sort((a, b) => b.score - a.score || a.i - b.i)
+  return { terms, phrase, ranked: scored.slice(0, limit).map((x) => x.i) }
+}
+
+/** Keyword search over the messages the model cannot see */
+export function searchHistory(history: CompactedHistory, query: string, limit = 8): HistorySearchHit[] {
+  const docs = history.messages.map((m) => toSearchDocument(historyMessageText(m.message)))
+  const { terms, phrase, ranked } = rank(docs, query, limit)
+  return ranked.map((i) => ({
+    n: history.messages[i].n,
+    role: history.messages[i].message.role,
+    snippet: snippet(docs[i].text, terms, phrase),
+  }))
+}
+
+/** One message of some chat, for searching across chats */
+export interface ChatDocument extends SearchDocument {
+  chatId: string
+  chat: string
+  n: number
+  role: string
+  timestamp?: number
+}
+
+export interface ChatSearchHit {
+  chat: string
+  chatId: string
+  n: number
+  role: string
+  date?: string
+  snippet: string
+}
+
+/** Max characters of one message that are kept for searching across chats (reading gets all of it) */
+export const CHAT_DOCUMENT_MAX_CHARS = 8000
+
+/** Searchable messages of one chat, numbered like in the chat (#1, #2…) */
+export function chatDocuments(chatId: string, chat: string, messages: Message[]): ChatDocument[] {
+  const numbers = numberMessages(messages)
+  const docs: ChatDocument[] = []
+  for (const message of messages) {
+    if (!isContent(message)) continue
+    const text = clip(historyMessageText(message), CHAT_DOCUMENT_MAX_CHARS)
+    if (!text.trim()) continue
+    docs.push({
+      ...toSearchDocument(text),
+      chatId,
+      chat,
+      n: numbers.get(message.id) as number,
+      role: message.role,
+      timestamp: message.timestamp,
+    })
+  }
+  return docs
+}
+
+/** Keyword search over messages of many chats */
+export function searchChats(docs: ChatDocument[], query: string, limit = 8): ChatSearchHit[] {
+  const { terms, phrase, ranked } = rank(docs, query, limit)
+  return ranked.map((i) => ({
+    chat: docs[i].chat,
+    chatId: docs[i].chatId,
+    n: docs[i].n,
+    role: docs[i].role,
+    ...(docs[i].timestamp ? { date: new Date(docs[i].timestamp as number).toISOString().slice(0, 10) } : {}),
+    snippet: snippet(docs[i].text, terms, phrase),
+  }))
+}
+
+/** All content messages of a chat as a readable history (to read a chat other than the current one) */
+export function wholeHistory(messages: Message[]): CompactedHistory {
+  const numbers = numberMessages(messages)
+  const all = messages.filter(isContent).map((message) => ({ n: numbers.get(message.id) as number, message }))
+  return { messages: all, last: all.length ? all[all.length - 1].n : 0 }
 }
 
 /** Where to cut a snippet: the whole phrase, else the spot where most query words occur together */

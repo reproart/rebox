@@ -463,6 +463,9 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
 
   autoGenerateTitle: z.boolean().default(true),
 
+  // What of the user's conversations the model may look up when asked "do you remember…":
+  // 'off', 'chat' (this chat: what compaction or the context limit left out) or 'all' (other chats too)
+  chatMemory: z.enum(['off', 'chat', 'all']).optional().catch(undefined),
   autoCompaction: z.boolean().default(true),
   compactionThreshold: z.number().min(0.4).max(0.9).default(0.6),
 

@@ -9,9 +9,9 @@ import { t } from 'i18next'
 import { createModel, createModelDependencies } from '@/adapters'
 import { getLogger } from '@/lib/utils'
 import * as appleAppStore from '@/packages/apple_app_store'
+import { ANSWER_NUDGE, endedWithoutAnswer } from '@/packages/model-calls/answer-nudge'
 import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
-import { ANSWER_NUDGE, endedWithoutAnswer } from '@/packages/model-calls/answer-nudge'
 import { applyWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
@@ -198,7 +198,13 @@ export async function orchestrateGeneration(
       knowledgeBase,
       zimBooks,
       messages: promptMsgs,
-      history: { messages: messagesForPrompt, compactionPoints: session.compactionPoints },
+      history: {
+        messages: messagesForPrompt,
+        compactionPoints: session.compactionPoints,
+        contextMessages: promptMsgs,
+        sessionId: session.id,
+      },
+      chatMemory: globalSettings.chatMemory ?? 'chat',
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),

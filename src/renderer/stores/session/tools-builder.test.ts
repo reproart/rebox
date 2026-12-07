@@ -150,3 +150,95 @@ describe('buildToolsForSession web search tools', () => {
     expect(result.instructions).toContain('parse_link')
   })
 })
+
+describe('buildToolsForSession chat memory', () => {
+  const model = {
+    name: 'mock',
+    modelId: 'mock-model',
+    isSupportVision: () => false,
+    isSupportToolUse: () => true,
+    isSupportSystemMessage: () => true,
+    chat: vi.fn(),
+    chatStream: vi.fn(),
+    paint: vi.fn(),
+  } as unknown as ModelInterface
+  const m = (id: string, role: Message['role'], text: string): Message => ({
+    id,
+    role,
+    contentParts: [{ type: 'text', text }],
+  })
+  const all = [m('a', 'user', 'old question'), m('b', 'assistant', 'old answer'), m('c', 'user', 'new question')]
+  const inContext = [all[2]]
+  const names = (tools: object) => Object.keys(tools).filter((n) => /chat/.test(n))
+
+  it('gives the tools for the part of this chat the context limit cut off, with no compaction', async () => {
+    const { tools, instructions } = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: inContext,
+      history: { messages: all, contextMessages: inContext, sessionId: 'now' },
+      chatMemory: 'chat',
+    })
+    expect(names(tools).sort()).toEqual(['read_chat_history', 'search_chat_history'])
+    expect(instructions).toContain('Earlier conversation')
+    expect(instructions).not.toContain('Other conversations')
+  })
+
+  it('gives only the tools for other chats when the model sees the whole chat', async () => {
+    const { tools } = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: all,
+      history: { messages: all, contextMessages: all, sessionId: 'now' },
+      chatMemory: 'all',
+    })
+    expect(names(tools).sort()).toEqual(['read_other_chat', 'search_other_chats'])
+  })
+
+  it('adds the tools for other chats when the user allows all chats', async () => {
+    const { tools, instructions } = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: inContext,
+      history: { messages: all, contextMessages: inContext, sessionId: 'now' },
+      chatMemory: 'all',
+    })
+    expect(names(tools).sort()).toEqual([
+      'read_chat_history',
+      'read_other_chat',
+      'search_chat_history',
+      'search_other_chats',
+    ])
+    expect(instructions).toContain('Other conversations')
+  })
+
+  it('gives nothing when the user turned it off, or the model cannot use tools', async () => {
+    const off = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: inContext,
+      history: { messages: all, contextMessages: inContext, sessionId: 'now' },
+      chatMemory: 'off',
+    })
+    expect(names(off.tools)).toEqual([])
+    const noTools = await buildToolsForSession(
+      { ...model, isSupportToolUse: () => false } as unknown as ModelInterface,
+      {
+        webBrowsing: false,
+        messages: inContext,
+        history: { messages: all, contextMessages: inContext, sessionId: 'now' },
+        chatMemory: 'all',
+      }
+    )
+    expect(names(noTools.tools)).toEqual([])
+  })
+
+  it('still reads the compacted part by the old rule when no context is given', async () => {
+    const list = [all[0], all[1], m('sum', 'assistant', 'summary'), all[2]]
+    const { tools } = await buildToolsForSession(model, {
+      webBrowsing: false,
+      messages: inContext,
+      history: {
+        messages: list.map((x) => (x.id === 'sum' ? { ...x, isSummary: true } : x)),
+        compactionPoints: [{ summaryMessageId: 'sum', boundaryMessageId: 'b', createdAt: 1 }],
+      },
+    })
+    expect(names(tools).sort()).toEqual(['read_chat_history', 'search_chat_history'])
+  })
+})

@@ -1160,5 +1160,11 @@
   "Ask before every command": "Спрашивать перед каждой командой",
   "Commands and Python run without being shown to you first.": "Команды и Python выполняются, не показываясь вам заранее.",
   "Agent instructions": "Инструкции агента",
-  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "Промпт копилота из «Моих копилотов» добавляется к собственным инструкциям агента: например, стиль отчёта или правила проекта."
+  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "Промпт копилота из «Моих копилотов» добавляется к собственным инструкциям агента: например, стиль отчёта или правила проекта.",
+  "Memory of earlier conversations": "Память о прошлых разговорах",
+  "This chat": "Этот чат",
+  "All chats": "Все чаты",
+  "The model sees only what is in its context: the summary and the latest messages.": "Модель видит только то, что в её контексте: сводку и последние сообщения.",
+  "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.": "Вы всегда видите весь чат, а модель получает сводку и последние сообщения. Когда вы спрашиваете «а помнишь…», она может искать и читать более раннюю часть этого чата.",
+  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Дополнительно позволяет модели искать в ваших других чатах, когда вы спрашиваете о том, что обсуждалось там. Прочитанные фрагменты отправляются провайдеру модели, как любое сообщение."
 }

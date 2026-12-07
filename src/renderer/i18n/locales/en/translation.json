@@ -1160,5 +1160,11 @@
   "Ask before every command": "Ask before every command",
   "Commands and Python run without being shown to you first.": "Commands and Python run without being shown to you first.",
   "Agent instructions": "Agent instructions",
-  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project."
+  "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.": "The prompt of a copilot from My Copilots is added to the agent's own instructions, for example a style of report or rules for a project.",
+  "Memory of earlier conversations": "Memory of earlier conversations",
+  "This chat": "This chat",
+  "All chats": "All chats",
+  "The model sees only what is in its context: the summary and the latest messages.": "The model sees only what is in its context: the summary and the latest messages.",
+  "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.": "You always see the whole chat; the model gets a summary and the latest messages. When you ask \"do you remember…\", it can search and read the earlier part of this chat.",
+  "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.": "Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message."
 }

@@ -1,4 +1,17 @@
-import { Box, Button, FileButton, Flex, Slider, Stack, Switch, Text, Textarea, Title, Tooltip } from '@mantine/core'
+import {
+  Box,
+  Button,
+  FileButton,
+  Flex,
+  SegmentedControl,
+  Slider,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  Title,
+  Tooltip,
+} from '@mantine/core'
 import { chatSessionSettings, getDefaultPrompt } from '@shared/defaults'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
@@ -568,6 +581,31 @@ function ContextManagementSection() {
 
         <Text c="chatbox-tertiary" size="xs">
           {strategyHint}
+        </Text>
+      </Stack>
+
+      {/* What the model may look up of earlier conversations */}
+      <Stack gap="sm">
+        <Text size="sm">{t('Memory of earlier conversations')}</Text>
+        <SegmentedControl
+          value={settings.chatMemory ?? 'chat'}
+          onChange={(value) => setSettings({ chatMemory: value as 'off' | 'chat' | 'all' })}
+          data={[
+            { value: 'off', label: t('Off') },
+            { value: 'chat', label: t('This chat') },
+            { value: 'all', label: t('All chats') },
+          ]}
+        />
+        <Text c="chatbox-tertiary" size="xs">
+          {(settings.chatMemory ?? 'chat') === 'off'
+            ? t('The model sees only what is in its context: the summary and the latest messages.')
+            : (settings.chatMemory ?? 'chat') === 'chat'
+              ? t(
+                  'You always see the whole chat; the model gets a summary and the latest messages. When you ask "do you remember…", it can search and read the earlier part of this chat.'
+                )
+              : t(
+                  'Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.'
+                )}
         </Text>
       </Stack>
     </Stack>

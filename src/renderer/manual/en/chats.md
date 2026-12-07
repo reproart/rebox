@@ -28,6 +28,16 @@ A model has a limited context window. When a long chat nears it, Rebox helps in 
 
 The *Context* indicator in the input box shows how much of the window is used.
 
+## Memory of earlier conversations
+
+You always see the whole chat; the model sees a summary and the latest messages, so that its context stays small and cheap. When you ask *"do you remember we discussed…"*, the model looks the answer up instead of guessing. **Settings → Chat Settings → Memory of earlier conversations** chooses how far it may look:
+
+- **Off**: the model sees only its context.
+- **This chat** (default): it can search and read every message of this chat that is no longer in its context, whether compaction took it out or the limit on the number of messages cut it off.
+- **All chats**: it can also search your other chats (not image chats) and read the messages around a hit. Useful for *"what did we decide about the rent in autumn?"*. The fragments it reads are sent to the model provider like any message of the current chat, so leave this off if some chats must not reach that provider.
+
+How to ask: say what you remember in your own words (*"the invoice script, the one with pandas"*). The model searches by words, with word forms (Russian included), then reads the messages it found and answers from them. It does not search other chats unless your question points to them. Search needs a model with tool use, and works on the text of messages, files it read and tool results, not on the pictures themselves.
+
 ## Thinking level
 
 The lightbulb next to the input sets how much the model reasons: *Model default* sends nothing, *Off* turns reasoning off (also for local Qwen3 or GLM-style models), *Low*, *Medium*, *High*. Rebox translates the choice into each provider's own parameter, and remembers your last choice for new chats. If a server does not accept a level, Rebox switches to the nearest level it accepts.

@@ -33,6 +33,7 @@ const log = getLogger('chat-store')
 
 import { clearScrollPositionCache } from '@/components/chat/MessageList'
 import { cleanupSessionAtomCache } from './atoms/throttleWriteSessionAtom'
+import { notifyChatChanged } from './chatChangeEvents'
 import { lastUsedModelStore } from './lastUsedModelStore'
 import queryClient from './queryClient'
 import { getSessionMeta } from './sessionHelpers'
@@ -272,6 +273,7 @@ export async function updateSessionWithMessages(sessionId: string, updater: Upda
     )
   }
   _setSessionCache(sessionId, updated)
+  notifyChatChanged(sessionId)
   return updated
 }
 
@@ -318,6 +320,7 @@ export async function deleteSession(id: string) {
   }
   await storage.removeItem(StorageKeyGenerator.session(id))
   _setSessionCache(id, null)
+  notifyChatChanged(id)
   const metaStorage = await getMetaStorage()
   await metaStorage.delete(id)
   updateSessionListData((items) => items.filter((session) => session.id !== id))
@@ -349,6 +352,7 @@ export async function deleteSessions(ids: string[]) {
 
   for (const id of uniqueIds) {
     _setSessionCache(id, null)
+    notifyChatChanged(id)
   }
 
   const metaStorage = await getMetaStorage()

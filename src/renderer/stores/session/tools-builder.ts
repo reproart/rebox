@@ -1,11 +1,11 @@
-import { getCompactedHistory } from '@shared/chat-history'
+import { getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
 import type { CompactionPoint, KnowledgeBase, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
-import { getChatHistoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
+import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
@@ -27,7 +27,15 @@ export interface BuildToolsOptions {
    * The whole conversation (not only what is in the context) and its compaction points: when part
    * of it was compacted, the model gets tools to search and read those messages.
    */
-  history?: { messages: Message[]; compactionPoints?: CompactionPoint[] }
+  history?: {
+    messages: Message[]
+    compactionPoints?: CompactionPoint[]
+    /** What the model gets in its context; the rest of `messages` is what it can look up */
+    contextMessages?: Message[]
+    sessionId?: string
+  }
+  /** What of the user's conversations the model may search (the setting "Chat memory"), default this chat */
+  chatMemory?: ChatMemoryScope
 }
 
 export interface BuildToolsResult {
@@ -62,7 +70,7 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBase, zimBooks, messages, history } = options
+  const { webBrowsing, knowledgeBase, zimBooks, messages, history, chatMemory = 'chat' } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -99,14 +107,21 @@ export async function buildToolsForSession(
       ? getZimToolSet(zimFiles, zimBooks)
       : null
 
-  const compactedHistory =
-    history && model.isSupportToolUse() ? getCompactedHistory(history.messages, history.compactionPoints) : null
-  const chatHistoryToolSet = compactedHistory ? getChatHistoryToolSet(compactedHistory) : null
+  const toolsOk = model.isSupportToolUse()
+  const hiddenHistory =
+    history && toolsOk
+      ? history.contextMessages
+        ? getHiddenHistory(history.messages, history.contextMessages)
+        : getCompactedHistory(history.messages, history.compactionPoints)
+      : null
+  const chatHistoryToolSet = toolsOk
+    ? getChatMemoryToolSet({ hidden: hiddenHistory, scope: chatMemory, currentChatId: history?.sessionId })
+    : null
 
   const expertToolSet = getExpertToolSet(model)
 
   let instructions = ''
-  if (chatHistoryToolSet) {
+  if (chatHistoryToolSet?.description) {
     instructions += chatHistoryToolSet.description
   }
   if (kbToolSet && kbSupported) {

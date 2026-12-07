@@ -1,0 +1,102 @@
+import { type ChatDocument, type ChatSearchHit, chatDocuments, searchChats, wholeHistory } from '@shared/chat-history'
+import type { Message } from '@shared/types'
+import { onChatChanged } from '@/stores/chatChangeEvents'
+import * as chatStore from '@/stores/chatStore'
+
+// Rebox: search over the user's other chats, for the model's "do you remember we discussed…".
+// The index is built when the model first searches (not at start), kept in memory only, and a chat
+// is indexed again when it changes. It holds the newest chats up to a size cap.
+
+/** Characters of message text kept in the index; the newest chats are kept first */
+export const CHAT_INDEX_MAX_CHARS = 30_000_000
+const LOAD_PARALLEL = 6
+
+interface Entry {
+  name: string
+  updatedAt: number
+  docs: ChatDocument[]
+  chars: number
+}
+
+const entries = new Map<string, Entry>()
+let loading: Promise<void> | null = null
+onChatChanged((id) => entries.delete(id))
+
+const sizeOf = (docs: ChatDocument[]) => docs.reduce((n, d) => n + d.text.length * 2, 0)
+
+function lastTime(messages: Message[]) {
+  let t = 0
+  for (const m of messages) t = Math.max(t, m.updatedAt ?? m.timestamp ?? 0)
+  return t
+}
+
+async function loadMissing() {
+  const metas = (await chatStore.listAllSessionsMeta()).filter((m) => m.type !== 'picture' && !m.hidden)
+  const known = new Set(metas.map((m) => m.id))
+  for (const id of entries.keys()) if (!known.has(id)) entries.delete(id)
+  // newest chats first, so that the size cap drops the oldest
+  const todo = metas.filter((m) => !entries.has(m.id)).sort((a, b) => b.sortOrder - a.sortOrder)
+  for (let i = 0; i < todo.length; i += LOAD_PARALLEL) {
+    await Promise.all(
+      todo.slice(i, i + LOAD_PARALLEL).map(async (meta) => {
+        try {
+          const session = await chatStore.getSession(meta.id)
+          if (!session) return
+          const docs = chatDocuments(meta.id, session.name || 'Untitled', session.messages ?? [])
+          entries.set(meta.id, {
+            name: session.name || 'Untitled',
+            updatedAt: lastTime(session.messages ?? []),
+            docs,
+            chars: sizeOf(docs),
+          })
+        } catch (err) {
+          console.error('chat index: could not read chat', meta.id, err)
+        }
+      })
+    )
+  }
+  // keep the newest chats within the cap
+  let total = 0
+  const byAge = [...entries.entries()].sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+  for (const [id, entry] of byAge) {
+    total += entry.chars
+    if (total > CHAT_INDEX_MAX_CHARS) entries.delete(id)
+  }
+}
+
+async function ensureIndex() {
+  // searches that arrive together share one loading pass
+  if (!loading) {
+    loading = loadMissing().finally(() => {
+      loading = null
+    })
+  }
+  await loading
+}
+
+export interface ChatMemorySearchResult {
+  results: ChatSearchHit[]
+  note?: string
+}
+
+/** Searches the user's chats other than `exceptChatId` */
+export async function searchOtherChats(query: string, limit: number, exceptChatId?: string) {
+  await ensureIndex()
+  const docs: ChatDocument[] = []
+  for (const [id, entry] of entries) if (id !== exceptChatId) docs.push(...entry.docs)
+  const results = searchChats(docs, query, limit)
+  const chats = [...entries.keys()].filter((id) => id !== exceptChatId).length
+  return { results, chats }
+}
+
+/** Messages of another chat, whole, to read by number */
+export async function readOtherChat(chatId: string) {
+  const session = await chatStore.getSession(chatId)
+  if (!session || session.type === 'picture') return null
+  return { name: session.name || 'Untitled', history: wholeHistory(session.messages ?? []) }
+}
+
+/** Forgets the index (tests, and when the user turns the feature off) */
+export function clearChatIndex() {
+  entries.clear()
+}
