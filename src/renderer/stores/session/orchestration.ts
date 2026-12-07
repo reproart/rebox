@@ -24,6 +24,7 @@ import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { featureFlags } from '@/utils/feature-flags'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../../shared/session-attachment-rag/logging'
 import * as chatStore from '../chatStore'
+import { notifyReplyDone } from '../replyEvents'
 import { settingsStore } from '../settingsStore'
 import { uiStore } from '../uiStore'
 import { createAttachmentResolver } from './attachment-resolver'
@@ -137,6 +138,8 @@ export async function orchestrateGeneration(
 
   const controller = new AbortController()
   let toolsSent = false
+  // the message this answer is for (set once the history is known); the Telegram bridge reads it when the answer ends
+  let answeredUserMessage: Message | undefined
 
   try {
     const dependencies = await createModelDependencies()
@@ -148,6 +151,7 @@ export async function orchestrateGeneration(
 
     const attachmentResolver = createAttachmentResolver()
     const messagesForPrompt = await refreshSessionAttachmentStatuses(messages.slice(0, targetMsgIx))
+    answeredUserMessage = [...messagesForPrompt].reverse().find((m) => m.role === 'user')
     let promptMsgs = await buildContext(messagesForPrompt, {
       attachmentResolver,
       compactionPoints: session.compactionPoints,
@@ -209,6 +213,7 @@ export async function orchestrateGeneration(
         sessionId: session.id,
       },
       chatMemory: globalSettings.chatMemory ?? 'chat',
+      readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
@@ -342,7 +347,7 @@ export async function orchestrateGeneration(
     // Rebox: second pass, switched on by the user for this message (see shared/second-pass.ts). A fresh
     // run of this model checks the draft against sources; then the model writes the final answer from
     // its report. The draft moves into the check's card; if the check fails, the draft stays.
-    const askedForSecondPass = [...messagesForPrompt].reverse().find((m) => m.role === 'user')?.secondPass === true
+    const askedForSecondPass = answeredUserMessage?.secondPass === true
     const draft = splitDraft(processorState.contentParts)
     if (askedForSecondPass && !controller.signal.aborted && draft.text) {
       const callId = `second-pass-${targetMsg.id}`
@@ -435,6 +440,7 @@ export async function orchestrateGeneration(
 
     await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
     appleAppStore.tickAfterMessageGenerated()
+    notifyReplyDone({ sessionId, userMessage: answeredUserMessage, message: targetMsg, status: 'done' })
   } catch (err: unknown) {
     if (controller.signal.aborted) {
       targetMsg = {
@@ -445,6 +451,7 @@ export async function orchestrateGeneration(
         status: [],
       }
       await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
+      notifyReplyDone({ sessionId, userMessage: answeredUserMessage, message: targetMsg, status: 'aborted' })
       return
     }
 
@@ -462,5 +469,6 @@ export async function orchestrateGeneration(
 
     targetMsg = handleGenerationError(err, targetMsg, settings)
     await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
+    notifyReplyDone({ sessionId, userMessage: answeredUserMessage, message: targetMsg, status: 'error' })
   }
 }

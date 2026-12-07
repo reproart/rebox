@@ -24,12 +24,12 @@ import * as sourceMapSupport from 'source-map-support'
 import type { ShortcutSetting } from 'src/shared/types'
 import { AppUpdater } from './app-updater'
 import * as autoLauncher from './autoLauncher'
+import { registerBackupHandlers } from './backup/ipc'
+import { registerConfigBackupHandlers } from './config-backups'
 import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
-import { registerBackupHandlers } from './backup/ipc'
-import { registerKnowledgeBaseSourceHandlers } from './knowledge-base/source-ipc'
-import { registerConfigBackupHandlers } from './config-backups'
 import { grantPath } from './granted-paths'
+import { registerKnowledgeBaseSourceHandlers } from './knowledge-base/source-ipc'
 import Locale from './locales'
 import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
@@ -47,6 +47,7 @@ import {
   setStoreBlob,
   store,
 } from './store-node'
+import { initTelegram } from './telegram'
 import { isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { registerZimHandlers, stopKiwix } from './zim'
@@ -155,6 +156,7 @@ log.info(`📱 URL Scheme registered: ${PROTOCOL_SCHEME}://`)
 // --------- 全局变量 ---------
 
 let mainWindow: BrowserWindow | null = null
+let telegramConnector: ReturnType<typeof initTelegram> | null = null
 let tray: Tray | null = null
 
 // --------- 快捷键 ---------
@@ -387,6 +389,7 @@ async function createWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+    telegramConnector?.windowGone()
   })
 
   // Send maximized state changes to renderer
@@ -523,6 +526,7 @@ if (!gotTheLock) {
     .then(async () => {
       await knowledgeBaseInitPromise
       await createWindow()
+      telegramConnector = initTelegram(() => mainWindow)
       await initializeSessionAttachmentRagAfterAppReady()
       ensureTray()
       // Remove this if your app does not use auto updates

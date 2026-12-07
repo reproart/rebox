@@ -100,7 +100,7 @@ describe('language and search', () => {
     const hits = searchManual('watch for changes', 'en')
     expect(hits[0].id).toBe('knowledge')
     expect(hits[0].snippet.length).toBeGreaterThan(0)
-    expect(searchManual('шифрование', 'ru')).toEqual([])
+    expect(searchManual('квантовый', 'ru')).toEqual([])
     expect(searchManual('Shell', 'ru').map((h) => h.id)).toContain('shell-docs')
     expect(searchManual('', 'en')).toEqual([])
     expect(searchManual('a', 'en')).toEqual([])

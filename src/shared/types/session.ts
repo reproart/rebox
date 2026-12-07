@@ -229,6 +229,8 @@ export const MessageSchema = z.object({
   isSummary: z.boolean().optional(), // Marks message as a compaction summary
   // Rebox: on a user message, the answer to it gets a second pass (a fresh run checks the draft, see shared/second-pass.ts)
   secondPass: z.boolean().optional(),
+  // Rebox: on a user message, it came from the linked Telegram account (see shared/telegram.ts); `restricted`: the answer runs without Shell and file changes
+  telegram: z.object({ restricted: z.boolean() }).optional(),
 })
 
 // Compaction point schema (for context management)

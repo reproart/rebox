@@ -56,6 +56,10 @@ const electronHandler: ElectronIPC = {
 
   onFileParseProgress: createListener('file-parse-progress'),
 
+  // Telegram connector
+  onTelegramIncoming: createListener('telegram:incoming'),
+  onTelegramStatus: createListener('telegram:status-changed'),
+
   // Auto-updater events
   onUpdaterChecking: createListener('updater:checking'),
   onUpdaterAvailable: createListener('updater:available'),

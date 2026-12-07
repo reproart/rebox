@@ -213,6 +213,15 @@ const _Message: FC<Props> = (props) => {
     }
   }
 
+  if (msg.role === 'user' && msg.telegram) {
+    tips.unshift({
+      label: 'Telegram',
+      tooltip: (msg.telegram.restricted
+        ? t('Sent from Telegram. The answer ran without Shell and without changing files.')
+        : t('Sent from Telegram.')) as string,
+    })
+  }
+
   if (msg.role === 'user' && msg.secondPass) {
     tips.unshift({
       label: t('Second pass'),

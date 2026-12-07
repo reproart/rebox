@@ -211,7 +211,7 @@ export async function submitNewUserMessage(
   const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
 
   // Rebox: the second pass was switched on for this message; it is one-shot, so the switch goes off
-  if (needGenerating && uiStore.getState().secondPassNext) {
+  if (needGenerating && !newUserMsg.telegram && uiStore.getState().secondPassNext) {
     newUserMsg = { ...newUserMsg, secondPass: true }
     uiStore.getState().setSecondPassNext(false)
   }

@@ -40,6 +40,7 @@ Under **Settings → Keyboard Shortcuts** you can see and change the keys. By de
 | see what Rebox sends over the network | [Privacy and network](#privacy) |
 | create reusable instructions | the *My Copilots* icon in the sidebar ([Chats](#chats)) |
 | generate pictures | the image button next to **New Chat** (needs an image model in a provider) |
+| write to a chat from my phone | Settings → Telegram ([Telegram](#telegram)) |
 
 ## Updates
 

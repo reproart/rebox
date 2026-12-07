@@ -151,6 +151,10 @@ function Root() {
       // Wait for stores to hydrate from persistent storage
       await Promise.all([initSettingsStore(), initOnboardingStore()])
       void prefetchModelRegistry({ network: settingsStore.getState().backgroundNetwork !== false })
+      // Rebox: Telegram messages go into their chat from here on (desktop only; nothing happens without a bot)
+      void import('@/packages/telegram')
+        .then((m) => m.initTelegramBridge())
+        .catch((err) => console.error('telegram bridge', err))
 
       const remoteConfig = await remote
         .getRemoteConfig('setting_chatboxai_first')

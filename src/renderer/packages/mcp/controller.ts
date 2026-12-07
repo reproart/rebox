@@ -202,6 +202,17 @@ export const mcpController = {
     }
   },
 
+  /** Names (as in getAvailableTools) of the tools their servers declare read-only */
+  getReadOnlyToolNames(): Set<string> {
+    const names = new Set<string>()
+    for (const { instance, config } of this.servers.values()) {
+      for (const toolName of Object.keys(instance.getAvailableTools())) {
+        if (instance.readOnlyTools.has(toolName)) names.add(normalizeToolName(config.name, toolName))
+      }
+    }
+    return names
+  },
+
   getAvailableTools(): ToolSet {
     const toolSet: ToolSet = {}
     for (const { instance, config } of this.servers.values()) {

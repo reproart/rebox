@@ -33,6 +33,8 @@ export interface FileParseProgress {
   total: number
 }
 
+import type { TelegramIncoming, TelegramStatus } from './telegram'
+
 export interface ElectronIPC {
   invoke: (channel: string, ...args: any[]) => Promise<any>
   getPathForFile: (file: File) => string
@@ -45,6 +47,10 @@ export interface ElectronIPC {
   onNavigate: (callback: (path: string) => void) => () => void
   /** OCR progress of a file being parsed (PDF pages without a text layer) */
   onFileParseProgress: (callback: (data: FileParseProgress) => void) => () => void
+
+  /** Telegram: a message from the linked account, to run in its chat */
+  onTelegramIncoming: (callback: (data: TelegramIncoming) => void) => () => void
+  onTelegramStatus: (callback: (data: TelegramStatus) => void) => () => void
 
   // Auto-updater events
   onUpdaterChecking: (callback: () => void) => () => void

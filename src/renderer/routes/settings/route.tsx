@@ -3,6 +3,7 @@ import {
   IconAdjustmentsHorizontal,
   IconBook,
   IconBox,
+  IconBrandTelegram,
   IconCategory,
   IconChevronLeft,
   IconChevronRight,
@@ -70,6 +71,15 @@ const ITEMS = [
     label: 'Chat Settings',
     icon: <IconMessages className="w-full h-full" />,
   },
+  ...(platform.type === 'desktop'
+    ? [
+        {
+          key: 'telegram',
+          label: 'Telegram',
+          icon: <IconBrandTelegram className="w-full h-full" />,
+        },
+      ]
+    : []),
   ...(platform.type === 'mobile'
     ? []
     : [
