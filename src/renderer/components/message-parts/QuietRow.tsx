@@ -22,13 +22,15 @@ export const QuietRow: FC<{
   status?: QuietStatus
   expanded: boolean
   onToggle?: () => void
+  /** a small mark before the label (only the thinking row has one: an anchor for the eye) */
+  icon?: ReactNode
   /** extra controls on the line, e.g. a copy button */
   actions?: ReactNode
   /** the details; the row is not clickable without them */
   children?: ReactNode
   /** the card is not wrapped: for content that brings its own container */
   bare?: boolean
-}> = ({ label, detail, status = 'done', expanded, onToggle, actions, children, bare }) => {
+}> = ({ label, detail, status = 'done', expanded, onToggle, icon, actions, children, bare }) => {
   const error = status === 'error'
   const expandable = !!children && !!onToggle
   return (
@@ -40,6 +42,11 @@ export const QuietRow: FC<{
           aria-expanded={expandable ? expanded : undefined}
         >
           <Group gap={6} wrap="nowrap" className="select-none" style={{ minWidth: 0 }}>
+            {icon && (
+              <Text component="span" c="chatbox-tertiary" lh={1} className="flex-none">
+                {icon}
+              </Text>
+            )}
             <Text
               size="xs"
               fw={500}

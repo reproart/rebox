@@ -3,7 +3,7 @@ import type { FilesUndoInfo } from '@shared/mcp-files'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
-import { IconCopy } from '@tabler/icons-react'
+import { IconBulb, IconCopy } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -350,6 +350,7 @@ export const ReasoningContentUI: FC<{
 
   return (
     <QuietRow
+      icon={<IconBulb size={14} strokeWidth={1.6} />}
       label={label}
       status={isThinking ? 'running' : 'done'}
       expanded={isExpanded}
