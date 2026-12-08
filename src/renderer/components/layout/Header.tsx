@@ -80,7 +80,7 @@ export default function Header(props: { session: Session }) {
           className="min-w-0"
           {...(isSmallScreen ? { justify: 'center', pl: 28, pr: 8 } : {})}
         >
-          <Text fw={600} size="18px" lineClamp={1}>
+          <Text fw={500} size="15px" lineClamp={1}>
             {currentSession?.name}
           </Text>
           {currentSession?.threadName && currentSession.threadName !== currentSession.name && (

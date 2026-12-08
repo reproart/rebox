@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Button, Flex } from '@mantine/core'
+import { ActionIcon, Flex, Tooltip } from '@mantine/core'
 import {
   IconClearAll,
   IconCode,
@@ -8,6 +8,8 @@ import {
   IconHistory,
   IconSearch,
   IconTrash,
+  IconViewportNarrow,
+  IconViewportWide,
 } from '@tabler/icons-react'
 import { useSetAtom } from 'jotai'
 import { useCallback } from 'react'
@@ -19,10 +21,13 @@ import { deleteSession, getSession } from '@/stores/chatStore'
 import { clear as clearSession } from '@/stores/sessionActions'
 import { useUIStore } from '@/stores/uiStore'
 import ActionMenu from '../ActionMenu'
-import Broom from '../icons/Broom'
-import LayoutExpand from '../icons/LayoutExpand'
-import LayoutShrink from '../icons/LayoutShrink'
 import { ScalableIcon } from '../common/ScalableIcon'
+import Broom from '../icons/Broom'
+
+// Rebox: the header's icons are small and light, so that the title bar does not compete with the text
+const ICON_BOX = 26
+const ICON_SIZE = 18
+const ICON_STROKE = 1.5
 
 /**
  * 顶部标题工具栏（右侧）
@@ -61,41 +66,37 @@ export default function Toolbar({ sessionId }: { sessionId: string }) {
   }, [sessionId, t])
 
   return !isSmallScreen ? (
-    <Flex align="center" gap="md" className="controls">
-      {!isSmallScreen ? (
-        <Button
-          h={28}
-          px="xs"
-          radius="sm"
-          variant="outline"
-          color="chatbox-tertiary"
-          leftSection={<ScalableIcon icon={IconSearch} size={16} strokeWidth={1.8} />}
-          className="border-chatbox-border-primary"
-          onClick={() => setOpenSearchDialog(true)}
-        >
-          {t('Search')}...
-        </Button>
-      ) : (
-        <ActionIcon variant="subtle" size={28} color="chatbox-secondary" onClick={() => setOpenSearchDialog(true)}>
-          <IconSearch strokeWidth={1.8} />
+    <Flex align="center" gap={4} className="controls">
+      <Tooltip label={t('Search')} withArrow>
+        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" onClick={() => setOpenSearchDialog(true)}>
+          <ScalableIcon icon={IconSearch} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
         </ActionIcon>
-      )}
+      </Tooltip>
 
       {isLargeScreen && (
-        <ActionIcon variant="subtle" size={28} color="chatbox-secondary" onClick={() => setWidthFull(!widthFull)}>
-          {widthFull ? <LayoutExpand strokeWidth={1.8} /> : <LayoutShrink strokeWidth={1.8} />}
+        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" onClick={() => setWidthFull(!widthFull)}>
+          <ScalableIcon
+            icon={widthFull ? IconViewportNarrow : IconViewportWide}
+            size={ICON_SIZE}
+            strokeWidth={ICON_STROKE}
+          />
         </ActionIcon>
       )}
 
-      <ActionIcon variant="subtle" size={28} color="chatbox-secondary" onClick={() => setThreadHistoryDrawerOpen(true)}>
+      <ActionIcon
+        variant="subtle"
+        size={ICON_BOX}
+        color="chatbox-tertiary"
+        onClick={() => setThreadHistoryDrawerOpen(true)}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          width="24"
-          height="24"
+          width={ICON_SIZE}
+          height={ICON_SIZE}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth={ICON_STROKE}
           strokeLinecap="round"
           strokeLinejoin="round"
           className="lucide lucide-table-of-contents-icon lucide-table-of-contents"
@@ -149,8 +150,8 @@ export default function Toolbar({ sessionId }: { sessionId: string }) {
           },
         ]}
       >
-        <ActionIcon variant="subtle" size={28} color="chatbox-secondary">
-          <IconDots strokeWidth={1.8} />
+        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary">
+          <ScalableIcon icon={IconDots} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
         </ActionIcon>
       </ActionMenu>
     </Flex>
