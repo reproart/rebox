@@ -93,6 +93,13 @@ async function parseFileToDocumentWithRouter(
   return { document, parserUsed: result.parserUsed }
 }
 
+/** Files being processed now: pausing or deleting one stops its (possibly long) recognition of scanned pages */
+const activeProcessing = new Map<number, AbortController>()
+
+export function abortFileProcessing(fileId: number) {
+  activeProcessing.get(fileId)?.abort()
+}
+
 // Use mastra to parse, chunk, embed, and store files
 export async function processFileWithMastra(
   filePath: string,
@@ -101,6 +108,8 @@ export async function processFileWithMastra(
   parserConfig: DocumentParserConfig
 ) {
   const startTime = Date.now()
+  const abort = new AbortController()
+  activeProcessing.set(fileMeta.fileId, abort)
   log.debug(
     `[FILE] Starting file processing: ${fileMeta.filename} (id=${fileMeta.fileId}, parser=${parserConfig.type})`
   )
@@ -133,7 +142,12 @@ export async function processFileWithMastra(
     }
 
     // 1. Parse file using the parser router
-    const parseResult = await parseFileToDocumentWithRouter(filePath, fileMeta, kbId, parserConfig)
+    const parseResult = await parseFileToDocumentWithRouter(
+      filePath,
+      { ...fileMeta, signal: abort.signal },
+      kbId,
+      parserConfig
+    )
     const doc = parseResult.document
     const parserUsed = parseResult.parserUsed
 
@@ -276,6 +290,11 @@ export async function processFileWithMastra(
     // Swap the staged vectors in (a re-index) and mark as done
     await finishFile()
   } catch (error: unknown) {
+    if (abort.signal.aborted) {
+      // paused or deleted by the user while parsing: not a failure, the status was set by whoever stopped it
+      log.info(`[FILE] Processing stopped: ${fileMeta.filename} (id=${fileMeta.fileId})`)
+      return
+    }
     const errMsg =
       error instanceof Error
         ? error.message
@@ -316,6 +335,8 @@ export async function processFileWithMastra(
     })
 
     throw error
+  } finally {
+    if (activeProcessing.get(fileMeta.fileId) === abort) activeProcessing.delete(fileMeta.fileId)
   }
 }
 

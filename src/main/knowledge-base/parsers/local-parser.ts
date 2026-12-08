@@ -33,7 +33,9 @@ export class LocalParser implements DocumentParser {
       // knowledge base's vision model; the model is looked up only when such pages exist
       const kbId = this.kbId
       return await parseFile(filePath, {
-        pdfOcr: kbId ? { getModel: async () => (await getVisionProvider(kbId))?.model ?? null } : undefined,
+        pdfOcr: kbId
+          ? { getModel: async () => (await getVisionProvider(kbId))?.model ?? null, signal: meta.signal }
+          : undefined,
       })
     }
 

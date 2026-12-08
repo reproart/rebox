@@ -17,6 +17,8 @@ Rebox rebuilds tables from the positions of the text: header, columns (numbers r
 
 A PDF without a text layer is recognized page by page by the **OCR model** (Settings → Default Models → OCR Model): any model that can see images, local ones too. Up to 50 pages per attachment in a chat; for bigger scans use a knowledge base with a Vision Model. Blank pages are skipped without asking the model. Without an OCR model, Rebox tells you where to set one.
 
+Every recognized page is **kept on the disk** (by the file's content and the OCR model, for a month, up to 500 MB in total). If the same scan is attached again, re-indexed, or the first run stopped halfway (a network error on page 25 of 40, an app restart), the pages already done are not recognized, or paid for, again. Removing the attachment, or pausing or deleting the file in a knowledge base, **stops** the recognition at once; the pages done stay in the cache. Another OCR model starts afresh.
+
 ### Large files
 
 A file over about 256 KB is not pasted into the context. It is **indexed on your computer** and the model searches it with a tool (it needs a model with tool use). This needs the **local embedding model**: install it once in *Settings → Knowledge Base → Local embeddings (offline)*. Without it Rebox says so and sends nothing anywhere.

@@ -93,6 +93,9 @@ export interface Platform extends Storage {
     apiToken: string
   ): Promise<{ success: boolean; content?: string; error?: string; cancelled?: boolean }>
 
+  // Stop the recognition of scanned pages of a file being read (Desktop only)
+  cancelFileParse?(filePath: string): Promise<void>
+
   // Cancel MinerU parsing task (Desktop only)
   cancelMineruParse?(filePath: string): Promise<{ success: boolean; error?: string }>
 
@@ -132,8 +135,12 @@ export interface Platform extends Storage {
     }
   ): Promise<BackupExportResult>
   backupExportAbort?(token: string): Promise<void>
-  backupInspect?(file: string): Promise<{ ok: true; manifest: BackupManifest; data: string } | { ok: false; error: string }>
-  backupImportBlobs?(file: string): Promise<{ ok: true; created: number; existing: number } | { ok: false; error: string }>
+  backupInspect?(
+    file: string
+  ): Promise<{ ok: true; manifest: BackupManifest; data: string } | { ok: false; error: string }>
+  backupImportBlobs?(
+    file: string
+  ): Promise<{ ok: true; created: number; existing: number } | { ok: false; error: string }>
   backupUndoBlobs?(): Promise<{ deleted: number }>
   backupUndoSave?(json: string): Promise<void>
   backupUndoLoad?(): Promise<string | null>

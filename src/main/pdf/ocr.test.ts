@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,6 +27,7 @@ vi.mock('./render', () => ({
 }))
 
 const { mergeRecognizedPages, pageList, pdfToText, recognizePage } = await import('./ocr')
+const { setOcrCacheDir } = await import('./ocr-cache')
 type OcrModel = import('./ocr').OcrModel
 
 /** A model that "reads" the page number out of the fake image */
@@ -181,5 +182,83 @@ describe('pdfToText', () => {
     const first = await pdfToText(file, { getModel: async () => model })
     expect(await pdfToText(file, { getModel: async () => model })).toBe(first)
     expect(model.chat).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('pdfToText with the disk cache and a stop', () => {
+  let cacheDir: string
+  beforeEach(async () => {
+    cacheDir = await mkdtemp(path.join(os.tmpdir(), 'rebox-ocr-cache-'))
+    setOcrCacheDir(cacheDir)
+  })
+  afterEach(async () => {
+    setOcrCacheDir(null)
+    await rm(cacheDir, { recursive: true, force: true })
+  })
+  const named = <T extends OcrModel>(model: T, modelId = 'vision-1') => Object.assign(model, { name: 'prov', modelId })
+
+  it('a page recognized before is not asked again, even after the memory cache is gone', async () => {
+    parsed.current = { markdown: '', pages: 3, textChars: 0, headings: 0, pageChars: [0, 0, 0] }
+    const first = named(fakeModel())
+    const a = await pdfToText(file, { getModel: async () => first })
+    expect(first.chat).toHaveBeenCalledTimes(3)
+
+    // the same content under another name and mtime: the memory cache misses, the disk does not
+    const copy = path.join(dir, 'copy.pdf')
+    await copyFile(file, copy)
+    const second = named(fakeModel())
+    const b = await pdfToText(copy, { getModel: async () => second })
+    expect(second.chat).not.toHaveBeenCalled()
+    expect(b).toBe(a)
+  })
+
+  it('a run that failed on a page continues from where it stopped', async () => {
+    parsed.current = { markdown: '', pages: 3, textChars: 0, headings: 0, pageChars: [0, 0, 0] }
+    const flaky = named(fakeModel([2]))
+    const text = await pdfToText(file, { getModel: async () => flaky })
+    expect(text).toMatch(/Could not recognize page 2/)
+
+    const fixed = named(fakeModel())
+    const again = await pdfToText(file, { getModel: async () => fixed })
+    expect(fixed.chat).toHaveBeenCalledTimes(1) // only page 2
+    expect(again).toMatch(/\[page 2\]\n\nScanned text of page 2/)
+    expect(again).not.toMatch(/Could not recognize/)
+  })
+
+  it('another model starts afresh', async () => {
+    parsed.current = { markdown: '', pages: 2, textChars: 0, headings: 0, pageChars: [0, 0] }
+    await pdfToText(file, { getModel: async () => named(fakeModel(), 'vision-1') })
+    const other = named(fakeModel(), 'vision-2')
+    await pdfToText(file, { getModel: async () => other })
+    expect(other.chat).toHaveBeenCalledTimes(2)
+  })
+
+  it('without a model id nothing is kept on disk', async () => {
+    parsed.current = { markdown: '', pages: 2, textChars: 0, headings: 0, pageChars: [0, 0] }
+    const anon = fakeModel()
+    await pdfToText(file, { getModel: async () => anon })
+    await writeFile(file, 'same pdf, new mtime')
+    const anon2 = fakeModel()
+    await pdfToText(file, { getModel: async () => anon2 })
+    expect(anon2.chat).toHaveBeenCalledTimes(2)
+  })
+
+  it('a stop ends the run with an error and keeps what was recognized', async () => {
+    parsed.current = { markdown: '', pages: 4, textChars: 0, headings: 0, pageChars: [0, 0, 0, 0] }
+    const controller = new AbortController()
+    const model = named(fakeModel())
+    const chat = model.chat
+    model.chat = (async (...args: Parameters<typeof chat>) => {
+      const res = await chat(...args)
+      if (chat.mock.calls.length >= 2) controller.abort()
+      return res
+    }) as typeof chat
+    await expect(pdfToText(file, { getModel: async () => model, signal: controller.signal })).rejects.toThrow()
+    expect(chat.mock.calls.length).toBeLessThan(4)
+
+    const resumed = named(fakeModel())
+    const text = await pdfToText(file, { getModel: async () => resumed })
+    expect(resumed.chat.mock.calls.length).toBeLessThan(4) // what was done before the stop is not repeated
+    expect(text).toMatch(/\[page 4\]/)
   })
 })

@@ -1530,6 +1530,12 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         for (const key of fileKeysToRemove) {
                           activeFilePreprocessingKeysRef.current.delete(key)
                         }
+                        // ... and the recognition of scanned pages of a PDF (what is done stays cached)
+                        if (filePath && platform.cancelFileParse) {
+                          platform.cancelFileParse(filePath).catch(() => {
+                            // Ignore cancellation errors
+                          })
+                        }
                         if (filePath && platform.cancelMineruParse) {
                           platform.cancelMineruParse(filePath).catch(() => {
                             // Ignore cancellation errors

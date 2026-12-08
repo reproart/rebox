@@ -5,7 +5,7 @@ import { sentry } from '../adapters/sentry'
 import { isPathGranted } from '../granted-paths'
 import { getLogger } from '../util'
 import { getDatabase, getVectorStore, parseSQLiteTimestamp, withTransaction } from './db'
-import { getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
+import { abortFileProcessing, getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
 import { MineruParser, testMineruConnection } from './parsers'
 import { deleteStaged, stageName } from './vector-swap'
 
@@ -598,6 +598,8 @@ export function registerKnowledgeBaseHandlers() {
         args: ['paused', fileId],
       })
 
+      // a recognition of scanned pages in progress stops now (the pages done stay cached for the resume)
+      abortFileProcessing(fileId)
       log.info(`[IPC] File paused: ${file.filename} (id=${fileId})`)
       return { success: true }
     } catch (error: unknown) {
@@ -664,6 +666,7 @@ export function registerKnowledgeBaseHandlers() {
         throw new Error('Invalid file ID')
       }
 
+      abortFileProcessing(fileId)
       return withTransaction(async () => {
         const db = getDatabase()
         const vectorStore = getVectorStore()

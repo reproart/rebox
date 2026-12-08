@@ -50,6 +50,7 @@ import {
 import { initTelegram } from './telegram'
 import { isOpenableLink } from './util'
 import * as windowState from './window_state'
+import { setOcrCacheDir } from './pdf/ocr-cache'
 import { registerZimHandlers, stopKiwix } from './zim'
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
@@ -525,6 +526,8 @@ if (!gotTheLock) {
     .whenReady()
     .then(async () => {
       await knowledgeBaseInitPromise
+      // recognized pages of scanned PDFs are kept here (pdf/ocr-cache.ts), so nothing is paid for twice
+      setOcrCacheDir(path.join(app.getPath('userData'), 'ocr-cache'))
       await createWindow()
       telegramConnector = initTelegram(() => mainWindow)
       await initializeSessionAttachmentRagAfterAppReady()
@@ -783,14 +786,24 @@ ipcMain.handle('ensureAutoLaunch', (event, enable: boolean) => {
 /** Scanned pages recognized per chat attachment; larger scans belong in a knowledge base */
 const CHAT_OCR_MAX_PAGES = 50
 
+/** Chat attachments being read now, by path: removing the attachment stops its recognition of scanned pages */
+const activeFileParses = new Map<string, AbortController>()
+
+ipcMain.handle('parseFileLocally:cancel', (_event, filePath: string) => {
+  activeFileParses.get(filePath)?.abort()
+})
+
 ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
   const params: { filePath: string } = JSON.parse(dataJSON)
+  const abort = new AbortController()
+  activeFileParses.set(params.filePath, abort)
   try {
     const data = await parseFile(params.filePath, {
       // PDF pages without a text layer are recognized with the OCR model from Default Models
       pdfOcr: {
         getModel: async () => (await import('./knowledge-base/model-providers')).getOcrModel(),
         maxPages: CHAT_OCR_MAX_PAGES,
+        signal: abort.signal,
         onProgress: (done, total) => {
           if (!event.sender.isDestroyed()) {
             event.sender.send('file-parse-progress', { filePath: params.filePath, done, total })
@@ -800,6 +813,10 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
     })
     return JSON.stringify({ text: data, isSupported: true })
   } catch (e) {
+    if (abort.signal.aborted) {
+      log.info(`parseFileLocally canceled: "${params.filePath}"`)
+      return JSON.stringify({ isSupported: false, errorCode: 'parsing_cancelled' })
+    }
     log.error(`parseFileLocally failed: "${params.filePath}"`, e)
     const errorCode =
       (e as Error)?.name === 'ScannedPdfError'
@@ -808,6 +825,8 @@ ipcMain.handle('parseFileLocally', async (event, dataJSON: string) => {
           ? 'scanned_pdf_ocr_failed'
           : undefined
     return JSON.stringify({ isSupported: false, errorCode })
+  } finally {
+    if (activeFileParses.get(params.filePath) === abort) activeFileParses.delete(params.filePath)
   }
 })
 

@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import type { ModelMessage } from 'ai'
 import type { ModelInterface } from '../../shared/models/types'
+import { openPageCache } from './ocr-cache'
 import { isMostlyScanned, pagesWithoutText, parsePdfToMarkdown, ScannedPdfError } from './index'
 
 /**
@@ -12,7 +13,8 @@ import { isMostlyScanned, pagesWithoutText, parsePdfToMarkdown, ScannedPdfError 
  * Model) and the Files MCP server.
  */
 
-export type OcrModel = Pick<ModelInterface, 'chat'>
+/** `name` and `modelId` (when known) key the pages kept on disk; without them nothing is kept */
+export type OcrModel = Pick<ModelInterface, 'chat'> & Partial<Pick<ModelInterface, 'name' | 'modelId'>>
 
 export interface PdfOcrOptions {
   /** Called only when the PDF has pages without text; null = no model configured */
@@ -20,6 +22,8 @@ export interface PdfOcrOptions {
   /** Recognize at most this many pages (chat attachments stay quick); the rest get a note */
   maxPages?: number
   onProgress?: (done: number, total: number) => void
+  /** Stops the recognition: pages already recognized stay in the disk cache for the next run */
+  signal?: AbortSignal
 }
 
 /** A page whose rendering is less dark than this is blank (or nearly): not worth a model call */
@@ -27,13 +31,20 @@ export const MIN_INK = 0.003
 const CONCURRENCY = 3
 const RETRY_DELAY_MS = 1000
 
-export async function recognizePage(model: OcrModel, pageNumber: number, total: number, dataUrl: string) {
+export async function recognizePage(
+  model: OcrModel,
+  pageNumber: number,
+  total: number,
+  dataUrl: string,
+  signal?: AbortSignal
+) {
   return askVisionModel(
     model,
     `This is page ${pageNumber} of ${total} of a document, as an image. Transcribe all of its text into Markdown, in reading order: headings as #/##/###, lists as lists, tables as Markdown tables. Keep the original language. Output only the transcription — no comments, no code fences. If the page has no text, output nothing.`,
     dataUrl,
     'image/jpeg',
-    `page ${pageNumber}`
+    `page ${pageNumber}`,
+    signal
   )
 }
 
@@ -48,7 +59,14 @@ export async function describeImage(model: OcrModel, fileName: string, dataUrl: 
   )
 }
 
-async function askVisionModel(model: OcrModel, prompt: string, dataUrl: string, mediaType: string, what: string) {
+async function askVisionModel(
+  model: OcrModel,
+  prompt: string,
+  dataUrl: string,
+  mediaType: string,
+  what: string,
+  signal?: AbortSignal
+) {
   const msg: ModelMessage = {
     role: 'user',
     content: [
@@ -59,8 +77,10 @@ async function askVisionModel(model: OcrModel, prompt: string, dataUrl: string, 
   let result: Awaited<ReturnType<OcrModel['chat']>> | undefined
   for (let attempt = 1; !result; attempt++) {
     try {
-      result = await model.chat([msg], {})
+      result = await model.chat([msg], { signal })
     } catch (error) {
+      // a stop is not a failure: no retry, no "vision model failed"
+      if (signal?.aborted) throw signal.reason ?? new Error('Recognition canceled')
       const status = (error as { statusCode?: number }).statusCode
       // one more try for a dropped connection or a busy server; a 4xx would only fail again
       if (attempt === 1 && !(status && status >= 400 && status < 500)) {
@@ -145,7 +165,7 @@ export async function pdfToText(filePath: string, ocr?: PdfOcrOptions): Promise<
   }
 
   const info = await stat(filePath)
-  const cacheKey = `${filePath}:${info.size}:${info.mtimeMs}:${ocr?.maxPages ?? ''}`
+  const cacheKey = `${filePath}:${info.size}:${info.mtimeMs}:${ocr?.maxPages ?? ''}:${model.modelId ?? ''}`
   const cached = cache.get(cacheKey)
   if (cached !== undefined) return cached
 
@@ -155,36 +175,62 @@ export async function pdfToText(filePath: string, ocr?: PdfOcrOptions): Promise<
   const failed: number[] = []
   let firstError: unknown = null
   let done = 0
+  const signal = ocr?.signal
   ocr?.onProgress?.(0, toRecognize.length)
   const finishPage = () => ocr?.onProgress?.(++done, toRecognize.length)
 
+  // pages recognized in an earlier run (same file, same model) are taken from the disk
+  const pageCache = await openPageCache(filePath, model)
+  const toRender: number[] = []
+  for (const page of toRecognize) {
+    const kept = await pageCache?.get(page)
+    if (kept === undefined) {
+      toRender.push(page)
+    } else {
+      if (kept) recognized.set(page, kept)
+      finishPage()
+    }
+  }
+
   const inflight = new Set<Promise<void>>()
   const { renderPdfPages } = await import('./render')
-  await renderPdfPages(
-    filePath,
-    async (pageNumber, dataUrl, total, ink) => {
-      if (ink < MIN_INK) {
-        finishPage()
-        return
-      }
-      while (inflight.size >= CONCURRENCY) await Promise.race(inflight)
-      const task: Promise<void> = recognizePage(model, pageNumber, total, dataUrl)
-        .then((text) => {
-          if (text) recognized.set(pageNumber, text)
-        })
-        .catch((error) => {
-          firstError ??= error
-          failed.push(pageNumber)
-        })
-        .finally(() => {
-          inflight.delete(task)
-          finishPage()
-        })
-      inflight.add(task)
-    },
-    { pages: toRecognize }
-  )
-  await Promise.all(inflight)
+  try {
+    if (toRender.length > 0) {
+      await renderPdfPages(
+        filePath,
+        async (pageNumber, dataUrl, total, ink) => {
+          signal?.throwIfAborted()
+          if (ink < MIN_INK) {
+            finishPage()
+            return
+          }
+          while (inflight.size >= CONCURRENCY) await Promise.race(inflight)
+          signal?.throwIfAborted()
+          const task: Promise<void> = recognizePage(model, pageNumber, total, dataUrl, signal)
+            .then(async (text) => {
+              if (text) recognized.set(pageNumber, text)
+              // an empty answer is an answer too: a page without text is not asked about again
+              await pageCache?.set(pageNumber, text)
+            })
+            .catch((error) => {
+              if (signal?.aborted) return
+              firstError ??= error
+              failed.push(pageNumber)
+            })
+            .finally(() => {
+              inflight.delete(task)
+              finishPage()
+            })
+          inflight.add(task)
+        },
+        { pages: toRender, signal }
+      )
+    }
+  } finally {
+    // on a stop the requests in flight are aborted by the same signal; wait until they let go
+    await Promise.allSettled(inflight)
+  }
+  signal?.throwIfAborted()
 
   if (failed.length && recognized.size === 0) throw firstError
   if (isMostlyScanned(result) && recognized.size === 0) {
@@ -198,6 +244,8 @@ export async function pdfToText(filePath: string, ocr?: PdfOcrOptions): Promise<
     text += `\n\n[Not recognized: ${pageList(skipped)} (no text layer). Only ${toRecognize.length} such pages are recognized per file; add the file to a knowledge base to read all of it.]`
   }
 
+  // a result with failed pages is not kept: the next try recognizes only those pages (the rest is on disk)
+  if (failed.length) return text
   cache.set(cacheKey, text)
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string)
   return text

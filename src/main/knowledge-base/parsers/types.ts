@@ -7,6 +7,8 @@ export interface ParserFileMeta {
   fileId: number
   filename: string
   mimeType: string
+  /** the user paused or deleted the file: recognition of scanned pages stops (what is done stays cached) */
+  signal?: AbortSignal
 }
 
 /**

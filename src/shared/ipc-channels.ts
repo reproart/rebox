@@ -90,6 +90,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'oauth:wait-device-token',
   'openLink',
   'parseFileLocally',
+  'parseFileLocally:cancel',
   'parseUrl',
   'parser:cancel-mineru-parse',
   'parser:parse-file-with-mineru',

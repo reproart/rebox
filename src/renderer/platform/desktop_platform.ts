@@ -286,6 +286,10 @@ export default class DesktopPlatform implements Platform {
     })
   }
 
+  async cancelFileParse(filePath: string): Promise<void> {
+    await this.ipc.invoke('parseFileLocally:cancel', filePath)
+  }
+
   async cancelMineruParse(filePath: string): Promise<{ success: boolean; error?: string }> {
     return this.ipc.invoke('parser:cancel-mineru-parse', filePath)
   }
