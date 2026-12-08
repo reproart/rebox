@@ -2,7 +2,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { readability } from './readability'
+import { readability, readLimitedText } from './readability'
 
 let server: http.Server
 let base = ''
@@ -52,5 +52,17 @@ describe('readability (local link parsing)', () => {
   it('rejects non-http protocols and http errors', async () => {
     await expect(readability('file:///etc/passwd')).rejects.toThrow(/protocol/)
     await expect(readability(`${base}/missing`)).rejects.toThrow(/404/)
+  })
+})
+
+describe('readLimitedText', () => {
+  it('reads a small body', async () => {
+    expect(await readLimitedText(new Response('hello'))).toBe('hello')
+  })
+  it('refuses a body over the limit, with or without Content-Length', async () => {
+    await expect(readLimitedText(new Response('x'.repeat(100)), 10)).rejects.toThrow(/too large/)
+    await expect(
+      readLimitedText(new Response('x'.repeat(100), { headers: { 'content-length': '100' } }), 10)
+    ).rejects.toThrow(/too large/)
   })
 })

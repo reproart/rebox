@@ -23,9 +23,9 @@
 
 - vercel ai sdk
 
-## rerank (TODO)
+## rerank
 
-- 接入 cohere, voyage, jina
+- 已实现：知识库设置中选了 rerank 模型后，混合检索的候选会经 `rerank()` 重排（`src/main/knowledge-base/file-loaders.ts`）；重排失败时回退到混合检索的原顺序，只写日志，不提示用户。
 
 ## vector store
 

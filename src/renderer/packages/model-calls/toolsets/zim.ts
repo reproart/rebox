@@ -11,10 +11,12 @@ export type { SessionZimBook }
  */
 export function getZimToolSet(files: string[], books: SessionZimBook[]) {
   const ids = books.map((b) => b.id)
-  const list = books.map((b) => `${b.title} (${b.id}${b.language ? `, ${b.language}` : ''})`).join('; ')
+  const list = books
+    .map((b) => `${b.title} (${b.id}${b.language ? `, ${b.language}` : ''}${b.date ? `, snapshot ${b.date}` : ''})`)
+    .join('; ')
   const description = `
 
-Offline reference libraries are attached: ${list}. To answer from them, call zim_search, then zim_read for the articles that fit. The search matches WORDS, not meaning: use 1–4 keywords in the library's language (for an English library search in English even when the user writes in another language), and try synonyms or the article's likely title if nothing fits. Mention which article the answer comes from.`
+Offline reference libraries are attached: ${list}. To answer from them, call zim_search, then zim_read for the articles that fit. The search matches WORDS, not meaning: use 1–4 keywords in the library's language (for an English library search in English even when the user writes in another language), and try synonyms or the article's likely title if nothing fits. Mention which article the answer comes from. A library is a snapshot: events after its snapshot date are not in it.`
 
   const tools = {
     zim_search: tool({

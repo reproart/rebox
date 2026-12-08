@@ -18,6 +18,8 @@ export interface ZimBook {
   title: string
   description: string
   language: string
+  /** when the snapshot was made (YYYY-MM-DD), from the catalog or the file name; '' when unknown */
+  date: string
   articleCount: number
   /** has a full-text index; without one only titles can be searched */
   fullText: boolean
@@ -37,4 +39,5 @@ export interface SessionZimBook {
   id: string
   title: string
   language?: string
+  date?: string
 }

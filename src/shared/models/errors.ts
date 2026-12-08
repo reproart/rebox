@@ -119,7 +119,7 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'file_type_not_supported',
       code: 20007,
       i18nKey:
-        'File type not supported. Supported formats vary by parser. Try PDF, modern Office files, EPUB, CSV/TSV, HTML/Markdown, or non-binary text/code files. Legacy Office formats may require Chatbox AI cloud parsing.',
+        'File type not supported. Supported formats vary by parser. Try PDF, modern Office files, EPUB, CSV/TSV, HTML/Markdown, or non-binary text/code files.',
     },
     // 发送的文件已经超过七天，为了保护您的隐私，所有文件相关的缓存数据已经清理。您需要重新创建对话或刷新上下文，然后再次发送文件。
     file_expired: {
@@ -146,20 +146,20 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'model_not_support_file',
       code: 20011,
       i18nKey:
-        "The {{model}} API doesn't support document understanding. You can use <LinkToAdvancedFileProcessing>Chatbox AI Service</LinkToAdvancedFileProcessing> for cloud-based document analysis, or download <LinkToHomePage>Chatbox Desktop App</LinkToHomePage> for local document analysis.",
+        "The {{model}} API doesn't support document understanding. Choose a model that does, or paste the text of the document into the message.",
     },
     model_not_support_file_2: {
       name: 'model_not_support_file_2',
       code: 20012,
       i18nKey:
-        "The {{model}} API doesn't support document understanding. You can download <LinkToHomePage>Chatbox Desktop App</LinkToHomePage> for local document analysis.",
+        "The {{model}} API doesn't support document understanding. Choose a model that does, or paste the text of the document into the message.",
     },
     // 当前模型不支持发送图片，推荐模型：Chatbox AI 4
     model_not_support_image: {
       name: 'model_not_support_image',
       code: 20013,
       i18nKey:
-        'Sorry, the current model {{model}} API itself does not support image understanding. If you need to send images, please switch to another model or use the recommended <OpenMorePlanButton>Chatbox AI Models</OpenMorePlanButton>.',
+        'Sorry, the current model {{model}} API itself does not support image understanding. If you need to send images, please switch to another model or set a default OCR model in <OpenSettingButton>Settings</OpenSettingButton>.',
     },
     model_not_support_image_2: {
       name: 'model_not_support_image_2',
@@ -182,31 +182,31 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'model_not_support_non_text_file',
       code: 20017,
       i18nKey:
-        'The {{model}} API itself does not support sending files. Due to the complexity of file parsing locally, Chatbox only processes text-based files (including code). For additional file formats and enhanced document understanding capabilities, <LinkToAdvancedFileProcessing>Chatbox AI Service</LinkToAdvancedFileProcessing> is recommended.',
+        'The {{model}} API itself does not support sending files, so Rebox sends it only text-based files (including code).',
     },
     model_not_support_non_text_file_2: {
       name: 'model_not_support_non_text_file_2',
       code: 20018,
       i18nKey:
-        'The {{model}} API itself does not support sending files. Due to the complexity of file parsing locally, Chatbox only processes text-based files (including code).',
+        'The {{model}} API itself does not support sending files, so Rebox sends it only text-based files (including code).',
     },
     system_error: {
       name: 'system_error',
       code: 20019,
       i18nKey:
-        'An error occurred while processing your request. Please try again later. If this error continues, please send an email to hi@chatboxai.com for support.',
+        'An error occurred while processing your request. Please try again later.',
     },
     unknown: {
       name: 'unknown',
       code: 20020,
       i18nKey:
-        'An unknown error occurred. Please try again later. If this error continues, please send an email to hi@chatboxai.com for support.',
+        'An unknown error occurred. Please try again later.',
     },
     model_not_support_web_browsing: {
       name: 'model_not_support_web_browsing',
       code: 20021,
       i18nKey:
-        'The {{model}} API itself does not support web browsing. Supported models: <OpenMorePlanButton>Chatbox AI models</OpenMorePlanButton>, {{supported_web_browsing_models}}',
+        'The {{model}} API itself does not support web browsing. Supported models: {{supported_web_browsing_models}}',
     },
     model_not_support_web_browsing_2: {
       name: 'model_not_support_web_browsing_2',
@@ -255,7 +255,7 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'local_parser_failed',
       code: 20029,
       i18nKey:
-        'Local document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.',
+        'Local document parsing failed. You can try another document parser in <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton>.',
     },
     chatbox_ai_parser_failed: {
       name: 'chatbox_ai_parser_failed',
@@ -266,13 +266,13 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'third_party_parser_failed',
       code: 20031,
       i18nKey:
-        'Document parsing failed. You can go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Chatbox AI for cloud-based document parsing.',
+        'Document parsing failed. You can try another document parser in <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton>.',
     },
     third_party_parser_not_supported_in_chat: {
       name: 'third_party_parser_not_supported_in_chat',
       code: 20032,
       i18nKey:
-        'Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local or Chatbox AI.',
+        'Selected document parser is currently only supported in Knowledge Base. For chat file attachments, please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and switch to Local.',
     },
     mineru_api_token_required: {
       name: 'mineru_api_token_required',
@@ -284,7 +284,7 @@ export class ChatboxAIAPIError extends BaseError {
       name: 'document_parser_not_configured',
       code: 20034,
       i18nKey:
-        'This file type requires a document parser. Please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and enable Chatbox AI document parsing.',
+        'This file type requires a document parser. Please go to <OpenDocumentParserSettingButton>Settings</OpenDocumentParserSettingButton> and choose one.',
     },
     bocha_api_key_required: {
       name: 'bocha_api_key_required',

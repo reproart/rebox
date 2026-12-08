@@ -187,6 +187,14 @@ export const KnowledgeBaseSources: FC<{ kbId: number }> = ({ kbId }) => {
           </Text>
         )}
 
+        {sources.length > 0 && !watching && (
+          <Text size="xs" c="dimmed" mt={4}>
+            {t(
+              'Watching is off: a new file shows up when you press Update, or by itself when you open this page and the folder was not checked for ten minutes. Turn on "Watch for changes" to follow the folders while Rebox runs.'
+            )}
+          </Text>
+        )}
+
         {found && (
           <Alert variant="light" color="blue" mt="xs" title={t('Add this folder?')}>
             <Stack gap={4}>

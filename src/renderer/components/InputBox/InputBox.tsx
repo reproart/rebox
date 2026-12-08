@@ -1260,7 +1260,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
         setZimBooks(
           zimBooks.some((b) => b.id === book.id)
             ? zimBooks.filter((b) => b.id !== book.id)
-            : [...zimBooks, { id: book.id, title: book.title || book.id, language: book.language }]
+            : [
+                ...zimBooks,
+                { id: book.id, title: book.title || book.id, language: book.language, date: book.date || undefined },
+              ]
         )
       },
       [zimBooks, setZimBooks]

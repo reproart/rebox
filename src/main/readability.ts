@@ -7,6 +7,32 @@ import { parseHTML } from 'linkedom'
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
 
+/** A page larger than this is refused (it would be read whole into memory) */
+export const MAX_PAGE_BYTES = 5 * 1024 * 1024
+
+/** The body as text, stopping with an error once it passes the limit (Content-Length or not) */
+export async function readLimitedText(res: Response, limit = MAX_PAGE_BYTES): Promise<string> {
+  const declared = Number(res.headers.get('content-length'))
+  if (declared > limit)
+    throw new Error(`The page is too large (${Math.round(declared / 1024 / 1024)} MB, limit ${limit / 1024 / 1024} MB)`)
+  if (!res.body) return res.text()
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let received = 0
+  let text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    received += value.byteLength
+    if (received > limit) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error(`The page is too large (limit ${limit / 1024 / 1024} MB)`)
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+  return text + decoder.decode()
+}
+
 export async function readability(url: string, options: { maxLength?: number; timeoutMs?: number } = {}) {
   const parsed = new URL(url)
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -21,7 +47,7 @@ export async function readability(url: string, options: { maxLength?: number; ti
     throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`)
   }
   const contentType = res.headers.get('content-type') || ''
-  const body = await res.text()
+  const body = await readLimitedText(res)
 
   let title = ''
   let text = ''

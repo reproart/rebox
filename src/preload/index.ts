@@ -2,6 +2,9 @@
 /* eslint no-unused-vars: off */
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ElectronIPC } from 'src/shared/electron-types'
+import { IPC_INVOKE_CHANNELS } from 'src/shared/ipc-channels'
+
+const allowedChannels = new Set(IPC_INVOKE_CHANNELS)
 
 // export type Channels = 'ipc-example';
 
@@ -14,7 +17,11 @@ function createListener<T extends unknown[]>(channel: string) {
 }
 
 const electronHandler: ElectronIPC = {
-  invoke: ipcRenderer.invoke,
+  invoke: (channel: string, ...args: unknown[]) => {
+    // only what the app itself calls (src/shared/ipc-channels.ts), not any channel the page names
+    if (!allowedChannels.has(channel)) return Promise.reject(new Error(`IPC channel not allowed: ${channel}`))
+    return ipcRenderer.invoke(channel, ...args)
+  },
   getPathForFile: (file: File) => {
     const filePath = webUtils.getPathForFile(file)
     // the main process remembers paths the user handed over (see src/main/granted-paths.ts)

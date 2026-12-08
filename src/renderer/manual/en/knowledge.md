@@ -25,7 +25,7 @@ No key, no internet afterwards. The same model indexes large chat attachments.
 
 ## How search works
 
-Documents are split by **headings** into small pieces, and each piece remembers its section. Search combines **meaning** (embeddings) with **exact words** (with Russian and English word forms), and gives back **whole sections**, not stray fragments. If nothing is relevant, the model is told so rather than getting the nearest unrelated text. The model can also open a document's **outline** and read it **section by section**, which suits long documents.
+Documents are split by **headings** into small pieces, and each piece remembers its section. Search combines **meaning** (embeddings) with **exact words** (with Russian and English word forms), and gives back **whole sections**, not stray fragments. Word forms are handled for Russian and English only; in other languages the exact words and the meaning still work, so ask with the words the document uses. If nothing is relevant, the model is told so rather than getting the nearest unrelated text. The model can also open a document's **outline** and read it **section by section**, which suits long documents.
 
 ## Use it in a chat
 

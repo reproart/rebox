@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { snapshotDate } from './kiwix'
 import { formatSections, htmlToSections, parseSearchXml, pickSections, queryTokens } from './reader'
 
 // trimmed from kiwix-serve 3.8.2: /search?content=…&pattern=heroin%20arrest&format=xml
@@ -83,5 +84,16 @@ describe('pickSections', () => {
       ])
     ).toBe('## Notes\nNot stable.\n\nIntro')
     expect(queryTokens('Как работает table.sort?')).toEqual(['как', 'работает', 'table', 'sort'])
+  })
+})
+
+describe('snapshotDate', () => {
+  it('takes the date from the file name, month or day precision', () => {
+    expect(snapshotDate('', 'wikipedia_en_ray-charles_nopic_2026-10')).toBe('2026-10')
+    expect(snapshotDate('', 'devdocs_en_python_2024-03-15')).toBe('2024-03-15')
+  })
+  it('falls back to the catalog date, else nothing', () => {
+    expect(snapshotDate('2025-02-07T00:00:00Z', 'medlineplus')).toBe('2025-02-07')
+    expect(snapshotDate('', 'medlineplus')).toBe('')
   })
 })

@@ -163,6 +163,13 @@ function freePort(): Promise<number> {
   })
 }
 
+/** Snapshot date: the catalog's own date, else one in the file name (wikipedia_en_all_2024-05) */
+export function snapshotDate(updated: string, id: string): string {
+  const fromFile = /(\d{4})-(\d{2})(?:-(\d{2}))?(?!\d)/.exec(id)
+  if (fromFile) return fromFile[3] ? fromFile[0] : `${fromFile[1]}-${fromFile[2]}`
+  return /^\d{4}-\d{2}-\d{2}/.exec(updated)?.[0] ?? ''
+}
+
 function parseCatalog(xml: string, files: string[]): ZimBook[] {
   const books: ZimBook[] = []
   for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
@@ -178,6 +185,7 @@ function parseCatalog(xml: string, files: string[]): ZimBook[] {
       title: get('title'),
       description: get('summary'),
       language: get('language'),
+      date: snapshotDate(get('updated'), id),
       articleCount: Number(get('articleCount')) || 0,
       fullText: /_ftindex:yes/.test(get('tags')),
     })
