@@ -48,6 +48,7 @@ import { isContainRenderableCode, MessageArtifact } from '../Artifact'
 import { AssistantAvatar, SystemAvatar, UserAvatar } from '../common/Avatar'
 import { ScalableIcon } from '../common/ScalableIcon'
 import Loading from '../icons/Loading'
+import { shortModelName } from '@/utils/model-name'
 import { ActivityGroupUI } from '../message-parts/ActivityGroup'
 import { groupContentParts } from '../message-parts/group-parts'
 import { ReasoningContentUI, ToolCallPartUI, WebSearchGroupUI } from '../message-parts/ToolCallPartUI'
@@ -188,7 +189,7 @@ const _Message: FC<Props> = (props) => {
   const tips: { label: string; tooltip?: string }[] = []
   if (props.sessionType === 'chat' || !props.sessionType) {
     if (showModelName && props.msg.role === 'assistant') {
-      tips.push({ label: props.msg.model || 'unknown', tooltip: t('Model') as string })
+      tips.push({ label: shortModelName(props.msg.model), tooltip: (props.msg.model || t('Model')) as string })
     }
     if (showTokenUsed && msg.role === 'assistant' && !msg.generating) {
       const tokens = msg.usage?.totalTokens ? msg.usage.totalTokens : msg.tokensUsed
@@ -210,7 +211,7 @@ const _Message: FC<Props> = (props) => {
     // }
   } else if (props.sessionType === 'picture') {
     if (showModelName && props.msg.role === 'assistant') {
-      tips.push({ label: props.msg.model || 'unknown', tooltip: t('Model') as string })
+      tips.push({ label: shortModelName(props.msg.model), tooltip: (props.msg.model || t('Model')) as string })
       if (props.msg.style) tips.push({ label: props.msg.style })
     }
   }
