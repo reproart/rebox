@@ -1202,5 +1202,12 @@
   "Start a chat first, then link it here": "Start a chat first, then link it here",
   "Instructions for answers to Telegram messages": "Instructions for answers to Telegram messages",
   "Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.": "Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.",
-  "Restore the default text": "Restore the default text"
+  "Restore the default text": "Restore the default text",
+  "Working…": "Working…",
+  "Worked on the answer": "Worked on the answer",
+  "Searches: {{count}}": "Searches: {{count}}",
+  "Pages: {{count}}": "Pages: {{count}}",
+  "Other tools: {{count}}": "Other tools: {{count}}",
+  "Thinking: {{time}}": "Thinking: {{time}}",
+  "Failed: {{count}}": "Failed: {{count}}"
 }

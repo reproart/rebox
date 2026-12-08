@@ -1,28 +1,9 @@
-import { ActionIcon, Box, Code, Collapse, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core'
+import { ActionIcon, Box, Code, Group, Paper, Stack, Text } from '@mantine/core'
 import type { FilesUndoInfo } from '@shared/mcp-files'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
-import {
-  IconBulb,
-  IconCalculator,
-  IconCheck,
-  IconChevronDown,
-  IconCircleXFilled,
-  IconCode,
-  IconCopy,
-  IconDatabase,
-  IconEdit,
-  IconExternalLink,
-  IconFile,
-  IconFileMinus,
-  IconFileSearch,
-  IconLoader,
-  IconTerminal,
-  IconWorld,
-  IconX,
-} from '@tabler/icons-react'
-import clsx from 'clsx'
+import { IconCopy } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -31,6 +12,7 @@ import { formatElapsedTime, useThinkingTimer } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
 import { AgentTaskUI, ExpertUI, SecondPassUI } from './AgentToolCallUI'
+import { QuietRow } from './QuietRow'
 import { RevertFileChange } from './RevertFileChange'
 
 // ─── Tool Error Result ──────────────────────────────────────────────
@@ -64,95 +46,6 @@ function useAutoExpandOnError(isError: boolean): [boolean, (next: boolean | ((pr
     if (isError) setExpanded(true)
   }, [isError])
   return [expanded, setExpanded]
-}
-
-// ─── Tool Icon Mapping ──────────────────────────────────────────────
-
-const toolIconMap: Record<string, React.ElementType> = {
-  web_search: IconWorld,
-  terminal: IconTerminal,
-  code_search: IconFileSearch,
-  file_search: IconFileSearch,
-  query_knowledge_base: IconDatabase,
-  parse_link: IconExternalLink,
-  create_file: IconFile,
-  edit_file: IconEdit,
-  delete_file: IconFileMinus,
-  list_files: IconFileSearch,
-  get_files_meta: IconFileSearch,
-  read_file_chunks: IconFile,
-  read_file: IconFile,
-  search_chat_history: IconFileSearch,
-  read_chat_history: IconFile,
-  calculate: IconCalculator,
-  read_tool_result: IconFileSearch,
-}
-
-const getToolIcon = (toolName: string) => toolIconMap[toolName] || IconCode
-
-// ─── Pill Header (shared) ───────────────────────────────────────────
-
-const ToolCallPill: FC<{
-  part: MessageToolCallPart
-  summary?: string
-  onClick: () => void
-  expanded: boolean
-}> = ({ part, summary, onClick, expanded }) => {
-  const Icon = getToolIcon(part.toolName)
-  const isLoading = part.state === 'call'
-  const isError = part.state === 'error'
-
-  const bgColor = isError
-    ? 'color-mix(in srgb, var(--chatbox-tint-error) 8%, transparent)'
-    : 'var(--chatbox-background-gray-secondary)'
-
-  const iconColor = isLoading
-    ? 'var(--chatbox-tint-brand)'
-    : isError
-      ? 'var(--chatbox-tint-error)'
-      : 'var(--chatbox-tint-success)'
-
-  return (
-    <UnstyledButton onClick={onClick}>
-      <Group
-        gap={6}
-        px={10}
-        py={2}
-        style={{
-          borderRadius: 'var(--mantine-radius-xl)',
-          backgroundColor: bgColor,
-          display: 'inline-flex',
-        }}
-      >
-        <Icon size={13} color={iconColor} style={{ flexShrink: 0 }} />
-        <Text size="xs" fw={500} c={isError ? 'chatbox-error' : undefined} lh={1}>
-          {getToolName(part.toolName)}
-        </Text>
-        {isLoading ? (
-          <IconLoader size={11} className="animate-spin" color="var(--chatbox-tint-brand)" style={{ flexShrink: 0 }} />
-        ) : isError ? (
-          <IconCircleXFilled size={11} color="var(--chatbox-tint-error)" style={{ flexShrink: 0 }} />
-        ) : (
-          <>
-            <IconCheck size={11} color="var(--chatbox-tint-success)" style={{ flexShrink: 0 }} />
-            {summary && (
-              <Text size="xs" c="chatbox-tertiary" lh={1}>
-                · {summary}
-              </Text>
-            )}
-          </>
-        )}
-        {!isLoading && (
-          <IconChevronDown
-            size={11}
-            color="var(--chatbox-tertiary)"
-            style={{ flexShrink: 0 }}
-            className={clsx('transition-transform', expanded ? 'rotate-180' : '')}
-          />
-        )}
-      </Group>
-    </UnstyledButton>
-  )
 }
 
 // ─── Web Search ─────────────────────────────────────────────────────
@@ -253,86 +146,40 @@ export const WebSearchGroupUI: FC<{ parts: MessageToolCallPart[] }> = ({ parts }
   const summary =
     resultCount > 0 ? t('{{count}} results', { count: resultCount }) : noResults ? t('Search unsuccessful') : undefined
 
-  const isFailState = hasError || noResults
   const [expanded, setExpanded] = useAutoExpandOnError(hasError)
   const errorPart = hasError ? parts.find((p) => p.state === 'error') : undefined
-  const bgColor = isFailState
-    ? 'var(--chatbox-background-gray-secondary)'
-    : expanded
-      ? 'var(--chatbox-background-brand-secondary)'
-      : 'var(--chatbox-background-gray-secondary)'
-  const border = isFailState ? 'none' : expanded ? '1px solid var(--chatbox-border-brand)' : 'none'
+  const hasDetails = allResults.length > 0 || queries.length > 0 || !!errorPart
 
   return (
-    <Stack gap={4} mb={4}>
-      <UnstyledButton
-        onClick={resultCount > 0 || queries.length > 0 || hasError ? () => setExpanded((prev) => !prev) : undefined}
-      >
-        <Group
-          gap={4}
-          px={8}
-          py={8}
-          style={{
-            borderRadius: 'var(--mantine-radius-md)',
-            backgroundColor: bgColor,
-            border,
-            display: 'inline-flex',
-          }}
-        >
-          <IconWorld size={16} color="var(--chatbox-tint-success)" style={{ flexShrink: 0 }} />
-          <Text size="sm" fw={600} c="chatbox-secondary" lh={1}>
-            {getToolName('web_search')}
-          </Text>
-          {hasLoading ? (
-            <IconLoader
-              size={16}
-              className="animate-spin"
-              color="var(--chatbox-tint-brand)"
-              style={{ flexShrink: 0 }}
-            />
-          ) : isFailState ? (
-            <>
-              {summary && (
-                <Text size="xs" c="chatbox-tertiary" lh={1}>
-                  {summary}
+    <QuietRow
+      label={getToolName('web_search')}
+      detail={summary ?? (hasLoading && queries.length ? queries[queries.length - 1] : undefined)}
+      status={hasLoading ? 'running' : hasError || noResults ? 'error' : 'done'}
+      expanded={expanded}
+      onToggle={() => setExpanded((prev) => !prev)}
+    >
+      {hasDetails && (
+        <Stack gap={6}>
+          {queries.length > 0 && (
+            <Group gap={4}>
+              {queries.map((query, index) => (
+                <Text key={`${index}-${query}`} size="xs" c="chatbox-tertiary" fs="italic" lh={1.4}>
+                  "{query}"{index < queries.length - 1 && ','}
                 </Text>
-              )}
-              <IconX size={16} color="var(--chatbox-tint-error)" style={{ flexShrink: 0 }} />
-            </>
-          ) : (
-            <>
-              {summary && (
-                <Text size="xs" c="chatbox-tertiary" lh={1}>
-                  {summary}
-                </Text>
-              )}
-              {allDone && <IconCheck size={16} color="var(--chatbox-tint-success)" style={{ flexShrink: 0 }} />}
-            </>
+              ))}
+            </Group>
           )}
-        </Group>
-      </UnstyledButton>
-      {expanded && queries.length > 0 && (
-        <Group gap={4} ml={4}>
-          {queries.map((query, index) => (
-            <Text key={`${index}-${query}`} size="xs" c="chatbox-tertiary" fs="italic" lh={1.4}>
-              "{query}"{index < queries.length - 1 && ','}
-            </Text>
-          ))}
-        </Group>
+          {allResults.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+              {allResults.map((result, index) => (
+                <SearchResultCard key={`${index}-${result.link}`} index={index} result={result} />
+              ))}
+            </div>
+          )}
+          {errorPart && <ToolCallErrorDetails part={errorPart} />}
+        </Stack>
       )}
-      {expanded && allResults.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
-          {allResults.map((result, index) => (
-            <SearchResultCard key={`${index}-${result.link}`} index={index} result={result} />
-          ))}
-        </div>
-      )}
-      {expanded && errorPart && (
-        <Box ml={4} pl="sm" style={{ borderLeft: '1px solid var(--chatbox-tint-error)' }}>
-          <ToolCallErrorDetails part={errorPart} />
-        </Box>
-      )}
-    </Stack>
+    </QuietRow>
   )
 }
 
@@ -347,69 +194,18 @@ const ParseLinkUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const content = (result?.content as string) || ''
   const url = (result?.url as string) || ((part.args as Record<string, unknown>)?.url as string) || ''
 
-  const bgColor = isError
-    ? 'color-mix(in srgb, var(--chatbox-tint-error) 8%, transparent)'
-    : expanded
-      ? 'var(--chatbox-background-brand-secondary)'
-      : 'var(--chatbox-background-gray-secondary)'
-  const border = isError
-    ? '1px solid var(--chatbox-border-error)'
-    : expanded
-      ? '1px solid var(--chatbox-border-brand)'
-      : 'none'
-
   return (
-    <Stack gap={4} mb={4}>
-      <UnstyledButton onClick={() => setExpanded((prev) => !prev)}>
-        <Group
-          gap={4}
-          px={8}
-          py={8}
-          style={{
-            borderRadius: 'var(--mantine-radius-md)',
-            backgroundColor: bgColor,
-            border,
-            display: 'inline-flex',
-          }}
-        >
-          <IconExternalLink size={16} color="var(--chatbox-tint-success)" style={{ flexShrink: 0 }} />
-          <Text size="sm" fw={600} c={isError ? 'chatbox-error' : 'chatbox-secondary'} lh={1}>
-            {getToolName(part.toolName)}
-          </Text>
-          {isLoading ? (
-            <IconLoader
-              size={16}
-              className="animate-spin"
-              color="var(--chatbox-tint-brand)"
-              style={{ flexShrink: 0 }}
-            />
-          ) : isError ? (
-            <IconCircleXFilled size={16} color="var(--chatbox-tint-error)" style={{ flexShrink: 0 }} />
-          ) : (
-            <>
-              {title && (
-                <Text size="xs" c="chatbox-tertiary" lh={1} truncate="end" maw={300}>
-                  {title}
-                </Text>
-              )}
-              <IconCheck size={16} color="var(--chatbox-tint-success)" style={{ flexShrink: 0 }} />
-            </>
-          )}
-        </Group>
-      </UnstyledButton>
-      {expanded && (isError || content) && (
-        <Box
-          mt={4}
-          pl="sm"
-          style={{
-            borderLeft: `1px solid ${isError ? 'var(--chatbox-tint-error)' : 'var(--chatbox-tint-placeholder)'}`,
-            maxHeight: 400,
-            overflowY: 'auto',
-            marginLeft: 7,
-          }}
-        >
+    <QuietRow
+      label={getToolName(part.toolName)}
+      detail={isLoading || isError ? url : title || url}
+      status={isLoading ? 'running' : isError ? 'error' : 'done'}
+      expanded={expanded}
+      onToggle={() => setExpanded((prev) => !prev)}
+    >
+      {(isError || content) && (
+        <Stack gap={4}>
           {url && (
-            <Text size="xs" c="chatbox-tertiary" mb={4}>
+            <Text size="xs" c="chatbox-tertiary" style={{ wordBreak: 'break-all' }}>
               {url}
             </Text>
           )}
@@ -420,9 +216,9 @@ const ParseLinkUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
               {content}
             </Text>
           )}
-        </Box>
+        </Stack>
       )}
-    </Stack>
+    </QuietRow>
   )
 }
 
@@ -436,45 +232,39 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
     ?.undo
 
   return (
-    <Stack gap={6} mb="xs">
-      <ToolCallPill part={part} onClick={() => setExpanded((prev) => !prev)} expanded={expanded} />
-      <Collapse in={expanded}>
-        <Box
-          ml={4}
-          pl="sm"
-          style={{
-            borderLeft: `2px solid ${isError ? 'var(--chatbox-tint-error)' : 'var(--chatbox-tint-success)'}`,
-          }}
-        >
-          <Stack gap="xs">
+    <QuietRow
+      label={getToolName(part.toolName)}
+      status={part.state === 'call' ? 'running' : isError ? 'error' : 'done'}
+      expanded={expanded}
+      onToggle={() => setExpanded((prev) => !prev)}
+    >
+      <Stack gap="xs">
+        <Box>
+          <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
+            {t('Arguments')}
+          </Text>
+          <Code block>{JSON.stringify(part.args, null, 2)}</Code>
+        </Box>
+        {isError ? (
+          <Box>
+            <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
+              {t('Error')}
+            </Text>
+            <ToolCallErrorDetails part={part} />
+          </Box>
+        ) : (
+          !!part.result && (
             <Box>
               <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
-                {t('Arguments')}
+                {t('Result')}
               </Text>
-              <Code block>{JSON.stringify(part.args, null, 2)}</Code>
+              <Code block>{JSON.stringify(stripToolResultUi(part.result), null, 2)}</Code>
             </Box>
-            {isError ? (
-              <Box>
-                <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
-                  {t('Error')}
-                </Text>
-                <ToolCallErrorDetails part={part} />
-              </Box>
-            ) : (
-              !!part.result && (
-                <Box>
-                  <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
-                    {t('Result')}
-                  </Text>
-                  <Code block>{JSON.stringify(stripToolResultUi(part.result), null, 2)}</Code>
-                </Box>
-              )
-            )}
-            {undo && expanded && <RevertFileChange undo={undo} />}
-          </Stack>
-        </Box>
-      </Collapse>
-    </Stack>
+          )
+        )}
+        {undo && expanded && <RevertFileChange undo={undo} />}
+      </Stack>
+    </QuietRow>
   )
 }
 
@@ -552,76 +342,25 @@ export const ReasoningContentUI: FC<{
     </ActionIcon>
   ) : null
 
-  const reasoningCollapse = reasoningContent.length > 0 && (
-    <Collapse in={isExpanded}>
-      <Box
-        mt={4}
-        pl="sm"
-        style={{
-          borderLeft: '1px solid var(--chatbox-tint-placeholder)',
-          maxHeight: 400,
-          overflowY: 'auto',
-          marginLeft: 7,
-        }}
-      >
+  const label = isThinking
+    ? `${t('Thinking')}${shouldShowTimer && displayTime > 0 ? ` · ${formatElapsedTime(displayTime)}` : '…'}`
+    : shouldShowTimer && displayTime > 0
+      ? t('Thought for {{time}}', { time: formatElapsedTime(displayTime) })
+      : t('Deeply thought')
+
+  return (
+    <QuietRow
+      label={label}
+      status={isThinking ? 'running' : 'done'}
+      expanded={isExpanded}
+      onToggle={toggleExpanded}
+      actions={copyButton}
+    >
+      {reasoningContent.length > 0 && (
         <Text size="sm" c="chatbox-tertiary" style={{ whiteSpace: 'pre-line', lineHeight: 1.5 }}>
           {reasoningContent}
         </Text>
-      </Box>
-    </Collapse>
-  )
-
-  if (isThinking) {
-    return (
-      <Box mb={4}>
-        <UnstyledButton onClick={toggleExpanded}>
-          <Group gap={6}>
-            <Box
-              w={6}
-              h={6}
-              style={{
-                borderRadius: '50%',
-                backgroundColor: 'var(--chatbox-tint-brand)',
-                animation: 'pulse 1.5s ease-in-out infinite',
-              }}
-            />
-            <Text size="sm" c="chatbox-tertiary" fs="italic">
-              {t('Thinking')}
-              {shouldShowTimer && displayTime > 0 ? ` · ${formatElapsedTime(displayTime)}` : '...'}
-            </Text>
-            {copyButton}
-          </Group>
-        </UnstyledButton>
-        {reasoningCollapse}
-      </Box>
-    )
-  }
-
-  return (
-    <Box mb="xs">
-      <Box role="button" onClick={toggleExpanded}>
-        <Group gap={6}>
-          <ScalableIcon icon={IconBulb} size={14} color="var(--chatbox-tint-warning)" />
-          <Text size="sm" fw={600} c="chatbox-secondary" td="underline">
-            {shouldShowTimer && displayTime > 0
-              ? t('Thought for {{time}}', { time: formatElapsedTime(displayTime) })
-              : t('Deeply thought')}
-          </Text>
-          {copyButton}
-        </Group>
-      </Box>
-      <Collapse in={isExpanded}>
-        <Box
-          ml={4}
-          mt={4}
-          pl="sm"
-          style={{ borderLeft: '2px solid var(--chatbox-tint-warning)', maxHeight: 400, overflowY: 'auto' }}
-        >
-          <Text size="sm" c="chatbox-tertiary" style={{ whiteSpace: 'pre-line', lineHeight: 1.5 }}>
-            {reasoningContent}
-          </Text>
-        </Box>
-      </Collapse>
-    </Box>
+      )}
+    </QuietRow>
   )
 }

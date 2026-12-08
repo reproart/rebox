@@ -1202,5 +1202,12 @@
   "Start a chat first, then link it here": "Сначала начните чат, потом свяжите его здесь",
   "Instructions for answers to Telegram messages": "Инструкция для ответов на сообщения из Telegram",
   "Added to every message that comes from Telegram, and only to those. Telegram cannot draw Mermaid diagrams or formulas; say how long an answer should be in words or paragraphs, not tokens (a model cannot count them). Empty: no instructions.": "Добавляется к каждому сообщению, пришедшему из Telegram, и только к ним. Telegram не умеет рисовать диаграммы Mermaid и формулы; длину ответа задавайте словами или абзацами, а не токенами (модель не умеет их считать). Пусто: без инструкции.",
-  "Restore the default text": "Вернуть текст по умолчанию"
+  "Restore the default text": "Вернуть текст по умолчанию",
+  "Working…": "Работаю…",
+  "Worked on the answer": "Работа над ответом",
+  "Searches: {{count}}": "Поисков: {{count}}",
+  "Pages: {{count}}": "Страниц: {{count}}",
+  "Other tools: {{count}}": "Других инструментов: {{count}}",
+  "Thinking: {{time}}": "Размышления: {{time}}",
+  "Failed: {{count}}": "Не удалось: {{count}}"
 }

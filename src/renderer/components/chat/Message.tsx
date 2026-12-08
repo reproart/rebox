@@ -48,6 +48,8 @@ import { isContainRenderableCode, MessageArtifact } from '../Artifact'
 import { AssistantAvatar, SystemAvatar, UserAvatar } from '../common/Avatar'
 import { ScalableIcon } from '../common/ScalableIcon'
 import Loading from '../icons/Loading'
+import { ActivityGroupUI } from '../message-parts/ActivityGroup'
+import { groupContentParts } from '../message-parts/group-parts'
 import { ReasoningContentUI, ToolCallPartUI, WebSearchGroupUI } from '../message-parts/ToolCallPartUI'
 import { MessageAttachmentGrid } from './MessageAttachmentGrid'
 import MessageErrTips from './MessageErrTips'
@@ -273,22 +275,7 @@ const _Message: FC<Props> = (props) => {
 
   const contentParts = msg.contentParts || []
 
-  const groupedContentParts = useMemo(() => {
-    const groups: Array<{ type: 'web_search_group'; parts: MessageToolCallPart[] } | (typeof contentParts)[number]> = []
-    for (const item of contentParts) {
-      if (item.type === 'tool-call' && (item as MessageToolCallPart).toolName === 'web_search') {
-        const last = groups[groups.length - 1]
-        if (last && 'parts' in last && last.type === 'web_search_group') {
-          last.parts.push(item as MessageToolCallPart)
-        } else {
-          groups.push({ type: 'web_search_group', parts: [item as MessageToolCallPart] })
-        }
-      } else {
-        groups.push(item)
-      }
-    }
-    return groups
-  }, [contentParts])
+  const groupedContentParts = useMemo(() => groupContentParts(contentParts), [contentParts])
 
   const CollapseButton = (
     <span
@@ -434,7 +421,15 @@ const _Message: FC<Props> = (props) => {
           {groupedContentParts.length > 0 && (
             <div>
               {groupedContentParts.map((item, index) =>
-                'parts' in item && item.type === 'web_search_group' ? (
+                item.type === 'activity_group' ? (
+                  <ActivityGroupUI
+                    key={`activity-${msg.id}-${index}`}
+                    group={item}
+                    message={msg}
+                    live={index === groupedContentParts.length - 1}
+                    onCopyReasoningContent={onCopyReasoningContent}
+                  />
+                ) : 'parts' in item && item.type === 'web_search_group' ? (
                   <WebSearchGroupUI key={`web-search-group-${msg.id}-${index}`} parts={item.parts} />
                 ) : item.type === 'reasoning' ? (
                   <div key={`reasoning-${msg.id}-${index}`}>
