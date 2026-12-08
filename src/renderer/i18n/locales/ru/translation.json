@@ -1209,5 +1209,8 @@
   "Pages: {{count}}": "Страниц: {{count}}",
   "Other tools: {{count}}": "Других инструментов: {{count}}",
   "Thinking: {{time}}": "Размышления: {{time}}",
-  "Failed: {{count}}": "Не удалось: {{count}}"
+  "Failed: {{count}}": "Не удалось: {{count}}",
+  "Latest exchanges kept word for word": "Последние обмены, оставляемые дословно",
+  "After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what \"this\" refers to carry over. Only what is before them is summarized. 0: summarize everything.": "После сжатия последние обмены (запрос и ответ) остаются как есть, поэтому сохраняются стиль разговора и то, к чему относится «это». Пересказывается только то, что до них. 0: пересказать всё.",
+  "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?": "Это сократит для модели более раннюю часть разговора пересказом; последние обмены останутся как есть. Ваш чат останется целым. Продолжить?"
 }

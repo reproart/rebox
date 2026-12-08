@@ -23,7 +23,7 @@ export function CompressionModal({ opened, onClose, session }: CompressionModalP
       <Stack gap="md">
         <Text>
           {t(
-            'This will summarize the current conversation and start a new thread with the compressed context. Continue?'
+            'This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?'
           )}
         </Text>
         <AdaptiveModal.Actions>

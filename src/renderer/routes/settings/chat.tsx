@@ -584,6 +584,25 @@ function ContextManagementSection() {
         </Text>
       </Stack>
 
+      {/* How much of the latest conversation a compaction leaves as it is */}
+      <Stack gap="sm">
+        <Text size="sm">{t('Latest exchanges kept word for word')}</Text>
+        <Slider
+          min={0}
+          max={5}
+          step={1}
+          value={settings.compactionKeepExchanges ?? 2}
+          onChange={(v) => setSettings({ compactionKeepExchanges: v })}
+          label={(v) => `${v}`}
+          marks={[0, 1, 2, 3, 4, 5].map((value) => ({ value, label: `${value}` }))}
+        />
+        <Text c="chatbox-tertiary" size="xs" mt="md">
+          {t(
+            'After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what "this" refers to carry over. Only what is before them is summarized. 0: summarize everything.'
+          )}
+        </Text>
+      </Stack>
+
       {/* What the model may look up of earlier conversations */}
       <Stack gap="sm">
         <Text size="sm">{t('Memory of earlier conversations')}</Text>

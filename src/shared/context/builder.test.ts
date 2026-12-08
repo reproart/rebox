@@ -569,3 +569,33 @@ describe('buildContext', () => {
     })
   })
 })
+
+describe('buildContext after a compaction that keeps the last exchanges', () => {
+  // [u1 a1 u2 a2] summarized, [u3 a3 u4 a4] kept, the summary stands between them, then new messages
+  const msg = (id: string, role: Message['role']) =>
+    createMessage({ id, role, contentParts: [{ type: 'text', text: id }] })
+  const messages: Message[] = [
+    msg('sys', 'system'),
+    msg('u1', 'user'),
+    msg('a1', 'assistant'),
+    msg('u2', 'user'),
+    msg('a2', 'assistant'),
+    createMessage({ id: 'sum', role: 'assistant', isSummary: true, contentParts: [{ type: 'text', text: 'summary' }] }),
+    msg('u3', 'user'),
+    msg('a3', 'assistant'),
+    msg('u4', 'user'),
+    msg('a4', 'assistant'),
+    msg('u5', 'user'),
+  ]
+  const points: CompactionPoint[] = [{ summaryMessageId: 'sum', boundaryMessageId: 'a2', createdAt: 1 }]
+
+  it('gives the system prompt, the summary, the kept exchanges word for word and the new messages', async () => {
+    const result = await buildContext(messages, { attachmentResolver: createMockResolver(), compactionPoints: points })
+    expect(result.map((m) => m.id)).toEqual(['sys', 'sum', 'u3', 'a3', 'u4', 'a4', 'u5'])
+  })
+
+  it('does not repeat the summarized messages', async () => {
+    const result = await buildContext(messages, { attachmentResolver: createMockResolver(), compactionPoints: points })
+    expect(result.some((m) => ['u1', 'a1', 'u2', 'a2'].includes(m.id))).toBe(false)
+  })
+})

@@ -6,8 +6,9 @@ import { setCompactionUIState } from '@/stores/atoms/compactionAtoms'
 import * as chatStore from '@/stores/chatStore'
 import queryClient from '@/stores/queryClient'
 import { settingsStore } from '@/stores/settingsStore'
-import { sumCachedTokensFromMessages } from '../token'
+import { estimateTokensFromMessages, sumCachedTokensFromMessages } from '../token'
 import { checkOverflow } from './compaction-detector'
+import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens, splitForCompaction } from './compaction-split'
 import {
   type ContextTokensCacheValue,
   getContextMessagesForTokenEstimation,
@@ -166,8 +167,28 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
     const maxContextMessageCount = mergedSettings.maxContextMessageCount ?? Number.MAX_SAFE_INTEGER
     const currentContext = getContextMessagesForTokenEstimation(session, { settings: mergedSettings })
 
+    // The last few exchanges stay in the context word for word (style, "do the same for the second
+    // point"); only what is before them is summarized.
+    const providerId = session.settings?.provider ?? globalSettings.defaultChatModel?.provider
+    const split = splitForCompaction(
+      session.messages,
+      new Set(currentContext.map((m) => m.id)),
+      globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
+      keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
+      (messages) => estimateTokensFromMessages(messages)
+    )
+    const boundaryMessage = split.boundaryIndex >= 0 ? session.messages[split.boundaryIndex] : undefined
+    if (!boundaryMessage) {
+      return { success: false, compacted: false, error: new Error('No messages to compact') }
+    }
+    const positionInChat = new Map(session.messages.map((m, i) => [m.id, i]))
+    const summarized =
+      split.tailStart === -1
+        ? currentContext
+        : currentContext.filter((m) => (positionInChat.get(m.id) ?? -1) < split.tailStart)
+
     const summaryResult = await generateSummaryWithStream({
-      messages: currentContext,
+      messages: summarized,
       sessionSettings: session.settings,
       messageNumbers: numberMessages(session.messages),
       onStreamUpdate: (text) => {
@@ -186,14 +207,9 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
     const summaryMessage = createMessage('assistant', summaryResult.summary)
     summaryMessage.isSummary = true
 
-    const lastNonSummaryMessage = [...session.messages].reverse().find((m) => !m.isSummary)
-    if (!lastNonSummaryMessage) {
-      return { success: false, compacted: false, error: new Error('No messages to compact') }
-    }
-
     const newCompactionPoint: CompactionPoint = {
       summaryMessageId: summaryMessage.id,
-      boundaryMessageId: lastNonSummaryMessage.id,
+      boundaryMessageId: boundaryMessage.id,
       createdAt: Date.now(),
     }
 
@@ -202,7 +218,15 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
         throw new Error('Session not found during update')
       }
 
-      const updatedMessages: Message[] = [...currentSession.messages, summaryMessage]
+      // The summary stands where the summarized part ends, above the kept exchanges; with none kept it
+      // stays at the end, as before.
+      const boundaryAt = currentSession.messages.findIndex((m) => m.id === boundaryMessage.id)
+      const at = split.tailStart === -1 || boundaryAt === -1 ? currentSession.messages.length : boundaryAt + 1
+      const updatedMessages: Message[] = [
+        ...currentSession.messages.slice(0, at),
+        summaryMessage,
+        ...currentSession.messages.slice(at),
+      ]
       const updatedCompactionPoints: CompactionPoint[] = [
         ...(currentSession.compactionPoints ?? []),
         newCompactionPoint,

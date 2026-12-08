@@ -1209,5 +1209,8 @@
   "Pages: {{count}}": "Pages: {{count}}",
   "Other tools: {{count}}": "Other tools: {{count}}",
   "Thinking: {{time}}": "Thinking: {{time}}",
-  "Failed: {{count}}": "Failed: {{count}}"
+  "Failed: {{count}}": "Failed: {{count}}",
+  "Latest exchanges kept word for word": "Latest exchanges kept word for word",
+  "After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what \"this\" refers to carry over. Only what is before them is summarized. 0: summarize everything.": "After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what \"this\" refers to carry over. Only what is before them is summarized. 0: summarize everything.",
+  "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?": "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?"
 }

@@ -22,8 +22,8 @@ Turn them off in **Settings → Chat Settings → Working rules** if you want th
 
 A model has a limited context window. When a long chat nears it, Rebox helps in three ways:
 
-- **Auto Compaction** (Settings → Chat Settings, on by default). At about 60% of the window (**Compaction Threshold**) the older part of the chat is summarized. **Only what the model sees is shortened; your chat stays whole.** The summary cites message numbers like `[#12]`, and the model can search and read the compacted messages when it needs a detail the summary left out. Deleting the summary puts the original messages back into the context.
-- **Compress Conversation** does the same on demand (a menu next to the input), and starts a new thread with the compressed context.
+- **Auto Compaction** (Settings → Chat Settings, on by default). At about 60% of the window (**Compaction Threshold**) the older part of the chat is summarized. **Only what the model sees is shortened; your chat stays whole.** The summary cites message numbers like `[#12]`, and the model can search and read the compacted messages when it needs a detail the summary left out. **The latest exchanges (a request and its answer, two by default) are not summarized: they stay in the context word for word**, so the style of the conversation and what "this" or "the second point" refers to carry over; the summary stands above them in the chat. Change the number in **Latest exchanges kept word for word** (0 summarizes everything). The kept exchanges are limited to about 15% of the context window, so very long ones are summarized too. Deleting the summary puts the original messages back into the context.
+- **Compress Conversation** does the same on demand (the menu next to the input), in the same chat and with the same exchanges kept.
 - **Keep tool results only for the current turn** (on by default). A large result of a tool (a file that was read, a search, an MCP call) is sent to the model only in the turn it was produced, then replaced with a short note that says how to get it back. This keeps long chats cheap and fast.
 
 The *Context* indicator in the input box shows how much of the window is used.

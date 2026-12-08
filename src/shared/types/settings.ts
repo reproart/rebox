@@ -468,6 +468,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   chatMemory: z.enum(['off', 'chat', 'all']).optional().catch(undefined),
   autoCompaction: z.boolean().default(true),
   compactionThreshold: z.number().min(0.4).max(0.9).default(0.6),
+  // how many of the last exchanges (a request and its answer) a compaction leaves word for word; default 2
+  compactionKeepExchanges: z.number().int().min(0).max(5).optional().catch(undefined),
 
   autoLaunch: z.boolean().default(false),
   autoUpdate: z.boolean().default(true), // 是否自动检查更新
