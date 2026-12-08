@@ -37,6 +37,29 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
         run: pnpm exec tsc --noEmit
 
+  # The search golden set (eval/rag-golden) with the built-in embedding model: the words half runs in
+  # `test` above without any model; this job adds the meaning half. The model (~250 MB, pinned by
+  # revision and sha256) is cached. It does not block a release (see `release.needs`), but shows red.
+  rag-golden:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/rag-golden-home
+          key: rag-golden-model-potion-multilingual-128M-73908c3
+      - name: Golden set with embeddings
+        env:
+          RAG_GOLDEN_DOWNLOAD: '1'
+          RAG_GOLDEN_MODEL_HOME: ${{ runner.temp }}/rag-golden-home
+        run: pnpm exec vitest run src/main/knowledge-base/golden
+
   linux:
     runs-on: ubuntu-24.04
     steps:
