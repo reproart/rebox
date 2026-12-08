@@ -2,8 +2,24 @@
 @tailwind components;
 @tailwind utilities; */
 
+/* The bar at the top of the window: the height of a system title bar and a tint of its own, so that it
+   reads as the window's frame and not as a part of the page. Dark: a little lighter than the page. */
+:root {
+  --rebox-titlebar-height: 42px;
+  --rebox-titlebar-bg: #f9fbfc;
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --rebox-titlebar-bg: #2a2a2a;
+}
+
 .title-bar {
   -webkit-app-region: drag;
+}
+
+.app-titlebar {
+  height: var(--rebox-titlebar-height);
+  background: var(--rebox-titlebar-bg);
 }
 
 .title-bar .controls {

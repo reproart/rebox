@@ -22,10 +22,10 @@ export const Page: FC<PageProps> = ({ children, title, left, right }) => {
   return (
     <div className="flex flex-col h-full">
       <Flex
-        h={48}
+        h={isSmallScreen ? 48 : undefined}
         align="center"
         px="md"
-        className={clsx('title-bar', isSmallScreen ? 'bg-chatbox-background-primary' : '')}
+        className={clsx('title-bar', isSmallScreen ? 'bg-chatbox-background-primary' : 'app-titlebar')}
       >
         {left ||
           ((!showSidebar || isSmallScreen) && (
@@ -53,7 +53,7 @@ export const Page: FC<PageProps> = ({ children, title, left, right }) => {
           )}
         </Flex>
         {right}
-        <WindowControls className="-mr-3 ml-2" />
+        <WindowControls className="-mr-4 ml-2" />
         {isSmallScreen && !right && <Box w={28} />}
       </Flex>
 

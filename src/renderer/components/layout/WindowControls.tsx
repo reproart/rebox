@@ -42,7 +42,17 @@ type ControlButtonProps = {
 const ControlButton: FC<ControlButtonProps> = ({ label, icon, onClick, ...props }) => {
   return (
     <Tooltip label={label}>
-      <ActionIcon variant="subtle" size={40} radius={0} color="chatbox-primary" onClick={onClick} {...props}>
+      {/* as wide as the buttons of Windows (46) and as high as the bar they sit in */}
+      <ActionIcon
+        variant="subtle"
+        size={32}
+        w={46}
+        h="var(--rebox-titlebar-height)"
+        radius={0}
+        color="chatbox-primary"
+        onClick={onClick}
+        {...props}
+      >
         <ScalableIcon icon={icon} size={16} strokeWidth={1.5} />
       </ActionIcon>
     </Tooltip>

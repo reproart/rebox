@@ -73,9 +73,9 @@ export const SettingsModal: FC<SettingsModalProps> = (props) => {
       }}
       transitionProps={{ transition: 'fade-up' }}
     >
-      <Flex flex="0 0 auto" className="title-bar border-0 border-b border-chatbox-border-primary border-solid">
+      <Flex flex="0 0 auto" className="title-bar app-titlebar">
         <div className={clsx('flex-[1_1_0]', needRoomForMacWindowControls ? 'min-w-16' : '')} />
-        <Flex p="sm" align="center" w={'100%'} maw={1200} gap="xs">
+        <Flex px="sm" align="center" w={'100%'} maw={1200} gap="xs">
           <Title order={3} flex={1}>
             {t('Settings')}
           </Title>
@@ -87,14 +87,14 @@ export const SettingsModal: FC<SettingsModalProps> = (props) => {
             className="controls"
             color="chatbox-secondary"
             variant="light"
-            h={36}
-            w={36}
+            h={30}
+            w={30}
             p={0}
-            radius={18}
+            radius={15}
             onClick={onClose}
             autoFocus={false}
           >
-            <ScalableIcon icon={IconX} size={20} />
+            <ScalableIcon icon={IconX} size={18} />
           </Button>
         </Flex>
         <div className={clsx('flex-[1_1_0]')} />

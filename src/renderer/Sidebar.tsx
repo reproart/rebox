@@ -178,8 +178,13 @@ export default function Sidebar() {
         pb="var(--mobile-safe-area-inset-bottom, 0px)"
         className="relative"
       >
-        {needRoomForMacWindowControls && <Box className="title-bar flex-[0_0_44px]" />}
-        <Flex align="center" justify="space-between" px="md" py="sm">
+        {needRoomForMacWindowControls && <Box className="title-bar flex-none" h="var(--rebox-titlebar-height)" />}
+        <Flex
+          align="center"
+          justify="space-between"
+          px="md"
+          {...(needRoomForMacWindowControls ? { py: 'sm' } : { h: 'var(--rebox-titlebar-height)' })}
+        >
           <Flex align="center" gap="sm">
             <Flex align="center" gap="sm" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
               <Image src={icon} w={20} h={20} />

@@ -54,10 +54,10 @@ export default function Header(props: { session: Session }) {
   return (
     <>
       <Flex
-        h={48}
+        h={isSmallScreen ? 48 : undefined}
         align="center"
         px="md"
-        className={clsx('flex-none title-bar', isSmallScreen ? 'bg-chatbox-background-primary' : '')}
+        className={clsx('flex-none title-bar', isSmallScreen ? 'bg-chatbox-background-primary' : 'app-titlebar')}
       >
         {(!showSidebar || isSmallScreen) && (
           <Flex align="center" className={needRoomForMacWindowControls ? 'pl-20' : ''}>
@@ -112,10 +112,11 @@ export default function Header(props: { session: Session }) {
 
         <Toolbar sessionId={currentSession.id} />
 
-        <WindowControls className="-mr-3 ml-2" />
+        <WindowControls className="-mr-4 ml-2" />
       </Flex>
 
-      <Divider />
+      {/* on a desktop the tint of the bar is the border */}
+      {isSmallScreen && <Divider />}
     </>
   )
 }
