@@ -1,6 +1,6 @@
 import { getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
-import type { CompactionPoint, KnowledgeBase, Message } from '@shared/types'
+import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
@@ -8,7 +8,7 @@ import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
-import { getToolSet as getKBToolSet } from '@/packages/model-calls/toolsets/knowledge-base'
+import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
@@ -20,7 +20,8 @@ import { settingsStore } from '@/stores/settingsStore'
 
 export interface BuildToolsOptions {
   webBrowsing: boolean
-  knowledgeBase?: Pick<KnowledgeBase, 'id' | 'name'>
+  /** knowledge bases attached to the chat (several are searched together) */
+  knowledgeBases?: SessionKnowledgeBase[]
   /** ZIM books selected for the session (offline Wikipedia, MedlinePlus…) */
   zimBooks?: SessionZimBook[]
   messages: Message[]
@@ -78,7 +79,7 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBase, zimBooks, messages, history, chatMemory = 'chat', readOnlyTools } = options
+  const { webBrowsing, knowledgeBases, zimBooks, messages, history, chatMemory = 'chat', readOnlyTools } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -86,15 +87,15 @@ export async function buildToolsForSession(
   const sessionAttachmentIds = getSessionAttachmentRagIds(messages)
   const needFileToolSet = hasInlineFileOrLink && model.isSupportToolUse('read-file')
   const needSessionAttachmentRagToolSet = sessionAttachmentIds.length > 0 && model.isSupportToolUse('read-file')
-  const kbSupported = knowledgeBase && model.isSupportToolUse('knowledge-base')
+  const kbSupported = !!knowledgeBases?.length && model.isSupportToolUse('knowledge-base')
   const webSupported = webBrowsing && model.isSupportToolUse('web-browsing')
   const searchProvider = settingActions.getExtensionSettings().webSearch.provider
   const includeParseLinkTool = webSupported && canReadPages(searchProvider)
 
   let kbToolSet: Awaited<ReturnType<typeof getKBToolSet>> | null = null
-  if (knowledgeBase && kbSupported) {
+  if (knowledgeBases?.length && kbSupported) {
     try {
-      kbToolSet = await getKBToolSet(knowledgeBase.id, knowledgeBase.name)
+      kbToolSet = await getKBToolSet(knowledgeBases)
     } catch (err) {
       console.error('Failed to load knowledge base toolset:', err)
     }

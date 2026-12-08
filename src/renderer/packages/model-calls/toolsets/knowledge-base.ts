@@ -1,18 +1,85 @@
+import type { KnowledgeBaseSearchResult } from '@shared/types'
 import { tool } from 'ai'
 import { z } from 'zod'
 import platform from '@/platform'
 
-export const queryKnowledgeBaseTool = (kbId: number) => {
+/** A knowledge base attached to a chat */
+export interface SessionKnowledgeBase {
+  id: number
+  name: string
+}
+
+/**
+ * Several knowledge bases in one chat: the tools stay the same, each gets an optional
+ * `knowledge_base` argument (a name from the list in the instructions) and a search without it
+ * looks in all of them. With one knowledge base nothing changes: no argument, no labels.
+ */
+export interface KbScope {
+  kbs: SessionKnowledgeBase[]
+  /** names the model uses, unique (a duplicate gets its id) */
+  labels: string[]
+}
+
+export function makeScope(kbs: SessionKnowledgeBase[]): KbScope {
+  const count = new Map<string, number>()
+  for (const kb of kbs) count.set(kb.name, (count.get(kb.name) ?? 0) + 1)
+  return { kbs, labels: kbs.map((kb) => ((count.get(kb.name) ?? 0) > 1 ? `${kb.name} (#${kb.id})` : kb.name)) }
+}
+
+const many = (scope: KbScope) => scope.kbs.length > 1
+
+/** The knowledge base a call is about; a message for the model when it cannot be told */
+export function pickKb(scope: KbScope, label?: string): SessionKnowledgeBase | string {
+  if (scope.kbs.length === 1) return scope.kbs[0]
+  const ix = label ? scope.labels.indexOf(label) : -1
+  if (ix >= 0) return scope.kbs[ix]
+  return `Say which knowledge base: knowledge_base must be one of ${scope.labels.map((l) => `"${l}"`).join(', ')}.`
+}
+
+// present in the schema only with several knowledge bases (typed as always there to keep the schema's type simple)
+const kbShape = (scope: KbScope, required = true) =>
+  (many(scope)
+    ? {
+        knowledge_base: z
+          .string()
+          .optional()
+          .describe(
+            required
+              ? `Which knowledge base: ${scope.labels.map((l) => `"${l}"`).join(', ')}. Required here.`
+              : `Search only this one (${scope.labels.map((l) => `"${l}"`).join(', ')}); leave out to search all`
+          ),
+      }
+    : {}) as { knowledge_base: z.ZodOptional<z.ZodString> }
+
+/** Results of a search in every knowledge base, each labelled; the best first, a fair share of each */
+export async function searchScope(scope: KbScope, query: string, only?: string) {
+  const targets = only ? scope.kbs.filter((_, i) => scope.labels[i] === only) : scope.kbs
+  if (targets.length === 0)
+    return `Unknown knowledge base. Choose one of ${scope.labels.map((l) => `"${l}"`).join(', ')}.`
+  const controller = platform.getKnowledgeBaseController()
+  const perKb = targets.length === 1 ? Infinity : Math.max(3, Math.floor(10 / targets.length))
+  const lists = await Promise.all(
+    targets.map(async (kb): Promise<Array<KnowledgeBaseSearchResult & { knowledge_base?: string }>> => {
+      const found = await controller.search(kb.id, query)
+      const label = scope.labels[scope.kbs.indexOf(kb)]
+      return found.slice(0, perKb).map((r) => (many(scope) ? { ...r, knowledge_base: label } : r))
+    })
+  )
+  return lists.flat().sort((a, b) => b.score - a.score)
+}
+
+export const queryKnowledgeBaseTool = (scope: KbScope) => {
+  const multi = many(scope)
   return tool({
-    description: `Search the knowledge base (by meaning and by exact words). Returns the relevant sections of documents: file, section heading path, and text — a whole section when it fits, otherwise the matching part. An empty result means the documents do not cover the query.
+    description: `Search the knowledge base${multi ? 's (all of them, or one by name)' : ''} (by meaning and by exact words). Returns the relevant sections of documents: file, section heading path, and text — a whole section when it fits, otherwise the matching part.${multi ? ' Each result says which knowledge base it is from; pass that name to the other tools.' : ''} An empty result means the documents do not cover the query.
 
 Call this when the user's question is related to the attached documents and searching would help you answer more accurately. For greetings, chit-chat, or questions clearly unrelated to the knowledge base, answer directly. For follow-up questions on the same topic, reuse earlier results when they still apply.`,
     inputSchema: z.object({
       query: z.string().describe('The search query - rephrase the user question for better semantic matching'),
+      ...kbShape(scope, false),
     }),
-    execute: async (input: { query: string }) => {
-      const knowledgeBaseController = platform.getKnowledgeBaseController()
-      const results = await knowledgeBaseController.search(kbId, input.query)
+    execute: async (input: { query: string; knowledge_base?: string }) => {
+      const results = await searchScope(scope, input.query, input.knowledge_base)
       if (Array.isArray(results) && results.length === 0) {
         return {
           results: [],
@@ -24,23 +91,26 @@ Call this when the user's question is related to the attached documents and sear
   })
 }
 
-export function getFilesMetaTool(knowledgeBaseId: number) {
+export function getFilesMetaTool(scope: KbScope) {
   return tool({
     description: `Get metadata for files in the current knowledge base. Use this to find out more about files returned from a search, like filename, size, and total number of chunks.`,
     inputSchema: z.object({
       fileIds: z.array(z.number()).describe('An array of file IDs to get metadata for.'),
+      ...kbShape(scope),
     }),
-    execute: async (input: { fileIds: number[] }) => {
+    execute: async (input: { fileIds: number[]; knowledge_base?: string }) => {
       if (!input.fileIds || input.fileIds.length === 0) {
         return 'Please provide an array of file IDs.'
       }
+      const kb = pickKb(scope, input.knowledge_base)
+      if (typeof kb === 'string') return kb
       const knowledgeBaseController = platform.getKnowledgeBaseController()
-      return await knowledgeBaseController.getFilesMeta(knowledgeBaseId, input.fileIds)
+      return await knowledgeBaseController.getFilesMeta(kb.id, input.fileIds)
     },
   })
 }
 
-export function readFileChunksTool(knowledgeBaseId: number) {
+export function readFileChunksTool(scope: KbScope) {
   return tool({
     description: `Read content chunks from specified files in the current knowledge base. Use this to get the text content of a document.`,
     inputSchema: z.object({
@@ -52,27 +122,33 @@ export function readFileChunksTool(knowledgeBaseId: number) {
           })
         )
         .describe('An array of file and chunk index pairs to read.'),
+      ...kbShape(scope),
     }),
-    execute: async (input: { chunks: Array<{ fileId: number; chunkIndex: number }> }) => {
+    execute: async (input: { chunks: Array<{ fileId: number; chunkIndex: number }>; knowledge_base?: string }) => {
       if (!input.chunks || input.chunks.length === 0) {
         return 'Please provide an array of chunks to read.'
       }
+      const kb = pickKb(scope, input.knowledge_base)
+      if (typeof kb === 'string') return kb
       const knowledgeBaseController = platform.getKnowledgeBaseController()
-      return await knowledgeBaseController.readFileChunks(knowledgeBaseId, input.chunks)
+      return await knowledgeBaseController.readFileChunks(kb.id, input.chunks)
     },
   })
 }
 
-export function getFileOutlineTool(knowledgeBaseId: number) {
+export function getFileOutlineTool(scope: KbScope) {
   return tool({
     description: `Get the outline of a document: its sections (heading paths) in order with sizes. Use it before reading a long document section by section with read_section.`,
     inputSchema: z.object({
       fileId: z.number().describe('The ID of the file (from list_files or a search result).'),
+      ...kbShape(scope),
     }),
-    execute: async (input: { fileId: number }) => {
+    execute: async (input: { fileId: number; knowledge_base?: string }) => {
+      const kb = pickKb(scope, input.knowledge_base)
+      if (typeof kb === 'string') return kb
       const controller = platform.getKnowledgeBaseController()
       if (!controller.getFileOutline) return 'Outlines are not available on this platform.'
-      const outline = await controller.getFileOutline(knowledgeBaseId, input.fileId)
+      const outline = await controller.getFileOutline(kb.id, input.fileId)
       return outline.length > 0
         ? outline
         : 'This file has no sections (indexed before outlines existed, or not a structured document). Use read_file_chunks.'
@@ -80,31 +156,37 @@ export function getFileOutlineTool(knowledgeBaseId: number) {
   })
 }
 
-export function readSectionTool(knowledgeBaseId: number) {
+export function readSectionTool(scope: KbScope) {
   return tool({
     description: `Read one whole section of a document by its heading path, as shown by get_file_outline or a search result (e.g. "Install › On Linux"; "(intro)" for text before the first heading). For long documents, read the sections you need one at a time and state each one's takeaways in your answer.`,
     inputSchema: z.object({
       fileId: z.number().describe('The ID of the file.'),
       section: z.string().describe('The section heading path.'),
+      ...kbShape(scope),
     }),
-    execute: async (input: { fileId: number; section: string }) => {
+    execute: async (input: { fileId: number; section: string; knowledge_base?: string }) => {
+      const kb = pickKb(scope, input.knowledge_base)
+      if (typeof kb === 'string') return kb
       const controller = platform.getKnowledgeBaseController()
       if (!controller.readSection) return 'Reading sections is not available on this platform.'
-      return await controller.readSection(knowledgeBaseId, input.fileId, input.section)
+      return await controller.readSection(kb.id, input.fileId, input.section)
     },
   })
 }
 
-export function listFilesTool(knowledgeBaseId: number) {
+export function listFilesTool(scope: KbScope) {
   return tool({
     description: `List all files in the current knowledge base. Returns file ID, filename, and chunk count for each file.`,
     inputSchema: z.object({
       page: z.number().describe('The page number to list, start from 0.'),
       pageSize: z.number().describe('The number of files to list per page.'),
+      ...kbShape(scope),
     }),
-    execute: async (input: { page: number; pageSize: number }) => {
+    execute: async (input: { page: number; pageSize: number; knowledge_base?: string }) => {
+      const kb = pickKb(scope, input.knowledge_base)
+      if (typeof kb === 'string') return kb
       const knowledgeBaseController = platform.getKnowledgeBaseController()
-      const files = await knowledgeBaseController.listFilesPaginated(knowledgeBaseId, input.page, input.pageSize)
+      const files = await knowledgeBaseController.listFilesPaginated(kb.id, input.page, input.pageSize)
       return files
         .filter((file) => file.status === 'done')
         .map((file) => ({
@@ -115,22 +197,30 @@ export function listFilesTool(knowledgeBaseId: number) {
     },
   })
 }
-async function getToolSetDescription(knowledgeBaseId: number, knowledgeBaseName: string) {
-  // 预加载文件列表，让模型知道知识库中有什么文件
-  const knowledgeBaseController = platform.getKnowledgeBaseController()
-  const files = await knowledgeBaseController.listFilesPaginated(knowledgeBaseId, 0, 50)
-  const doneFiles = files.filter((f) => f.status === 'done')
-  const fileListStr =
-    doneFiles.length > 0
-      ? doneFiles.map((f) => `- "${f.filename}" (fileId: ${f.id})`).join('\n')
-      : '(No files available yet)'
 
-  return `
-## Knowledge Base: "${knowledgeBaseName}"
+async function getToolSetDescription(scope: KbScope) {
+  // preload the file list so the model knows what the knowledge base holds
+  const knowledgeBaseController = platform.getKnowledgeBaseController()
+  const perKb = scope.kbs.length === 1 ? 50 : 30
+  const sections = await Promise.all(
+    scope.kbs.map(async (kb, i) => {
+      const files = await knowledgeBaseController.listFilesPaginated(kb.id, 0, perKb)
+      const doneFiles = files.filter((f) => f.status === 'done')
+      const list =
+        doneFiles.length > 0
+          ? doneFiles.map((f) => `- "${f.filename}" (fileId: ${f.id})`).join('\n')
+          : '(No files available yet)'
+      return { label: scope.labels[i], list }
+    })
+  )
+
+  if (scope.kbs.length === 1) {
+    return `
+## Knowledge Base: "${sections[0].label}"
 
 You have access to a knowledge base containing these documents:
 
-${fileListStr}
+${sections[0].list}
 
 Search with query_knowledge_base (returns whole sections); for a long document use get_file_outline, then read_section.
 
@@ -139,18 +229,35 @@ Search with query_knowledge_base (returns whole sections); for a long document u
 - For greetings, small talk, or questions clearly unrelated to the knowledge base, answer directly without searching.
 - For follow-ups on the same topic, reuse earlier results; re-search when the topic meaningfully shifts or earlier results don't cover the new question.
 `
+  }
+
+  return `
+## Knowledge bases (${scope.kbs.length})
+
+You have access to these knowledge bases and their documents:
+
+${sections.map((x) => `### "${x.label}"\n${x.list}`).join('\n\n')}
+
+query_knowledge_base searches all of them at once (each result names its knowledge_base) or one of them when you pass knowledge_base. Every other tool needs knowledge_base: pass the name of the knowledge base the file is in. File ids belong to one knowledge base. For a long document use get_file_outline, then read_section.
+
+### When to search:
+- Search when the user's question is related to these documents and searching would help you answer accurately.
+- For greetings, small talk, or questions clearly unrelated to the knowledge bases, answer directly without searching.
+- For follow-ups on the same topic, reuse earlier results; re-search when the topic meaningfully shifts or earlier results don't cover the new question.
+`
 }
 
-export async function getToolSet(knowledgeBaseId: number, knowledgeBaseName: string) {
+export async function getToolSet(kbs: SessionKnowledgeBase[]) {
+  const scope = makeScope(kbs)
   return {
-    description: await getToolSetDescription(knowledgeBaseId, knowledgeBaseName),
+    description: await getToolSetDescription(scope),
     tools: {
-      query_knowledge_base: queryKnowledgeBaseTool(knowledgeBaseId),
-      get_files_meta: getFilesMetaTool(knowledgeBaseId),
-      read_file_chunks: readFileChunksTool(knowledgeBaseId),
-      get_file_outline: getFileOutlineTool(knowledgeBaseId),
-      read_section: readSectionTool(knowledgeBaseId),
-      list_files: listFilesTool(knowledgeBaseId),
+      query_knowledge_base: queryKnowledgeBaseTool(scope),
+      get_files_meta: getFilesMetaTool(scope),
+      read_file_chunks: readFileChunksTool(scope),
+      get_file_outline: getFileOutlineTool(scope),
+      read_section: readSectionTool(scope),
+      list_files: listFilesTool(scope),
     },
   }
 }

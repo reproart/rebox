@@ -5,35 +5,32 @@ import { useCallback } from 'react'
 import * as atoms from '@/stores/atoms'
 import { useUIStore } from '@/stores/uiStore'
 
+/** Knowledge bases attached to the current (or the new) session: several at once */
 export function useKnowledgeBase({ isNewSession }: { isNewSession: boolean }) {
   const currentSessionId = useAtomValue(atoms.currentSessionIdAtom)
 
   const newSessionState = useUIStore((s) => s.newSessionState)
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
   const sessionKnowledgeBaseMap = useUIStore((s) => s.sessionKnowledgeBaseMap)
-  const addSessionKnowledgeBase = useUIStore((s) => s.addSessionKnowledgeBase)
-  const removeSessionKnowledgeBase = useUIStore((s) => s.removeSessionKnowledgeBase)
+  const setSessionKnowledgeBases = useUIStore((s) => s.setSessionKnowledgeBases)
 
-  const knowledgeBase = isNewSession
-    ? newSessionState.knowledgeBase
-    : currentSessionId
-      ? sessionKnowledgeBaseMap[currentSessionId]
-      : undefined
-  const setKnowledgeBase = useCallback(
-    (value: Pick<KnowledgeBase, 'id' | 'name'> | undefined) => {
+  const knowledgeBases =
+    (isNewSession
+      ? newSessionState.knowledgeBases
+      : currentSessionId
+        ? sessionKnowledgeBaseMap[currentSessionId]
+        : undefined) ?? []
+  const setKnowledgeBases = useCallback(
+    (value: Pick<KnowledgeBase, 'id' | 'name'>[]) => {
       if (isNewSession) {
-        setNewSessionState((prev) => ({ ...prev, knowledgeBase: value }))
+        setNewSessionState((prev) => ({ ...prev, knowledgeBases: value }))
       } else if (currentSessionId) {
-        if (value === undefined) {
-          removeSessionKnowledgeBase(currentSessionId)
-        } else {
-          addSessionKnowledgeBase(currentSessionId, value)
-        }
+        setSessionKnowledgeBases(currentSessionId, value)
       }
     },
-    [currentSessionId, isNewSession, setNewSessionState, addSessionKnowledgeBase, removeSessionKnowledgeBase]
+    [currentSessionId, isNewSession, setNewSessionState, setSessionKnowledgeBases]
   )
-  return { knowledgeBase, setKnowledgeBase }
+  return { knowledgeBases, setKnowledgeBases }
 }
 
 /** ZIM books attached to the current (or the new) session */

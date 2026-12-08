@@ -145,8 +145,7 @@ export async function orchestrateGeneration(
   try {
     const dependencies = await createModelDependencies()
     const model = await createModel(settings, dependencies)
-    const sessionKnowledgeBaseMap = uiStore.getState().sessionKnowledgeBaseMap
-    const knowledgeBase = sessionKnowledgeBaseMap[sessionId]
+    const knowledgeBases = uiStore.getState().sessionKnowledgeBaseMap[sessionId]
     const zimBooks = uiStore.getState().sessionZimMap[sessionId]
     const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
 
@@ -196,7 +195,7 @@ export async function orchestrateGeneration(
     const { promptMsgs: updatedMsgs, fallbackToolCallPart } = await applyLegacyToolFallback({
       model,
       promptMsgs,
-      knowledgeBase,
+      knowledgeBases,
       webBrowsing,
       signal: controller.signal,
     })
@@ -204,7 +203,7 @@ export async function orchestrateGeneration(
 
     const { tools, instructions, agentTools, agentInstructions } = await buildToolsForSession(model, {
       webBrowsing,
-      knowledgeBase,
+      knowledgeBases,
       zimBooks,
       messages: promptMsgs,
       history: {

@@ -66,10 +66,18 @@ export async function searchByPromptEngineering(model: ModelInterface, messages:
   return { query: '', searchResults: [] }
 }
 
+/** A search in every attached knowledge base, the best results of all (a model without tools gets them in its prompt) */
+async function searchKnowledgeBases(knowledgeBaseIds: number[], query: string) {
+  const controller = platform.getKnowledgeBaseController()
+  const lists = await Promise.all(knowledgeBaseIds.map((id) => controller.search(id, query)))
+  const merged = lists.flat().sort((a, b) => b.score - a.score)
+  return knowledgeBaseIds.length > 1 ? merged.slice(0, 8) : merged
+}
+
 export async function knowledgeBaseSearchByPromptEngineering(
   model: ModelInterface,
   messages: Message[],
-  knowledgeBaseId: number
+  knowledgeBaseIds: number[]
 ) {
   const language = settingActions.getLanguage()
   const systemPrompt = promptFormat.constructKnowledgeBaseSearchAction(language)
@@ -91,8 +99,7 @@ export async function knowledgeBaseSearchByPromptEngineering(
   }>(result)
 
   if (searchAction && searchAction.action === 'search') {
-    const knowledgeBaseController = platform.getKnowledgeBaseController()
-    const searchResults = await knowledgeBaseController.search(knowledgeBaseId, searchAction.query)
+    const searchResults = await searchKnowledgeBases(knowledgeBaseIds, searchAction.query)
     return { query: searchAction.query, searchResults }
   }
 
@@ -102,11 +109,11 @@ export async function knowledgeBaseSearchByPromptEngineering(
 export async function combinedSearchByPromptEngineering(
   model: ModelInterface,
   messages: Message[],
-  knowledgeBaseId?: number,
+  knowledgeBaseIds: number[] = [],
   signal?: AbortSignal
 ) {
   const language = settingActions.getLanguage()
-  const systemPrompt = promptFormat.constructCombinedSearchAction(language, !!knowledgeBaseId)
+  const systemPrompt = promptFormat.constructCombinedSearchAction(language, knowledgeBaseIds.length > 0)
   const result = await generateText(
     model,
     sequenceMessages([
@@ -125,9 +132,8 @@ export async function combinedSearchByPromptEngineering(
   }>(result)
 
   if (searchAction) {
-    if (searchAction.action === 'search_knowledge_base' && knowledgeBaseId) {
-      const knowledgeBaseController = platform.getKnowledgeBaseController()
-      const searchResults = await knowledgeBaseController.search(knowledgeBaseId, searchAction.query)
+    if (searchAction.action === 'search_knowledge_base' && knowledgeBaseIds.length > 0) {
+      const searchResults = await searchKnowledgeBases(knowledgeBaseIds, searchAction.query)
       return { query: searchAction.query, searchResults, type: 'knowledge_base' as const }
     }
     if (searchAction.action === 'search_web') {

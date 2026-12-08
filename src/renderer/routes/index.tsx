@@ -50,7 +50,7 @@ function Index() {
   const setSettings = useSettingsStore((s) => s.setSettings)
   const newSessionState = useUIStore((s) => s.newSessionState)
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
-  const addSessionKnowledgeBase = useUIStore((s) => s.addSessionKnowledgeBase)
+  const setSessionKnowledgeBases = useUIStore((s) => s.setSessionKnowledgeBases)
   const setSessionZimBooks = useUIStore((s) => s.setSessionZimBooks)
   const showCopilotsInNewSession = useUIStore((s) => s.showCopilotsInNewSession)
   const widthFull = useUIStore((s) => s.widthFull)
@@ -162,8 +162,9 @@ function Index() {
       }
 
       // Transfer knowledge base and ZIM books from newSessionState to the actual session
-      if (newSessionState.knowledgeBase || newSessionState.zimBooks?.length) {
-        if (newSessionState.knowledgeBase) addSessionKnowledgeBase(newSession.id, newSessionState.knowledgeBase)
+      if (newSessionState.knowledgeBases?.length || newSessionState.zimBooks?.length) {
+        if (newSessionState.knowledgeBases?.length)
+          setSessionKnowledgeBases(newSession.id, newSessionState.knowledgeBases)
         if (newSessionState.zimBooks?.length) setSessionZimBooks(newSession.id, newSessionState.zimBooks)
         // Clear newSessionState after transfer
         setNewSessionState({})
@@ -187,9 +188,9 @@ function Index() {
     },
     [
       session,
-      addSessionKnowledgeBase,
+      setSessionKnowledgeBases,
       setSessionZimBooks,
-      newSessionState.knowledgeBase,
+      newSessionState.knowledgeBases,
       newSessionState.zimBooks,
       setNewSessionState,
       sessionWebBrowsingMap,

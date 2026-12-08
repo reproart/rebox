@@ -10,7 +10,8 @@ import { useKnowledgeBases } from '@/hooks/knowledge-base'
 import { useZimLibrary } from '@/hooks/zim'
 
 type Props = {
-  currentKnowledgeBaseId?: number
+  /** knowledge bases attached to the chat: several can be on at once */
+  selectedKnowledgeBases?: number[]
   /** ZIM books attached to the session (several at once, alongside the knowledge base) */
   selectedZimBooks?: string[]
   onToggleZimBook?: (book: ZimBook) => void
@@ -51,13 +52,15 @@ const KnowledgeBaseMenu: FC<Props> = (props) => {
           </Menu.Label>
         </Flex>
         {knowledgeBases?.map((kb) => (
-          <Menu.Item key={kb.id} onClick={() => props.onSelect?.(kb)}>
+          <Menu.Item key={kb.id} closeMenuOnClick={false} onClick={() => props.onSelect?.(kb)}>
             <Flex justify="space-between" align="center" gap="xs">
               <Flex gap="xs" align="center">
                 <IconFile size={14} />
-                <Text c={kb.id === props.currentKnowledgeBaseId ? 'chatbox-brand' : ''}>{kb.name}</Text>
+                <Text c={props.selectedKnowledgeBases?.includes(kb.id) ? 'chatbox-brand' : ''}>{kb.name}</Text>
               </Flex>
-              {kb.id === props.currentKnowledgeBaseId && <IconCheck size={14} color="var(--chatbox-tint-brand)" />}
+              {props.selectedKnowledgeBases?.includes(kb.id) && (
+                <IconCheck size={14} color="var(--chatbox-tint-brand)" />
+              )}
             </Flex>
           </Menu.Item>
         ))}

@@ -342,7 +342,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       return getContextMessageIds(currentSession, currentSessionMergedSettings?.maxContextMessageCount)
     }, [isNewSession, currentSessionMergedSettings?.maxContextMessageCount, currentSession])
 
-    const { knowledgeBase, setKnowledgeBase } = useKnowledgeBase({ isNewSession })
+    const { knowledgeBases, setKnowledgeBases } = useKnowledgeBase({ isNewSession })
     const { zimBooks, setZimBooks } = useSessionZimBooks({ isNewSession })
 
     const [showCompressionModal, setShowCompressionModal] = useState(false)
@@ -1244,15 +1244,17 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
     const handleKnowledgeBaseSelect = useCallback(
       (kb: KnowledgeBase | null) => {
-        if (!kb || kb.id === knowledgeBase?.id) {
-          setKnowledgeBase(undefined)
-          trackEvent('knowledge_base_disabled', { knowledge_base_name: knowledgeBase?.name })
+        if (!kb) return
+        // a click adds the knowledge base to the chat or takes it off; several can be on at once
+        if (knowledgeBases.some((x) => x.id === kb.id)) {
+          setKnowledgeBases(knowledgeBases.filter((x) => x.id !== kb.id))
+          trackEvent('knowledge_base_disabled', { knowledge_base_name: kb.name })
         } else {
-          setKnowledgeBase(pick(kb, 'id', 'name'))
+          setKnowledgeBases([...knowledgeBases, pick(kb, 'id', 'name')])
           trackEvent('knowledge_base_enabled', { knowledge_base_name: kb.name })
         }
       },
-      [knowledgeBase, setKnowledgeBase]
+      [knowledgeBases, setKnowledgeBases]
     )
 
     const handleZimBookToggle = useCallback(
@@ -1621,7 +1623,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
                 {featureFlags.knowledgeBase && !isSmallScreen && (
                   <KnowledgeBaseMenu
-                    currentKnowledgeBaseId={knowledgeBase?.id}
+                    selectedKnowledgeBases={knowledgeBases.map((kb) => kb.id)}
                     onSelect={handleKnowledgeBaseSelect}
                     selectedZimBooks={zimBooks.map((b) => b.id)}
                     onToggleZimBook={handleZimBookToggle}
@@ -1631,7 +1633,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         size={toolbarIconSize}
                         strokeWidth={1.5}
                         className={
-                          knowledgeBase || zimBooks.length
+                          knowledgeBases.length || zimBooks.length
                             ? 'text-[var(--chatbox-tint-brand)]'
                             : 'text-[var(--rebox-icon)]'
                         }

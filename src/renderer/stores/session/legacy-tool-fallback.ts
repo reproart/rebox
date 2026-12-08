@@ -12,7 +12,7 @@ import {
 export async function applyLegacyToolFallback(options: {
   model: ModelInterface
   promptMsgs: Message[]
-  knowledgeBase: { id: number } | undefined
+  knowledgeBases: { id: number }[] | undefined
   webBrowsing: boolean
   signal: AbortSignal
 }): Promise<{
@@ -23,15 +23,16 @@ export async function applyLegacyToolFallback(options: {
   let { promptMsgs } = options
   let fallbackToolCallPart: MessageToolCallPart | undefined
 
-  const kbNotSupported = options.knowledgeBase && !model.isSupportToolUse('knowledge-base')
+  const kbIds = (options.knowledgeBases ?? []).map((kb) => kb.id)
+  const kbNotSupported = kbIds.length > 0 && !model.isSupportToolUse('knowledge-base')
   const webNotSupported = options.webBrowsing && !model.isSupportToolUse('web-browsing')
 
   if (!kbNotSupported && !webNotSupported) {
     return { promptMsgs, fallbackToolCallPart }
   }
 
-  if (kbNotSupported && webNotSupported && options.knowledgeBase) {
-    const callResult = await combinedSearchByPromptEngineering(model, promptMsgs, options.knowledgeBase.id, signal)
+  if (kbNotSupported && webNotSupported) {
+    const callResult = await combinedSearchByPromptEngineering(model, promptMsgs, kbIds, signal)
     if (callResult.searchResults.length && callResult.type !== 'none') {
       const toolName = callResult.type === 'knowledge_base' ? 'query_knowledge_base' : 'web_search'
       fallbackToolCallPart = {
@@ -47,8 +48,8 @@ export async function applyLegacyToolFallback(options: {
           ? constructMessagesWithKnowledgeBaseResults(promptMsgs, callResult.searchResults)
           : constructMessagesWithSearchResults(promptMsgs, callResult.searchResults)
     }
-  } else if (kbNotSupported && options.knowledgeBase) {
-    const callResult = await knowledgeBaseSearchByPromptEngineering(model, promptMsgs, options.knowledgeBase.id)
+  } else if (kbNotSupported) {
+    const callResult = await knowledgeBaseSearchByPromptEngineering(model, promptMsgs, kbIds)
     if (callResult.searchResults.length) {
       fallbackToolCallPart = {
         type: 'tool-call',

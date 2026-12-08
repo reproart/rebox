@@ -31,11 +31,12 @@ export const uiStore = createStore(
         secondPassNext: false,
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
-        sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'> | undefined>,
+        // several knowledge bases can be attached to one chat
+        sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'>[] | undefined>,
         // ZIM books (offline Wikipedia, MedlinePlus…) attached to a session, next to its knowledge base
         sessionZimMap: {} as Record<string, SessionZimBook[] | undefined>,
         newSessionState: {} as {
-          knowledgeBase?: Pick<KnowledgeBase, 'id' | 'name'>
+          knowledgeBases?: Pick<KnowledgeBase, 'id' | 'name'>[]
           zimBooks?: SessionZimBook[]
           webBrowsing?: boolean
         },
@@ -110,13 +111,13 @@ export const uiStore = createStore(
           set({ messageScrollingAtBottom })
         },
 
-        addSessionKnowledgeBase: (sessionId: string, knowledgeBase: Pick<KnowledgeBase, 'id' | 'name'>) => {
-          set((state) => ({
-            sessionKnowledgeBaseMap: {
-              ...state.sessionKnowledgeBaseMap,
-              [sessionId]: knowledgeBase,
-            },
-          }))
+        setSessionKnowledgeBases: (sessionId: string, knowledgeBases: Pick<KnowledgeBase, 'id' | 'name'>[]) => {
+          set((state) => {
+            const sessionKnowledgeBaseMap = { ...state.sessionKnowledgeBaseMap }
+            if (knowledgeBases.length) sessionKnowledgeBaseMap[sessionId] = knowledgeBases
+            else delete sessionKnowledgeBaseMap[sessionId]
+            return { sessionKnowledgeBaseMap }
+          })
         },
 
         setSessionZimBooks: (sessionId: string, books: SessionZimBook[]) => {
