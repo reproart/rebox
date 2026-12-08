@@ -1212,5 +1212,7 @@
   "Failed: {{count}}": "Failed: {{count}}",
   "Latest exchanges kept word for word": "Latest exchanges kept word for word",
   "After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what \"this\" refers to carry over. Only what is before them is summarized. 0: summarize everything.": "After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what \"this\" refers to carry over. Only what is before them is summarized. 0: summarize everything.",
-  "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?": "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?"
+  "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?": "This will summarize the earlier part of the conversation for the model; the latest exchanges stay as they are. Your chat stays whole. Continue?",
+  "Short rules about sources and checking, added to the newest message only when the chat has tools that bring in outside text (the web, files, a knowledge base) or an expert. A chat without tools gets none.": "Short rules about sources and checking, added to the newest message only when the chat has tools that bring in outside text (the web, files, a knowledge base) or an expert. A chat without tools gets none.",
+  "The current date, time and time zone": "The current date, time and time zone"
 }

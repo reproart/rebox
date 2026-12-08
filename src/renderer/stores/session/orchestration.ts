@@ -16,7 +16,8 @@ import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-
 import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls/second-pass'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
-import { applyWorkingRules } from '@/packages/model-calls/working-rules'
+import { hasDataTools } from '@/packages/model-calls/tool-kinds'
+import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -219,17 +220,15 @@ export async function orchestrateGeneration(
     // Everything that changes between requests goes into the tail (see tail-context.ts),
     // so the system prompt and history stay byte-identical and the prompt cache holds.
     const toolResults = globalSettings.toolResultsInHistory === 'always' ? 'all' : 'current-turn'
+    const toolNames = Object.keys(tools)
+    const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
     const tailBlock = buildTailBlock({
-      modelId: model.modelId,
-      instructions,
+      instructions: [workingRules, instructions.trim()].filter(Boolean).join('\n\n'),
       answerNotes: answeredUserMessage?.telegram?.prompt,
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
-      ephemeralToolResults: toolResults === 'current-turn' && Object.keys(tools).length > 0,
+      ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
     })
-    let injectedMessages = injectTailContext(
-      applyWorkingRules(promptMsgs, globalSettings.workingRules !== false),
-      tailBlock
-    )
+    let injectedMessages = injectTailContext(applyUserPrompt(promptMsgs), tailBlock)
 
     if (!model.isSupportSystemMessage()) {
       injectedMessages = injectedMessages.map((m) => ({ ...m, role: m.role === 'system' ? 'user' : m.role }))

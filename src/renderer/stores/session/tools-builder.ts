@@ -13,6 +13,7 @@ import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-c
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
+import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { canReadPages } from '@/packages/web-search'
 import * as settingActions from '@/stores/settingActions'
 import { settingsStore } from '@/stores/settingsStore'
@@ -200,8 +201,9 @@ export async function buildToolsForSession(
     }
   }
 
-  // Very large results reach the model cut; read_tool_result reads any saved result in full
-  if (model.isSupportToolUse() && Object.keys(tools).length > 0) {
+  // Very large results reach the model cut; read_tool_result reads any saved result in full.
+  // Only when some tool can bring one: a chat with arithmetic and its own history has none.
+  if (model.isSupportToolUse() && hasDataTools(Object.keys(tools))) {
     const reading = addToolResultReading(tools, history?.messages ?? messages)
     tools = reading.tools
     instructions += reading.description

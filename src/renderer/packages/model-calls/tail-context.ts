@@ -1,10 +1,9 @@
 import type { Message } from '@shared/types'
-import dayjs from 'dayjs'
 import { cloneMessage } from '../../../shared/utils/message'
 
 /**
- * Tail context: everything that changes between requests (model name, date, tool
- * instructions) goes into ONE block at the start of the newest user message — never
+ * Tail context: everything that changes between requests (date and time, tool
+ * instructions, working rules) goes into ONE block at the start of the newest user message — never
  * into the system prompt or older history.
  *
  * Why: providers (and local servers like vLLM / llama.cpp) cache the prompt prefix,
@@ -19,24 +18,39 @@ import { cloneMessage } from '../../../shared/utils/message'
 export const TAIL_SEPARATOR = '\n\n---\n\n'
 
 export const EPHEMERAL_TOOL_RESULTS_NOTE =
-  'Tool results are visible only in the turn they were produced; in later turns large results are replaced with a short note. ' +
-  'So when a tool returns something you will need later, state the relevant facts in your answer. ' +
-  'If you need an earlier result again, read it with read_tool_result (the note gives its id) or call the tool again.'
+  'Large tool results of earlier turns are replaced with a note: state in your answer the facts of a result that you will need later.'
+
+/** "Tuesday, 2026-12-08 14:32 (Europe/Berlin)": what a model cannot know and often needs */
+export function formatNow(now = new Date(), timeZone?: string): string {
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: zone }).format(now)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now)
+  const at = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${weekday}, ${at('year')}-${at('month')}-${at('day')} ${at('hour')}:${at('minute')} (${zone})`
+}
 
 export function buildTailBlock(options: {
-  modelId: string
   instructions?: string
   /** how to answer this particular message (e.g. the user's notes for messages from Telegram) */
   answerNotes?: string
+  /** the current date and time (Settings → Chat → "Inject default metadata") */
   includeMetadata: boolean
-  /** Tools are offered and their results are ephemeral: tell the model to state what it needs */
+  /** Tools with bulky results are offered and their results are ephemeral: tell the model to state what it needs */
   ephemeralToolResults?: boolean
   now?: Date
+  timeZone?: string
 }): string {
   const lines: string[] = []
   if (options.includeMetadata) {
-    lines.push(`Current model: ${options.modelId}`)
-    lines.push(`Current date: ${dayjs(options.now).format('YYYY-MM-DD')}`)
+    lines.push(`Current date and time: ${formatNow(options.now, options.timeZone)}`)
   }
   const instructions = options.instructions?.trim()
   if (instructions) {

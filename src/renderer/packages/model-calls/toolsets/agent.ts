@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { createModel } from '@/adapters'
 import storage, { StorageKey } from '@/storage'
 import { settingsStore } from '@/stores/settingsStore'
-import { WORKING_RULES } from '../working-rules'
+import { composeWorkingRules } from '../working-rules'
 
 /**
  * delegate_task: the chat hands a bulky, self-contained task to a sub-agent that starts with a clean
@@ -95,8 +95,9 @@ Do not rewrite the answer. Reply with a report in this form:
 3. Missing: important points the draft does not have.
 Nobody will answer questions: if something is unclear, make a reasonable assumption and say so. Be exact and short.`
 
-function systemPrompt(toolInstructions: string, copilotPrompt: string, reviewer = false) {
-  const rules = settingsStore.getState().getSettings().workingRules !== false ? `${WORKING_RULES}\n\n` : ''
+function systemPrompt(toolInstructions: string, copilotPrompt: string, toolNames: string[], reviewer = false) {
+  const composed = settingsStore.getState().getSettings().workingRules !== false ? composeWorkingRules(toolNames) : ''
+  const rules = composed ? `${composed}\n\n` : ''
   if (reviewer) {
     return `${rules}${REVIEWER_PREAMBLE}
 You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
@@ -153,7 +154,12 @@ export async function* runAgent(
   yield snapshot()
 
   const task = input.context ? `${input.task}\n\n<context>\n${input.context}\n</context>` : input.task
-  const system = systemPrompt(toolInstructions, reviewer ? '' : await agentCopilotPrompt(), reviewer)
+  const system = systemPrompt(
+    toolInstructions,
+    reviewer ? '' : await agentCopilotPrompt(),
+    Object.keys(tools),
+    reviewer
+  )
   const messages: ModelMessage[] = model.isSupportSystemMessage()
     ? [
         { role: 'system', content: system },

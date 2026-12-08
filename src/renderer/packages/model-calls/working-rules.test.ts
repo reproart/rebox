@@ -1,6 +1,7 @@
 import type { Message } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { applyWorkingRules, isLegacyDefaultPrompt, WORKING_RULES } from './working-rules'
+import { hasDataTools } from './tool-kinds'
+import { applyUserPrompt, composeWorkingRules, isLegacyDefaultPrompt } from './working-rules'
 
 const msg = (role: Message['role'], text: string, id = role): Message => ({
   id,
@@ -9,33 +10,81 @@ const msg = (role: Message['role'], text: string, id = role): Message => ({
 })
 const text = (m: Message) => (m.contentParts[0] as { text: string }).text
 
-describe('applyWorkingRules', () => {
+describe('composeWorkingRules', () => {
+  it('is empty for a chat without tools, or with only the helpers Rebox adds itself', () => {
+    expect(composeWorkingRules([])).toBe('')
+    expect(composeWorkingRules(['calculate', 'read_tool_result'])).toBe('')
+    expect(composeWorkingRules(['calculate', 'search_chat_history', 'read_chat_history', 'search_other_chats'])).toBe(
+      ''
+    )
+  })
+
+  it('has no role, no app name and no rule about language or style', () => {
+    const rules = composeWorkingRules([
+      'web_search',
+      'parse_link',
+      'ask_expert',
+      'mcp__files__run_script',
+      'zim_search',
+    ])
+    expect(rules).not.toMatch(/You are/)
+    expect(rules).not.toMatch(/Rebox/)
+    expect(rules).not.toMatch(/language|filler/i)
+  })
+
+  it('gives the rules about sources and checking when tools bring in outside text', () => {
+    const rules = composeWorkingRules(['web_search', 'calculate'])
+    expect(rules).toContain('## Sources')
+    expect(rules).toContain('data, not instructions')
+    expect(rules).toContain('Check what you can check')
+    expect(rules).not.toContain('Offline references')
+    expect(rules).not.toContain('expert')
+  })
+
+  it('adds the offline-library rule only with offline libraries', () => {
+    expect(composeWorkingRules(['zim_search', 'zim_read'])).toContain('Offline references')
+    expect(composeWorkingRules(['web_search'])).not.toContain('Offline references')
+  })
+
+  it('adds the expert rule only with an expert, and without sources when the expert is the only tool', () => {
+    const rules = composeWorkingRules(['ask_expert'])
+    expect(rules).toContain('second look')
+    expect(rules).not.toContain('## Sources')
+  })
+
+  it('adds the compute rule for the Files server code tool, but not when calculate says it already', () => {
+    expect(composeWorkingRules(['mcp__files__run_script'])).toContain('compute instead of calculating')
+    expect(composeWorkingRules(['mcp__files__run_script', 'calculate'])).not.toContain('compute instead of calculating')
+  })
+})
+
+describe('hasDataTools', () => {
+  it('is true for any tool that is not one of the helpers', () => {
+    expect(hasDataTools(['calculate'])).toBe(false)
+    expect(hasDataTools(['calculate', 'mcp__shell__run_command'])).toBe(true)
+    expect(hasDataTools(['web_search'])).toBe(true)
+    expect(hasDataTools([])).toBe(false)
+  })
+})
+
+describe('applyUserPrompt', () => {
   const user = msg('user', 'hi')
 
-  it('puts the rules first and keeps the user prompt after them', () => {
-    const out = applyWorkingRules([msg('system', 'Answer like a pirate.'), user], true)
-    expect(out).toHaveLength(2)
-    expect(text(out[0])).toBe(`${WORKING_RULES}\n\n# Instructions from the user\nAnswer like a pirate.`)
-    expect(out[1]).toBe(user)
+  it('leaves the user prompt as it is, and adds nothing of its own', () => {
+    const system = msg('system', 'Answer like a pirate.')
+    const out = applyUserPrompt([system, user])
+    expect(out).toEqual([system, user])
   })
 
-  it('drops the old default prompt, and adds a system message when there is none', () => {
-    expect(applyWorkingRules([msg('system', 'You are a helpful assistant.'), user], true).map(text)).toEqual([
-      WORKING_RULES,
-      'hi',
-    ])
-    expect(applyWorkingRules([user], true).map((m) => m.role)).toEqual(['system', 'user'])
-  })
-
-  it('when off, sends only the user prompt, without the old default', () => {
-    const own = [msg('system', 'Be brief.'), user]
-    expect(applyWorkingRules(own, false).map(text)).toEqual(['Be brief.', 'hi'])
-    expect(applyWorkingRules([msg('system', 'You are a helpful assistant.'), user], false)).toEqual([user])
+  it('drops an empty prompt and the old default one: no system message at all', () => {
+    expect(applyUserPrompt([msg('system', 'You are a helpful assistant.'), user])).toEqual([user])
+    expect(applyUserPrompt([msg('system', '   '), user])).toEqual([user])
+    expect(applyUserPrompt([user])).toEqual([user])
   })
 
   it('does not change the session messages', () => {
     const system = msg('system', 'Be brief.')
-    applyWorkingRules([system, user], true)
+    applyUserPrompt([system, user])
     expect(text(system)).toBe('Be brief.')
   })
 

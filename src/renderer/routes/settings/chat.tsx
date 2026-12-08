@@ -427,14 +427,14 @@ export function RouteComponent() {
             label={t('Working rules')}
             checked={settings.workingRules !== false}
             description={t(
-              'Tells the model how to weigh sources, to check facts and compute before answering, and to say what it could not verify. Added before your own system prompt.'
+              'Short rules about sources and checking, added to the newest message only when the chat has tools that bring in outside text (the web, files, a knowledge base) or an expert. A chat without tools gets none.'
             )}
             onChange={(e) => setSettings({ workingRules: e.currentTarget.checked })}
           />
           <Switch
             label={t('Inject default metadata')}
             checked={settings.injectDefaultMetadata}
-            description={t('e.g., Model Name, Current Date')}
+            description={t('The current date, time and time zone')}
             onChange={() =>
               setSettings({
                 ...settings,

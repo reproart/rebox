@@ -242,3 +242,21 @@ describe('buildToolsForSession chat memory', () => {
     expect(names(tools).sort()).toEqual(['read_chat_history', 'search_chat_history'])
   })
 })
+
+describe('buildToolsForSession without tools that bring in data', () => {
+  it('does not offer read_tool_result or its instructions to a chat with nothing but its own helpers', async () => {
+    const model = {
+      name: 'mock',
+      modelId: 'mock-model',
+      isSupportVision: () => false,
+      isSupportToolUse: () => true,
+      isSupportSystemMessage: () => true,
+      chat: vi.fn(),
+      chatStream: vi.fn(),
+      paint: vi.fn(),
+    } as unknown as ModelInterface
+    const { tools, instructions } = await buildToolsForSession(model, { webBrowsing: false, messages: [] })
+    expect(Object.keys(tools)).not.toContain('read_tool_result')
+    expect(instructions).not.toContain('Large tool results')
+  })
+})

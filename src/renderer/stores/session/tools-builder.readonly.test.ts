@@ -47,6 +47,12 @@ describe('buildToolsForSession with readOnlyTools (messages from Telegram)', () 
     ).toEqual(names.sort())
   })
 
+  it('offers read_tool_result when tools can bring large results', async () => {
+    const { tools, instructions } = await buildToolsForSession(model, { webBrowsing: false, messages: [] })
+    expect(Object.keys(tools)).toContain('read_tool_result')
+    expect(instructions).toContain('Large tool results')
+  })
+
   it('keeps everything otherwise', async () => {
     const { tools } = await buildToolsForSession(model, { webBrowsing: false, messages: [] })
     expect(Object.keys(tools).filter((n) => n.startsWith('mcp__'))).toHaveLength(5)

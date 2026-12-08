@@ -1,6 +1,12 @@
 import type { Message } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { buildTailBlock, EPHEMERAL_TOOL_RESULTS_NOTE, injectTailContext, TAIL_SEPARATOR } from './tail-context'
+import {
+  buildTailBlock,
+  EPHEMERAL_TOOL_RESULTS_NOTE,
+  formatNow,
+  injectTailContext,
+  TAIL_SEPARATOR,
+} from './tail-context'
 
 const sys: Message = { id: 's', role: 'system', contentParts: [{ type: 'text', text: 'You are helpful.' }] }
 const u1: Message = { id: 'u1', role: 'user', contentParts: [{ type: 'text', text: 'first' }] }
@@ -15,23 +21,37 @@ const u2: Message = {
 }
 
 describe('buildTailBlock', () => {
-  it('includes metadata, instructions and the ephemeral note only when relevant', () => {
+  it('includes the date and time, instructions and the ephemeral note only when relevant', () => {
     const now = new Date('2026-11-29T10:00:00Z')
-    expect(buildTailBlock({ modelId: 'qwen', includeMetadata: true, now })).toBe(
-      'Current model: qwen\n\nCurrent date: 2026-11-29'
+    expect(buildTailBlock({ includeMetadata: true, now, timeZone: 'UTC' })).toBe(
+      'Current date and time: Sunday, 2026-11-29 10:00 (UTC)'
     )
-    expect(buildTailBlock({ modelId: 'qwen', includeMetadata: false, instructions: '  ' })).toBe('')
+    expect(buildTailBlock({ includeMetadata: false, instructions: '  ' })).toBe('')
     // tools without instructions (e.g. MCP only) still get the note
-    expect(buildTailBlock({ modelId: 'qwen', includeMetadata: false, ephemeralToolResults: true })).toBe(
-      EPHEMERAL_TOOL_RESULTS_NOTE
-    )
+    expect(buildTailBlock({ includeMetadata: false, ephemeralToolResults: true })).toBe(EPHEMERAL_TOOL_RESULTS_NOTE)
     const withTools = buildTailBlock({
-      modelId: 'qwen',
       includeMetadata: false,
       instructions: '## web_search\nUse it.',
       ephemeralToolResults: true,
     })
     expect(withTools).toBe(`## web_search\nUse it.\n\n${EPHEMERAL_TOOL_RESULTS_NOTE}`)
+  })
+
+  it('does not tell the model its own name', () => {
+    expect(buildTailBlock({ includeMetadata: true })).not.toMatch(/model/i)
+  })
+})
+
+describe('formatNow', () => {
+  it('gives the weekday, date, 24-hour time and zone, in the zone asked for', () => {
+    const now = new Date('2026-12-08T23:30:00Z')
+    expect(formatNow(now, 'UTC')).toBe('Tuesday, 2026-12-08 23:30 (UTC)')
+    expect(formatNow(now, 'Asia/Tokyo')).toBe('Wednesday, 2026-12-09 08:30 (Asia/Tokyo)')
+    expect(formatNow(now, 'America/New_York')).toBe('Tuesday, 2026-12-08 18:30 (America/New_York)')
+  })
+
+  it('writes midnight as 00, not 24', () => {
+    expect(formatNow(new Date('2026-12-08T00:05:00Z'), 'UTC')).toContain('00:05')
   })
 })
 
@@ -62,12 +82,11 @@ describe('injectTailContext', () => {
 describe('answer notes', () => {
   it('go into the tail block after the instructions, and only when there are some', () => {
     const block = buildTailBlock({
-      modelId: 'm',
       includeMetadata: false,
       instructions: 'TOOLS',
       answerNotes: '  Be brief.  ',
     })
     expect(block).toBe('TOOLS\n\n## How to answer this message\nBe brief.')
-    expect(buildTailBlock({ modelId: 'm', includeMetadata: false, answerNotes: '   ' })).toBe('')
+    expect(buildTailBlock({ includeMetadata: false, answerNotes: '   ' })).toBe('')
   })
 })
