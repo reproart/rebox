@@ -1251,5 +1251,6 @@
   "The model is downloaded once from huggingface.co (the files are checked against their sha256) and kept in the app data folder; it is loaded when you first use the microphone and let go after ten minutes of rest.": "The model is downloaded once from huggingface.co (the files are checked against their sha256) and kept in the app data folder; it is loaded when you first use the microphone and let go after ten minutes of rest.",
   "Detected automatically; name the language to stop Whisper from guessing wrong in a short phrase.": "Detected automatically; name the language to stop Whisper from guessing wrong in a short phrase.",
   "Detect automatically": "Detect automatically",
-  "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual."
+  "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual.",
+  "Opening the microphone…": "Opening the microphone…"
 }

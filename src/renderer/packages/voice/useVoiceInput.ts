@@ -6,7 +6,8 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { voiceApi } from './api'
 import { MicrophoneError, VoiceRecorder } from './recorder'
 
-export type VoicePhase = 'idle' | 'recording' | 'transcribing'
+/** `starting`: pressed, the microphone is being opened (it can take a moment): speak when it turns into `recording` */
+export type VoicePhase = 'idle' | 'starting' | 'recording' | 'transcribing'
 
 /**
  * Voice input of the input box: the first press starts recording, the second stops it and the text is
@@ -69,16 +70,19 @@ export function useVoiceInput(options: { onText: (text: string) => void; onNeedM
   }, [])
 
   const toggle = useCallback(async () => {
-    if (phase === 'transcribing' || starting.current) return
+    if (phase === 'transcribing' || phase === 'starting' || starting.current) return
     if (phase === 'recording') {
       await finish()
       return
     }
     starting.current = true
+    // the button reacts at once; opening the microphone takes a while
+    setPhase('starting')
     try {
       // without the model there is nothing to record for
       const status = await voiceApi.status(model)
       if (status.state !== 'installed') {
+        setPhase('idle')
         optionsRef.current.onNeedModel()
         return
       }
@@ -90,6 +94,7 @@ export function useVoiceInput(options: { onText: (text: string) => void; onNeedM
       setSeconds(0)
       setPhase('recording')
     } catch (e) {
+      setPhase('idle')
       if (e instanceof MicrophoneError) {
         toastError(
           e.reason === 'denied'

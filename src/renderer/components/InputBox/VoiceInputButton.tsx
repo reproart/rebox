@@ -23,7 +23,9 @@ export const VoiceInputButton: FC<{
       ? t('Stop and recognize (Esc drops the recording)')
       : phase === 'transcribing'
         ? t('Recognizing…')
-        : t('Voice input')
+        : phase === 'starting'
+          ? t('Opening the microphone…')
+          : t('Voice input')
 
   return (
     <Tooltip label={label} position="top" withArrow>
@@ -36,8 +38,9 @@ export const VoiceInputButton: FC<{
         <ActionIcon
           size={32}
           radius="xl"
-          variant={phase === 'recording' ? 'filled' : 'subtle'}
-          color={phase === 'recording' ? 'red' : 'chatbox-secondary'}
+          // pressed: the icon takes the brand color at once; red with a stop square means: speak now
+          variant={phase === 'recording' ? 'filled' : phase === 'starting' ? 'light' : 'subtle'}
+          color={phase === 'recording' ? 'red' : phase === 'starting' ? 'chatbox-brand' : 'chatbox-secondary'}
           disabled={phase === 'transcribing'}
           onClick={onClick}
           aria-label={label}
