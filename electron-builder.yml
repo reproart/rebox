@@ -9,6 +9,8 @@ asar: true
 asarUnpack:
   - "**\\*.{node,dll}"
   - "**/node_modules/libsql/**"
+  # voice input: the native addon and the shared libraries it loads from its own folder
+  - "**/node_modules/sherpa-onnx*/**"
 files:
   - "dist"
   # - "!dist/**/*.map"
@@ -36,6 +38,8 @@ mac:
       - x64
   type: distribution
   hardenedRuntime: true
+  extendInfo:
+    NSMicrophoneUsageDescription: Rebox uses the microphone for voice input, only when you press the microphone button. Recognition runs on this computer.
   entitlements: assets/entitlements.mac.plist
   entitlementsInherit: assets/entitlements.mac.plist
   gatekeeperAssess: false

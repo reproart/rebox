@@ -428,6 +428,14 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   fontSize: z.number().catch(14),
   // Offline embedding model (model2vec): folder with vocab.json + embeddings.bin; empty = app's download folder
   localEmbeddings: z.object({ modelDir: z.string().optional() }).optional().catch(undefined),
+  // Voice input (Whisper, offline): which model, and the language to expect ('' = detect it)
+  voice: z
+    .object({
+      model: z.enum(['base', 'small']).optional().catch(undefined),
+      language: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   // One-time removal of untouched example chats from earlier versions has run
   demoSessionsCleaned: z.boolean().optional().catch(undefined),
   // Font of assistant replies: sans (Inter, same as UI) or serif (Source Serif 4)

@@ -5,6 +5,7 @@
  * 2. Removes @libsql native binaries for other platforms/architectures.
  *    pnpm installs all of them (see supportedArchitectures in pnpm-workspace.yaml) so that
  *    cross-builds work, but each package only needs its own (~10 MB each).
+ * 3. The same for sherpa-onnx (voice input): one package per platform/architecture, 25-37 MB each.
  */
 const fs = require('fs')
 const path = require('path')
@@ -49,7 +50,30 @@ function pruneLibsql(context) {
   }
 }
 
+/** sherpa-onnx-<os>-<cpu> packages (the native addon and its libraries): only the target's stays */
+function pruneSherpa(context) {
+  const os = { darwin: 'darwin', linux: 'linux', win32: 'win' }[context.electronPlatformName]
+  const arch = ARCH[context.arch] || process.arch
+  for (const res of findResourcesDirs(context.appOutDir)) {
+    const dir = path.join(res, 'app.asar.unpacked', 'node_modules')
+    if (!fs.existsSync(dir)) continue
+    const kept = []
+    let removed = 0
+    for (const name of fs.readdirSync(dir)) {
+      const m = name.match(/^sherpa-onnx-(darwin|linux|win)-([a-z0-9]+)$/)
+      if (!m) continue
+      if (m[1] === os && (arch === 'universal' || m[2] === arch)) kept.push(name)
+      else {
+        fs.rmSync(path.join(dir, name), { recursive: true, force: true })
+        removed++
+      }
+    }
+    console.log(`[after-pack] sherpa-onnx for ${os}/${arch}: kept ${kept.join(', ') || 'nothing'} (removed ${removed})`)
+  }
+}
+
 exports.default = async function afterPack(context) {
   await patchLibsql(context)
   pruneLibsql(context)
+  pruneSherpa(context)
 }

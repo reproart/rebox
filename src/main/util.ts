@@ -37,6 +37,20 @@ export function isAppNavigation(target: string, current: string): boolean {
   }
 }
 
+/**
+ * Whether a permission request is the app's own page asking for the microphone (voice input): audio only,
+ * from the app's page, not from a frame inside a message (an artifact) or another page.
+ */
+export function isAppMicrophoneRequest(
+  request: { permission: string; mediaTypes?: string[]; requestingUrl?: string },
+  appUrl: string
+): boolean {
+  if (request.permission !== 'media') return false
+  const types = request.mediaTypes ?? []
+  if (types.length === 0 || types.some((t) => t !== 'audio')) return false
+  return !!request.requestingUrl && isAppNavigation(request.requestingUrl, appUrl)
+}
+
 const OPEN_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 /**

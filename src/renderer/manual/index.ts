@@ -8,6 +8,7 @@ import privacyEn from './en/privacy.md?raw'
 import shellDocsEn from './en/shell-docs.md?raw'
 import startEn from './en/start.md?raw'
 import telegramEn from './en/telegram.md?raw'
+import voiceEn from './en/voice.md?raw'
 import toolsEn from './en/tools.md?raw'
 import troubleshootingEn from './en/troubleshooting.md?raw'
 import webEn from './en/web.md?raw'
@@ -21,6 +22,7 @@ import privacyRu from './ru/privacy.md?raw'
 import shellDocsRu from './ru/shell-docs.md?raw'
 import startRu from './ru/start.md?raw'
 import telegramRu from './ru/telegram.md?raw'
+import voiceRu from './ru/voice.md?raw'
 import toolsRu from './ru/tools.md?raw'
 import troubleshootingRu from './ru/troubleshooting.md?raw'
 import webRu from './ru/web.md?raw'
@@ -61,6 +63,7 @@ export const MANUAL: ManualPage[] = [
     text: { en: agentEn, ru: agentRu },
   },
   { id: 'telegram', title: { en: 'Telegram', ru: 'Telegram' }, text: { en: telegramEn, ru: telegramRu } },
+  { id: 'voice', title: { en: 'Voice input', ru: 'Голосовой ввод' }, text: { en: voiceEn, ru: voiceRu } },
   {
     id: 'knowledge',
     title: { en: 'Knowledge bases', ru: 'Базы знаний' },

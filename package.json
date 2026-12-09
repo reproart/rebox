@@ -221,6 +221,7 @@
     "officeparser": "5.0.0",
     "quickjs-emscripten-core": "0.32.0",
     "sanitize-filename": "^1.6.3",
+    "sherpa-onnx-node": "2.0.3",
     "uuid": "^9.0.0"
   },
   "electronmon": {

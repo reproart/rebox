@@ -48,9 +48,10 @@ import {
   store,
 } from './store-node'
 import { initTelegram } from './telegram'
-import { isAppNavigation, isOpenableLink } from './util'
+import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
+import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
@@ -423,6 +424,32 @@ async function createWindow() {
       log.warn('window open: refused a link that is not http, https or mailto')
     }
     return { action: 'deny' }
+  })
+
+  // The microphone (voice input) is for the app's own page only, audio only; other permissions stay as they were
+  const appUrl = () => mainWindow?.webContents.getURL() ?? ''
+  mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    if (permission === 'media') {
+      const d = details as { mediaTypes?: string[]; requestingUrl?: string }
+      return callback(
+        isAppMicrophoneRequest({ permission, mediaTypes: d.mediaTypes, requestingUrl: d.requestingUrl }, appUrl())
+      )
+    }
+    callback(true)
+  })
+  mainWindow.webContents.session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
+    if (permission === 'media') {
+      const d = details as { mediaType?: string; requestingUrl?: string }
+      return isAppMicrophoneRequest(
+        {
+          permission,
+          mediaTypes: d.mediaType ? [d.mediaType] : ['audio'],
+          requestingUrl: d.requestingUrl ?? requestingOrigin,
+        },
+        appUrl()
+      )
+    }
+    return true
   })
 
   // The window stays on the app's own page: a link or a drop that would take it elsewhere opens in the browser
@@ -947,6 +974,7 @@ ipcMain.handle('window:is-maximized', () => {
 })
 
 registerZimHandlers()
+registerVoiceHandlers()
 registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerConfigBackupHandlers()

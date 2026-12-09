@@ -48,6 +48,7 @@ Rebox makes just these requests:
 | When you click **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't click **Deploy** |
 | When the model reads a link with `parse_link` (Brave, Bing and other providers without their own reader) | the site itself | the page is downloaded directly from your machine, not through a third party; only public sites are allowed (local and private addresses are refused). If the plain download is refused or has no text, the page opens in a hidden, sandboxed browser window with no access to your chats or logins | Settings → Web Search → *Read webpages* → *Through the search provider* (Tavily, DeepSeek); the hidden window has its own switch; or turn web search off |
 | When you install it | `huggingface.co` | the local embedding model (pinned version, SHA-256 checked) | don't install it, or pick a folder with the model |
+| When you download the speech model for voice input | `huggingface.co` | Whisper and a voice-activity model (pinned versions, SHA-256 checked); recordings stay on your computer | don't download it, and don't use the microphone button |
 | When you install it | `download.kiwix.org` | kiwix-serve for ZIM libraries | don't use ZIM libraries |
 
 Large attachments are indexed with the local embedding model only; without it Rebox says so instead of

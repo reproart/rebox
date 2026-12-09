@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAppNavigation, isOpenableLink, sliceTextWithEllipsis } from './util'
+import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink, sliceTextWithEllipsis } from './util'
 
 describe('isOpenableLink', () => {
   it('allows web and mail links', () => {
@@ -59,5 +59,26 @@ describe('isAppNavigation', () => {
   it('in development the dev server origin is the app', () => {
     expect(isAppNavigation('http://localhost:5173/#/x', 'http://localhost:5173/')).toBe(true)
     expect(isAppNavigation('http://localhost:5174/', 'http://localhost:5173/')).toBe(false)
+  })
+})
+
+describe('isAppMicrophoneRequest', () => {
+  const app = 'file:///opt/Rebox/resources/app/dist/renderer/index.html#/'
+  const ask = (over: Partial<{ permission: string; mediaTypes: string[]; requestingUrl: string }> = {}) =>
+    isAppMicrophoneRequest(
+      { permission: 'media', mediaTypes: ['audio'], requestingUrl: `${app.split('#')[0]}#/settings`, ...over },
+      app
+    )
+  it('lets the app page use the microphone, audio only', () => {
+    expect(ask()).toBe(true)
+  })
+  it('refuses the camera, other permissions, other pages and frames, and unclear requests', () => {
+    expect(ask({ mediaTypes: ['audio', 'video'] })).toBe(false)
+    expect(ask({ mediaTypes: ['video'] })).toBe(false)
+    expect(ask({ mediaTypes: [] })).toBe(false)
+    expect(ask({ permission: 'geolocation' })).toBe(false)
+    expect(ask({ requestingUrl: 'https://example.com/' })).toBe(false)
+    expect(ask({ requestingUrl: 'about:srcdoc' })).toBe(false)
+    expect(ask({ requestingUrl: undefined })).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 {
   "name": "rebox",
   "productName": "rebox",
-  "version": "0.1.46",
+  "version": "0.1.47",
   "description": "Rebox - a lean desktop client for AI models (fork of Chatbox CE)",
   "author": {
     "name": "reproart",
@@ -14,6 +14,7 @@
     "postinstall": "pnpm run rebuild && node ../../.erb/scripts/patch-libsql.cjs"
   },
   "dependencies": {
-    "@libsql/client": "^0.15.6"
+    "@libsql/client": "^0.15.6",
+    "sherpa-onnx-node": "2.0.3"
   }
 }

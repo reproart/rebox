@@ -74,6 +74,9 @@ import {
 } from '@/packages/model-registry'
 import * as picUtils from '@/packages/pic_utils'
 import platform from '@/platform'
+import { voiceAvailable } from '@/packages/voice/api'
+import { insertDictation } from '@/packages/voice/insert'
+import { useVoiceInput } from '@/packages/voice/useVoiceInput'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import * as atoms from '@/stores/atoms'
 import { compactionUIStateMapAtom } from '@/stores/atoms/compactionAtoms'
@@ -108,6 +111,7 @@ import KnowledgeBaseMenu from '../knowledge-base/KnowledgeBaseMenu'
 import ModelSelector from '../ModelSelector'
 import MCPMenu from '../mcp/MCPMenu'
 import { FileMiniCard, ImageMiniCard, LinkMiniCard } from './Attachments'
+import { VoiceInputButton } from './VoiceInputButton'
 import { ImageUploadInput } from './ImageUploadInput'
 import {
   cleanupFile,
@@ -290,6 +294,31 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     // re-rendering the entire InputBox (20+ hooks, 1300+ lines) on every keystroke.
     // The parent only keeps a ref to the latest text and a boolean for empty/non-empty.
     const messageInputFieldRef = useRef<MessageInputFieldRef>(null)
+
+    // Voice input: dictated text goes in where the cursor is
+    const insertDictated = useCallback((text: string) => {
+      const field = messageInputFieldRef.current
+      const element = field?.getElement()
+      const value = field?.getValue() ?? ''
+      const start = element?.selectionStart ?? value.length
+      const { value: next, cursor } = insertDictation(value, start, element?.selectionEnd ?? start, text)
+      field?.setValue(next)
+      requestAnimationFrame(() => {
+        element?.focus()
+        element?.setSelectionRange(cursor, cursor)
+      })
+    }, [])
+    const voice = useVoiceInput({
+      onText: insertDictated,
+      onNeedModel: () => {
+        toastActions.add(
+          t(
+            'Voice input needs a speech model, downloaded once and kept on this computer. Set it up in Settings → Voice input.'
+          )
+        )
+        void navigate({ to: '/settings/voice' })
+      },
+    })
     const latestInputRef = useRef('')
     const [hasTextContent, setHasTextContent] = useState(false)
     const draftMessageIdRef = useRef<string | undefined>(undefined)
@@ -1321,6 +1350,15 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 onKeyDown={onKeyDown}
                 onPaste={onPaste}
               />
+
+              {platform.type === 'desktop' && voiceAvailable() && (
+                <VoiceInputButton
+                  phase={voice.phase}
+                  seconds={voice.seconds}
+                  level={voice.level}
+                  onClick={voice.toggle}
+                />
+              )}
 
               {/* Send Button */}
               <ActionIcon

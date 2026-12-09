@@ -13,6 +13,7 @@ Your chats go only to the **model providers, search engines and MCP servers you 
 | When you choose MinerU as the document parser | `mineru.net` | documents are parsed there, so they are uploaded | keep the local parser (default) |
 | When you press **Deploy** on an HTML artifact | `mcp.edgeone.site` | publishes the page; the HTML is sent | don't press Deploy |
 | When the model reads a link | the site itself | downloaded directly from your computer, public sites only | Web Search → Read webpages; or turn web search off |
+| When you download the speech model for voice input | `huggingface.co` | Whisper and a voice-activity model (fixed versions, SHA-256 checked); the recording itself never leaves the computer | don't download it, and don't use the microphone button |
 | When you install the local embedding model | `huggingface.co` | the model (fixed version, SHA-256 checked) | don't install it, or pick a folder that has it |
 | When you install ZIM support | `download.kiwix.org` | the kiwix-serve helper | don't use ZIM libraries |
 | While a Telegram bot is connected | `api.telegram.org` | the messages you write to the bot and its answers pass through Telegram; the bot is polled all the time | Settings → Telegram → Disconnect, or *Background network requests* |
