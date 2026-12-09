@@ -45,6 +45,7 @@ import {
   getStoreBlob,
   listStoreBlobKeys,
   setStoreBlob,
+  settingsSecrets,
   store,
 } from './store-node'
 import { initTelegram } from './telegram'
@@ -672,6 +673,7 @@ app.on('open-url', async (_event, url) => {
 
 // --------- IPC 监听 ---------
 
+ipcMain.handle('secrets:status', () => ({ encrypted: settingsSecrets.encrypted(), platform: process.platform }))
 ipcMain.handle('getStoreValue', (event, key) => {
   return store.get(key)
 })

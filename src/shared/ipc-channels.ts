@@ -7,6 +7,7 @@
 export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'artifact:put',
   'artifact:drop',
+  'secrets:status',
   'appLog',
   'backup:blobs-info',
   'backup:export-abort',

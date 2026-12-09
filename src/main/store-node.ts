@@ -1,4 +1,4 @@
-import { app, powerMonitor } from 'electron'
+import { app, powerMonitor, safeStorage } from 'electron'
 import Store from 'electron-store'
 import * as fs from 'fs-extra'
 import path from 'path'
@@ -6,6 +6,7 @@ import sanitizeFilename from 'sanitize-filename'
 import * as defaults from '../shared/defaults'
 import type { Config, Settings } from '../shared/types'
 import { restrictMatching, restrictToOwner } from './owner-only'
+import { type SecretBox, SettingsSecrets } from './secure-settings'
 import { getLogger } from './util'
 
 const logger = getLogger('store-node')
@@ -38,7 +39,35 @@ interface StoreType {
   configs: Config
   lastShownAboutDialogVersion: string // 上次启动时自动弹出关于对话框的应用版本
 }
-export const store = new Store<StoreType>({
+/**
+ * The system's secret storage as the settings' secrets use it. On Linux without a keyring Electron falls back to
+ * a key kept in plain text ('basic_text'), which protects nothing: then nothing is encrypted (see secure-settings.ts).
+ */
+const systemSecrets: SecretBox = {
+  available: () => {
+    if (!app.isReady() || !safeStorage.isEncryptionAvailable()) return false
+    if (process.platform !== 'linux') return true
+    const backend = safeStorage.getSelectedStorageBackend()
+    return backend !== 'basic_text' && backend !== 'unknown'
+  },
+  encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+  decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+}
+export const settingsSecrets = new SettingsSecrets(systemSecrets, (message, error) => logger.warn(message, error))
+
+/** The store, with the secrets of `settings` (provider keys, tokens) encrypted in the file and plain for its users */
+class SecureStore extends Store<StoreType> {
+  override get store(): StoreType {
+    const data = super.store
+    return data.settings ? { ...data, settings: settingsSecrets.decrypt(data.settings) } : data
+  }
+
+  override set store(value: StoreType) {
+    super.store = value.settings ? { ...value, settings: settingsSecrets.encrypt(value.settings) } : value
+  }
+}
+
+export const store = new SecureStore({
   clearInvalidConfig: true, // 当配置JSON不合法时，清空配置
   // the file holds API keys in plain text: only its owner reads it
   configFileMode: 0o600,

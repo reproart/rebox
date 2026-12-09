@@ -21,7 +21,7 @@ Your chats go only to the **model providers, search engines and MCP servers you 
 ## What stays on your computer
 
 - Chats, settings, attachments, knowledge bases, and indexes.
-- **API keys** are stored in the settings file in plain text (a system keychain is on the list of things to do). They are written to a backup only if you tick *API KEY & License*.
+- **API keys** (providers, web search services, the MinerU token, and the environment and headers of MCP servers) are kept in the settings file **encrypted with the system's secret storage**: the macOS Keychain, your Windows account (DPAPI), or the Linux keyring (GNOME Keyring, KWallet). **Settings → General Settings → API key storage** says whether this is in effect. Where there is no keyring (Linux without one), the keys are kept as they are, in a file only your user can read. The app uses the keys in the clear while it runs, so this protects the file on disk (a copy of it, a backup, a stolen disk), not a running app. A key that cannot be decrypted (the keyring was replaced, or access was refused) is left in the file untouched and you enter it again. Keys are written to a backup only if you tick *API KEY & License*.
 - Large attachments are indexed **only with the local embedding model**; without it Rebox says so instead of sending them anywhere.
 - Logs do not keep MCP tool arguments, results or the environment values of MCP servers.
 

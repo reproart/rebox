@@ -1254,5 +1254,11 @@
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual.",
   "Opening the microphone…": "Opening the microphone…",
   "Opening the chat…": "Opening the chat…",
-  "Save as Markdown": "Save as Markdown"
+  "Save as Markdown": "Save as Markdown",
+  "the macOS Keychain": "the macOS Keychain",
+  "your Windows account (DPAPI)": "your Windows account (DPAPI)",
+  "the system keyring": "the system keyring",
+  "API key storage": "API key storage",
+  "Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.": "Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.",
+  "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.": "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only."
 }

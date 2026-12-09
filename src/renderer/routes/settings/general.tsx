@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import LazySlider from '@/components/common/LazySlider'
 import { BackupImport } from '@/components/settings/BackupImport'
+import { KeyStorageSection } from '@/components/settings/KeyStorageSection'
 import { languageNameMap, languages } from '@/i18n/locales'
 import {
   backupFilename,
@@ -167,6 +168,11 @@ export function RouteComponent() {
           }
         />
       </Stack>
+
+      <Divider />
+
+      {/* where the API keys are kept */}
+      <KeyStorageSection />
 
       <Divider />
 
