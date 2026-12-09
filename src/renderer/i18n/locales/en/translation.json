@@ -1228,5 +1228,6 @@
   "Watching is off: a new file shows up when you press Update, or by itself when you open this page and the folder was not checked for ten minutes. Turn on \"Watch for changes\" to follow the folders while Rebox runs.": "Watching is off: a new file shows up when you press Update, or by itself when you open this page and the folder was not checked for ten minutes. Turn on \"Watch for changes\" to follow the folders while Rebox runs.",
   "Revert {{count}} changes": "Revert {{count}} changes",
   "{{count}} files reverted": "{{count}} files reverted",
-  "{{count}} can no longer be reverted (changed since, or the saved copy is gone)": "{{count}} can no longer be reverted (changed since, or the saved copy is gone)"
+  "{{count}} can no longer be reverted (changed since, or the saved copy is gone)": "{{count}} can no longer be reverted (changed since, or the saved copy is gone)",
+  "Reply": "Reply"
 }

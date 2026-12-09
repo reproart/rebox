@@ -31,6 +31,7 @@ import { useTranslation } from 'react-i18next'
 import { type StateSnapshot, Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { platformTypeAtom } from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import SelectionReply from './SelectionReply'
 import { cn } from '@/lib/utils'
 import * as atoms from '@/stores/atoms'
 import {
@@ -462,6 +463,8 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
             atBottomStateChange={setAtBottom}
             onScroll={handleScroll}
           />
+
+          {!isSmallScreen && <SelectionReply />}
 
           {!isSmallScreen ? (
             <MessageNavigation

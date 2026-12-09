@@ -1228,5 +1228,6 @@
   "Watching is off: a new file shows up when you press Update, or by itself when you open this page and the folder was not checked for ten minutes. Turn on \"Watch for changes\" to follow the folders while Rebox runs.": "Слежение выключено: новый файл появится, когда вы нажмёте «Обновить», или сам, когда вы откроете эту страницу, если папку не проверяли десять минут. Включите «Следить за изменениями», чтобы папки отслеживались, пока Rebox запущен.",
   "Revert {{count}} changes": "Откатить изменения: {{count}}",
   "{{count}} files reverted": "Откачено файлов: {{count}}",
-  "{{count}} can no longer be reverted (changed since, or the saved copy is gone)": "Больше нельзя откатить: {{count}} (файл изменён после вызова или сохранённая копия удалена)"
+  "{{count}} can no longer be reverted (changed since, or the saved copy is gone)": "Больше нельзя откатить: {{count}} (файл изменён после вызова или сохранённая копия удалена)",
+  "Reply": "Ответить"
 }

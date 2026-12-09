@@ -6,6 +6,8 @@ Every chat keeps its own model, tools and settings. The list on the left can be 
 
 **New Thread** starts a fresh thread in the same chat; **Rollback Thread** goes back.
 
+**Reply to a passage:** select text inside a message (yours or the model's) and press **Reply** next to it: the selection goes into the input box as a quote (`> …`), with an empty line under it, so you can answer that passage exactly. The **Quote** button in a message's menu quotes the whole message.
+
 ## My Copilots
 
 A copilot is a saved set of instructions (a prompt, a name, an avatar) that you can start a chat from: a translator, a code reviewer, a style for reports. Open the *My Copilots* icon in the sidebar to create or edit them. **Show My Copilots in New Conversations** puts them on the new-chat screen.
