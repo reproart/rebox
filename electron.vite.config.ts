@@ -76,6 +76,10 @@ export default defineConfig(({ mode }) => {
           '@': path.resolve(__dirname, './src/renderer'),
           '@shared': path.resolve(__dirname, './src/shared'),
           'src/shared': path.resolve(__dirname, './src/shared'),
+          // linkedom (reads web pages) tries require('canvas') and falls back to its own shim when there is none.
+          // Vite turns that optional require into an empty stub, so the fallback never ran: a page with a <canvas>
+          // (a chart) failed with "createCanvas is not a function". The shim is used directly.
+          canvas: path.resolve(__dirname, 'node_modules/linkedom/commonjs/canvas-shim.cjs'),
         },
       },
       define: {
