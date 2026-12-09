@@ -51,7 +51,13 @@ function clip(text: string): string {
 
 export async function runScript(
   code: string,
-  opts: { paths: ScriptPaths; allowWrite: boolean; timeoutMs?: number }
+  opts: {
+    paths: ScriptPaths
+    allowWrite: boolean
+    timeoutMs?: number
+    /** called with the file just before the script writes it (the first write of a file is the one that matters) */
+    beforeWrite?: (file: string) => void
+  }
 ): Promise<string> {
   const QuickJS = await loadQuickJS()
   const runtime = QuickJS.newRuntime()
@@ -109,6 +115,7 @@ export async function runScript(
     define('__writeFile', (p, text) => {
       if (text.length > MAX_WRITE_CHARS) throw new Error('Content is too large to write')
       const file = opts.paths.resolveSync(p, false)
+      opts.beforeWrite?.(file)
       mkdirSync(path.dirname(file), { recursive: true })
       writeFileSync(file, text, 'utf8')
       written.push(file)

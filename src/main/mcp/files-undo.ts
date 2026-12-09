@@ -6,7 +6,7 @@ import type { FilesUndoStatus } from '../../shared/mcp-files'
 /**
  * Undo for the Files server's changes. Before write_file or edit_file changes a file, its previous
  * content (or the fact that it did not exist) is saved here; move_file records where the file came
- * from. "Revert" on the tool card puts things back, but only while the file is still exactly what
+ * from, and delete_file keeps the whole file. "Revert" on the tool card puts things back, but only while the file is still exactly what
  * the tool left: a later change by the user or the model is never overwritten.
  *
  * Layout: <dir>/<id>.json (the record) and <id>.bin (the previous content). Records older than
@@ -15,6 +15,8 @@ import type { FilesUndoStatus } from '../../shared/mcp-files'
 
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_TOTAL_BYTES = 500 * 1024 * 1024
+/** a file bigger than this is not deleted by delete_file: its copy would not fit the undo store */
+const MAX_DELETE_BYTES = 100 * 1024 * 1024
 
 type UndoRecord =
   | {
@@ -28,6 +30,7 @@ type UndoRecord =
       reverted?: boolean
     }
   | { kind: 'move'; from: string; to: string; createdAt: number; reverted?: boolean }
+  | { kind: 'delete'; file: string; mode: number; createdAt: number; reverted?: boolean }
 
 const sha256 = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
 
@@ -86,6 +89,40 @@ export class FilesUndo {
     )
   }
 
+  /**
+   * Records a write that was already made (a script wrote the file itself): `before` is what the file
+   * held when the call started (null: it did not exist). Returns the undo id, null when nothing changed.
+   */
+  async record(file: string, before: Buffer | null): Promise<string | null> {
+    const after = await readOrNull(file)
+    if (!after) return null // the script removed it again: nothing to put back but nothing new either
+    if (before && Buffer.compare(new Uint8Array(before), new Uint8Array(after)) === 0) return null
+    return this.save(
+      {
+        kind: 'write',
+        file,
+        existed: before !== null,
+        afterHash: sha256(new Uint8Array(after)),
+        createdAt: Date.now(),
+      },
+      before ?? undefined
+    )
+  }
+
+  /** Removes a file, keeping all of it so that it can be put back. Throws when it is too big to keep. */
+  async remove(file: string): Promise<string> {
+    const info = await fs.stat(file)
+    if (info.size > MAX_DELETE_BYTES) {
+      throw new Error(
+        `The file is too large to delete (${Math.round(info.size / 1024 / 1024)} MB): it could not be restored.`
+      )
+    }
+    const before = await fs.readFile(file)
+    const id = await this.save({ kind: 'delete', file, mode: info.mode & 0o777, createdAt: Date.now() }, before)
+    await fs.rm(file)
+    return id
+  }
+
   async move(from: string, to: string): Promise<string> {
     await fs.mkdir(path.dirname(to), { recursive: true })
     await fs.rename(from, to)
@@ -99,6 +136,8 @@ export class FilesUndo {
     if (record.kind === 'move') {
       return (await exists(record.to)) && !(await exists(record.from)) ? 'available' : 'changed'
     }
+    // a deleted file can come back while nothing has taken its place
+    if (record.kind === 'delete') return (await exists(record.file)) ? 'changed' : 'available'
     const now = await readOrNull(record.file)
     return now && sha256(new Uint8Array(now)) === record.afterHash ? 'available' : 'changed'
   }
@@ -114,6 +153,10 @@ export class FilesUndo {
     }
     if (record.kind === 'move') {
       await fs.rename(record.to, record.from)
+    } else if (record.kind === 'delete') {
+      const before = await fs.readFile(path.join(this.dir, `${id}.bin`))
+      await fs.mkdir(path.dirname(record.file), { recursive: true })
+      await fs.writeFile(record.file, new Uint8Array(before), { mode: record.mode })
     } else if (record.existed) {
       const before = await fs.readFile(path.join(this.dir, `${id}.bin`))
       await fs.writeFile(record.file, new Uint8Array(before))

@@ -52,12 +52,15 @@ async function connect(
     const res = (await client.callTool({ name, arguments: args })) as {
       isError?: boolean
       content: { type: string; text: string }[]
-      _meta?: Record<string, { id: string; file: string }>
+      _meta?: Record<string, { id: string; file: string } | { id: string; file: string }[]>
     }
+    const undo = res._meta?.['rebox/undo']
     return {
       error: !!res.isError,
       text: res.content.map((c) => c.text).join('\n'),
-      undo: res._meta?.['rebox/undo'],
+      // one change comes as an object, several (a script) as a list
+      undo: Array.isArray(undo) ? undefined : undo,
+      undos: Array.isArray(undo) ? undo : undo ? [undo] : [],
     }
   }
   return { client, call }
@@ -128,7 +131,7 @@ describe('files MCP server', () => {
 
     const rw = (await connect(true)).client
     const writeTools = (await rw.listTools()).tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)
-    expect(writeTools.sort()).toEqual(['create_directory', 'edit_file', 'move_file', 'run_script', 'write_file'])
+    expect(writeTools.sort()).toEqual(['create_directory', 'delete_file', 'edit_file', 'move_file', 'run_script', 'write_file'])
   })
 
   it('lists, reads and searches', async () => {
@@ -297,6 +300,85 @@ describe('undo', () => {
     const same = await call('write_file', { path: todo, content: 'edited by the user' })
     expect(same.error).toBe(false)
     expect(same.undo).toBeUndefined()
+  })
+
+  it('delete_file keeps the whole file and puts it back, binary too', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const blob = path.join(shared, 'blob.bin')
+    const bytes = await fs.readFile(blob)
+
+    const del = await call('delete_file', { path: 'blob.bin' })
+    expect(del.error).toBe(false)
+    expect(del.undo?.file).toBe(blob)
+    await expect(fs.access(blob)).rejects.toThrow()
+    expect(await undo.status(del.undo?.id ?? '')).toBe('available')
+
+    await undo.revert(del.undo?.id ?? '')
+    expect(Buffer.compare(new Uint8Array(await fs.readFile(blob)), new Uint8Array(bytes))).toBe(0)
+    expect(await undo.status(del.undo?.id ?? '')).toBe('reverted')
+  })
+
+  it('a deleted file cannot come back over a new one', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const del = await call('delete_file', { path: 'notes/ideas.txt' })
+    await fs.writeFile(path.join(shared, 'notes', 'ideas.txt'), 'a new file with the same name')
+    expect(await undo.status(del.undo?.id ?? '')).toBe('changed')
+    await expect(undo.revert(del.undo?.id ?? '')).rejects.toThrow(/changed after/)
+    expect(await fs.readFile(path.join(shared, 'notes', 'ideas.txt'), 'utf8')).toBe('a new file with the same name')
+  })
+
+  it('delete_file refuses folders, a shared folder, paths outside, and having nowhere to keep a copy', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    expect((await call('delete_file', { path: 'notes' })).text).toMatch(/is a folder/)
+    expect((await call('delete_file', { path: shared })).text).toMatch(/shared folder itself/)
+    expect((await call('delete_file', { path: path.join(outside, 'secret.txt') })).text).toMatch(/outside the shared/)
+    expect(await fs.readFile(path.join(outside, 'secret.txt'), 'utf8')).toBe('top secret')
+    expect((await call('delete_file', { path: 'nope.txt' })).error).toBe(true)
+
+    const bare = await connect(true, [shared]) // no undo store
+    const refused = await bare.call('delete_file', { path: 'notes/ideas.txt' })
+    expect(refused.text).toMatch(/no place to keep a copy/)
+    await fs.access(path.join(shared, 'notes', 'ideas.txt'))
+  })
+
+  it('a script that writes files is revertible: each changed file has its record', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const todo = path.join(shared, 'notes', 'todo.md')
+    const original = await fs.readFile(todo, 'utf8')
+
+    const res = await call('run_script', {
+      code: "writeFile('notes/todo.md', 'first'); writeFile('notes/todo.md', 'second'); writeFile('out/new.txt', 'made'); writeFile('notes/ideas.txt', readFile('notes/ideas.txt')); 'done'",
+    })
+    expect(res.error).toBe(false)
+    // todo.md (written twice: one record) and new.txt; ideas.txt got the same text back: nothing to revert
+    expect(res.undos.map((u) => path.basename(u.file)).sort()).toEqual(['new.txt', 'todo.md'])
+    expect(await fs.readFile(todo, 'utf8')).toBe('second')
+
+    for (const u of res.undos) await undo.revert(u.id)
+    expect(await fs.readFile(todo, 'utf8')).toBe(original)
+    await expect(fs.access(path.join(shared, 'out', 'new.txt'))).rejects.toThrow()
+  })
+
+  it('a script that fails after writing still leaves its writes revertible', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const res = await call('run_script', { code: "writeFile('half.txt', 'partial'); throw new Error('boom')" })
+    expect(res.error).toBe(true)
+    expect(res.text).toMatch(/boom/)
+    expect(res.undos).toHaveLength(1)
+    await undo.revert(res.undos[0].id)
+    await expect(fs.access(path.join(shared, 'half.txt'))).rejects.toThrow()
+  })
+
+  it('a script that only reads has nothing to revert', async () => {
+    const undo = new FilesUndo(undoDir)
+    const { call } = await connect(true, [shared], undo)
+    const res = await call('run_script', { code: "readFile('notes/todo.md').length" })
+    expect(res.undos).toEqual([])
   })
 
   it('drops old copies', async () => {

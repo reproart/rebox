@@ -21,12 +21,15 @@ export function parseFilesServerArgs(args: string[]): { folders: string[]; allow
   }
 }
 
-/** Key in a Files tool result's _meta: the change can be reverted (see src/main/mcp/files-undo.ts) */
+/**
+ * Key in a Files tool result's _meta: the change can be reverted (see src/main/mcp/files-undo.ts).
+ * The value is one change, or a list of them (a script that wrote several files, one record each).
+ */
 export const FILES_UNDO_META_KEY = 'rebox/undo'
 
 export interface FilesUndoInfo {
   id: string
-  /** the changed file as it is now (for a move: where it was moved to) */
+  /** the changed file as it is now (for a move: where it was moved to; for a delete: where it was) */
   file: string
 }
 

@@ -228,8 +228,9 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const { t } = useTranslation()
   const isError = part.state === 'error'
   const [expanded, setExpanded] = useAutoExpandOnError(isError)
-  const undo = (part.result as Record<string, { undo?: FilesUndoInfo } | undefined> | undefined)?.[TOOL_RESULT_UI_KEY]
-    ?.undo
+  const undo = (part.result as Record<string, { undo?: FilesUndoInfo | FilesUndoInfo[] } | undefined> | undefined)?.[
+    TOOL_RESULT_UI_KEY
+  ]?.undo
 
   return (
     <QuietRow

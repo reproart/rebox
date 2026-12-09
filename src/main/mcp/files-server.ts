@@ -1,4 +1,4 @@
-import { type Dirent, existsSync, realpathSync, type Stats } from 'node:fs'
+import { type Dirent, existsSync, readFileSync, realpathSync, type Stats } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -200,8 +200,12 @@ type ToolResult = {
 }
 const ok = (text: string): ToolResult => ({ content: [{ type: 'text', text }] })
 
-function withUndo(text: string, undo: FilesUndoInfo | null): ToolResult {
-  return undo ? { ...ok(text), _meta: { [FILES_UNDO_META_KEY]: undo } } : ok(text)
+function withUndo(text: string, undo: FilesUndoInfo | FilesUndoInfo[] | null, isError = false): ToolResult {
+  const list = Array.isArray(undo) ? undo : undo ? [undo] : []
+  const result: ToolResult = { ...ok(text), ...(isError ? { isError: true } : {}) }
+  // one change stays a plain object, as it always was
+  if (list.length) result._meta = { [FILES_UNDO_META_KEY]: list.length === 1 ? list[0] : list }
+  return result
 }
 
 async function run(fn: () => Promise<string | ToolResult>): Promise<ToolResult> {
@@ -544,7 +548,35 @@ export async function createFilesServer(opts: {
       // without write access a script can only read the shared folders, like the read tools
       annotations: { readOnlyHint: !opts.allowWrite, destructiveHint: opts.allowWrite, openWorldHint: false },
     },
-    ({ code }) => run(() => runScript(code, { paths: sandbox, allowWrite: opts.allowWrite }))
+    ({ code }) =>
+      run(async () => {
+        if (!opts.allowWrite || !opts.undo) return runScript(code, { paths: sandbox, allowWrite: opts.allowWrite })
+        // what each file held when the script first wrote it, so that every change can be reverted
+        const before = new Map<string, Buffer | null>()
+        const beforeWrite = (file: string) => {
+          if (before.has(file)) return
+          try {
+            before.set(file, readFileSync(file))
+          } catch {
+            before.set(file, null)
+          }
+        }
+        let text: string
+        let failed = false
+        try {
+          text = await runScript(code, { paths: sandbox, allowWrite: true, beforeWrite })
+        } catch (e) {
+          // a script that stopped half way has still written what it wrote
+          text = e instanceof Error ? e.message : String(e)
+          failed = true
+        }
+        const changes: FilesUndoInfo[] = []
+        for (const [file, was] of before) {
+          const id = await opts.undo.record(file, was)
+          if (id) changes.push({ id, file })
+        }
+        return withUndo(text, changes, failed)
+      })
   )
 
   if (!opts.allowWrite) return server
@@ -627,6 +659,27 @@ export async function createFilesServer(opts: {
         const dir = await sandbox.resolve(p, false)
         await fs.mkdir(dir, { recursive: true })
         return `Created ${dir}`
+      })
+  )
+
+  registerStrictTool(
+    server,
+    'delete_file',
+    {
+      description:
+        'Delete one file. The whole file is kept, so the user can put it back with Revert for 30 days. Not for folders (move or ask the user) and not for a shared folder itself.',
+      inputSchema: { path: pathArg },
+      annotations: write,
+    },
+    ({ path: p }) =>
+      run(async () => {
+        const file = await sandbox.resolve(p, true)
+        if (sandbox.roots.includes(file)) throw new Error(`${p} is a shared folder itself; it can't be deleted`)
+        const info = await fs.stat(file) // the path is already resolved: a link points at its real file
+        if (info.isDirectory()) throw new Error(`${p} is a folder; delete_file deletes files only`)
+        if (!info.isFile()) throw new Error(`${p} is not a regular file`)
+        if (!opts.undo) throw new Error('Deleting is not available: there is no place to keep a copy for undo.')
+        return withUndo(`Deleted ${file}`, { id: await opts.undo.remove(file), file })
       })
   )
 

@@ -141,7 +141,7 @@ function serializedLength(value: unknown): number {
  * (where it stated what mattered) and can call the tool again if needed.
  */
 export const REVERTED_NOTE =
-  '[Afterwards the user reverted this change with Revert: the file is back as it was before this call.]'
+  '[Afterwards the user reverted this change with Revert: the file (or files) are back as they were before this call.]'
 
 /** Tool calls in these messages whose file change was reverted (asks the Files server's undo store) */
 export async function findRevertedToolCalls(messages: Message[]): Promise<Set<string>> {
@@ -152,16 +152,17 @@ export async function findRevertedToolCalls(messages: Message[]): Promise<Set<st
     if (message.role !== 'assistant') continue
     for (const part of message.contentParts ?? []) {
       if (part.type !== 'tool-call') continue
-      const undo = (part.result as Record<string, { undo?: { id?: string } } | undefined> | undefined)?.[
-        TOOL_RESULT_UI_KEY
-      ]?.undo
-      if (!undo?.id) continue
+      const raw = (
+        part.result as Record<string, { undo?: { id?: string } | { id?: string }[] } | undefined> | undefined
+      )?.[TOOL_RESULT_UI_KEY]?.undo
+      // a script that wrote several files has one record for each; the call counts as reverted when all are
+      const ids = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((u) => u.id).filter((id): id is string => !!id)
+      if (ids.length === 0) continue
       const { toolCallId } = part
       checks.push(
-        platform
-          .filesUndoStatus(undo.id)
-          .then((status) => {
-            if (status === 'reverted') reverted.add(toolCallId)
+        Promise.all(ids.map((id) => platform.filesUndoStatus?.(id)))
+          .then((statuses) => {
+            if (statuses.every((status) => status === 'reverted')) reverted.add(toolCallId)
           })
           .catch(() => undefined)
       )
