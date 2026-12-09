@@ -5,6 +5,7 @@ import path from 'path'
 import sanitizeFilename from 'sanitize-filename'
 import * as defaults from '../shared/defaults'
 import type { Config, Settings } from '../shared/types'
+import { restrictMatching, restrictToOwner } from './owner-only'
 import { getLogger } from './util'
 
 const logger = getLogger('store-node')
@@ -39,8 +40,13 @@ interface StoreType {
 }
 export const store = new Store<StoreType>({
   clearInvalidConfig: true, // 当配置JSON不合法时，清空配置
+  // the file holds API keys in plain text: only its owner reads it
+  configFileMode: 0o600,
 })
 logger.info('init store, config path:', store.path)
+// files written by earlier versions were readable by everyone on the computer
+restrictToOwner(configPath)
+restrictMatching(app.getPath('userData'), (name) => configBackupFilenamePattern.test(name))
 
 // 3) 启动自动备份，每10分钟备份一次，并自动清理多余的备份文件
 autoBackup()
@@ -100,6 +106,7 @@ export async function backup() {
     logger.error('Failed to backup config:', err)
     return
   }
+  restrictToOwner(backupPath)
   logger.info('backup config to:', backupPath)
   return backupPath
 }

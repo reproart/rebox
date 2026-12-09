@@ -185,6 +185,29 @@ describe('search across chats', () => {
     expect(hits[0]).toMatchObject({ chatId: 'B', n: 1 })
   })
 
+  it('drops a message that has only a common word of a longer query, keeps one with a rare word', () => {
+    const chats = [
+      ...chatDocuments('P', 'Rebox', [msg('1', 'user', 'Сделай обзор проекта Rebox: что в нём есть')]),
+      ...chatDocuments('Q', 'Work', [msg('1', 'user', 'Сдай проект в понедельник')]),
+      ...chatDocuments('R', 'Plans', [msg('1', 'user', 'Отчёт по проекту готов')]),
+    ]
+    // the chats that only say "проект" are not what "Rebox обзор проект" asks for
+    expect(searchChats(chats, 'Rebox обзор проект').map((h) => h.chatId)).toEqual(['P'])
+    // but a single-word query still finds all of them
+    expect(
+      searchChats(chats, 'проект')
+        .map((h) => h.chatId)
+        .sort()
+    ).toEqual(['P', 'Q', 'R'])
+    // and a rare word alone in a message is not lost behind a message with two common ones
+    const rare = [
+      ...chatDocuments('X', 'x', [msg('1', 'user', 'ошибка E1042: checkpoint stalled')]),
+      ...chatDocuments('Y', 'y', [msg('1', 'user', 'ошибка при запуске, запуск не удался')]),
+      ...chatDocuments('Z', 'z', [msg('1', 'user', 'ошибка запуска сервера')]),
+    ]
+    expect(searchChats(rare, 'ошибка запуск E1042').map((h) => h.chatId)).toContain('X')
+  })
+
   it('finds nothing for a word that is not there, and is safe with odd input', () => {
     expect(searchChats(docs, 'kubernetes')).toEqual([])
     expect(searchChats(docs, '   ')).toEqual([])

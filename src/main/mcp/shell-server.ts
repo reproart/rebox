@@ -100,7 +100,29 @@ export function runProcess(
   })
 }
 
-function describe(result: Awaited<ReturnType<typeof runProcess>>, timeoutS: number): ToolResult {
+/**
+ * When a program was not found (exit 127, or the shell had nothing to start), says which shell ran and with
+ * what PATH, so that the model and the user can see why: a tool set up only in an interactive terminal's
+ * profile (nvm, fnm, volta, pyenv) is not in the environment Rebox reads.
+ */
+export function notFoundHint(
+  result: { exitCode: number | null; output: string },
+  where: { shell: string; env: NodeJS.ProcessEnv }
+): string {
+  const notFound =
+    result.exitCode === 127 || result.exitCode === 9009 || (result.exitCode === null && /ENOENT/.test(result.output))
+  if (!notFound) return ''
+  const pathKey = Object.keys(where.env).find((k) => k.toUpperCase() === 'PATH')
+  const searched = (pathKey && where.env[pathKey]) || '(empty)'
+  const shown = searched.length > 800 ? `${searched.slice(0, 800)}…` : searched
+  return `\n\n[A program was not found. Shell: ${where.shell}. PATH it ran with: ${shown}\nThis is the user's login-shell environment, read when Rebox started. A tool set up only in an interactive terminal's profile (nvm, fnm, volta, pyenv…) may be missing from it: call the program by its full path, or tell the user.]`
+}
+
+function describe(
+  result: Awaited<ReturnType<typeof runProcess>>,
+  timeoutS: number,
+  where?: { shell: string; env: NodeJS.ProcessEnv }
+): ToolResult {
   const status = result.aborted
     ? 'Stopped by the user.'
     : result.timedOut
@@ -108,7 +130,7 @@ function describe(result: Awaited<ReturnType<typeof runProcess>>, timeoutS: numb
       : `Exit code: ${result.exitCode}`
   const out = result.output.trimEnd() || '(no output)'
   const cut = result.truncated ? `\n[Output cut at ${MAX_OUTPUT_CHARS} characters.]` : ''
-  return text(`${status}\n\n${out}${cut}`, result.exitCode !== 0)
+  return text(`${status}\n\n${out}${cut}${where ? notFoundHint(result, where) : ''}`, result.exitCode !== 0)
 }
 
 export function createShellServer(opts: ShellServerOptions): McpServer {
@@ -154,13 +176,14 @@ export function createShellServer(opts: ShellServerOptions): McpServer {
           )
         }
         const timeoutS = timeout_seconds ?? DEFAULT_TIMEOUT_S
+        const env = await opts.env()
         const result = await runProcess(shell.file, shell.args(command), {
           cwd: dir,
-          env: await opts.env(),
+          env,
           timeoutS,
           signal: extra?.signal,
         })
-        return describe(result, timeoutS)
+        return describe(result, timeoutS, { shell: shell.file, env })
       } catch (e) {
         return text(e instanceof Error ? e.message : String(e), true)
       }
@@ -189,13 +212,9 @@ export function createShellServer(opts: ShellServerOptions): McpServer {
         const file = path.join(tmp, 'script.py')
         await fs.writeFile(file, code, 'utf8')
         const timeoutS = timeout_seconds ?? DEFAULT_TIMEOUT_S
-        const result = await runProcess(python, [file], {
-          cwd: dir,
-          env: { ...(await opts.env()), PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' },
-          timeoutS,
-          signal: extra?.signal,
-        })
-        return describe(result, timeoutS)
+        const env = { ...(await opts.env()), PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' }
+        const result = await runProcess(python, [file], { cwd: dir, env, timeoutS, signal: extra?.signal })
+        return describe(result, timeoutS, { shell: python, env })
       } catch (e) {
         return text(e instanceof Error ? e.message : String(e), true)
       } finally {

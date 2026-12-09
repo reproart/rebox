@@ -337,19 +337,38 @@ export async function createFilesServer(opts: {
           .boolean()
           .optional()
           .describe('Treat contains as a regular expression (JavaScript syntax, case-insensitive), e.g. "TODO|FIXME"'),
+        names_only: z
+          .boolean()
+          .optional()
+          .describe('With contains: list only the file names, without the matching lines (shorter for many files)'),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Skip this many files: the next page of a long result (the end of the answer says which)'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_SEARCH_RESULTS)
+          .optional()
+          .describe(`Files per page (default and most: ${MAX_SEARCH_RESULTS})`),
       },
       annotations: readOnly,
     },
-    ({ path: p, pattern, contains, regex }) =>
+    ({ path: p, pattern, contains, regex, names_only, offset = 0, limit = MAX_SEARCH_RESULTS }) =>
       run(async () => {
         const root = await sandbox.resolve(p, true)
         const nameRe = globToRegExp(pattern?.trim() || '*')
         const matcher = contains ? lineMatcher(contains, regex === true) : null
-        const results: string[] = []
-        let files = 0
+        const page: string[] = []
+        let total = 0 // files that match, counted past the page so the answer can say how many there are
+        let lines = 0 // matching lines in all of them
         let chars = 0
         let visited = 0
-        let truncated = false
+        let stopped = false // the folder was too big to look at everything
+        let cutAt = -1 // the page was cut short by its size: where the next one starts
         const walk = async (dir: string): Promise<void> => {
           let entries: Dirent[]
           try {
@@ -359,8 +378,9 @@ export async function createFilesServer(opts: {
           }
           entries.sort((a, b) => a.name.localeCompare(b.name))
           for (const e of entries) {
-            if (files >= MAX_SEARCH_RESULTS || chars > MAX_SEARCH_OUTPUT_CHARS || ++visited > MAX_SEARCH_VISITED) {
-              truncated = true
+            if (stopped) return
+            if (++visited > MAX_SEARCH_VISITED) {
+              stopped = true
               return
             }
             const full = path.join(dir, e.name)
@@ -373,16 +393,36 @@ export async function createFilesServer(opts: {
             if (matcher) {
               const found = await findInFile(full, matcher)
               if (!found) continue
-              entry += found
+              lines += found.total
+              if (!names_only) entry += found.text
             }
-            results.push(entry)
-            files++
+            const at = total++
+            if (at < offset || at >= offset + limit || cutAt >= 0) continue
+            if (chars + entry.length > MAX_SEARCH_OUTPUT_CHARS && page.length > 0) {
+              cutAt = at
+              continue
+            }
+            page.push(entry)
             chars += entry.length + 1
           }
         }
         await walk(root)
-        if (!results.length) return 'Nothing found.'
-        return `${results.join('\n')}${truncated ? '\n… (stopped early; narrow the folder, pattern or text)' : ''}`
+        if (total === 0)
+          return stopped
+            ? 'Nothing found in the part of the folder that was searched (it is too big).'
+            : 'Nothing found.'
+        if (page.length === 0) return `No files at offset ${offset}: there are ${total}${stopped ? ' or more' : ''}.`
+        const next = cutAt >= 0 ? cutAt : offset + page.length
+        const more = next < total
+        const count = `${total}${stopped ? '+' : ''}`
+        // nothing is added when the whole answer fits on the page
+        let footer = ''
+        if (more || offset > 0 || stopped) {
+          footer = `\n— files ${offset + 1}–${offset + page.length} of ${count}${matcher ? `, ${lines} matching lines in all of them` : ''}.`
+          if (more) footer += ` Next page: offset=${next}.`
+          if (stopped) footer += ' The folder is too big to search whole: narrow the folder, the pattern or the text.'
+        }
+        return `${page.join('\n')}${footer}`
       })
   )
 
@@ -749,7 +789,7 @@ function clipLine(line: string, index: number): string {
 }
 
 /** The matching lines of a small text file ("\n    12: …" each), or null when nothing matches */
-async function findInFile(file: string, matcher: LineMatcher): Promise<string | null> {
+async function findInFile(file: string, matcher: LineMatcher): Promise<{ text: string; total: number } | null> {
   let text: string
   try {
     const stat = await fs.stat(file)
@@ -764,7 +804,7 @@ async function findInFile(file: string, matcher: LineMatcher): Promise<string | 
   let out = hits.map(([i, index]) => `\n    ${i + 1}: ${clipLine(lines[i], index)}`).join('')
   if (total > hits.length)
     out += `\n    … ${total - hits.length} more matching line${total - hits.length === 1 ? '' : 's'}`
-  return out
+  return { text: out, total }
 }
 
 /**

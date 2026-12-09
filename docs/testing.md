@@ -24,10 +24,23 @@ export default defineConfig({
 ```
 
 ### Test Commands
-- `npm run test` - Run all tests once
-- `npm run test:watch` - Run tests in watch mode
-- `npm run test:ui` - Launch Vitest UI for interactive testing
-- `npm run test:coverage` - Run tests with coverage report
+The project uses pnpm (`pnpm install --frozen-lockfile` once, then):
+
+```bash
+pnpm run build                                   # also generates src/renderer/routeTree.gen.ts, which some tests import
+pnpm test                                        # all tests once (same as `pnpm exec vitest run`)
+pnpm exec vitest run src/main/mcp/files-server.test.ts   # one file
+pnpm exec vitest run -t "search_files"           # tests whose name matches
+pnpm exec tsc --noEmit                           # type check (CI runs it with NODE_OPTIONS=--max-old-space-size=12288)
+```
+
+- `pnpm run test:watch` - tests in watch mode
+- `pnpm run test:ui` - Vitest UI for interactive debugging
+- `pnpm run test:coverage` - coverage report
+
+CI (`.github/workflows/build.yml`) runs the build, `vitest run` and `tsc --noEmit` on every push; the
+`rag-golden` job adds the search golden set with the embedding model (see `eval/rag-golden/README.md`).
+The behaviour eval in `eval/` drives a real build and is run by hand before a release.
 
 ## Existing Test Coverage
 
@@ -102,15 +115,15 @@ if (process.env.NODE_ENV !== 'test') {
 - [x] AI provider adapters - Basic streaming and error handling
 - [x] Message processing core logic
 - [ ] Data storage layer (BaseStorage)
-- [ ] Session management
+- [x] Session management (compaction, memory of other chats, tool building; `src/renderer/stores/session`, `src/shared/chat-history`)
 - [ ] Settings management
 
 ### Medium Priority (Features)
 - [x] Content rendering (LaTeX, Markdown basics)
 - [x] Provider configuration
-- [ ] File processing and uploads
-- [ ] Knowledge base integration
-- [ ] MCP server communication
+- [x] File processing and uploads (PDF, tables, OCR: `src/main/pdf`, `src/main/file-parser`)
+- [x] Knowledge base integration (chunker, hybrid search, folder sources, golden set: `src/main/knowledge-base`)
+- [x] MCP server communication (Files, Shell, Docs servers and their trust checks: `src/main/mcp`)
 
 ### Low Priority (Extensions)
 - [ ] UI component testing
@@ -158,20 +171,9 @@ The project has been successfully migrated from Jest to Vitest for better ESM su
 
 ## Next Steps
 
-1. **Immediate Actions**
-   - Add tests for data storage layer
-   - Test session lifecycle management
-   - Verify settings persistence
-
-2. **Short-term Goals**
-   - Achieve 70% code coverage for core modules
-   - Add integration tests for critical user flows
-   - Set up automated test runs in CI/CD
-
-3. **Long-term Vision**
-   - Comprehensive E2E testing with Playwright
-   - Performance regression testing
-   - Cross-platform compatibility testing
+- Tests for the data storage layer and settings persistence.
+- Component tests for the parts of the UI that carry logic (the input box, the message list).
+- Main-process tests that need Electron: mock `electron` as `src/main/local-embeddings/model2vec.test.ts` does.
 
 ## Resources
 

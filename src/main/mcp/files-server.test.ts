@@ -195,6 +195,38 @@ describe('search_files', () => {
     expect(text).not.toContain('6: line 6')
   })
 
+  it('pages a long result: the end says how many there are and where the next page starts', async () => {
+    for (let i = 0; i < 7; i++) await fs.writeFile(path.join(shared, 'notes', `page-${i}.txt`), `hit ${i}\n`)
+    const { call } = await connect(false)
+    const first = (await call('search_files', { path: shared, pattern: 'page-*', limit: 3 })).text
+    expect(first.split('\n').filter((l) => l.includes('page-'))).toHaveLength(3)
+    expect(first).toContain('— files 1–3 of 7. Next page: offset=3.')
+
+    const last = (await call('search_files', { path: shared, pattern: 'page-*', limit: 3, offset: 6 })).text
+    expect(last).toContain('page-6.txt')
+    expect(last).toContain('— files 7–7 of 7.')
+    expect(last).not.toContain('Next page')
+
+    expect((await call('search_files', { path: shared, pattern: 'page-*', offset: 50 })).text).toMatch(
+      /No files at offset 50: there are 7/
+    )
+  })
+
+  it('says nothing extra when everything fits, and counts the matching lines when paging', async () => {
+    const { call } = await connect(false)
+    const all = (await call('search_files', { path: shared, pattern: 'many.md' })).text
+    expect(all).not.toContain('— files')
+    await fs.writeFile(path.join(shared, 'notes', 'zz-extra.txt'), 'one more todo item\n')
+    const paged = (await call('search_files', { path: shared, contains: 'todo item', limit: 1 })).text
+    expect(paged).toMatch(/of 2, 10 matching lines in all of them\. Next page: offset=1\./)
+  })
+
+  it('names_only lists the files without the lines', async () => {
+    const { call } = await connect(false)
+    const { text } = await call('search_files', { path: shared, contains: 'todo item', names_only: true })
+    expect(text.trim()).toBe(path.join(shared, 'notes', 'many.md'))
+  })
+
   it('searches all files when there is no name pattern, and by regular expression', async () => {
     const { call } = await connect(false)
     const { text } = await call('search_files', { path: shared, contains: '^(fixme|# todo)', regex: true })

@@ -48,7 +48,7 @@ import {
   store,
 } from './store-node'
 import { initTelegram } from './telegram'
-import { isOpenableLink } from './util'
+import { isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
 import { registerZimHandlers, stopKiwix } from './zim'
@@ -350,6 +350,11 @@ async function createWindow() {
       spellcheck: true,
       webSecurity: false, // 其中一个作用是解决跨域问题
       allowRunningInsecureContent: false,
+      // Electron's defaults today, written down so that they stay: the page has no Node, and the preload's
+      // contextBridge is the only way out of it
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
       preload: app.isPackaged
         ? path.join(__dirname, '../preload/index.js')
         : path.join(__dirname, '../../out/preload/index.js'),
@@ -418,6 +423,14 @@ async function createWindow() {
       log.warn('window open: refused a link that is not http, https or mailto')
     }
     return { action: 'deny' }
+  })
+
+  // The window stays on the app's own page: a link or a drop that would take it elsewhere opens in the browser
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isAppNavigation(url, mainWindow?.webContents.getURL() ?? '')) return
+    event.preventDefault()
+    if (isOpenableLink(url)) void shell.openExternal(url)
+    else log.warn('navigation: refused a target that is not the app page, http, https or mailto')
   })
 
   // 隐藏 Windows, Linux 应用顶部的菜单栏

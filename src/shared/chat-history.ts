@@ -166,7 +166,15 @@ function rank(docs: SearchDocument[], query: string, limit: number) {
     if (score > 0) scored.push({ i, score })
   })
   scored.sort((a, b) => b.score - a.score || a.i - b.i)
-  return { terms, phrase, ranked: scored.slice(0, limit).map((x) => x.i) }
+  // A message that has one common word of a longer query is noise once others have several of them
+  // ("Rebox обзор проект" must not return a chat that only mentions "проект"). One rare word still
+  // counts: it is kept when its score is high enough on its own.
+  const covered = (i: number) => found[i].filter(Boolean).length
+  const widest = scored.reduce((m, x) => Math.max(m, covered(x.i)), 0)
+  const needed = widest >= 2 ? Math.max(2, Math.ceil(widest / 2)) : 1
+  const best = scored[0]?.score ?? 0
+  const kept = scored.filter((x) => covered(x.i) >= needed || x.score >= best * 0.5)
+  return { terms, phrase, ranked: kept.slice(0, limit).map((x) => x.i) }
 }
 
 /** Keyword search over the messages the model cannot see */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isOpenableLink, sliceTextWithEllipsis } from './util'
+import { isAppNavigation, isOpenableLink, sliceTextWithEllipsis } from './util'
 
 describe('isOpenableLink', () => {
   it('allows web and mail links', () => {
@@ -40,5 +40,24 @@ describe('sliceTextWithEllipsis', () => {
 
     expect(result.startsWith(text.slice(0, 1))).toBe(true)
     expect(result.endsWith(text.slice(-1))).toBe(true)
+  })
+})
+
+describe('isAppNavigation', () => {
+  const page = 'file:///opt/Rebox/resources/app/dist/renderer/index.html'
+  it('stays on the app page, whatever the hash or query', () => {
+    expect(isAppNavigation(`${page}#/settings`, page)).toBe(true)
+    expect(isAppNavigation(`${page}?x=1`, `${page}#/`)).toBe(true)
+  })
+  it('refuses other files, sites and what is not a URL', () => {
+    expect(isAppNavigation('file:///etc/passwd', page)).toBe(false)
+    expect(isAppNavigation('https://example.com/', page)).toBe(false)
+    expect(isAppNavigation('javascript:alert(1)', page)).toBe(false)
+    expect(isAppNavigation('nonsense', page)).toBe(false)
+    expect(isAppNavigation(page, '')).toBe(false)
+  })
+  it('in development the dev server origin is the app', () => {
+    expect(isAppNavigation('http://localhost:5173/#/x', 'http://localhost:5173/')).toBe(true)
+    expect(isAppNavigation('http://localhost:5174/', 'http://localhost:5173/')).toBe(false)
   })
 })

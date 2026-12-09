@@ -21,6 +21,22 @@ export function sliceTextWithEllipsis(text: string, maxLength: number) {
   return head + tail
 }
 
+/**
+ * Whether the main window may navigate to `target` while showing `current`: only within the app's
+ * own page (the same file with another hash or query, or the dev server's origin). A page that got
+ * the window away from the app would have the preload's channels and no web security.
+ */
+export function isAppNavigation(target: string, current: string): boolean {
+  try {
+    const to = new URL(target)
+    const from = new URL(current)
+    if (from.protocol === 'file:') return to.protocol === 'file:' && to.pathname === from.pathname
+    return to.origin === from.origin
+  } catch {
+    return false
+  }
+}
+
 const OPEN_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 /**

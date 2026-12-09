@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createShellServer, type ShellRun } from './shell-server'
+import { createShellServer, notFoundHint, type ShellRun } from './shell-server'
 
 const hasPython = (() => {
   try {
@@ -47,6 +47,20 @@ describe.skipIf(process.platform === 'win32')('Shell MCP server', () => {
     expect(text).toContain('hi')
   })
 
+  it('says which shell and PATH ran when a program is not found', async () => {
+    const { call } = await connect()
+    const { text, error } = await call('run_command', { command: 'definitely-not-a-program-xyz' })
+    expect(error).toBe(true)
+    expect(text).toContain('Exit code: 127')
+    expect(text).toContain('A program was not found. Shell:')
+    expect(text).toContain(String(process.env.PATH).slice(0, 40))
+  })
+
+  it('adds no hint to an ordinary failure', async () => {
+    const { call } = await connect()
+    expect((await call('run_command', { command: 'exit 3' })).text).not.toContain('was not found')
+  })
+
   it('runs nothing when the user says no', async () => {
     const { call } = await connect(false)
     const marker = path.join(dir, 'ran')
@@ -78,5 +92,20 @@ describe.skipIf(process.platform === 'win32')('Shell MCP server', () => {
     expect(confirm).toHaveBeenCalledWith({ kind: 'python', text: code, cwd: dir })
     expect(error).toBe(false)
     expect(text).toContain(`sum 45 ${dir}`)
+  })
+})
+
+describe('notFoundHint', () => {
+  const where = { shell: '/bin/zsh', env: { Path: 'C:\\tools;C:\\bin' } as NodeJS.ProcessEnv }
+  it('recognizes exit 127, cmd 9009 and a missing executable, and reads Path in any case', () => {
+    expect(notFoundHint({ exitCode: 127, output: '' }, where)).toContain('C:\\tools;C:\\bin')
+    expect(notFoundHint({ exitCode: 9009, output: '' }, where)).toContain('/bin/zsh')
+    expect(notFoundHint({ exitCode: null, output: 'spawn python3 ENOENT' }, where)).toContain('not found')
+    expect(notFoundHint({ exitCode: 1, output: 'boom' }, where)).toBe('')
+  })
+  it('cuts a very long PATH', () => {
+    const hint = notFoundHint({ exitCode: 127, output: '' }, { shell: 'sh', env: { PATH: 'a:'.repeat(1000) } })
+    expect(hint).toContain('…')
+    expect(hint.length).toBeLessThan(1300)
   })
 })

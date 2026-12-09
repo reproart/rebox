@@ -16,7 +16,7 @@ The model cannot step outside the folders you shared: `..`, links that lead else
 |---|---|
 | `list_folders`, `list_directory` | see the shared folders and what is in them |
 | `read_file` | read a file as text; long files come in pages (`offset`, `limit`) |
-| `search_files` | find files by name or glob (`*.md`), or by content, with matching lines and their numbers; regular expressions (`TODO|FIXME`) |
+| `search_files` | find files by name or glob (`*.md`), or by content, with matching lines and their numbers; regular expressions (`TODO|FIXME`); a long result comes in pages (the end says how many files there are and the `offset` of the next page), `names_only` lists just the files |
 | `get_file_info` | size, dates, SHA-256 and the **real** type read from the first bytes (a `.pdf` that is really HTML is flagged) |
 | `find_duplicates` | identical files (same size, then same SHA-256) and empty files |
 | `compare` | a line diff of two files, or what is only in one of two folders and what differs |
