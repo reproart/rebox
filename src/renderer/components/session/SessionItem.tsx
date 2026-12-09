@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Flex, Text } from '@mantine/core'
+import { ActionIcon, Flex, Loader, Text } from '@mantine/core'
 import type { SessionMeta } from '@shared/types'
 import { IconCopy, IconDots, IconEdit, IconStar, IconStarFilled, IconTrash } from '@tabler/icons-react'
 import clsx from 'clsx'
@@ -27,8 +27,10 @@ function SessionItem(props: Props) {
   const { session, selected } = props
   const { t } = useTranslation()
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  // this chat was just clicked and is still being drawn
+  const opening = useUIStore((s) => s.openingSessionId === session.id)
   const onClick = () => {
-    switchCurrentSession(session.id)
+    switchCurrentSession(session.id, { showProgress: true })
     if (isSmallScreen) {
       setShowSidebar(false)
     }
@@ -99,7 +101,7 @@ function SessionItem(props: Props) {
       align="center"
       className={clsx(
         'cursor-pointer rounded-sm group/session-item',
-        isSmallScreen ? '' : selected ? 'bg-[var(--rebox-selected)]' : 'hover:bg-[var(--rebox-hover)]'
+        isSmallScreen ? '' : selected || opening ? 'bg-[var(--rebox-selected)]' : 'hover:bg-[var(--rebox-hover)]'
       )}
       mx="xs"
       px="xs"
@@ -121,6 +123,10 @@ function SessionItem(props: Props) {
       <Text span flex={1} lineClamp={1} c="chatbox-primary" fw={selected ? 500 : undefined}>
         {session.name}
       </Text>
+
+      {opening && (
+        <Loader size={12} color="chatbox-tertiary" className="shrink-0" aria-label={t('Opening the chat…') as string} />
+      )}
 
       <ActionMenu
         type="desktop"

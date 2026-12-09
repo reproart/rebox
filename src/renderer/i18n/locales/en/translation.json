@@ -1252,5 +1252,6 @@
   "Detected automatically; name the language to stop Whisper from guessing wrong in a short phrase.": "Detected automatically; name the language to stop Whisper from guessing wrong in a short phrase.",
   "Detect automatically": "Detect automatically",
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual.",
-  "Opening the microphone…": "Opening the microphone…"
+  "Opening the microphone…": "Opening the microphone…",
+  "Opening the chat…": "Opening the chat…"
 }

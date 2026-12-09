@@ -1252,5 +1252,6 @@
   "Detected automatically; name the language to stop Whisper from guessing wrong in a short phrase.": "Определяется автоматически; назовите язык, чтобы Whisper не ошибался в короткой фразе.",
   "Detect automatically": "Определять автоматически",
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "Запись останавливается сама через {{minutes}} мин и распознаётся как обычно.",
-  "Opening the microphone…": "Открываю микрофон…"
+  "Opening the microphone…": "Открываю микрофон…",
+  "Opening the chat…": "Открываю чат…"
 }

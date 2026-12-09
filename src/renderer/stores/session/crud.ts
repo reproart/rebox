@@ -14,6 +14,7 @@ import * as atoms from '../atoms'
 import * as chatStore from '../chatStore'
 import * as scrollActions from '../scrollActions'
 import { initEmptyChatSession, initEmptyPictureSession } from '../sessionHelpers'
+import { openSessionWithProgress } from './openingSession'
 
 /**
  * Create a new session and switch to it
@@ -116,14 +117,22 @@ export async function copyAndSwitchSession(source: SessionMeta) {
 /**
  * Switch current session by id
  */
-export function switchCurrentSession(sessionId: string) {
+export function switchCurrentSession(sessionId: string, options?: { showProgress?: boolean }) {
   const store = getDefaultStore()
-  store.set(atoms.currentSessionIdAtom, sessionId)
-  router.navigate({
-    to: '/session/$sessionId',
-    params: { sessionId },
-  })
-  scrollActions.clearAutoScroll()
+  const open = () => {
+    store.set(atoms.currentSessionIdAtom, sessionId)
+    router.navigate({
+      to: '/session/$sessionId',
+      params: { sessionId },
+    })
+    scrollActions.clearAutoScroll()
+  }
+  // from a list: the row shows a spinner, painted before the (maybe long) chat is drawn
+  if (options?.showProgress && store.get(atoms.currentSessionIdAtom) !== sessionId) {
+    openSessionWithProgress(sessionId, open)
+    return
+  }
+  open()
 }
 
 /**
@@ -182,7 +191,7 @@ export async function switchToIndex(index: number) {
   if (!target) {
     return
   }
-  switchCurrentSession(target.id)
+  switchCurrentSession(target.id, { showProgress: true })
 }
 
 /**
@@ -197,7 +206,7 @@ export async function switchToNext(reversed?: boolean) {
   const currentSessionId = store.get(atoms.currentSessionIdAtom)
   const currentIndex = sessions.findIndex((s) => s.id === currentSessionId)
   if (currentIndex < 0) {
-    switchCurrentSession(sessions[0].id)
+    switchCurrentSession(sessions[0].id, { showProgress: true })
     return
   }
   let targetIndex = reversed ? currentIndex - 1 : currentIndex + 1
@@ -208,7 +217,7 @@ export async function switchToNext(reversed?: boolean) {
     targetIndex = sessions.length - 1
   }
   const target = sessions[targetIndex]
-  switchCurrentSession(target.id)
+  switchCurrentSession(target.id, { showProgress: true })
 }
 
 /**

@@ -18,6 +18,7 @@ import { useProviders } from '@/hooks/useProviders'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
 import * as remote from '@/packages/remote'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
+import { useOpeningSessionDone } from '@/stores/session/openingSession'
 import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
 import * as scrollActions from '@/stores/scrollActions'
 import { modifyMessage, removeCurrentThread, startNewThread, submitNewUserMessage } from '@/stores/sessionActions'
@@ -56,6 +57,9 @@ function RouteComponent() {
   )
 
   const messageListRef = useRef<MessageListRef>(null)
+
+  // the spinner on this chat's row (set when it was clicked in the list) goes once the chat is drawn
+  useOpeningSessionDone(currentSessionId, !!currentSession && currentSession.id === currentSessionId)
 
   const goHome = useCallback(() => {
     navigate({ to: '/', replace: true })

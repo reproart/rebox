@@ -32,6 +32,8 @@ export const uiStore = createStore(
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
         // several knowledge bases can be attached to one chat
+        // the chat being opened from the list (a spinner on its row until it is drawn); not saved
+        openingSessionId: null as string | null,
         sessionKnowledgeBaseMap: {} as Record<string, Pick<KnowledgeBase, 'id' | 'name'>[] | undefined>,
         // ZIM books (offline Wikipedia, MedlinePlus…) attached to a session, next to its knowledge base
         sessionZimMap: {} as Record<string, SessionZimBook[] | undefined>,
@@ -109,6 +111,10 @@ export const uiStore = createStore(
 
         setMessageScrollingAtBottom: (messageScrollingAtBottom: boolean) => {
           set({ messageScrollingAtBottom })
+        },
+
+        setOpeningSessionId: (openingSessionId: string | null) => {
+          set({ openingSessionId })
         },
 
         setSessionKnowledgeBases: (sessionId: string, knowledgeBases: Pick<KnowledgeBase, 'id' | 'name'>[]) => {
