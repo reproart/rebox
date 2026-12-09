@@ -1253,5 +1253,6 @@
   "Detect automatically": "Определять автоматически",
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "Запись останавливается сама через {{minutes}} мин и распознаётся как обычно.",
   "Opening the microphone…": "Открываю микрофон…",
-  "Opening the chat…": "Открываю чат…"
+  "Opening the chat…": "Открываю чат…",
+  "Save as Markdown": "Сохранить как Markdown"
 }

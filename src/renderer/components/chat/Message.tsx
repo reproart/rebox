@@ -10,6 +10,7 @@ import {
   IconCopy,
   IconDotsVertical,
   IconInfoCircle,
+  IconMarkdown,
   IconMessageReport,
   IconPencil,
   IconPhotoPlus,
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils'
 import { navigateToSettings } from '@/modals/Settings'
 import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
+import { answerFileName, markdownFileContent } from '@/utils/answer-file'
 import platform from '@/platform'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -147,6 +149,12 @@ const _Message: FC<Props> = (props) => {
     copyToClipboard(getMessageText(msg, true, false))
     toastActions.add(t('copied to clipboard'), 2000)
   }, [msg, t])
+
+  // the answer as a Markdown file (the system's save dialog asks where)
+  const onSaveMarkdown = useCallback(() => {
+    const text = getMessageText(msg, false, false)
+    void platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(text))
+  }, [msg])
 
   // 复制特定 reasoning 内容
   const onCopyReasoningContent =
@@ -330,6 +338,15 @@ const _Message: FC<Props> = (props) => {
               },
           ].filter((i) => !!i)
         : []),
+      ...(msg.role === 'assistant' && !msg.generating && getMessageText(msg, false, false).trim() !== ''
+        ? [
+            {
+              text: t('Save as Markdown'),
+              icon: IconMarkdown,
+              onClick: onSaveMarkdown,
+            },
+          ]
+        : []),
       {
         text: t('Quote'),
         icon: IconQuoteFilled,
@@ -370,6 +387,8 @@ const _Message: FC<Props> = (props) => {
     [
       t,
       msg.role,
+      msg,
+      onSaveMarkdown,
       onReport,
       quoteMsg,
       onDelMsg,

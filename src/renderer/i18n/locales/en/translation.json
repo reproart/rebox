@@ -1253,5 +1253,6 @@
   "Detect automatically": "Detect automatically",
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual.",
   "Opening the microphone…": "Opening the microphone…",
-  "Opening the chat…": "Opening the chat…"
+  "Opening the chat…": "Opening the chat…",
+  "Save as Markdown": "Save as Markdown"
 }
