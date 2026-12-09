@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { visualizer } from 'rollup-plugin-visualizer'
 import type { Plugin } from 'vite'
+import { withCsp } from './src/shared/csp'
 import packageJson from './release/app/package.json'
 /**
  * Vite plugin to inject platform-appropriate viewport meta content.
@@ -18,6 +19,19 @@ export function injectViewportContent(): Plugin {
     transformIndexHtml(html) {
       return html.replace('%VIEWPORT_CONTENT%', content)
     },
+  }
+}
+
+/**
+ * Puts the Content-Security-Policy (src/shared/csp.ts) into the built page. The page is loaded from a file,
+ * where there is no HTTP header; the dev server's page is left alone (hot reload needs inline scripts).
+ * Runs last, so that the hash of the inline script is the one of the final page.
+ */
+export function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'content-security-policy',
+    apply: 'build',
+    transformIndexHtml: { order: 'post', handler: (html) => withCsp(html) },
   }
 }
 
@@ -136,6 +150,7 @@ export default defineConfig(({ mode }) => {
         react({}),
         dvhToVh(),
         injectViewportContent(),
+        contentSecurityPolicy(),
         visualizer({
           filename: 'release/app/dist/renderer/stats.html',
           open: false,

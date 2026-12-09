@@ -51,6 +51,7 @@ import { initTelegram } from './telegram'
 import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
+import { registerArtifactProtocol, registerArtifactScheme } from './artifact-protocol'
 import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
 
@@ -109,6 +110,9 @@ function getLinuxRuntimeFlags(): LinuxRuntimeFlags {
     disableDevShmUsage: isCI || isContainer,
   }
 }
+
+// The scheme HTML artifacts are shown from (src/main/artifact-protocol.ts); must be declared before the app is ready
+registerArtifactScheme()
 
 // Linux startup compatibility flags:
 // - Disable GPU only in constrained environments (CI/container/headless) or when explicitly requested.
@@ -452,6 +456,12 @@ async function createWindow() {
     return true
   })
 
+  // What the page's Content-Security-Policy refuses is written to the log, so that a feature it breaks can be found
+  mainWindow.webContents.on('console-message', (event) => {
+    const message = (event as unknown as { message?: string }).message ?? ''
+    if (message.includes('Content Security Policy')) log.warn(`csp: ${message.slice(0, 300)}`)
+  })
+
   // The window stays on the app's own page: a link or a drop that would take it elsewhere opens in the browser
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (isAppNavigation(url, mainWindow?.webContents.getURL() ?? '')) return
@@ -566,6 +576,7 @@ if (!gotTheLock) {
     .whenReady()
     .then(async () => {
       await knowledgeBaseInitPromise
+      registerArtifactProtocol()
       // recognized pages of scanned PDFs are kept here (pdf/ocr-cache.ts), so nothing is paid for twice
       setOcrCacheDir(path.join(app.getPath('userData'), 'ocr-cache'))
       await createWindow()

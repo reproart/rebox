@@ -170,9 +170,14 @@ export function ArtifactWithButtons(props: {
 
 export function Artifact(props: { htmlCode: string; reloadSign?: number; className?: string }) {
   const { htmlCode, reloadSign, className } = props
-  // Rebox: render the artifact locally in a sandboxed srcdoc iframe (opaque origin, no
-  // allow-same-origin) instead of posting the code to the upstream artifact-preview host.
+  // Rebox: render the artifact locally in a sandboxed iframe (opaque origin, no allow-same-origin) instead of
+  // posting the code to the upstream artifact-preview host.
   const [srcDoc, setSrcDoc] = useState(htmlCode)
+  // desktop: the frame loads the page from the app's own scheme (the main process keeps the HTML), because a
+  // frame made of text would inherit the window's Content-Security-Policy and its scripts would not run
+  const [src, setSrc] = useState<string | null>(null)
+  const id = useMemo(() => crypto.randomUUID(), [])
+  const viaScheme = typeof window !== 'undefined' && !!window.electronAPI?.invoke
 
   // 当 htmlCode 改变时，防抖地刷新 iframe 内容
   const updateIframe = useMemo(() => debounce((code: string) => setSrcDoc(code), 300), [])
@@ -181,12 +186,33 @@ export function Artifact(props: { htmlCode: string; reloadSign?: number; classNa
     return () => updateIframe.cancel()
   }, [htmlCode, updateIframe])
 
+  useEffect(() => {
+    if (!viaScheme) return
+    let alive = true
+    void (window.electronAPI.invoke('artifact:put', id, srcDoc) as Promise<string | { error: string }>)
+      .then((result) => {
+        if (alive && typeof result === 'string') setSrc(result)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [viaScheme, id, srcDoc])
+
+  // the main process lets go of the page when the preview closes
+  useEffect(
+    () => () => {
+      if (viaScheme) void window.electronAPI.invoke('artifact:drop', id)
+    },
+    [viaScheme, id]
+  )
+
   return (
     <iframe
       key={reloadSign}
       className={cn('w-full', 'border-none', 'h-[400px]', className)}
       sandbox="allow-scripts allow-forms"
-      srcDoc={srcDoc}
+      {...(viaScheme ? (src ? { src } : {}) : { srcDoc })}
     />
   )
 }

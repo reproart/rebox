@@ -36,5 +36,7 @@ people can read; the behavior of a third-party MCP server or provider.
 The code review of 2026-12-01 ([docs/review-2026-12-01.md](docs/review-2026-12-01.md)) and the plan in
 [TODO.md](TODO.md) list the open hardening work, among it: provider keys are kept in plain text in
 `config.json` (readable by the owner only, `0600`) and used by the page itself; the main window runs
-with `webSecurity: false` and without a Content-Security-Policy. A report about one of these is welcome
-if it shows a way to use it that the document does not describe.
+with `webSecurity: false`. The page has a Content-Security-Policy (only the app's own scripts run, no
+`eval`; connections stay open because providers are the user's choice, see `src/shared/csp.ts`), and HTML
+artifacts run in a sandboxed frame from their own `rebox-artifact:` scheme. A report about one of these is
+welcome if it shows a way to use it that the document does not describe.

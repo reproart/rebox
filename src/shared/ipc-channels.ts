@@ -5,6 +5,8 @@
  * src/main: adding a handler means adding its name here.
  */
 export const IPC_INVOKE_CHANNELS: readonly string[] = [
+  'artifact:put',
+  'artifact:drop',
   'appLog',
   'backup:blobs-info',
   'backup:export-abort',

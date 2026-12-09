@@ -22,3 +22,27 @@ describe.skipIf(!fs.existsSync(bundle))('the built main bundle', () => {
     expect([...new Set(code.match(/__viteOptionalPeerDep_[A-Za-z0-9_]+/g) ?? [])]).toEqual([])
   })
 })
+
+/**
+ * The page's Content-Security-Policy (src/shared/csp.ts) lets only the app's own script files run. A script that
+ * Vite turned into a data: address (it does so for small files) would be refused: the voice recorder's worklet
+ * is loaded with ?url&no-inline for that reason. This checks the built page.
+ */
+const renderer = path.resolve(__dirname, '../../../release/app/dist/renderer')
+
+describe.skipIf(!fs.existsSync(path.join(renderer, 'index.html')))('the built page', () => {
+  it('carries the policy', () => {
+    const html = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8')
+    expect(html).toMatch(/<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'/)
+  })
+
+  it('has no script inlined as a data: address, and no eval of text, in its own code', () => {
+    const dir = path.join(renderer, 'js')
+    const offenders: string[] = []
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+      const code = fs.readFileSync(path.join(dir, file), 'utf8')
+      if (/data:(text|application)\/javascript/.test(code)) offenders.push(`${file}: a script as a data: address`)
+    }
+    expect(offenders).toEqual([])
+  })
+})

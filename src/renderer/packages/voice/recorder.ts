@@ -1,44 +1,12 @@
 import { VOICE_MAX_SECONDS, VOICE_SAMPLE_RATE } from '@shared/voice'
+// the worklet is a file of the app (the page's policy lets only the app's own scripts run), not a blob
+import workletUrl from './recorder.worklet.js?url&no-inline'
 
 /**
  * Records the microphone as 16 kHz mono samples, the form the speech model takes: no MediaRecorder, no
  * audio file, nothing to convert. The audio context itself runs at 16 kHz, so the browser resamples.
  * A worklet (off the page's thread) hands the samples over in blocks, with their loudness for the meter.
  */
-
-const WORKLET = `
-class Recorder extends AudioWorkletProcessor {
-  constructor() {
-    super()
-    this.size = 2048
-    this.buffer = new Float32Array(this.size)
-    this.filled = 0
-    this.port.onmessage = (event) => {
-      if (event.data === 'flush') {
-        this.send(this.filled)
-        this.port.postMessage({ flushed: true })
-      }
-    }
-  }
-  send(n) {
-    if (n === 0) return
-    let sum = 0
-    for (let i = 0; i < n; i++) sum += this.buffer[i] * this.buffer[i]
-    this.port.postMessage({ samples: this.buffer.slice(0, n), rms: Math.sqrt(sum / n) })
-    this.filled = 0
-  }
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0]
-    if (!channel) return true
-    for (let i = 0; i < channel.length; i++) {
-      this.buffer[this.filled++] = channel[i]
-      if (this.filled === this.size) this.send(this.size)
-    }
-    return true
-  }
-}
-registerProcessor('rebox-recorder', Recorder)
-`
 
 export class MicrophoneError extends Error {
   constructor(
@@ -99,12 +67,7 @@ export class VoiceRecorder {
     }
     try {
       const context = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE })
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
-      try {
-        await context.audioWorklet.addModule(url)
-      } finally {
-        URL.revokeObjectURL(url)
-      }
+      await context.audioWorklet.addModule(workletUrl)
       const node = new AudioWorkletNode(context, 'rebox-recorder', { numberOfOutputs: 0 })
       context.createMediaStreamSource(stream).connect(node)
       await context.resume()
