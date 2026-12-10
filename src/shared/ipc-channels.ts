@@ -21,6 +21,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'backup:undo-load',
   'backup:undo-save',
   'calc:run',
+  'skill-script:run',
   'clearLogs',
   'config-backups:list',
   'config-backups:restore',

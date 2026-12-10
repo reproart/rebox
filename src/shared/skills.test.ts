@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildScriptInput,
   cleanSkills,
+  findScript,
   findSkill,
   mergeSkills,
   normalizeSkillName,
   parseSkillMarkdown,
   SKILL_CONTENT_MAX,
   SKILLS_MAX,
+  scriptSignature,
   skillsListText,
 } from './skills'
 
@@ -100,5 +103,109 @@ describe('a skill from a Markdown file', () => {
       description: 'd',
       content: 'body',
     })
+  })
+})
+
+describe('scripts of a skill', () => {
+  const script = (extra: Record<string, unknown> = {}) => ({
+    name: 'Total',
+    description: 'adds numbers',
+    args: [{ name: 'items', description: 'the numbers', type: 'json' as const, required: true }],
+    code: 'input.items.reduce((a, b) => a + b, 0)',
+    ...extra,
+  })
+
+  it('are kept with the skill, cleaned: names normalized and unique, argument names that are identifiers', () => {
+    const [kept] = cleanSkills([
+      {
+        name: 'Math',
+        description: '',
+        content: 'text',
+        scripts: [
+          script({ name: '  Total  ' }),
+          script({ name: 'total' }),
+          script({ name: 'Empty', code: '  ' }),
+          script({
+            name: 'Odd',
+            args: [
+              { name: 'ok_1', description: ' a  b ', type: 'number', required: true },
+              { name: '1bad', description: '', type: 'string' },
+              { name: 'has space', description: '', type: 'string' },
+              { name: 'ok_1', description: 'dup', type: 'string' },
+              { name: 'weird', description: '', type: 'xml' as never },
+            ],
+          }),
+        ],
+      },
+    ])
+    expect(kept.scripts?.map((s) => s.name)).toEqual(['Total', 'Odd'])
+    expect(kept.scripts?.[1].args).toEqual([
+      { name: 'ok_1', description: 'a b', type: 'number', required: true },
+      { name: 'weird', description: '', type: 'string' },
+    ])
+  })
+
+  it('count in the size limits of the skills, and a skill has at most ten', () => {
+    const many = Array.from({ length: 15 }, (_, i) => script({ name: `s${i}` }))
+    expect(cleanSkills([{ name: 'A', description: '', content: 't', scripts: many }])[0].scripts).toHaveLength(10)
+    const big = {
+      name: 'B',
+      description: '',
+      content: 'x'.repeat(19_000),
+      scripts: [script({ code: 'y'.repeat(19_000) })],
+    }
+    const skills = Array.from({ length: 5 }, (_, i) => ({ ...big, name: `B${i}` }))
+    expect(cleanSkills(skills).length).toBeLessThan(5)
+  })
+
+  it('are marked in the list the model sees, and have a signature', () => {
+    const skills = [{ name: 'Math', description: 'numbers', content: 't', scripts: [script()] }]
+    expect(skillsListText(skills)).toBe('- Math: numbers [has scripts]')
+    expect(scriptSignature(script())).toBe('Total(items: json)')
+    expect(scriptSignature(script({ args: [{ name: 'n', description: '', type: 'number' }] }))).toBe(
+      'Total(n?: number)'
+    )
+    expect(findScript(skills[0], ' total ')?.name).toBe('Total')
+  })
+})
+
+describe('the input of a script from what the model passed', () => {
+  const sc = {
+    name: 'calc',
+    description: '',
+    code: '1',
+    args: [
+      { name: 'text', description: '', type: 'string' as const, required: true },
+      { name: 'n', description: '', type: 'number' as const },
+      { name: 'flag', description: '', type: 'boolean' as const },
+      { name: 'data', description: '', type: 'json' as const },
+    ],
+  }
+
+  it('keeps the declared arguments in their types and drops the rest', () => {
+    expect(buildScriptInput(sc, { text: 'hi', n: '12', flag: 'true', data: '{"a":[1]}', extra: 'x' })).toEqual({
+      input: { text: 'hi', n: 12, flag: true, data: { a: [1] } },
+    })
+    expect(buildScriptInput(sc, { text: 5, data: { a: 1 } })).toEqual({ input: { text: '5', data: { a: 1 } } })
+  })
+
+  it('says what is wrong, so that the model can correct it', () => {
+    expect(buildScriptInput(sc, {})).toEqual({
+      error: 'Missing argument "text" (string). Usage: calc(text: string, n?: number, flag?: boolean, data?: json)',
+    })
+    expect(buildScriptInput(sc, { text: 'a', n: 'many' })).toMatchObject({
+      error: expect.stringContaining('must be a number'),
+    })
+    expect(buildScriptInput(sc, { text: 'a', flag: 'maybe' })).toMatchObject({
+      error: expect.stringContaining('true or false'),
+    })
+    expect(buildScriptInput(sc, { text: 'a', data: '{oops' })).toMatchObject({
+      error: expect.stringContaining('valid JSON'),
+    })
+  })
+
+  it('passes nothing for a script with no arguments', () => {
+    expect(buildScriptInput({ name: 'x', description: '', code: '1' }, { anything: 1 })).toEqual({ input: {} })
+    expect(buildScriptInput({ name: 'x', description: '', code: '1' }, undefined)).toEqual({ input: {} })
   })
 })

@@ -150,6 +150,8 @@ export interface Platform extends Storage {
   configBackupRestore?(filename: string): Promise<{ ok: boolean; error?: string }>
   /** Runs JavaScript in the QuickJS sandbox without file access (the calculate tool) */
   calculate?(code: string): Promise<{ result?: string; error?: string }>
+  /** Runs a skill's script in the same sandbox, its arguments (JSON text) as the global `input` */
+  runSkillScript?(code: string, inputJson: string): Promise<{ result?: string; error?: string }>
 
   // window controls
   minimize(): Promise<void>

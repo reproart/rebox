@@ -52,6 +52,14 @@ export function ImportCopilotButton() {
           'Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.'
         ),
         ...describeDropped(result.dropped, t),
+        ...(result.scripts > 0
+          ? [
+              t(
+                'It carries {{count}} scripts. They run in an isolated sandbox (no files, no network, 5 seconds) and only when the model calls them.',
+                { count: result.scripts }
+              ),
+            ]
+          : []),
       ],
       onSave: (saved: CopilotDetail) => store.addOrUpdate(saved),
     })

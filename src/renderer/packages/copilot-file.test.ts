@@ -182,3 +182,58 @@ describe('names', () => {
     expect(copilotFileName('***')).toBe('copilot.copilot.json')
   })
 })
+
+describe('scripts in a copilot file', () => {
+  const withScripts = JSON.stringify({
+    format: 'rebox-copilot',
+    version: 1,
+    copilot: {
+      name: 'Accountant',
+      prompt: 'You keep books.',
+      skills: [
+        {
+          name: 'Math',
+          content: 'Use the scripts.',
+          scripts: [
+            {
+              name: 'total',
+              args: [
+                { name: 'items', type: 'json', required: true },
+                { name: '9bad', type: 'string' },
+              ],
+              code: 'input.items.reduce((a, b) => a + b, 0)',
+            },
+            { name: 'empty', code: ' ' },
+          ],
+        },
+      ],
+    },
+  })
+
+  it('travel in the file, are cleaned like those made by hand, and are counted for the notice', () => {
+    const result = parseCopilotFile(withScripts, opts)
+    if (!result.ok) throw new Error(result.error)
+    expect(result.scripts).toBe(1)
+    expect(result.copilot.skills?.[0].scripts).toEqual([
+      {
+        name: 'total',
+        description: '',
+        args: [{ name: 'items', description: '', type: 'json', required: true }],
+        code: 'input.items.reduce((a, b) => a + b, 0)',
+      },
+    ])
+  })
+
+  it('come out of an export and go back in', () => {
+    const first = parseCopilotFile(withScripts, opts)
+    if (!first.ok) throw new Error(first.error)
+    const again = parseCopilotFile(buildCopilotFile(first.copilot), opts)
+    if (!again.ok) throw new Error(again.error)
+    expect(again.copilot.skills).toEqual(first.copilot.skills)
+  })
+
+  it('are zero when the file has none', () => {
+    const result = parseCopilotFile(buildCopilotFile({ id: 'x', name: 'Plain', prompt: 'Hi.' }), opts)
+    expect(result.ok && result.scripts).toBe(0)
+  })
+})

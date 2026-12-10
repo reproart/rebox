@@ -1329,5 +1329,21 @@
   "The file is from a newer version of Rebox. Update the app to open it.": "The file is from a newer version of Rebox. Update the app to open it.",
   "The copilot in the file has no name or no prompt.": "The copilot in the file has no name or no prompt.",
   "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.": "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.",
-  "Import": "Import"
+  "Import": "Import",
+  "It carries {{count}} scripts. They run in an isolated sandbox (no files, no network, 5 seconds) and only when the model calls them.": "It carries {{count}} scripts. They run in an isolated sandbox (no files, no network, 5 seconds) and only when the model calls them.",
+  "The sample arguments are not valid JSON": "The sample arguments are not valid JSON",
+  "Try it: arguments as JSON": "Try it: arguments as JSON",
+  "Run": "Run",
+  "Scripts": "Scripts",
+  "A script is JavaScript the model runs instead of doing the work by hand: it reads its arguments as input and ends with the result. It runs in an isolated sandbox: no files, no network, 5 seconds.": "A script is JavaScript the model runs instead of doing the work by hand: it reads its arguments as input and ends with the result. It runs in an isolated sandbox: no files, no network, 5 seconds.",
+  "Script name": "Script name",
+  "Another script has this name: this one will not be saved": "Another script has this name: this one will not be saved",
+  "A script needs a name: this one will not be saved": "A script needs a name: this one will not be saved",
+  "A script needs code: this one will not be saved": "A script needs code: this one will not be saved",
+  "What it does and when to run it": "What it does and when to run it",
+  "argument": "argument",
+  "required": "required",
+  "what it is": "what it is",
+  "Add an argument": "Add an argument",
+  "Add a script": "Add a script"
 }

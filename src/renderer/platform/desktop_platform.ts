@@ -438,6 +438,10 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('calc:run', code)
   }
 
+  public async runSkillScript(code: string, inputJson: string) {
+    return this.ipc.invoke('skill-script:run', code, inputJson)
+  }
+
   public minimize() {
     return this.ipc.invoke('window:minimize')
   }

@@ -41,3 +41,66 @@ describe('skills offered to the model', () => {
     expect(hasDataTools(['load_skill', 'web_search'])).toBe(true)
   })
 })
+
+describe('skills with scripts', () => {
+  const math = {
+    name: 'Math',
+    description: 'exact numbers',
+    content: 'Use the scripts.',
+    scripts: [
+      {
+        name: 'total',
+        description: 'adds the numbers',
+        args: [{ name: 'items', description: 'the numbers', type: 'json' as const, required: true }],
+        code: 'input.items.reduce((a, b) => a + b, 0)',
+      },
+    ],
+  }
+  const runner = async (code: string, input: string) =>
+    code.includes('reduce')
+      ? { result: `Result:\n${JSON.parse(input).items.reduce((a: number, b: number) => a + b, 0)}` }
+      : { error: 'bad' }
+
+  it('mark the skill in the list and show the scripts when it is loaded', async () => {
+    const set = getSkillsToolSet([math, ...skills], runner)
+    expect(set?.description).toContain('- Math: exact numbers [has scripts]')
+    const loaded = await run(set?.tools.load_skill, { name: 'Math' })
+    expect(loaded).toContain('Use the scripts.')
+    expect(loaded).toContain('## Scripts of this skill')
+    expect(loaded).toContain('- total(items: json): adds the numbers')
+    expect(loaded).toContain('items (json, required): the numbers')
+  })
+
+  it('give run_skill_script, which runs a script with its arguments and returns the result', async () => {
+    const set = getSkillsToolSet([math, ...skills], runner)
+    expect(Object.keys(set?.tools ?? {}).sort()).toEqual(['load_skill', 'run_skill_script'])
+    const res = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'Total', args: { items: [1, 2, 3] } })
+    expect(res).toEqual({ result: 'Result:\n6' })
+  })
+
+  it('tell the model what is wrong with a call: unknown script, missing argument, error of the script', async () => {
+    const set = getSkillsToolSet([math], runner)
+    const unknown = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'nope' })
+    expect(unknown.error).toContain('total(items: json)')
+    const missing = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'total', args: {} })
+    expect(missing.error).toContain('Missing argument "items"')
+    const failing = getSkillsToolSet([{ ...math, scripts: [{ ...math.scripts[0], code: 'x' }] }], runner)
+    expect(await run(failing?.tools.run_skill_script, { skill: 'Math', script: 'total', args: { items: [] } })).toEqual(
+      { error: 'bad' }
+    )
+  })
+
+  it('are not offered without a place to run them (the web version): no tool, no mark', () => {
+    const set = getSkillsToolSet([math])
+    expect(Object.keys(set?.tools ?? {})).toEqual(['load_skill'])
+    expect(set?.description).not.toContain('[has scripts]')
+  })
+
+  it('give no run_skill_script when no skill has scripts', () => {
+    expect(Object.keys(getSkillsToolSet(skills, runner)?.tools ?? {})).toEqual(['load_skill'])
+  })
+
+  it("count as the copilot's own tools, not as outside data", () => {
+    expect(hasDataTools(['run_skill_script', 'load_skill'])).toBe(false)
+  })
+})

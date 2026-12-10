@@ -74,7 +74,33 @@ const FileSchema = z.object({
     prompt: z.string(),
     profile: ProfileSchema.optional().catch(undefined),
     skills: z
-      .array(z.object({ name: z.string(), description: z.string().optional(), content: z.string() }))
+      .array(
+        z.object({
+          name: z.string(),
+          description: z.string().optional(),
+          content: z.string(),
+          scripts: z
+            .array(
+              z.object({
+                name: z.string(),
+                description: z.string().optional(),
+                args: z
+                  .array(
+                    z.object({
+                      name: z.string(),
+                      description: z.string().optional(),
+                      type: z.string().optional(),
+                      required: z.boolean().optional(),
+                    })
+                  )
+                  .optional(),
+                code: z.string(),
+              })
+            )
+            .optional()
+            .catch(undefined),
+        })
+      )
       .optional()
       .catch(undefined),
     starter: z.unknown().optional(),
@@ -94,7 +120,13 @@ export type Dropped =
   | { kind: 'image'; which: 'avatar' | 'background' }
 
 export type ParsedCopilot =
-  | { ok: true; copilot: CopilotDetail; dropped: Dropped[] }
+  | {
+      ok: true
+      copilot: CopilotDetail
+      dropped: Dropped[]
+      /** how many scripts the skills carry: they run in the isolated sandbox, and the user is told */
+      scripts: number
+    }
   | { ok: false; error: 'too-large' | 'not-json' | 'not-a-copilot' | 'newer-version' | 'empty' }
 
 /**
@@ -159,7 +191,22 @@ export function parseCopilotFile(
   const avatar = image(f.avatar, 'avatar')
   const background = image(f.background, 'background')
 
-  const skills: Skill[] = cleanSkills(f.skills?.map((s) => ({ ...s, description: s.description ?? '' })))
+  const skills: Skill[] = cleanSkills(
+    f.skills?.map((s) => ({
+      ...s,
+      description: s.description ?? '',
+      scripts: s.scripts?.map((sc) => ({
+        ...sc,
+        description: sc.description ?? '',
+        args: sc.args?.map((a) => ({
+          name: a.name,
+          description: a.description ?? '',
+          type: (a.type as 'string') ?? 'string',
+          required: a.required,
+        })),
+      })),
+    }))
+  )
   const starter = cleanStarter(f.starter as Starter | undefined)
   const now = options.now ?? Date.now()
   const copilot: CopilotDetail = {
@@ -176,7 +223,7 @@ export function parseCopilotFile(
     createdAt: now,
     updatedAt: now,
   }
-  return { ok: true, copilot, dropped }
+  return { ok: true, copilot, dropped, scripts: skills.reduce((n, sk) => n + (sk.scripts?.length ?? 0), 0) }
 }
 
 /** A name for the copy that is not yet taken: "Name", then "Name (2)", "Name (3)" */

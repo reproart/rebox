@@ -14,6 +14,7 @@ const HELPER_TOOLS = new Set([
   'delegate_task',
   // the copilot's own instructions, not outside data
   'load_skill',
+  'run_skill_script',
 ])
 
 /** Any tool that brings in outside text: the web, files, a knowledge base, an MCP server, offline libraries */

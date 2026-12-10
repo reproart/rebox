@@ -57,6 +57,8 @@ export async function runScript(
     timeoutMs?: number
     /** called with the file just before the script writes it (the first write of a file is the one that matters) */
     beforeWrite?: (file: string) => void
+    /** JSON text: the script reads it as the global `input` (the arguments of a skill's script) */
+    input?: string
   }
 ): Promise<string> {
   const QuickJS = await loadQuickJS()
@@ -81,6 +83,8 @@ export async function runScript(
     vm.setProp(vm.global, name, fn)
     fn.dispose()
   }
+
+  if (opts.input !== undefined) define('__input', () => opts.input)
 
   define('__print', (line) => {
     if (output.length < MAX_OUTPUT_CHARS) output += `${line}\n`
@@ -124,7 +128,10 @@ export async function runScript(
   }
 
   try {
-    const prelude = vm.evalCode(PRELUDE, 'prelude.js')
+    const prelude = vm.evalCode(
+      opts.input !== undefined ? `${PRELUDE}\nglobalThis.input = JSON.parse(__input());` : PRELUDE,
+      'prelude.js'
+    )
     vm.unwrapResult(prelude).dispose()
 
     const started = Date.now()

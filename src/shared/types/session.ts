@@ -199,7 +199,27 @@ const MessageUsageSchema = z.object({
 })
 
 // Rebox: a skill of a copilot (see shared/skills.ts): instructions the model loads on demand
-export const SkillSchema = z.object({ name: z.string(), description: z.string(), content: z.string() })
+export const SkillScriptSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  args: z
+    .array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        type: z.enum(['string', 'number', 'boolean', 'json']).catch('string'),
+        required: z.boolean().optional(),
+      })
+    )
+    .optional(),
+  code: z.string(),
+})
+export const SkillSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  content: z.string(),
+  scripts: z.array(SkillScriptSchema).optional().catch(undefined),
+})
 
 // Rebox: how a chat from a copilot starts (see shared/starter.ts)
 export const StarterSchema = z.object({

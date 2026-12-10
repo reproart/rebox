@@ -1329,5 +1329,21 @@
   "The file is from a newer version of Rebox. Update the app to open it.": "Файл из более новой версии Rebox. Обновите приложение, чтобы открыть его.",
   "The copilot in the file has no name or no prompt.": "У Copilot в файле нет названия или подсказки.",
   "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.": "Импортировано из файла. Прочитайте подсказку и навыки перед сохранением: это инструкции, которым будет следовать модель.",
-  "Import": "Импорт"
+  "Import": "Импорт",
+  "It carries {{count}} scripts. They run in an isolated sandbox (no files, no network, 5 seconds) and only when the model calls them.": "Он содержит скриптов: {{count}}. Они выполняются в изолированной песочнице (без файлов и сети, 5 секунд) и только когда их вызывает модель.",
+  "The sample arguments are not valid JSON": "Пробные аргументы — не корректный JSON",
+  "Try it: arguments as JSON": "Попробовать: аргументы в JSON",
+  "Run": "Запустить",
+  "Scripts": "Скрипты",
+  "A script is JavaScript the model runs instead of doing the work by hand: it reads its arguments as input and ends with the result. It runs in an isolated sandbox: no files, no network, 5 seconds.": "Скрипт — это JavaScript, который модель запускает вместо того, чтобы делать работу вручную: он читает аргументы как input и заканчивается результатом. Выполняется в изолированной песочнице: без файлов и сети, 5 секунд.",
+  "Script name": "Название скрипта",
+  "Another script has this name: this one will not be saved": "У другого скрипта то же название: этот не сохранится",
+  "A script needs a name: this one will not be saved": "Скрипту нужно название: этот не сохранится",
+  "A script needs code: this one will not be saved": "Скрипту нужен код: этот не сохранится",
+  "What it does and when to run it": "Что делает и когда запускать",
+  "argument": "аргумент",
+  "required": "обязательный",
+  "what it is": "что это",
+  "Add an argument": "Добавить аргумент",
+  "Add a script": "Добавить скрипт"
 }

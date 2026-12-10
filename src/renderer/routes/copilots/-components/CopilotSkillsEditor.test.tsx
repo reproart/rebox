@@ -12,8 +12,15 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 const parseFileLocally = vi.fn()
+const runSkillScript = vi.fn()
 const getBlob = vi.fn()
-vi.mock('@/platform', () => ({ default: { type: 'desktop', parseFileLocally: (f: File) => parseFileLocally(f) } }))
+vi.mock('@/platform', () => ({
+  default: {
+    type: 'desktop',
+    parseFileLocally: (f: File) => parseFileLocally(f),
+    runSkillScript: (c: string, i: string) => runSkillScript(c, i),
+  },
+}))
 vi.mock('@/storage', () => ({ default: { getBlob: (k: string) => getBlob(k) } }))
 const toasts: string[] = []
 vi.mock('@/stores/toastActions', () => ({ add: (text: string) => toasts.push(text) }))
@@ -29,6 +36,13 @@ window.matchMedia ??= ((query: string) => ({
   dispatchEvent: () => false,
   onchange: null,
 })) as never
+
+// Mantine's autosizing textarea and select watch their size
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as never
 
 File.prototype.text ??= function (this: File) {
   return new Promise<string>((resolve) => {
@@ -114,6 +128,56 @@ describe('the skills editor', () => {
     )
     expect(toasts[1]).toBe('Imported 1 skills, 1 files had no name or text')
     expect(parseFileLocally).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds a script to a skill, marks it as not kept until it has a name and code, and tries it in the sandbox', async () => {
+    runSkillScript.mockResolvedValueOnce({ result: 'Result:\n6' })
+    render(<Harness start={[{ name: 'Math', description: '', content: 'text' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Math' }))
+    fireEvent.click(screen.getByText('Add a script'))
+    expect(screen.getByText('A script needs a name: this one will not be saved')).toBeTruthy()
+    fireEvent.change(screen.getByPlaceholderText('Script name'), { target: { value: 'total' } })
+    expect(screen.getByText('A script needs code: this one will not be saved')).toBeTruthy()
+    fireEvent.change(screen.getByPlaceholderText(/const total = input\.items/), {
+      target: { value: 'input.items.reduce((a, b) => a + b, 0)' },
+    })
+    expect(screen.queryByText(/this one will not be saved/)).toBeNull()
+    fireEvent.click(screen.getByText('Add an argument'))
+    fireEvent.change(screen.getByPlaceholderText('argument'), { target: { value: 'items' } })
+    fireEvent.change(screen.getByLabelText('Try it: arguments as JSON'), { target: { value: '{"items":"[1,2,3]"}' } })
+    fireEvent.click(screen.getByText('Run'))
+    await waitFor(() => expect(screen.getByText(/Result:/)).toBeTruthy())
+    // the arguments went through the same check as a call of the model: a json argument given as text is parsed
+    expect(runSkillScript).toHaveBeenCalledWith('input.items.reduce((a, b) => a + b, 0)', '{"items":"[1,2,3]"}')
+  })
+
+  it('says when the sample arguments are not JSON, and when a required one is missing', async () => {
+    render(
+      <Harness
+        start={[
+          {
+            name: 'Math',
+            description: '',
+            content: 'text',
+            scripts: [
+              {
+                name: 'total',
+                description: '',
+                code: '1',
+                args: [{ name: 'n', description: '', type: 'number', required: true }],
+              },
+            ],
+          },
+        ]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Math' }))
+    fireEvent.change(screen.getByLabelText('Try it: arguments as JSON'), { target: { value: '{oops' } })
+    fireEvent.click(screen.getByText('Run'))
+    expect(await screen.findByText('The sample arguments are not valid JSON')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Try it: arguments as JSON'), { target: { value: '{}' } })
+    fireEvent.click(screen.getByText('Run'))
+    expect(await screen.findByText(/Missing argument "n"/)).toBeTruthy()
   })
 
   it('deletes a skill', () => {

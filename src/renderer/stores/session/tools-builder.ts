@@ -3,6 +3,7 @@ import type { ModelInterface } from '@shared/models/types'
 import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
+import platform from '@/platform'
 import { mcpController } from '@/packages/mcp/controller'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
@@ -154,7 +155,16 @@ export async function buildToolsForSession(
       })
     : null
 
-  const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills) : null
+  const skillsToolSet =
+    toolsOk && skills?.length
+      ? getSkillsToolSet(
+          skills,
+          platform.runSkillScript
+            ? (code, input) =>
+                platform.runSkillScript?.(code, input) ?? Promise.resolve({ error: 'Scripts are not available here' })
+            : undefined
+        )
+      : null
 
   const expertToolSet = getExpertToolSet(model)
 

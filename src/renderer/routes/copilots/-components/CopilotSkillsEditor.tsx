@@ -18,6 +18,7 @@ import { estimateTokens } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
 import * as toastActions from '@/stores/toastActions'
+import { SkillScriptsEditor } from './SkillScriptsEditor'
 
 /**
  * The skills of a copilot: named instructions the model loads only when a task needs them (see shared/skills.ts).
@@ -58,7 +59,10 @@ export function CopilotSkillsEditor(props: { value?: Skill[]; onChange: (skills:
 
   const kept = cleanSkills(skills)
   const listTokens = estimateTokens(skillsListText(kept))
-  const textTokens = kept.reduce((n, s) => n + estimateTokens(s.content), 0)
+  const textTokens = kept.reduce(
+    (n, s) => n + estimateTokens(s.content) + (s.scripts ?? []).reduce((m, sc) => m + estimateTokens(sc.code), 0),
+    0
+  )
 
   const importFiles = async (files: File[]) => {
     const added: Skill[] = []
@@ -197,6 +201,7 @@ export function CopilotSkillsEditor(props: { value?: Skill[]; onChange: (skills:
                       maxRows={14}
                       onChange={(e) => update(i, { content: e.currentTarget.value })}
                     />
+                    <SkillScriptsEditor value={skill.scripts} onChange={(scripts) => update(i, { scripts })} />
                   </Stack>
                 </Collapse>
               </Stack>

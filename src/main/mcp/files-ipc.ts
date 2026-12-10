@@ -4,6 +4,7 @@ import { previewChange } from './files-server'
 import { FilesUndo } from './files-undo'
 import { getMcpTrust } from './mcp-trust-electron'
 import { runScript } from './script-runner'
+import { runSkillScript } from './skill-script'
 
 let undo: FilesUndo | null = null
 
@@ -16,7 +17,7 @@ export function getFilesUndo(): FilesUndo {
 /** calculate: the run_script engine without any file access */
 const noFiles = {
   resolveSync(): string {
-    throw new Error('calculate has no file access; use the Files tools for files')
+    throw new Error('This script has no file access')
   },
 }
 export const CALCULATE_TIMEOUT_MS = 5000
@@ -29,6 +30,7 @@ export function registerFilesHandlers() {
       return { error: e instanceof Error ? e.message : String(e) }
     }
   })
+  ipcMain.handle('skill-script:run', (_event, code: unknown, input: unknown) => runSkillScript(code, input))
   // Rebox: the preview reads the file, so it sees only folders the user trusted (mcp-trust.ts), not
   // whatever folders the page passes
   ipcMain.handle('files:preview-change', (_event, folders: string[], toolName: string, args: unknown) =>
