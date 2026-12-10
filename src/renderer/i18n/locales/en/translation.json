@@ -1314,5 +1314,20 @@
   "Add a quick action": "Add a quick action",
   "Fill in the template first: {{fields}}": "Fill in the template first: {{fields}}",
   "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.": "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.",
-  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base."
+  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.",
+  "Export to a file": "Export to a file",
+  "Could not export the copilot": "Could not export the copilot",
+  "Its model ({{name}}) is not among yours: pick one if you want.": "Its model ({{name}}) is not among yours: pick one if you want.",
+  "It asked to turn web search on: left as in your settings.": "It asked to turn web search on: left as in your settings.",
+  "It asked for memory of all your chats: left as in your settings.": "It asked for memory of all your chats: left as in your settings.",
+  "Knowledge bases ({{names}}) are not taken from a file: pick yours in the editor if you want.": "Knowledge bases ({{names}}) are not taken from a file: pick yours in the editor if you want.",
+  "Offline libraries ({{names}}) are not taken from a file: pick yours in the editor if you want.": "Offline libraries ({{names}}) are not taken from a file: pick yours in the editor if you want.",
+  "Its icon was not a small picture inside the file: left out.": "Its icon was not a small picture inside the file: left out.",
+  "Its background was not a small picture inside the file: left out.": "Its background was not a small picture inside the file: left out.",
+  "The file is too large for a copilot.": "The file is too large for a copilot.",
+  "This is not a copilot file.": "This is not a copilot file.",
+  "The file is from a newer version of Rebox. Update the app to open it.": "The file is from a newer version of Rebox. Update the app to open it.",
+  "The copilot in the file has no name or no prompt.": "The copilot in the file has no name or no prompt.",
+  "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.": "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.",
+  "Import": "Import"
 }

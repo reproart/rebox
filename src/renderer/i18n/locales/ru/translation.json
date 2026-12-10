@@ -1314,5 +1314,20 @@
   "Add a quick action": "Добавить быстрое действие",
   "Fill in the template first: {{fields}}": "Сначала заполните шаблон: {{fields}}",
   "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.": "Попадает в поле ввода при начале чата. Пишите {{field}} там, где пользователь что-то вносит, или {{fieldWithValue}}. Tab переходит к следующему полю; сообщение с незаполненным полем не отправляется.",
-  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Обрезано до {{max}} символов: {{names}}. Длинный текст разделите на несколько навыков или положите в базу знаний."
+  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Обрезано до {{max}} символов: {{names}}. Длинный текст разделите на несколько навыков или положите в базу знаний.",
+  "Export to a file": "Экспорт в файл",
+  "Could not export the copilot": "Не удалось экспортировать Copilot",
+  "Its model ({{name}}) is not among yours: pick one if you want.": "Его модели ({{name}}) нет среди ваших: выберите свою, если нужно.",
+  "It asked to turn web search on: left as in your settings.": "Он просил включить поиск в интернете: оставлено как в ваших настройках.",
+  "It asked for memory of all your chats: left as in your settings.": "Он просил память обо всех ваших чатах: оставлено как в ваших настройках.",
+  "Knowledge bases ({{names}}) are not taken from a file: pick yours in the editor if you want.": "Базы знаний ({{names}}) из файла не берутся: выберите свои в редакторе, если нужно.",
+  "Offline libraries ({{names}}) are not taken from a file: pick yours in the editor if you want.": "Офлайн-библиотеки ({{names}}) из файла не берутся: выберите свои в редакторе, если нужно.",
+  "Its icon was not a small picture inside the file: left out.": "Его значок не был небольшой картинкой внутри файла: пропущен.",
+  "Its background was not a small picture inside the file: left out.": "Его фон не был небольшой картинкой внутри файла: пропущен.",
+  "The file is too large for a copilot.": "Файл слишком велик для Copilot.",
+  "This is not a copilot file.": "Это не файл Copilot.",
+  "The file is from a newer version of Rebox. Update the app to open it.": "Файл из более новой версии Rebox. Обновите приложение, чтобы открыть его.",
+  "The copilot in the file has no name or no prompt.": "У Copilot в файле нет названия или подсказки.",
+  "Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.": "Импортировано из файла. Прочитайте подсказку и навыки перед сохранением: это инструкции, которым будет следовать модель.",
+  "Import": "Импорт"
 }

@@ -1,7 +1,15 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Flex, Highlight, Stack, Text } from '@mantine/core'
 import type { CopilotDetail } from '@shared/types'
-import { IconDots, IconEdit, IconMessageCircle2Filled, IconStar, IconStarFilled, IconTrash } from '@tabler/icons-react'
+import {
+  IconDots,
+  IconEdit,
+  IconFileExport,
+  IconMessageCircle2Filled,
+  IconStar,
+  IconStarFilled,
+  IconTrash,
+} from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +17,9 @@ import ActionMenu from '@/components/ActionMenu'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
 import { useMyCopilots } from '@/hooks/useCopilots'
+import { exportCopilotToFile } from '@/packages/copilot-file-io'
 import * as remote from '@/packages/remote'
+import * as toastActions from '@/stores/toastActions'
 import CopilotDetailModal from './CopilotDetailModal'
 
 export interface CopilotItemProps {
@@ -118,6 +128,17 @@ export function CopilotItem({ copilot, type = 'local', highlightTerm = '' }: Cop
                           store.remove(id)
                         },
                       })
+                    },
+                  },
+                  {
+                    text: t('Export to a file'),
+                    icon: IconFileExport,
+                    onClick: () => {
+                      exportCopilotToFile(copilot).catch((err) =>
+                        toastActions.add(
+                          `${t('Could not export the copilot')}: ${err instanceof Error ? err.message : err}`
+                        )
+                      )
                     },
                   },
                   ...(copilot.starred

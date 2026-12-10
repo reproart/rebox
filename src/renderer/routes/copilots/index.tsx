@@ -8,6 +8,7 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useMyCopilots, useRemoteCopilotsByCursor } from '@/hooks/useCopilots'
 import { useUIStore } from '@/stores/uiStore'
 import CopilotItem from './-components/CopilotItem'
+import { ImportCopilotButton } from './-components/ImportCopilotButton'
 
 export const Route = createFileRoute('/copilots/')({
   component: Copilots,
@@ -62,6 +63,7 @@ function Copilots() {
             >
               {t('Create')}
             </Button>
+            <ImportCopilotButton />
           </Flex>
           {showMyCopilotsSeeAll && (
             <Flex

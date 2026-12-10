@@ -1,5 +1,5 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
-import { Avatar, Button, FileButton, Flex, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { Alert, Avatar, Button, FileButton, Flex, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { cleanSkills } from '@shared/skills'
 import { cleanStarter } from '@shared/starter'
 import type { CopilotDetail } from '@shared/types'
@@ -25,10 +25,12 @@ export interface CopilotSettingsModalProps {
   onSave: (copilot: CopilotDetail) => void
   onDelete?: (id: string) => void
   mode?: 'create' | 'edit'
+  /** what to tell the user above the form (a copilot from a file: what was left out) */
+  notice?: string[]
 }
 
 const CopilotSettingsModal = NiceModal.create(
-  ({ copilot, onSave, onDelete, mode = 'create' }: CopilotSettingsModalProps) => {
+  ({ copilot, onSave, onDelete, mode = 'create', notice }: CopilotSettingsModalProps) => {
     const modal = useModal()
     const { t } = useTranslation()
     const isSmallScreen = useIsSmallScreen()
@@ -151,6 +153,18 @@ const CopilotSettingsModal = NiceModal.create(
           gap="md"
           className="max-h-[70vh] overflow-y-auto border border-solid border-chatbox-border-primary rounded-md p-sm"
         >
+          {notice && notice.length > 0 && (
+            <Alert color="yellow" variant="light" p="xs" className="shrink-0">
+              <Stack gap={4}>
+                {notice.map((line) => (
+                  <Text key={line} size="xs">
+                    {line}
+                  </Text>
+                ))}
+              </Stack>
+            </Alert>
+          )}
+
           {/* Title */}
           <TextInput
             label={
