@@ -1,7 +1,17 @@
-import type { Message } from '@shared/types'
-import { describe, expect, it } from 'vitest'
+/**
+ * @vitest-environment jsdom
+ */
+import type { Message, Session } from '@shared/types'
+import { describe, expect, it, vi } from 'vitest'
 import { chapterCarryOver, previousChapter, withCarryOver } from './chapter-carry-over'
 import { lastExchanges } from './compaction-split'
+import { getCarriedMessages, getContextMessagesForTokenEstimation } from './context-tokens'
+
+// the counter's module pulls in the stores; these two are all it needs from them
+vi.mock('@/stores/queryClient', () => ({
+  default: { setQueryDefaults: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() },
+}))
+vi.mock('@/packages/token-estimation/hooks/useTokenEstimation', () => ({ useTokenEstimation: vi.fn() }))
 
 let counter = 0
 const msg = (role: Message['role'], text: string, timestamp?: number, extra: Partial<Message> = {}): Message => ({
@@ -106,6 +116,24 @@ describe('previousChapter', () => {
       previousChapter({ threads: [{ id: 'a', name: '', messages: only, createdAt: 0 }], messages: noTime }, noTime)
     ).toBeNull()
   })
+
+  it('is the latest of the others for a chapter just started, with nothing in it yet', () => {
+    const early = chapter(1, 1000)
+    const late = chapter(1, 9000)
+    const empty = [msg('system', 'sys')]
+    expect(
+      previousChapter(
+        {
+          threads: [
+            { id: 'a', name: '', messages: early, createdAt: 0 },
+            { id: 'b', name: '', messages: late, createdAt: 0 },
+          ],
+          messages: empty,
+        },
+        empty
+      )
+    ).toBe(late)
+  })
 })
 
 describe('chapterCarryOver and withCarryOver', () => {
@@ -138,5 +166,41 @@ describe('chapterCarryOver and withCarryOver', () => {
     const bare = chapter(1, 5_000_000, 'bare-')
     const carried = chapterCarryOver({ threads: session.threads, messages: bare }, bare, 1, 100, cheap)
     expect(withCarryOver(bare, carried).map(text)).toEqual(['old-q3', 'old-a3', 'bare-q1', 'bare-a1'])
+  })
+})
+
+describe('the token counter and a new chapter', () => {
+  const sessionOf = (messages: Message[], threads: { messages: Message[] }[]) =>
+    ({ id: 's', name: 'chat', messages, threads }) as unknown as Session
+
+  it('counts the carried exchanges of the previous chapter in the context, so that switching chapters changes it', () => {
+    const old = chapter(3, 1000, 'old-')
+    const fresh = chapter(1, 10_000_000, 'new-')
+    const carryOver = { keepExchanges: 2, budgetTokens: 100_000 }
+    const session = sessionOf(fresh, [{ messages: old }])
+
+    expect(getCarriedMessages(session, carryOver).map(text)).toEqual(['old-q2', 'old-a2', 'old-q3', 'old-a3'])
+    expect(getContextMessagesForTokenEstimation(session, { carryOver }).map(text)).toEqual([
+      'old-q2',
+      'old-a2',
+      'old-q3',
+      'old-a3',
+      'new-q1',
+      'new-a1',
+    ])
+    // without the option, or with 0 exchanges, only the chapter itself
+    expect(getContextMessagesForTokenEstimation(session).map(text)).toEqual(['new-q1', 'new-a1'])
+    expect(getCarriedMessages(session, { keepExchanges: 0, budgetTokens: 100_000 })).toEqual([])
+
+    // after Switch the older chapter is the current one: nothing before it, so nothing carried
+    const switched = sessionOf(old, [{ messages: fresh }])
+    expect(getContextMessagesForTokenEstimation(switched, { carryOver }).map(text)).toEqual([
+      'old-q1',
+      'old-a1',
+      'old-q2',
+      'old-a2',
+      'old-q3',
+      'old-a3',
+    ])
   })
 })

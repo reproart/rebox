@@ -21,7 +21,9 @@ function startOf(messages: Message[]): number | undefined {
  * (the order of the list says nothing: Switch makes the current chapter an old one and the other way round).
  */
 export function previousChapter(session: Pick<Session, 'threads' | 'messages'>, chapter: Message[]): Message[] | null {
-  const start = startOf(chapter)
+  // a chapter with nothing in it yet (just started) comes after all the others
+  const isEmpty = !chapter.some((m) => m.role !== 'system')
+  const start = startOf(chapter) ?? (isEmpty ? Number.POSITIVE_INFINITY : undefined)
   if (start === undefined) return null
   const firstId = chapter.find((m) => m.role !== 'system')?.id
   let best: { messages: Message[]; start: number } | null = null

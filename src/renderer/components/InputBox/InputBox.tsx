@@ -65,6 +65,8 @@ import {
   isCompactionInProgress,
   useContextTokens,
 } from '@/packages/context-management'
+import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
+import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
 import { trackingEvent } from '@/packages/event'
 import {
   getModelContextWindowSync,
@@ -589,17 +591,33 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       hasSessionRetrievalFiles && isModelToolCapabilityFetched && !modelSupportToolUseForFile
 
     // Calculate token counts using unified cache layer
-    const { contextTokens, currentInputTokens, totalTokens, isCalculating, pendingTasks, messageCount } =
-      useContextTokens({
-        sessionId: currentSessionId || null,
-        session: currentSession,
-        settings: currentSessionMergedSettings || {},
-        model,
-        modelSupportToolUseForFile,
-        constructedMessage: preConstructedMessage.message,
-      })
-
     const globalSettings = useSettingsStore((state) => state)
+    // a new chapter takes the last exchanges of the previous one along: they are part of the context the counter shows
+    const carryOverKeep = globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES
+    const carryOverWindow = model
+      ? getModelContextWindowFromSettings(model.provider, model.modelId, globalSettings)
+      : undefined
+    const carryOver = useMemo(
+      () => ({ keepExchanges: carryOverKeep, budgetTokens: keepBudgetTokens(carryOverWindow) }),
+      [carryOverKeep, carryOverWindow]
+    )
+    const {
+      contextTokens,
+      currentInputTokens,
+      totalTokens,
+      isCalculating,
+      pendingTasks,
+      messageCount,
+      carriedMessageCount,
+    } = useContextTokens({
+      sessionId: currentSessionId || null,
+      session: currentSession,
+      settings: currentSessionMergedSettings || {},
+      model,
+      modelSupportToolUseForFile,
+      constructedMessage: preConstructedMessage.message,
+      carryOver,
+    })
     const [isCompacting, setIsCompacting] = useState(false)
 
     const compactionUIStateMap = useAtomValue(compactionUIStateMapAtom)
@@ -1825,8 +1843,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   isCalculating={isCalculating}
                   pendingTasks={pendingTasks}
                   totalContextMessages={messageCount}
+                  chapterCount={(currentSession?.threads?.length ?? 0) + 1}
+                  carriedMessageCount={carriedMessageCount}
                   contextWindow={effectiveContextWindow ?? undefined}
-                  currentMessageCount={currentContextMessageIds?.length ?? 0}
+                  currentMessageCount={(currentContextMessageIds?.length ?? 0) + carriedMessageCount}
                   maxContextMessageCount={currentSessionMergedSettings?.maxContextMessageCount}
                   onCompressClick={sessionId && !isNewSession ? () => setShowCompressionModal(true) : undefined}
                   autoCompactionEnabled={autoCompactionEnabled}

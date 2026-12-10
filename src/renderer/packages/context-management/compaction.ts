@@ -73,7 +73,13 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
   const mergedSettings = await chatStore.getSessionSettings(sessionId)
   const maxContextMessageCount = mergedSettings.maxContextMessageCount ?? Number.MAX_SAFE_INTEGER
 
-  const contextMessages = getContextMessagesForTokenEstimation(session, { settings: mergedSettings })
+  const contextMessages = getContextMessagesForTokenEstimation(session, {
+    settings: mergedSettings,
+    carryOver: {
+      keepExchanges: globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
+      budgetTokens: keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
+    },
+  })
   const model = providerId && modelId ? { provider: providerId, modelId } : undefined
   const tokenizerType = getTokenizerType(model)
 
@@ -83,6 +89,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     latestContextMessageId: contextMessages[contextMessages.length - 1]?.id ?? null,
     latestCompactionBoundaryId: getLatestCompactionBoundaryId(session.compactionPoints),
     tokenizerType,
+    firstContextMessageId: contextMessages[0]?.id ?? null,
   })
 
   const cachedResult = queryClient.getQueryData<ContextTokensCacheValue>(cacheKey)

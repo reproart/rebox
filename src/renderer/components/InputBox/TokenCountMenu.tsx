@@ -13,6 +13,9 @@ type Props = {
   isCalculating?: boolean
   pendingTasks?: number
   totalContextMessages?: number
+  /** Chapters in the chat, and how many messages of the previous one are in the context */
+  chapterCount?: number
+  carriedMessageCount?: number
   contextWindow?: number
   currentMessageCount?: number
   maxContextMessageCount?: number
@@ -32,6 +35,8 @@ const TokenCountMenu: FC<Props> = ({
   isCalculating = false,
   pendingTasks,
   totalContextMessages,
+  chapterCount = 1,
+  carriedMessageCount = 0,
   contextWindow,
   currentMessageCount,
   maxContextMessageCount,
@@ -140,6 +145,19 @@ const TokenCountMenu: FC<Props> = ({
                   : `${currentMessageCount} / ${maxContextMessageCount}`}
               </Text>
             </Flex>
+          </Menu.Item>
+        )}
+
+        {chapterCount > 1 && (
+          <Menu.Item disabled style={{ cursor: 'default', whiteSpace: 'normal' }}>
+            <Text size="xs" c="dimmed" maw={260}>
+              {carriedMessageCount > 0
+                ? t(
+                    'The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.',
+                    { count: carriedMessageCount }
+                  )
+                : t('The model sees only this chapter, not the whole chat.')}
+            </Text>
           </Menu.Item>
         )}
 

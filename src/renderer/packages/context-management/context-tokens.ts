@@ -4,6 +4,8 @@ import { getTokenizerType } from '@/packages/token-estimation'
 import { useTokenEstimation } from '@/packages/token-estimation/hooks/useTokenEstimation'
 import queryClient from '@/stores/queryClient'
 import { selectMessagesForSendContext } from './attachment-payload'
+import { estimateTokensFromMessages } from '../token'
+import { chapterCarryOver, withCarryOver } from './chapter-carry-over'
 import { buildContextForSession } from './context-builder'
 
 // Set React Query defaults for context tokens cache
@@ -22,6 +24,14 @@ export interface UseContextTokensOptions {
   model?: { provider: string; modelId: string }
   modelSupportToolUseForFile: boolean
   constructedMessage?: Message
+  /** What a new chapter takes along from the chapter before it (see chapter-carry-over.ts) */
+  carryOver?: ChapterCarryOverOptions
+}
+
+/** The exchanges of the previous chapter the model gets at the start of this one */
+export interface ChapterCarryOverOptions {
+  keepExchanges: number
+  budgetTokens: number
 }
 
 /**
@@ -34,6 +44,8 @@ export interface UseContextTokensResult {
   totalTokens: number
   isCalculating: boolean
   pendingTasks: number
+  /** Messages (not exchanges) of the previous chapter that are part of the context */
+  carriedMessageCount: number
 }
 
 /**
@@ -46,6 +58,8 @@ export interface ContextTokensCacheKeyParams {
   latestContextMessageId: string | null
   latestCompactionBoundaryId: string | null
   tokenizerType: 'default' | 'deepseek'
+  /** First message of the context: differs when another chapter, or other carried exchanges, lead it */
+  firstContextMessageId?: string | null
 }
 
 /**
@@ -64,6 +78,16 @@ export interface GetContextMessagesForTokenEstimationOptions {
   settings?: Partial<Settings>
   preserveLastUserMessage?: boolean
   keepToolCallRounds?: number
+  /** The previous chapter's last exchanges that go in front of this chapter's messages */
+  carryOver?: ChapterCarryOverOptions
+}
+
+/** The exchanges of the previous chapter that the model gets in front of the chat's current messages */
+export function getCarriedMessages(session: Session, carryOver?: ChapterCarryOverOptions): Message[] {
+  if (!carryOver) return []
+  return chapterCarryOver(session, session.messages, carryOver.keepExchanges, carryOver.budgetTokens, (list) =>
+    estimateTokensFromMessages(list)
+  )
 }
 
 /**
@@ -84,10 +108,14 @@ export function getContextMessagesForTokenEstimation(
   session: Session,
   options: GetContextMessagesForTokenEstimationOptions = {}
 ): Message[] {
-  const { settings = {}, keepToolCallRounds = 2, preserveLastUserMessage = false } = options
+  const { settings = {}, keepToolCallRounds = 2, preserveLastUserMessage = false, carryOver } = options
 
-  // Step 1: Call buildContextForSession to get base context messages
-  const baseMessages = buildContextForSession(session, { keepToolCallRounds, settings })
+  // Step 1: Call buildContextForSession to get base context messages (the carried exchanges of a new chapter included)
+  const carried = getCarriedMessages(session, carryOver)
+  const baseMessages = buildContextForSession(
+    carried.length > 0 ? { ...session, messages: withCarryOver(session.messages, carried) } : session,
+    { keepToolCallRounds, settings }
+  )
 
   // Step 2: Apply selectMessagesForSendContext filtering
   // - Filter out error/errorCode messages
@@ -122,6 +150,7 @@ export function getContextTokensCacheKey(params: ContextTokensCacheKeyParams): r
     params.latestContextMessageId,
     params.latestCompactionBoundaryId,
     params.tokenizerType,
+    params.firstContextMessageId ?? null,
   ] as const
 }
 
@@ -159,13 +188,26 @@ export function getLatestCompactionBoundaryId(compactionPoints?: CompactionPoint
  * - pendingTasks (real-time queue status)
  */
 export function useContextTokens(options: UseContextTokensOptions): UseContextTokensResult {
-  const { sessionId, session, settings, model, modelSupportToolUseForFile, constructedMessage } = options
+  const { sessionId, session, settings, model, modelSupportToolUseForFile, constructedMessage, carryOver } = options
 
   // 1. contextMessages must be stable
   const contextMessages = useMemo(() => {
     if (!session) return []
-    return getContextMessagesForTokenEstimation(session, { settings })
-  }, [session?.messages, session?.compactionPoints, settings.maxContextMessageCount])
+    return getContextMessagesForTokenEstimation(session, { settings, carryOver })
+  }, [
+    session?.messages,
+    session?.threads,
+    session?.compactionPoints,
+    settings.maxContextMessageCount,
+    carryOver?.keepExchanges,
+    carryOver?.budgetTokens,
+  ])
+
+  // the part of the context that comes from the chapter before this one
+  const carriedMessageCount = useMemo(
+    () => (session ? getCarriedMessages(session, carryOver).length : 0),
+    [session?.messages, session?.threads, carryOver?.keepExchanges, carryOver?.budgetTokens]
+  )
 
   // 2. tokenizerType must be stable
   const tokenizerType = useMemo(() => getTokenizerType(model), [model?.provider, model?.modelId])
@@ -179,6 +221,7 @@ export function useContextTokens(options: UseContextTokensOptions): UseContextTo
       latestContextMessageId: contextMessages[contextMessages.length - 1]?.id ?? null,
       latestCompactionBoundaryId: getLatestCompactionBoundaryId(session.compactionPoints),
       tokenizerType,
+      firstContextMessageId: contextMessages[0]?.id ?? null,
     })
   }, [sessionId, session?.compactionPoints, settings.maxContextMessageCount, contextMessages, tokenizerType])
 
@@ -223,5 +266,6 @@ export function useContextTokens(options: UseContextTokensOptions): UseContextTo
     totalTokens: tokenResult.totalTokens,
     isCalculating: tokenResult.isCalculating,
     pendingTasks: tokenResult.pendingTasks,
+    carriedMessageCount,
   }
 }

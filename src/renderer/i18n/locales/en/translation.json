@@ -1261,5 +1261,7 @@
   "API key storage": "API key storage",
   "Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.": "Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.",
   "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.": "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.",
-  "Chapter Name": "Chapter Name"
+  "Chapter Name": "Chapter Name",
+  "The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.": "The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.",
+  "The model sees only this chapter, not the whole chat.": "The model sees only this chapter, not the whole chat."
 }
