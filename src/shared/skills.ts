@@ -112,7 +112,7 @@ export function parseSkillMarkdown(text: string, fileName = ''): Skill | null {
   body = body.trim()
   if (!body) return null
   const heading = /^#{1,3}\s+(.+)$/m.exec(body)?.[1]
-  const base = fileName.replace(/^.*[\\/]/, '').replace(/\.(md|markdown|txt)$/i, '')
+  const base = fileName.replace(/^.*[\\/]/, '').replace(/\.[A-Za-z0-9]{1,8}$/, '')
   // SKILL.md is the usual file name inside a skill's folder: it says nothing
   const fromFile = /^skill$/i.test(base) ? '' : base.replace(/[-_]+/g, ' ')
   const name = normalizeSkillName(header.name || heading || fromFile)

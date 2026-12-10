@@ -1301,5 +1301,18 @@
   "Instructions": "Instructions",
   "Add a skill": "Add a skill",
   "Import from Markdown files": "Import from Markdown files",
-  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens."
+  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.",
+  "Start of a chat": "Start of a chat",
+  "Greeting": "Greeting",
+  "Shown on the new-chat screen instead of the prompt. The model does not get it.": "Shown on the new-chat screen instead of the prompt. The model does not get it.",
+  "Template of the first message": "Template of the first message",
+  "Quick actions": "Quick actions",
+  "Buttons above the input of chats from this copilot. A click puts the phrase after what is typed, or sends it at once.": "Buttons above the input of chats from this copilot. A click puts the phrase after what is typed, or sends it at once.",
+  "Button label": "Button label",
+  "Send at once": "Send at once",
+  "The phrase": "The phrase",
+  "Add a quick action": "Add a quick action",
+  "Fill in the template first: {{fields}}": "Fill in the template first: {{fields}}",
+  "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.": "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.",
+  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base."
 }

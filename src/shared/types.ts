@@ -10,6 +10,7 @@ import {
 } from './types/session'
 import type { ThinkingLevel } from './models/thinking'
 import type { Skill } from './skills'
+import type { Starter } from './starter'
 import type { SessionZimBook } from './zim'
 import type { DocumentParserConfig, DocumentParserType } from './types/settings'
 
@@ -111,6 +112,8 @@ export interface CopilotDetail {
   profile?: CopilotProfile
   /** instructions the model loads on demand (see shared/skills.ts) */
   skills?: Skill[]
+  /** greeting, first-message template and quick actions for a chat from this copilot (see shared/starter.ts) */
+  starter?: Starter
   picUrl?: string // Deprecated
   avatar?: ImageSource
   backgroundImage?: ImageSource

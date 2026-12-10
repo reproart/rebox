@@ -1,6 +1,7 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
 import { Avatar, Button, FileButton, Flex, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { cleanSkills } from '@shared/skills'
+import { cleanStarter } from '@shared/starter'
 import type { CopilotDetail } from '@shared/types'
 import { IconMessageCircle2Filled, IconPhoto, IconUpload } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { trackingEvent } from '@/packages/event'
 import { CopilotProfileEditor } from './CopilotProfileEditor'
 import { CopilotSkillsEditor } from './CopilotSkillsEditor'
+import { CopilotStarterEditor } from './CopilotStarterEditor'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 
@@ -124,6 +126,7 @@ const CopilotSettingsModal = NiceModal.create(
         description: formData.description?.trim(),
         // only skills that have a name and instructions, with unique names
         skills: cleanSkills(formData.skills).length > 0 ? cleanSkills(formData.skills) : undefined,
+        starter: cleanStarter(formData.starter),
         updatedAt: Date.now(),
       }
 
@@ -309,6 +312,8 @@ const CopilotSettingsModal = NiceModal.create(
           />
 
           <CopilotProfileEditor value={formData.profile} onChange={(profile) => updateField('profile', profile)} />
+
+          <CopilotStarterEditor value={formData.starter} onChange={(starter) => updateField('starter', starter)} />
 
           <CopilotSkillsEditor value={formData.skills} onChange={(skills) => updateField('skills', skills)} />
         </Stack>

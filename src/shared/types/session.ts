@@ -201,6 +201,13 @@ const MessageUsageSchema = z.object({
 // Rebox: a skill of a copilot (see shared/skills.ts): instructions the model loads on demand
 export const SkillSchema = z.object({ name: z.string(), description: z.string(), content: z.string() })
 
+// Rebox: how a chat from a copilot starts (see shared/starter.ts)
+export const StarterSchema = z.object({
+  greeting: z.string().optional(),
+  template: z.string().optional(),
+  actions: z.array(z.object({ label: z.string(), text: z.string(), send: z.boolean().optional() })).optional(),
+})
+
 // Rebox: a copilot called for one message with `/` (see renderer/packages/copilot-call.ts); a snapshot, so that
 // regenerating the answer gives the same result after the copilot has been edited or deleted
 export const CopilotCallSchema = z.object({
@@ -311,6 +318,8 @@ export const SessionSchema = z.object({
   copilotId: z.string().optional(),
   // Rebox: the skills of the copilot the chat was started from, as they were then (see shared/skills.ts)
   skills: z.array(SkillSchema).optional().catch(undefined),
+  // Rebox: the quick actions (and greeting) of the copilot the chat was started from, as they were then
+  starter: StarterSchema.optional().catch(undefined),
   assistantAvatarKey: z.string().optional(),
   backgroundImage: ImageSourceSchema.optional(),
   settings: SessionSettingsSchema.optional(),

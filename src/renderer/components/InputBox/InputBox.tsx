@@ -21,6 +21,7 @@ import {
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
 import type { ThinkingLevel } from '@shared/models/thinking'
+import { nextField, type Starter, type StarterAction, type TemplateFill, unresolvedFields } from '@shared/starter'
 import { getModel } from '@shared/providers'
 import { formatNumber } from '@shared/utils'
 import type { ZimBook } from '@shared/zim'
@@ -159,6 +160,10 @@ export type InputBoxProps = {
   onStartNewThread?(): boolean
   onRollbackThread?(): boolean
   onClickSessionSettings?(): boolean | Promise<boolean>
+  /** the quick actions of the copilot the chat is from (see shared/starter.ts) */
+  starter?: Starter
+  /** the copilot's template for the first message, to be put into an empty input with its first field selected */
+  starterPrefill?: (TemplateFill & { key: string }) | null
 }
 
 function mergeSessionAttachmentStatesIntoFiles(
@@ -247,6 +252,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       onStartNewThread,
       onRollbackThread,
       onClickSessionSettings,
+      starter,
+      starterPrefill,
     },
     ref
   ) => {
@@ -345,6 +352,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     copilotSlashRef.current = copilotSlash
     const copilotNext = useUIStore((s) => s.copilotNext)
     const setCopilotNext = useUIStore((s) => s.setCopilotNext)
+
+    // Rebox: the copilot's template for the first message (see shared/starter.ts): the fields still to fill in
+    const starterFieldsRef = useRef<string[]>([])
+    const lastPrefillRef = useRef<{ key: string; text: string } | null>(null)
 
     const onMessageInputValueChange = useCallback((value: string) => {
       latestInputRef.current = value
@@ -780,6 +791,19 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
         return
       }
 
+      // a template field that was not filled in: ask for it, do not send `{{text}}` to the model
+      const unfilled = unresolvedFields(latestInputRef.current, starterFieldsRef.current)
+      if (unfilled.length > 0) {
+        toastActions.add(t('Fill in the template first: {{fields}}', { fields: unfilled.join(', ') }))
+        const el = messageInputFieldRef.current?.getElement()
+        const spot = el ? nextField(el.value, starterFieldsRef.current, 0) : null
+        if (el && spot) {
+          el.focus()
+          el.setSelectionRange(spot.start, spot.end)
+        }
+        return
+      }
+
       // Cancel any pending debounce so it won't overwrite the reset after send
       clearTimeout(debouncedUpdateTimerRef.current)
 
@@ -831,6 +855,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
           constructedMessage: latestMessage,
           needGenerating,
           onUserMessageReady: () => {
+            starterFieldsRef.current = []
+            lastPrefillRef.current = null
             messageInputFieldRef.current?.clearDraft()
             setLinks([])
             draftMessageIdRef.current = undefined
@@ -875,6 +901,30 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
         // the list of copilots, when it is open, takes arrows, Enter, Tab and Escape
         if (copilotSlashRef.current.handleKeyDown(event)) return
+
+        // Tab and Shift+Tab move between the fields of the copilot's template that are still to be filled in
+        if (
+          event.key === 'Tab' &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          starterFieldsRef.current.length > 0
+        ) {
+          const el = messageInputFieldRef.current?.getElement()
+          const spot = el
+            ? nextField(
+                el.value,
+                starterFieldsRef.current,
+                event.shiftKey ? el.selectionStart : el.selectionEnd,
+                event.shiftKey
+              )
+            : null
+          if (el && spot) {
+            event.preventDefault()
+            el.setSelectionRange(spot.start, spot.end)
+            return
+          }
+        }
 
         const isPressedHash: Record<ShortcutSendValue, boolean> = {
           '': false,
@@ -1306,6 +1356,56 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       }
     }, [quote])
 
+    // the template goes into an empty input with its first field selected; a draft the user wrote is not touched
+    useEffect(() => {
+      const field = messageInputFieldRef.current
+      const previous = lastPrefillRef.current
+      if (!starterPrefill) {
+        // the copilot was taken off: its template goes too, if the input still holds it unchanged
+        if (previous && field?.getValue() === previous.text) field.setValue('')
+        lastPrefillRef.current = null
+        starterFieldsRef.current = []
+        return
+      }
+      if (previous?.key === starterPrefill.key) return
+      const current = field?.getValue() ?? ''
+      if (current && !(previous && current === previous.text)) return
+      field?.setValue(starterPrefill.text)
+      lastPrefillRef.current = { key: starterPrefill.key, text: starterPrefill.text }
+      starterFieldsRef.current = starterPrefill.fields
+      // after the input has taken the text (it grows to fit it), select the first field so that typing replaces it
+      const select = () => {
+        const el = field?.getElement()
+        if (!el || el.value !== starterPrefill.text) return false
+        el.focus()
+        const spot = starterPrefill.select ?? { start: starterPrefill.text.length, end: starterPrefill.text.length }
+        el.setSelectionRange(spot.start, spot.end)
+        return true
+      }
+      const timer = setTimeout(select, 60)
+      const later = setTimeout(select, 300)
+      return () => {
+        clearTimeout(timer)
+        clearTimeout(later)
+      }
+    }, [starterPrefill])
+
+    // a quick action of the copilot: its phrase goes after what is typed, and is sent at once if it says so
+    const runStarterAction = useCallback((action: StarterAction) => {
+      const field = messageInputFieldRef.current
+      if (!field) return
+      const current = field.getValue().replace(/\s+$/, '')
+      const next = current ? `${current}\n\n${action.text}` : action.text
+      field.setValue(next)
+      latestInputRef.current = next
+      if (action.send) {
+        handleSubmitRef.current()
+        return
+      }
+      dom.focusMessageInput()
+      dom.setMessageInputCursorToEnd()
+    }, [])
+
     const handleKnowledgeBaseSelect = useCallback(
       (kb: KnowledgeBase | null) => {
         if (!kb) return
@@ -1401,6 +1501,24 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 >
                   <ScalableIcon icon={IconX} size={12} />
                 </ActionIcon>
+              </Flex>
+            )}
+
+            {/* The quick actions of the copilot the chat is from */}
+            {starter?.actions && starter.actions.length > 0 && (
+              <Flex gap={6} wrap="wrap" className="self-start">
+                {starter.actions.map((action) => (
+                  <Button
+                    key={action.label}
+                    size="compact-xs"
+                    radius="xl"
+                    variant="light"
+                    disabled={isCompactionRunning}
+                    onClick={() => runStarterAction(action)}
+                  >
+                    {action.label}
+                  </Button>
+                ))}
               </Flex>
             )}
 

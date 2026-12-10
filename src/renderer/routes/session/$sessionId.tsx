@@ -245,6 +245,7 @@ function RouteComponent() {
             generating={!!lastGeneratingMessage}
             onSubmit={onSubmit}
             onStopGenerating={onStopGenerating}
+            starter={currentSession.starter}
           />
         </ErrorBoundary>
       </Box>

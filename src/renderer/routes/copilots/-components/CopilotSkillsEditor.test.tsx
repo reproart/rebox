@@ -11,6 +11,10 @@ vi.mock('react-i18next', () => ({
       vars ? Object.entries(vars).reduce((s, [k, v]) => s.replace(`{{${k}}}`, String(v)), key) : key,
   }),
 }))
+const parseFileLocally = vi.fn()
+const getBlob = vi.fn()
+vi.mock('@/platform', () => ({ default: { type: 'desktop', parseFileLocally: (f: File) => parseFileLocally(f) } }))
+vi.mock('@/storage', () => ({ default: { getBlob: (k: string) => getBlob(k) } }))
 const toasts: string[] = []
 vi.mock('@/stores/toastActions', () => ({ add: (text: string) => toasts.push(text) }))
 
@@ -91,6 +95,25 @@ describe('the skills editor', () => {
     fireEvent.change(input, { target: { files } })
     await waitFor(() => expect(screen.getByTestId('names').textContent).toBe('Glossary|Checklist'))
     expect(toasts).toEqual(['Imported 2 skills, 1 files had no name or text'])
+  })
+
+  it("reads a document (PDF, Word…) with the app's parser, and says when a long one was cut", async () => {
+    parseFileLocally.mockResolvedValueOnce({ isSupported: true, key: 'k1' })
+    getBlob.mockResolvedValueOnce(`Contract terms\n\n${'clause '.repeat(4000)}`)
+    parseFileLocally.mockResolvedValueOnce({ isSupported: false, errorCode: 'unsupported' })
+    const { container } = render(<Harness />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    const files = [
+      new File(['%PDF'], 'contract-terms.pdf', { type: 'application/pdf' }),
+      new File(['x'], 'photo.heic', { type: 'image/heic' }),
+    ]
+    fireEvent.change(input, { target: { files } })
+    await waitFor(() => expect(screen.getByTestId('names').textContent).toBe('contract terms'))
+    expect(toasts[0]).toBe(
+      'Cut to 20000 characters: contract terms. Split a long text into several skills, or put it in a knowledge base.'
+    )
+    expect(toasts[1]).toBe('Imported 1 skills, 1 files had no name or text')
+    expect(parseFileLocally).toHaveBeenCalledTimes(2)
   })
 
   it('deletes a skill', () => {

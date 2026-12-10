@@ -15,12 +15,25 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { estimateTokens } from '@/packages/token'
+import platform from '@/platform'
+import storage from '@/storage'
 import * as toastActions from '@/stores/toastActions'
 
 /**
  * The skills of a copilot: named instructions the model loads only when a task needs them (see shared/skills.ts).
  * The editor shows what they cost: the list is in every request, the texts only when loaded.
  */
+
+const PLAIN_TEXT = /\.(md|markdown|txt|csv|json|ya?ml)$/i
+
+/** The text of a reference file: read as it is, or, for documents (PDF, Word…), by the app's own parser */
+async function readFileText(file: File): Promise<string> {
+  if (PLAIN_TEXT.test(file.name) || file.type.startsWith('text/')) return await file.text()
+  if (platform.type !== 'desktop') throw new Error('Documents can be read in the desktop app only')
+  const parsed = await platform.parseFileLocally(file)
+  if (!parsed.isSupported || !parsed.key) throw new Error(parsed.errorCode || 'unsupported')
+  return (await storage.getBlob(parsed.key).catch(() => '')) || ''
+}
 
 /** What is wrong with the skill at `index`, so that it would not be kept; null when nothing */
 export function skillIssue(skills: Skill[], index: number): 'name' | 'content' | 'duplicate' | null {
@@ -49,16 +62,36 @@ export function CopilotSkillsEditor(props: { value?: Skill[]; onChange: (skills:
 
   const importFiles = async (files: File[]) => {
     const added: Skill[] = []
+    const cut: string[] = []
     let skipped = 0
     for (const file of files) {
-      const skill = parseSkillMarkdown(await file.text(), file.name)
-      if (skill) added.push(skill)
-      else skipped++
+      let text = ''
+      try {
+        text = await readFileText(file)
+      } catch {
+        // not a file the app can read: counted as skipped
+      }
+      const skill = parseSkillMarkdown(text, file.name)
+      if (skill) {
+        added.push(skill)
+        if (text.trim().length > SKILL_CONTENT_MAX) cut.push(skill.name)
+      } else skipped++
     }
     // a skill with the same name replaces the one already there
     const names = new Set(added.map((s) => s.name.toLowerCase()))
     const next = [...skills.filter((s) => !names.has(normalizeSkillName(s.name).toLowerCase())), ...added]
     set(next)
+    if (cut.length > 0) {
+      toastActions.add(
+        t(
+          'Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.',
+          {
+            max: SKILL_CONTENT_MAX,
+            names: cut.join(', '),
+          }
+        )
+      )
+    }
     toastActions.add(
       skipped > 0
         ? t('Imported {{count}} skills, {{skipped}} files had no name or text', { count: added.length, skipped })
@@ -184,7 +217,7 @@ export function CopilotSkillsEditor(props: { value?: Skill[]; onChange: (skills:
             </Button>
             <FileButton
               onChange={(files) => void importFiles(files)}
-              accept=".md,.markdown,.txt,text/markdown,text/plain"
+              accept=".md,.markdown,.txt,.csv,.json,.pdf,.docx,.pptx,.xlsx,.epub,text/markdown,text/plain"
               multiple
             >
               {(p) => (

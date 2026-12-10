@@ -1301,5 +1301,18 @@
   "Instructions": "Инструкции",
   "Add a skill": "Добавить навык",
   "Import from Markdown files": "Импорт из файлов Markdown",
-  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "В каждом запросе: список, ~{{list}} токенов. Только при загрузке: тексты, ~{{text}} токенов."
+  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "В каждом запросе: список, ~{{list}} токенов. Только при загрузке: тексты, ~{{text}} токенов.",
+  "Start of a chat": "Начало чата",
+  "Greeting": "Приветствие",
+  "Shown on the new-chat screen instead of the prompt. The model does not get it.": "Показывается на экране нового чата вместо подсказки. Модель его не получает.",
+  "Template of the first message": "Шаблон первого сообщения",
+  "Quick actions": "Быстрые действия",
+  "Buttons above the input of chats from this copilot. A click puts the phrase after what is typed, or sends it at once.": "Кнопки над полем ввода в чатах из этого Copilot. Нажатие добавляет фразу после набранного или сразу отправляет её.",
+  "Button label": "Подпись кнопки",
+  "Send at once": "Сразу отправить",
+  "The phrase": "Фраза",
+  "Add a quick action": "Добавить быстрое действие",
+  "Fill in the template first: {{fields}}": "Сначала заполните шаблон: {{fields}}",
+  "Goes into the input when the chat starts. Write {{field}} where the user fills something in, or {{fieldWithValue}}. Tab jumps to the next field; a message with an unfilled field is not sent.": "Попадает в поле ввода при начале чата. Пишите {{field}} там, где пользователь что-то вносит, или {{fieldWithValue}}. Tab переходит к следующему полю; сообщение с незаполненным полем не отправляется.",
+  "Cut to {{max}} characters: {{names}}. Split a long text into several skills, or put it in a knowledge base.": "Обрезано до {{max}} символов: {{names}}. Длинный текст разделите на несколько навыков или положите в базу знаний."
 }

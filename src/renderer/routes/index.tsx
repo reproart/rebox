@@ -2,6 +2,7 @@ import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stack, Text } from '@mantine/core'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { cleanSkills, type Skill } from '@shared/skills'
+import { cleanStarter, fillTemplate } from '@shared/starter'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
 import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
@@ -100,6 +101,7 @@ function Index() {
       backgroundImage: selectedCopilot?.backgroundImage,
       // the copilot's skills as they are now: the chat keeps them (see shared/skills.ts)
       skills: skillsOf(selectedCopilot?.skills),
+      starter: cleanStarter(selectedCopilot?.starter),
       name: selectedCopilot?.name || 'Untitled',
       messages: selectedCopilot
         ? [
@@ -147,6 +149,13 @@ function Index() {
     appliedProfile.current = profile
   }, [selectedCopilot?.id, selectedCopilot?.updatedAt, knowledgeBasesKnown, zimKnown])
 
+  // the copilot's template for the first message goes into the input, the first field selected
+  const starterPrefill = useMemo(() => {
+    const template = session.starter?.template
+    if (!template) return null
+    return { key: `${session.copilotId ?? ''}:${template}`, ...fillTemplate(template) }
+  }, [session.starter?.template, session.copilotId])
+
   const routerState = useRouterState()
   useEffect(() => {
     const { copilotId, copilot } = routerState.location.search
@@ -165,6 +174,7 @@ function Index() {
         picUrl: c.avatar?.type === 'url' ? c.avatar.url : c.picUrl,
         backgroundImage: c.backgroundImage,
         skills: skillsOf(c.skills),
+        starter: cleanStarter(c.starter),
         name: c.name || 'Untitled',
         messages: [
           {
@@ -195,6 +205,7 @@ function Index() {
         messages: session.messages,
         copilotId: session.copilotId,
         skills: session.skills,
+        starter: session.starter,
         settings: session.settings,
       })
 
@@ -375,8 +386,12 @@ function Index() {
                   </ActionIcon>
                 </Flex>
 
-                <Text c="chatbox-secondary" className="line-clamp-5">
-                  {session.messages[0]?.contentParts?.map((part) => (part.type === 'text' ? part.text : '')).join('') ||
+                <Text c="chatbox-secondary" className="line-clamp-5 whitespace-pre-wrap">
+                  {/* the copilot's greeting, or else its prompt */}
+                  {session.starter?.greeting ||
+                    session.messages[0]?.contentParts
+                      ?.map((part) => (part.type === 'text' ? part.text : ''))
+                      .join('') ||
                     ''}
                 </Text>
               </Stack>
@@ -397,6 +412,8 @@ function Index() {
             onThinkingLevelChange={onThinkingLevelChange}
             onClickSessionSettings={onClickSessionSettings}
             onSubmit={handleSubmit}
+            starter={session.starter}
+            starterPrefill={starterPrefill}
           />
         </Stack>
       </div>

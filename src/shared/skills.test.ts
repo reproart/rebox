@@ -83,6 +83,11 @@ describe('a skill from a Markdown file', () => {
     })
   })
 
+  it('takes the name of a document from its file name without the extension, whatever it is', () => {
+    expect(parseSkillMarkdown('Some text.', 'Contract_terms-2026.pdf')?.name).toBe('Contract terms 2026')
+    expect(parseSkillMarkdown('Some text.', 'C:\\docs\\price list.docx')?.name).toBe('price list')
+  })
+
   it('gives nothing for an empty file or one that has no name at all', () => {
     expect(parseSkillMarkdown('', 'a.md')).toBeNull()
     expect(parseSkillMarkdown('---\nname: x\n---\n', 'a.md')).toBeNull()
