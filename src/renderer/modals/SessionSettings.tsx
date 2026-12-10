@@ -46,6 +46,7 @@ import { trackingEvent } from '@/packages/event'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { updateSession } from '@/stores/chatStore'
+import { threadNameAfterRename } from '@/utils/session-utils'
 import { getSessionMeta, mergeSettings } from '@/stores/sessionHelpers'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
@@ -110,6 +111,9 @@ const SessionSettingsModal = NiceModal.create(
 
     const applySessionChanges = (target: Session) => {
       target.name = (target.name ?? '').trim() || session.name
+      // a chat with one thread: the thread takes the new name too
+      const threadName = threadNameAfterRename(target, session.name, target.name)
+      if (threadName !== undefined) target.threadName = threadName
       const trimmed = systemPrompt.trim()
       const messages = Array.isArray(target.messages) ? [...target.messages] : []
       if (trimmed === '') {

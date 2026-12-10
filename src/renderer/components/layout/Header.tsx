@@ -9,6 +9,7 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { scheduleGenerateNameAndThreadName, scheduleGenerateThreadName } from '@/stores/sessionActions'
 import * as settingActions from '@/stores/settingActions'
+import { threadBadgeName } from '@/utils/session-utils'
 import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
 import { ScalableIcon } from '../common/ScalableIcon'
@@ -24,6 +25,8 @@ export default function Header(props: { session: Session }) {
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
 
   const { session: currentSession } = props
+  // the thread's name next to the title: only in a chat with several threads (see threadBadgeName)
+  const threadBadge = threadBadgeName(currentSession)
 
   useEffect(() => {
     const autoGenerateTitle = settingActions.getAutoGenerateTitle()
@@ -83,7 +86,7 @@ export default function Header(props: { session: Session }) {
           <Text fw={500} size="15px" lineClamp={1}>
             {currentSession?.name}
           </Text>
-          {currentSession?.threadName && currentSession.threadName !== currentSession.name && (
+          {threadBadge && (
             <Badge
               size="xs"
               variant="light"
@@ -93,7 +96,7 @@ export default function Header(props: { session: Session }) {
               className="flex-shrink-0"
               classNames={{ label: 'truncate' }}
             >
-              {currentSession.threadName}
+              {threadBadge}
             </Badge>
           )}
           <Tooltip label={t('Customize settings for the current conversation')}>

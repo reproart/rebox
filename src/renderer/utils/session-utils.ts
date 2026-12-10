@@ -26,6 +26,32 @@ export function migrateSession(session: Session): Session {
   }
 }
 
+/**
+ * The name of the current thread, for the grey label next to the chat's title: only when it says something the
+ * title does not, that is when the chat has other threads (New Thread) and this one has a name of its own. In a
+ * chat with one thread the label repeated the title, and after a rename it showed the old, stale name.
+ */
+export function threadBadgeName(session: Pick<Session, 'name' | 'threadName' | 'threads'>): string | null {
+  if (!session.threads?.length) return null
+  const name = session.threadName?.trim()
+  return name && name !== session.name ? name : null
+}
+
+/**
+ * A chat with one thread was named together with it (the name the model gave is both). When the chat is renamed,
+ * the thread takes the new name too, so that it does not keep the old one for later (the thread list). Returns
+ * the new thread name, or undefined when the thread has a name of its own (the chat has other threads) or the
+ * name did not change.
+ */
+export function threadNameAfterRename(
+  session: Pick<Session, 'threads'>,
+  oldName: string,
+  newName: string
+): string | undefined {
+  if (session.threads?.length || oldName === newName) return undefined
+  return newName
+}
+
 export function sortSessions(sessions: SessionMeta[]): SessionMeta[] {
   const reversed: SessionMeta[] = []
   const pinned: SessionMeta[] = []
@@ -43,10 +69,7 @@ export function sortSessions(sessions: SessionMeta[]): SessionMeta[] {
   return pinned.concat(reversed)
 }
 
-export function createSessionMetaRecordsFromLegacyList(
-  sessions: SessionMeta[],
-  now = Date.now()
-): SessionMetaRecord[] {
+export function createSessionMetaRecordsFromLegacyList(sessions: SessionMeta[], now = Date.now()): SessionMetaRecord[] {
   const sortedVisibleSessions = sortSessions(sessions)
   const sortOrderById = new Map(sortedVisibleSessions.map((session, i) => [session.id, now - i * 1000]))
   const hiddenSortOrderStart = now - sortedVisibleSessions.length * 1000

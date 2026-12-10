@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { SessionMeta } from '@shared/types'
 import { sortSessionRecords } from '@/storage/SessionMetaStorage'
 
-import { createSessionMetaRecordsFromLegacyList, sortSessions } from './session-utils'
+import {
+  createSessionMetaRecordsFromLegacyList,
+  sortSessions,
+  threadBadgeName,
+  threadNameAfterRename,
+} from './session-utils'
 
 describe('sortSessions', () => {
   it('returns empty array for empty input', () => {
@@ -67,5 +72,35 @@ describe('createSessionMetaRecordsFromLegacyList', () => {
       'social',
       'travel',
     ])
+  })
+})
+
+describe('threadBadgeName', () => {
+  const thread = { id: 't', name: 'old', messages: [], createdAt: 0 }
+
+  it('shows nothing in a chat with one thread: it repeated the title, or kept the name from before a rename', () => {
+    expect(threadBadgeName({ name: 'Телеграм', threadName: 'Приветствие без конкретного запроса' })).toBeNull()
+    expect(threadBadgeName({ name: 'Телеграм', threadName: 'Телеграм', threads: [] })).toBeNull()
+  })
+
+  it('shows the current thread name in a chat with several threads, when it differs from the title', () => {
+    expect(threadBadgeName({ name: 'Chat', threadName: 'Second topic', threads: [thread] })).toBe('Second topic')
+    expect(threadBadgeName({ name: 'Chat', threadName: 'Chat', threads: [thread] })).toBeNull()
+    expect(threadBadgeName({ name: 'Chat', threadName: '  ', threads: [thread] })).toBeNull()
+    expect(threadBadgeName({ name: 'Chat', threads: [thread] })).toBeNull()
+  })
+})
+
+describe('threadNameAfterRename', () => {
+  it('gives the thread the new name in a chat with one thread', () => {
+    expect(threadNameAfterRename({}, 'Old', 'New')).toBe('New')
+    expect(threadNameAfterRename({ threads: [] }, 'Old', 'New')).toBe('New')
+  })
+
+  it('leaves the thread name alone when there are other threads, or the name did not change', () => {
+    expect(
+      threadNameAfterRename({ threads: [{ id: 't', name: 'x', messages: [], createdAt: 0 }] }, 'Old', 'New')
+    ).toBeUndefined()
+    expect(threadNameAfterRename({}, 'Same', 'Same')).toBeUndefined()
   })
 })
