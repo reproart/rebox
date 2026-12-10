@@ -66,7 +66,7 @@ export function RouteComponent() {
       </Stack>
 
       <Stack gap="xs">
-        <Text fw={600}>{t('Default Thread Naming Model')}</Text>
+        <Text fw={600}>{t('Default Chapter Naming Model')}</Text>
 
         <ModelSelector
           position="bottom-start"
@@ -96,7 +96,7 @@ export function RouteComponent() {
         </ModelSelector>
 
         <Text c="chatbox-tertiary" size="xs">
-          {t('Chatbox will automatically use this model to rename threads.')}
+          {t('Rebox will automatically use this model to name chapters.')}
         </Text>
       </Stack>
 

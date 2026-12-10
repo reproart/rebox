@@ -41,8 +41,13 @@ const ThreadNameEdit = NiceModal.create((props: { sessionId: string; threadId: s
   }, [])
 
   return (
-    <AdaptiveModal opened={modal.visible} onClose={onClose} centered title={t('Edit Thread Name')}>
-      <Input autoFocus={!isSmallScreen} placeholder="Thread Name" value={threadName} onChange={onContentInput} />
+    <AdaptiveModal opened={modal.visible} onClose={onClose} centered title={t('Rename Chapter')}>
+      <Input
+        autoFocus={!isSmallScreen}
+        placeholder={t('Chapter Name') as string}
+        value={threadName}
+        onChange={onContentInput}
+      />
 
       <AdaptiveModal.Actions>
         <AdaptiveModal.CloseButton onClick={onClose} />

@@ -716,6 +716,14 @@ export async function searchSessions(searchInput: string, sessionId?: string, on
   }
 }
 
+/** When a chapter began: the time of its first message (an archived thread's own `createdAt` is when it was archived) */
+export function chapterStartedAt(messages: Message[], fallback?: number): number | undefined {
+  return messages.find((m) => m.role !== 'system' && m.timestamp !== undefined)?.timestamp ?? fallback
+}
+
+const chapterDateLabel = (time: number | undefined) =>
+  time === undefined ? undefined : new Date(time).toLocaleString()
+
 export function getCurrentThreadHistoryHash(s: Session) {
   const ret: { [firstMessageId: string]: SessionThreadBrief } = {}
   if (s.threads) {
@@ -723,19 +731,23 @@ export function getCurrentThreadHistoryHash(s: Session) {
       if (!thread.messages || thread.messages.length === 0) {
         continue
       }
+      const startedAt = chapterStartedAt(thread.messages, thread.createdAt)
       ret[thread.messages[0].id] = {
         id: thread.id,
         name: thread.name,
-        createdAt: thread.createdAt,
-        createdAtLabel: new Date(thread.createdAt).toLocaleString(),
+        createdAt: startedAt,
+        createdAtLabel: chapterDateLabel(startedAt),
         firstMessageId: thread.messages[0].id,
         messageCount: thread.messages.length,
       }
     }
     if (s.messages && s.messages.length > 0) {
+      const startedAt = chapterStartedAt(s.messages)
       ret[s.messages[0].id] = {
         id: s.id,
         name: s.threadName || '',
+        createdAt: startedAt,
+        createdAtLabel: chapterDateLabel(startedAt),
         firstMessageId: s.messages[0].id,
         messageCount: s.messages.length,
       }

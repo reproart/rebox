@@ -61,15 +61,9 @@ function _errorI18nKeys(t: (key: string) => string) {
   t(
     'The {{model}} API itself does not support sending files, so Rebox sends it only text-based files (including code).'
   )
-  t(
-    'An error occurred while processing your request. Please try again later.'
-  )
-  t(
-    'An unknown error occurred. Please try again later.'
-  )
-  t(
-    'The {{model}} API itself does not support web browsing. Supported models: {{supported_web_browsing_models}}'
-  )
+  t('An error occurred while processing your request. Please try again later.')
+  t('An unknown error occurred. Please try again later.')
+  t('The {{model}} API itself does not support web browsing. Supported models: {{supported_web_browsing_models}}')
   t('The {{model}} API itself does not support web browsing. Supported models: {{supported_web_browsing_models}}')
   t(
     'No search results found. Please use another <OpenExtensionSettingButton>search provider</OpenExtensionSettingButton> or try again later.'
@@ -167,8 +161,8 @@ function _otherI18nKeys(t: (key: string) => string) {
   t('Bubble')
 
   // src/renderer/modals/ExportChat.tsx
-  t('All threads')
-  t('Current thread')
+  t('All chapters')
+  t('Current chapter')
 
   // src/renderer/components/settings/DocumentParserSettings.tsx
   t('Text Only')

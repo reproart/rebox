@@ -624,17 +624,17 @@ const ThreadLabel: FC<ThreadLabelProps> = memo(({ thread, sessionId }) => {
         position="bottom"
         items={[
           {
-            text: t('Edit Thread Name'),
+            text: t('Rename Chapter'),
             icon: IconPencil,
             onClick: handleEditThreadName,
           },
           {
-            text: t('Show in Thread List'),
+            text: t('Show in Chapter List'),
             icon: IconListTree,
             onClick: handleOpenHistoryDrawer,
           },
           {
-            text: t('Continue this thread'),
+            text: t('Continue this chapter'),
             icon: IconSwitch3,
             onClick: handleContinueThread,
           },
@@ -659,7 +659,7 @@ const ThreadLabel: FC<ThreadLabelProps> = memo(({ thread, sessionId }) => {
         >
           <span className="pr-1 opacity-60">#</span>
           <span className="truncate inline-block align-bottom max-w-[calc(50%-4rem)] md:max-w-[calc(30%-4rem)]">
-            {thread.name || t('New Thread')}
+            {thread.name || t('New Chapter')}
           </span>
           {thread.createdAtLabel && <span className="pl-1 opacity-60 text-xs">{thread.createdAtLabel}</span>}
         </span>

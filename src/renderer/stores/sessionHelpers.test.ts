@@ -137,6 +137,8 @@ vi.mock('@/stores/chatStore', () => ({
 }))
 
 import {
+  chapterStartedAt,
+  getCurrentThreadHistoryHash,
   isSessionAttachmentRagAuthError,
   isSessionAttachmentRagIndexingError,
   prepareFileAttachment,
@@ -348,5 +350,44 @@ describe('preprocessFile local parser fallback', () => {
     expect(result.ragMode).toBe('inline')
     expect(result.byteLength).toBe(SESSION_ATTACHMENT_RAG_MAX_PARSED_BYTE_LENGTH + 1)
     expect(result.tokenCountMap?.default).toBe(parsedContent.length)
+  })
+})
+
+describe('chapter dates', () => {
+  const m = (id: string, role: 'user' | 'assistant' | 'system', timestamp?: number) =>
+    ({ id, role, contentParts: [{ type: 'text', text: id }], timestamp }) as never
+
+  it('a chapter began at its first message, not when it was archived', () => {
+    const started = Date.UTC(2026, 11, 10, 8, 0, 0)
+    const archivedAt = Date.UTC(2026, 11, 10, 9, 0, 0)
+    expect(
+      chapterStartedAt([m('sys', 'system', 1), m('u', 'user', started), m('a', 'assistant', started + 5)], archivedAt)
+    ).toBe(started)
+    expect(chapterStartedAt([m('u', 'user')], archivedAt)).toBe(archivedAt) // no time on the messages: the archive time
+    expect(chapterStartedAt([m('u', 'user')])).toBeUndefined()
+  })
+
+  it('gives every chapter a date, the current one too (the list showed empty brackets for it)', () => {
+    const first = Date.UTC(2026, 11, 10, 8, 0, 0)
+    const second = Date.UTC(2026, 11, 10, 8, 30, 0)
+    const session = {
+      id: 's',
+      name: 'Chat',
+      threadName: 'Now',
+      threads: [
+        {
+          id: 't1',
+          name: 'Before',
+          createdAt: Date.UTC(2026, 11, 10, 9, 0, 0),
+          messages: [m('b1', 'user', first), m('b2', 'assistant', first + 1)],
+        },
+      ],
+      messages: [m('c1', 'user', second)],
+    } as never
+    const hash = getCurrentThreadHistoryHash(session)
+    expect(hash.b1).toMatchObject({ name: 'Before', createdAt: first, messageCount: 2 })
+    expect(hash.b1.createdAtLabel).toBe(new Date(first).toLocaleString())
+    expect(hash.c1).toMatchObject({ name: 'Now', createdAt: second, messageCount: 1 })
+    expect(hash.c1.createdAtLabel).toBe(new Date(second).toLocaleString())
   })
 })

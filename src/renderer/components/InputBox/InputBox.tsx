@@ -32,13 +32,12 @@ import {
   IconChecks,
   IconChevronRight,
   IconCirclePlus,
-  IconFilePencil,
   IconFolder,
   IconHammer,
   IconLink,
   IconPhoto,
   IconPlayerStopFilled,
-  IconPlus,
+  IconPin,
   IconSettings,
   IconVocabulary,
   IconWorldWww,
@@ -1745,7 +1744,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
                 {!isSmallScreen &&
                   (showRollbackThreadButton ? (
-                    <Tooltip label={t('Rollback Thread')} position="top" withArrow>
+                    <Tooltip label={t('Rollback Chapter')} position="top" withArrow>
                       <UnstyledButton
                         onClick={rollbackThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
@@ -1758,13 +1757,13 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       </UnstyledButton>
                     </Tooltip>
                   ) : (
-                    <Tooltip label={t('New Thread')} position="top" withArrow>
+                    <Tooltip label={t('New Chapter')} position="top" withArrow>
                       <UnstyledButton
                         onClick={startNewThread}
                         disabled={!onStartNewThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
                       >
-                        <IconFilePencil size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
+                        <IconPin size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Tooltip>
                   ))}
@@ -1803,8 +1802,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       </UnstyledButton>
                     </Menu.Target>
                     <Menu.Dropdown>
-                      <Menu.Item leftSection={<ScalableIcon icon={IconPlus} size={16} />} onClick={startNewThread}>
-                        {t('New Thread')}
+                      <Menu.Item leftSection={<ScalableIcon icon={IconPin} size={16} />} onClick={startNewThread}>
+                        {t('New Chapter')}
                       </Menu.Item>
                       <Menu.Item
                         leftSection={<ScalableIcon icon={IconAdjustmentsHorizontal} size={16} />}

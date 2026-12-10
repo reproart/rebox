@@ -4,7 +4,11 @@
 
 Every chat keeps its own model, tools and settings. The list on the left can be searched (`Ctrl/Cmd+K`); star a chat to keep it at the top. Rebox gives a new chat a short title in your language (3–7 words); you can turn that off in **Settings → Chat Settings**.
 
-**New Thread** starts a fresh thread in the same chat; **Rollback Thread** goes back.
+## Chapters
+
+A long chat can be divided into **chapters**. The **pin** button under the input box (**New Chapter**) closes the current chapter and starts the next one in the same chat: the earlier messages stay on the screen, with a heading line for each chapter (its name and the date it began), and the model starts the new chapter **with its context cleared, except for the last exchanges of the chapter before it** (2 by default: a request and its answer, word for word), so the tone of the conversation and what "this" refers to do not change at once. Change the number in **Settings → Chat Settings → Latest exchanges kept word for word** (the same setting as for a compaction; 0 starts the chapter from nothing). What is carried over is taken from the earlier chapter when a request is made: nothing is copied into the chat.
+
+**Chapters** (the list icon in the header) shows all chapters with their dates (*name — date*): click one to go to it, or use its menu to **rename**, **continue** it (it becomes the current one) or delete it. **Rollback Chapter** (the arrow that replaces the pin for a few seconds after you start a new chapter) takes that step back. A label with the current chapter's name is shown next to the title only in a chat with several chapters.
 
 **Reply to a passage:** select text inside a message (yours or the model's) and press **Reply** next to it: the selection goes into the input box as a quote (`> …`), with an empty line under it, so you can answer that passage exactly. The **Quote** button in a message's menu quotes the whole message.
 

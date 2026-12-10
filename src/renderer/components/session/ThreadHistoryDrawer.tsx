@@ -59,7 +59,7 @@ export default function ThreadHistoryDrawer({ session }: { session: Session }) {
       open={!!showDrawer}
       onClose={() => setShowDrawer(false)}
       onOpen={() => setShowDrawer(true)}
-      title={t('Thread History') || ''}
+      title={t('Chapters') || ''}
       ModalProps={{
         keepMounted: true, // Better open performance on mobile.
       }}
@@ -76,7 +76,7 @@ export default function ThreadHistoryDrawer({ session }: { session: Session }) {
     >
       <Flex align="center" justify="space-between" className="px-sm py-xs">
         <Text size="md" fw={600}>
-          {t('Thread History')}
+          {t('Chapters')}
         </Text>
         <ActionIcon variant="transparent" color="chatbox-primary" onClick={() => setShowDrawer(false)}>
           <ScalableIcon icon={IconX} size={20} />
@@ -107,7 +107,7 @@ function ThreadItem(props: {
 }) {
   const { t } = useTranslation()
   const { thread, goto, switchThread, lastOne } = props
-  const threadName = thread.name || t('New Thread')
+  const threadName = thread.name || t('New Chapter')
   const currentSessionId = useAtomValue(currentSessionIdAtom)
   const isSmallScreen = useIsSmallScreen()
 
@@ -137,13 +137,14 @@ function ThreadItem(props: {
         {thread.messageCount}
       </Text> */}
       <Text size="xs" lineClamp={1} flex={1}>
-        {threadName} ({thread.createdAtLabel})
+        {threadName}
+        {thread.createdAtLabel ? ` — ${thread.createdAtLabel}` : ''}
       </Text>
       <ActionMenu
         position="bottom"
         type="desktop"
         items={[
-          { text: t('Edit Thread Name'), icon: IconEdit, onClick: onEditButtonClick },
+          { text: t('Rename Chapter'), icon: IconEdit, onClick: onEditButtonClick },
           { text: t('Switch'), icon: IconSwitch, onClick: onSwitchButtonClick },
           {
             divider: true,

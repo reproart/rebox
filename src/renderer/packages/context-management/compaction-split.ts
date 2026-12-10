@@ -64,3 +64,29 @@ export function splitForCompaction(
   }
   return { boundaryIndex: -1, tailStart: -1 }
 }
+
+/**
+ * The last `keepExchanges` exchanges of a chat (a request and its answer, with what the answer did), as many as
+ * fit the token budget, or none. System messages and summaries are not part of them. Used to carry the end of one
+ * chapter into the next, so that the tone of the conversation does not change at once.
+ */
+export function lastExchanges(
+  messages: Message[],
+  keepExchanges: number,
+  budgetTokens: number,
+  estimate: (messages: Message[]) => number
+): Message[] {
+  const content = messages.filter(isContent)
+  const turnStarts: number[] = []
+  content.forEach((m, i) => {
+    if (isTurnStart(m)) turnStarts.push(i)
+  })
+  const wanted = Math.max(0, Math.min(Math.floor(keepExchanges), MAX_KEEP_EXCHANGES, turnStarts.length))
+  for (let k = wanted; k >= 1; k--) {
+    const tail = content
+      .slice(turnStarts[turnStarts.length - k])
+      .filter((m) => !m.generating && !m.error && !m.errorCode)
+    if (tail.length > 0 && estimate(tail) <= budgetTokens) return tail
+  }
+  return []
+}

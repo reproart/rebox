@@ -164,7 +164,7 @@ export default function Toolbar({ sessionId }: { sessionId: string }) {
         position="bottom-end"
         items={[
           {
-            text: t('Thread History'),
+            text: t('Chapters'),
             icon: IconHistory,
             onClick: () => setThreadHistoryDrawerOpen(true),
           },

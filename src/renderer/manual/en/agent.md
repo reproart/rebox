@@ -45,7 +45,7 @@ With an **Expert Model** set (a strong model), the chat and the agent can consul
 | Setting (Settings → Default Models) | What it is for |
 |---|---|
 | Default Chat Model | the model for new chats |
-| Default Thread Naming Model | a small, cheap model for chat titles |
+| Default Chapter Naming Model | a small, cheap model for chat titles |
 | Search Term Construction Model | writes search queries |
 | **OCR Model** | recognizes images and scanned PDF pages; any model that can see images |
 

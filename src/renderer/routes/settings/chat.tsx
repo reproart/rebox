@@ -598,7 +598,7 @@ function ContextManagementSection() {
         />
         <Text c="chatbox-tertiary" size="xs" mt="md">
           {t(
-            'After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what "this" refers to carry over. Only what is before them is summarized. 0: summarize everything.'
+            'After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what "this" refers to carry over. Only what is before them is summarized. A new chapter starts the same way: with the last exchanges of the chapter before it. 0: summarize everything, and start a new chapter from nothing.'
           )}
         </Text>
       </Stack>

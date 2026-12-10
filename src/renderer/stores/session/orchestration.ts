@@ -18,6 +18,9 @@ import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-c
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
+import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
+import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
+import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -150,7 +153,17 @@ export async function orchestrateGeneration(
     const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
 
     const attachmentResolver = createAttachmentResolver()
-    const messagesForPrompt = await refreshSessionAttachmentStatuses(messages.slice(0, targetMsgIx))
+    // a new chapter does not start the model from nothing: the last exchanges of the chapter before it come along
+    const carriedOver = chapterCarryOver(
+      session,
+      messages,
+      globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
+      keepBudgetTokens(getModelContextWindowFromSettings(settings.provider, settings.modelId, globalSettings)),
+      (list) => estimateTokensFromMessages(list)
+    )
+    const messagesForPrompt = await refreshSessionAttachmentStatuses(
+      withCarryOver(messages.slice(0, targetMsgIx), carriedOver)
+    )
     answeredUserMessage = [...messagesForPrompt].reverse().find((m) => m.role === 'user')
     let promptMsgs = await buildContext(messagesForPrompt, {
       attachmentResolver,

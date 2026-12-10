@@ -17,7 +17,7 @@ import {
 } from './context-tokens'
 import { generateSummaryWithStream } from './summary-generator'
 
-function getModelContextWindowFromSettings(
+export function getModelContextWindowFromSettings(
   providerId: string | undefined,
   modelId: string | undefined,
   settings: Settings
