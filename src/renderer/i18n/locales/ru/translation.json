@@ -1283,5 +1283,9 @@
   "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.": "Пусто: все, что включены в настройках. Выбрано: только эти из включённых; выключенный сервер остаётся выключенным.",
   "All that are on": "Все включённые",
   "No tool servers at all": "Совсем без серверов инструментов",
-  "No tool servers in chats of this copilot": "В чатах этого Copilot нет серверов инструментов"
+  "No tool servers in chats of this copilot": "В чатах этого Copilot нет серверов инструментов",
+  "The next message is answered in the way of this copilot, and then the chat goes on as before": "Следующее сообщение будет отвечено так, как делает этот Copilot, а дальше чат продолжится как раньше",
+  "Copilots": "Copilot",
+  "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close": "Следующее сообщение отвечается так, как делает этот Copilot. ↑↓ выбор, Enter — взять, Esc — закрыть",
+  "The answer to this message was given in the way of this copilot": "Ответ на это сообщение дан так, как делает этот Copilot"
 }

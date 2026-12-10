@@ -1283,5 +1283,9 @@
   "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.": "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.",
   "All that are on": "All that are on",
   "No tool servers at all": "No tool servers at all",
-  "No tool servers in chats of this copilot": "No tool servers in chats of this copilot"
+  "No tool servers in chats of this copilot": "No tool servers in chats of this copilot",
+  "The next message is answered in the way of this copilot, and then the chat goes on as before": "The next message is answered in the way of this copilot, and then the chat goes on as before",
+  "Copilots": "Copilots",
+  "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close": "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close",
+  "The answer to this message was given in the way of this copilot": "The answer to this message was given in the way of this copilot"
 }

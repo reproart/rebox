@@ -198,6 +198,32 @@ const MessageUsageSchema = z.object({
   cachedInputTokens: z.number().optional().catch(undefined),
 })
 
+// Rebox: a copilot called for one message with `/` (see renderer/packages/copilot-call.ts); a snapshot, so that
+// regenerating the answer gives the same result after the copilot has been edited or deleted
+export const CopilotCallSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  prompt: z.string(),
+  profile: z
+    .object({
+      provider: z.string().optional(),
+      modelId: z.string().optional(),
+      thinkingLevel: z.enum(['auto', 'off', 'low', 'medium', 'high']).optional().catch(undefined),
+      temperature: z.number().optional(),
+      webBrowsing: z.boolean().optional(),
+      knowledgeBases: z.array(z.object({ id: z.number(), name: z.string() })).optional(),
+      zimBooks: z
+        .array(
+          z.object({ id: z.string(), title: z.string(), language: z.string().optional(), date: z.string().optional() })
+        )
+        .optional(),
+      chatMemory: z.enum(['off', 'chat', 'all']).optional().catch(undefined),
+      mcpServers: z.array(z.string()).optional(),
+    })
+    .optional()
+    .catch(undefined),
+})
+
 export const MessageSchema = z.object({
   id: z.string(),
   role: z.nativeEnum(MessageRoleEnum),
@@ -231,6 +257,8 @@ export const MessageSchema = z.object({
   secondPass: z.boolean().optional(),
   // Rebox: on a user message, it came from the linked Telegram account (see shared/telegram.ts); `restricted`: the answer runs without Shell and file changes
   telegram: z.object({ restricted: z.boolean(), prompt: z.string().optional() }).optional(),
+  // Rebox: on a user message, the answer to it is given by this copilot (called with `/`), for this message only
+  copilotCall: CopilotCallSchema.optional().catch(undefined),
 })
 
 // Compaction point schema (for context management)

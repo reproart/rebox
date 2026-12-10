@@ -241,6 +241,13 @@ const _Message: FC<Props> = (props) => {
     })
   }
 
+  if (msg.role === 'user' && msg.copilotCall) {
+    tips.unshift({
+      label: `/${msg.copilotCall.name}`,
+      tooltip: t('The answer to this message was given in the way of this copilot') as string,
+    })
+  }
+
   if (msg.role === 'user' && msg.secondPass) {
     tips.unshift({
       label: t('Second pass'),

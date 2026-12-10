@@ -35,12 +35,14 @@ import {
   IconFolder,
   IconHammer,
   IconLink,
+  IconMessageChatbot,
   IconPhoto,
   IconPlayerStopFilled,
   IconPin,
   IconSettings,
   IconVocabulary,
   IconWorldWww,
+  IconX,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -109,6 +111,8 @@ import { CompressionModal } from '../common/CompressionModal'
 import { ScalableIcon } from '../common/ScalableIcon'
 import ProviderImageIcon from '../icons/ProviderImageIcon'
 import KnowledgeBaseMenu from '../knowledge-base/KnowledgeBaseMenu'
+import { CopilotSlashMenu } from './CopilotSlashMenu'
+import { useCopilotSlash } from './useCopilotSlash'
 import ModelSelector from '../ModelSelector'
 import MCPMenu from '../mcp/MCPMenu'
 import { FileMiniCard, ImageMiniCard, LinkMiniCard } from './Attachments'
@@ -332,8 +336,19 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       resetHistoryIndexRef.current()
     }, [])
 
+    // Rebox: a copilot called for the next message with `/` (see useCopilotSlash.ts)
+    const copilotSlash = useCopilotSlash({
+      clearInput: () => messageInputFieldRef.current?.setValue(''),
+      focusInput: () => dom.focusMessageInput(),
+    })
+    const copilotSlashRef = useRef(copilotSlash)
+    copilotSlashRef.current = copilotSlash
+    const copilotNext = useUIStore((s) => s.copilotNext)
+    const setCopilotNext = useUIStore((s) => s.setCopilotNext)
+
     const onMessageInputValueChange = useCallback((value: string) => {
       latestInputRef.current = value
+      copilotSlashRef.current.onValueChange(value)
       const hasContent = value.trim().length > 0
       setHasTextContent((prev) => {
         if (prev === hasContent) return prev
@@ -858,6 +873,9 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
     const onKeyDown = useCallback(
       (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        // the list of copilots, when it is open, takes arrows, Enter, Tab and Escape
+        if (copilotSlashRef.current.handleKeyDown(event)) return
+
         const isPressedHash: Record<ShortcutSendValue, boolean> = {
           '': false,
           Enter: event.keyCode === 13 && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey,
@@ -1352,6 +1370,42 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
             }}
             gap="xs"
           >
+            {/* The copilot called for the next message with `/` */}
+            {copilotNext && (
+              <Flex align="center" gap={6} className="self-start">
+                <Tooltip
+                  label={t(
+                    'The next message is answered in the way of this copilot, and then the chat goes on as before'
+                  )}
+                  withArrow
+                  multiline
+                  w={260}
+                >
+                  <Flex
+                    align="center"
+                    gap={4}
+                    px={8}
+                    py={2}
+                    className="rounded-full bg-chatbox-background-brand-secondary text-chatbox-tint-brand text-xs"
+                  >
+                    <ScalableIcon icon={IconMessageChatbot} size={14} />
+                    <span>{copilotNext.name}</span>
+                  </Flex>
+                </Tooltip>
+                <ActionIcon
+                  size={18}
+                  variant="subtle"
+                  color="gray"
+                  aria-label={t('Remove') || undefined}
+                  onClick={() => setCopilotNext(null)}
+                >
+                  <ScalableIcon icon={IconX} size={12} />
+                </ActionIcon>
+              </Flex>
+            )}
+
+            <CopilotSlashMenu {...copilotSlash.menu} />
+
             {/* Input Row */}
             <Flex align="flex-end" gap={4}>
               <MessageInputField

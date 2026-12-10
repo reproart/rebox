@@ -29,6 +29,8 @@ export const uiStore = createStore(
         sessionWebBrowsingMap: {} as Record<string, boolean | undefined>,
         // Rebox: the second pass is on for the next message to be sent (anywhere), then it goes off
         secondPassNext: false,
+        // Rebox: a copilot called with `/` for the next message to be sent (see packages/copilot-call.ts), then it goes off
+        copilotNext: null as import('@/packages/copilot-call').CopilotCall | null,
         // Cache for current session's computed web browsing state (for keyboard shortcut)
         currentWebBrowsingDisplay: { sessionId: '', value: false } as { sessionId: string; value: boolean },
         // several knowledge bases can be attached to one chat
@@ -148,6 +150,7 @@ export const uiStore = createStore(
         },
 
         setSecondPassNext: (on: boolean) => set({ secondPassNext: on }),
+        setCopilotNext: (call: import('@/packages/copilot-call').CopilotCall | null) => set({ copilotNext: call }),
 
         setSessionWebBrowsing: (sessionId: string, enabled: boolean) => {
           set((state) => ({

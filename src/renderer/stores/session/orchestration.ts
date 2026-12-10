@@ -17,6 +17,7 @@ import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
+import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { currentChapterNumber, otherChapters } from '@shared/chat-history'
@@ -118,13 +119,24 @@ export async function orchestrateGeneration(
   options?: { operationType?: 'send_message' | 'regenerate'; toolsUnsupportedRetry?: boolean }
 ) {
   const session = await chatStore.getSession(sessionId)
-  const settings = await chatStore.getSessionSettings(sessionId)
+  const sessionSettings = await chatStore.getSessionSettings(sessionId)
   const globalSettings = settingsStore.getState().getSettings()
   const configs = await platform.getConfig()
 
-  if (!session || !settings) {
+  if (!session || !sessionSettings) {
     return
   }
+
+  // A copilot called with `/` for the message this answer is for: its model and settings count for this answer only
+  const earlier = findTargetMessageIndex(session, targetMsg.id)
+  const answered = earlier
+    ? earlier.messages
+        .slice(0, earlier.index)
+        .reverse()
+        .find((m) => m.role === 'user')
+    : undefined
+  const copilotCall = answered?.copilotCall
+  const settings = settingsForCall(sessionSettings, copilotCall)
 
   trackGenerateEvent(sessionId, settings, globalSettings, session.type, options)
 
@@ -150,9 +162,11 @@ export async function orchestrateGeneration(
   try {
     const dependencies = await createModelDependencies()
     const model = await createModel(settings, dependencies)
-    const knowledgeBases = uiStore.getState().sessionKnowledgeBaseMap[sessionId]
-    const zimBooks = uiStore.getState().sessionZimMap[sessionId]
-    const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
+    const { knowledgeBases, zimBooks, webBrowsing } = resourcesForCall(copilotCall, {
+      knowledgeBases: uiStore.getState().sessionKnowledgeBaseMap[sessionId],
+      zimBooks: uiStore.getState().sessionZimMap[sessionId],
+      webBrowsing: getSessionWebBrowsing(sessionId, settings.provider),
+    })
 
     const attachmentResolver = createAttachmentResolver()
     // a new chapter does not start the model from nothing: the last exchanges of the chapter before it come along
@@ -249,7 +263,9 @@ export async function orchestrateGeneration(
         : ''
     const tailBlock = buildTailBlock({
       instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
-      answerNotes: answeredUserMessage?.telegram?.prompt,
+      answerNotes: [answeredUserMessage?.telegram?.prompt, copilotCall ? copilotAnswerNote(copilotCall) : '']
+        .filter(Boolean)
+        .join('\n\n'),
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
     })

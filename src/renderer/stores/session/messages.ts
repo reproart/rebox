@@ -216,6 +216,13 @@ export async function submitNewUserMessage(
     uiStore.getState().setSecondPassNext(false)
   }
 
+  // Rebox: a copilot was called for this message with `/`; one-shot, like the second pass
+  const copilotNext = uiStore.getState().copilotNext
+  if (needGenerating && !newUserMsg.telegram && copilotNext) {
+    newUserMsg = { ...newUserMsg, copilotCall: copilotNext }
+    uiStore.getState().setCopilotNext(null)
+  }
+
   // 先在聊天列表中插入发送的用户消息
   await insertMessage(sessionId, newUserMsg)
   newUserMsg = await attachLargeFileRagMetadata(sessionId, newUserMsg)
