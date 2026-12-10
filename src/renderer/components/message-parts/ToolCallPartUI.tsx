@@ -4,7 +4,7 @@ import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import { IconBulb, IconCopy } from '@tabler/icons-react'
-import { type FC, useCallback, useEffect, useRef, useState } from 'react'
+import { type FC, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ScalableIcon } from '@/components/common/ScalableIcon'
@@ -36,16 +36,11 @@ const ToolCallErrorDetails: FC<{ part: MessageToolCallPart }> = ({ part }) => {
 }
 
 /**
- * Tracks an `expanded` boolean that auto-expands when `isError` flips to true,
- * while still letting the user manually toggle. Initial value matches `isError`
- * to avoid a one-frame collapse-then-expand flash on parts that mount as errors.
+ * Whether a step is open. Closed to begin with, also when it failed: a failed step shows in red on its closed line
+ * (and in the count of its group), so nothing has to open to be noticed; the reason is one click away.
  */
-function useAutoExpandOnError(isError: boolean): [boolean, (next: boolean | ((prev: boolean) => boolean)) => void] {
-  const [expanded, setExpanded] = useState(isError)
-  useEffect(() => {
-    if (isError) setExpanded(true)
-  }, [isError])
-  return [expanded, setExpanded]
+function useStepExpanded(): [boolean, (next: boolean | ((prev: boolean) => boolean)) => void] {
+  return useState(false)
 }
 
 // ─── Web Search ─────────────────────────────────────────────────────
@@ -146,7 +141,7 @@ export const WebSearchGroupUI: FC<{ parts: MessageToolCallPart[] }> = ({ parts }
   const summary =
     resultCount > 0 ? t('{{count}} results', { count: resultCount }) : noResults ? t('Search unsuccessful') : undefined
 
-  const [expanded, setExpanded] = useAutoExpandOnError(hasError)
+  const [expanded, setExpanded] = useStepExpanded()
   const errorPart = hasError ? parts.find((p) => p.state === 'error') : undefined
   const hasDetails = allResults.length > 0 || queries.length > 0 || !!errorPart
 
@@ -188,7 +183,7 @@ export const WebSearchGroupUI: FC<{ parts: MessageToolCallPart[] }> = ({ parts }
 const ParseLinkUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const isLoading = part.state === 'call'
   const isError = part.state === 'error'
-  const [expanded, setExpanded] = useAutoExpandOnError(isError)
+  const [expanded, setExpanded] = useStepExpanded()
   const result = part.result as Record<string, unknown> | undefined
   const title = (result?.title as string) || ''
   const content = (result?.content as string) || ''
@@ -227,7 +222,7 @@ const ParseLinkUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
 const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const { t } = useTranslation()
   const isError = part.state === 'error'
-  const [expanded, setExpanded] = useAutoExpandOnError(isError)
+  const [expanded, setExpanded] = useStepExpanded()
   const undo = (part.result as Record<string, { undo?: FilesUndoInfo | FilesUndoInfo[] } | undefined> | undefined)?.[
     TOOL_RESULT_UI_KEY
   ]?.undo

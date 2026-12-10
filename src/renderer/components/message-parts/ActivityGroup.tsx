@@ -1,5 +1,5 @@
 import type { Message, MessageToolCallPart } from '@shared/types'
-import { type FC, useEffect, useState } from 'react'
+import { type FC, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatElapsedTime } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
@@ -16,8 +16,9 @@ function stepHint(part: MessageToolCallPart): string | undefined {
 
 /**
  * A run of steps (reasoning, searches, pages read, tools) as one quiet line. While the reply is
- * being written it names the step in progress; when it is done it counts what was done. A failed step
- * keeps the group open. The steps themselves are the same rows as outside a group.
+ * being written it names the step in progress; when it is done it counts what was done. The group is closed
+ * also when a step failed: its line turns red and counts the failures, which is seen without opening it.
+ * The steps themselves are the same rows as outside a group.
  */
 export const ActivityGroupUI: FC<{
   group: ActivityGroup
@@ -29,10 +30,7 @@ export const ActivityGroupUI: FC<{
   const { t } = useTranslation()
   const summary = summarizeActivity(group.items)
   const running = live && (message.generating ?? false)
-  const [expanded, setExpanded] = useState(summary.failed > 0)
-  useEffect(() => {
-    if (summary.failed > 0) setExpanded(true)
-  }, [summary.failed])
+  const [expanded, setExpanded] = useState(false)
 
   const step = lastStep(group.items)
   const currentDetail =
