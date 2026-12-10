@@ -1,4 +1,12 @@
-import { type ChatDocument, type ChatSearchHit, chatDocuments, searchChats, wholeHistory } from '@shared/chat-history'
+import {
+  type ChatDocument,
+  type ChatSearchHit,
+  chapterCountOf,
+  chapterOf,
+  chatDocuments,
+  searchChats,
+  wholeHistory,
+} from '@shared/chat-history'
 import type { Message } from '@shared/types'
 import { onChatChanged } from '@/stores/chatChangeEvents'
 import * as chatStore from '@/stores/chatStore'
@@ -42,10 +50,15 @@ async function loadMissing() {
         try {
           const session = await chatStore.getSession(meta.id)
           if (!session) return
-          const docs = chatDocuments(meta.id, session.name || 'Untitled', session.messages ?? [])
+          // every chapter of the chat is searched, not only the current one
+          const docs = chatDocuments(meta.id, session.name || 'Untitled', {
+            messages: session.messages ?? [],
+            threads: session.threads,
+            threadName: session.threadName,
+          })
           entries.set(meta.id, {
             name: session.name || 'Untitled',
-            updatedAt: lastTime(session.messages ?? []),
+            updatedAt: lastTime([...(session.threads ?? []).flatMap((t) => t.messages), ...(session.messages ?? [])]),
             docs,
             chars: sizeOf(docs),
           })
@@ -89,11 +102,19 @@ export async function searchOtherChats(query: string, limit: number, exceptChatI
   return { results, chats }
 }
 
-/** Messages of another chat, whole, to read by number */
-export async function readOtherChat(chatId: string) {
+/**
+ * Messages of another chat, whole, to read by number. `chapter` is the number a search hit gave; without it
+ * the chapter the chat is on now.
+ */
+export async function readOtherChat(chatId: string, chapter?: number) {
   const session = await chatStore.getSession(chatId)
   if (!session || session.type === 'picture') return null
-  return { name: session.name || 'Untitled', history: wholeHistory(session.messages ?? []) }
+  const chat = { messages: session.messages ?? [], threads: session.threads, threadName: session.threadName }
+  const name = session.name || 'Untitled'
+  if (chapter === undefined) return { name, history: wholeHistory(chat.messages) }
+  const found = chapterOf(chat, chapter)
+  if (!found) return { name, history: wholeHistory([]), noChapter: chapterCountOf(chat) }
+  return { name, history: wholeHistory(found.messages) }
 }
 
 /** Forgets the index (tests, and when the user turns the feature off) */

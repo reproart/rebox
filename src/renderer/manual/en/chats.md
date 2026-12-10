@@ -10,6 +10,8 @@ A long chat can be divided into **chapters**. The **pin** button under the input
 
 **Chapters** (the list icon in the header) shows all chapters with their dates (*name — date*): click one to go to it, or use its menu to **rename**, **continue** it (it becomes the current one) or delete it. **Rollback Chapter** (the arrow that replaces the pin for a few seconds after you start a new chapter) takes that step back. A label with the current chapter's name is shown next to the title only in a chat with several chapters.
 
+The model does not see the other chapters, but it **can look them up**: with the *Memory of earlier conversations* setting on, it searches and reads the earlier chapters of the chat word for word when you refer to something that was said there (exact figures, code, wording), the same way it looks up what a compaction took out of the context. With *All chats* it also searches the chapters of your other chats.
+
 **Reply to a passage:** select text inside a message (yours or the model's) and press **Reply** next to it: the selection goes into the input box as a quote (`> …`), with an empty line under it, so you can answer that passage exactly. The **Quote** button in a message's menu quotes the whole message.
 
 ## My Copilots

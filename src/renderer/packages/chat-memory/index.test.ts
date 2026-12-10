@@ -88,3 +88,48 @@ describe('chat memory index', () => {
     expect(await readOtherChat('nope')).toBeNull()
   })
 })
+
+describe('chat memory and chapters', () => {
+  beforeEach(() => {
+    sessions.clear()
+    metas.length = 0
+    clearChatIndex()
+  })
+
+  it('searches the archived chapters of another chat too, and reads a chapter by its number', async () => {
+    const t = (id: string, role: Message['role'], text: string, timestamp: number): Message => ({
+      ...msg(id, role, text),
+      timestamp,
+    })
+    sessions.set('trip', {
+      id: 'trip',
+      name: 'Trip',
+      threadName: 'Hotels',
+      messages: [
+        t('h1', 'user', 'book a hotel in Lisbon', 9000),
+        t('h2', 'assistant', 'Hotel Avenida, 120 euro', 9100),
+      ],
+      threads: [
+        {
+          id: 'x',
+          name: 'Flights',
+          createdAt: 0,
+          messages: [
+            t('f1', 'user', 'flight to Lisbon on 12 May, gate B7', 1000),
+            t('f2', 'assistant', 'TAP 1234', 1100),
+          ],
+        },
+      ],
+    })
+    metas.push({ id: 'trip', sortOrder: 0 })
+
+    const { results } = await searchOtherChats('gate B7', 8)
+    expect(results[0]).toMatchObject({ chatId: 'trip', chapter: 1, chapterName: 'Flights', n: 1 })
+
+    const flights = await readOtherChat('trip', 1)
+    expect(flights?.history.messages.map((m) => m.message.id)).toEqual(['f1', 'f2'])
+    // no chapter given: the one the chat is on now
+    expect((await readOtherChat('trip'))?.history.messages.map((m) => m.message.id)).toEqual(['h1', 'h2'])
+    expect(await readOtherChat('trip', 7)).toMatchObject({ noChapter: 2 })
+  })
+})

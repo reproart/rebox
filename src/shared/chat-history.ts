@@ -123,7 +123,100 @@ function stem(term: string) {
   return term.slice(0, Math.max(4, term.length - 2))
 }
 
+/** A chat's chapters, as far as searching goes (see "New Chapter": a mark inside one chat) */
+export interface ChatChapters {
+  messages: Message[]
+  threadName?: string
+  threads?: { name: string; messages: Message[] }[]
+}
+
+export interface Chapter {
+  /** 1 is the chapter that began first */
+  number: number
+  name: string
+  messages: Message[]
+  current: boolean
+  /** When it began, as YYYY-MM-DD */
+  date?: string
+}
+
+function beganAt(messages: Message[]): number | undefined {
+  return messages.find((m) => m.role !== 'system' && m.timestamp !== undefined)?.timestamp
+}
+
+/**
+ * The chapters of a chat in the order they began, numbered from 1. The order of `threads` says nothing
+ * (Switch trades the current chapter with an old one), the time of the first message does.
+ */
+export function chaptersOf(chat: ChatChapters): Chapter[] {
+  const all = [
+    ...(chat.threads ?? []).map((t) => ({ name: t.name, messages: t.messages, current: false })),
+    { name: chat.threadName ?? '', messages: chat.messages, current: true },
+  ]
+  const keyed = all.map((c, i) => ({
+    c,
+    i,
+    at:
+      beganAt(c.messages) ?? (c.current && !c.messages.some((m) => m.role !== 'system') ? Number.POSITIVE_INFINITY : 0),
+  }))
+  keyed.sort((a, b) => a.at - b.at || a.i - b.i)
+  return keyed.map(({ c, at }, k) => ({
+    ...c,
+    number: k + 1,
+    ...(Number.isFinite(at) && at > 0 ? { date: new Date(at).toISOString().slice(0, 10) } : {}),
+  }))
+}
+
+/** A chapter other than the current one: whole, because none of it is in the model's context */
+export interface ChapterHistory {
+  number: number
+  name: string
+  date?: string
+  history: CompactedHistory
+}
+
+/**
+ * The chapters of the chat before and after the current one, to look up. What of them is in `context` (the
+ * exchanges a new chapter takes along) is left out. Numbers inside a chapter are its own (#1, #2…).
+ */
+export function otherChapters(chat: ChatChapters, context: Message[] = []): ChapterHistory[] {
+  const inContext = new Set(context.map((m) => m.id))
+  const out: ChapterHistory[] = []
+  for (const chapter of chaptersOf(chat)) {
+    if (chapter.current) continue
+    const numbers = numberMessages(chapter.messages)
+    const messages = chapter.messages
+      .filter((m) => isContent(m) && !inContext.has(m.id))
+      .map((message) => ({ n: numbers.get(message.id) as number, message }))
+    if (messages.length === 0) continue
+    out.push({
+      number: chapter.number,
+      name: chapter.name,
+      ...(chapter.date ? { date: chapter.date } : {}),
+      history: { messages, last: messages[messages.length - 1].n },
+    })
+  }
+  return out
+}
+
+/** The chapter with this number, or undefined */
+export function chapterOf(chat: ChatChapters, number: number): Chapter | undefined {
+  return chaptersOf(chat).find((c) => c.number === number)
+}
+
+export function chapterCountOf(chat: ChatChapters): number {
+  return chat.threads?.length ? chat.threads.length + 1 : 1
+}
+
+/** The number of the current chapter among the chapters of its chat */
+export function currentChapterNumber(chat: ChatChapters): number {
+  return chaptersOf(chat).find((c) => c.current)?.number ?? 1
+}
+
 export interface HistorySearchHit {
+  /** Which chapter, when the chat has more than one */
+  chapter?: number
+  chapterName?: string
   n: number
   role: string
   snippet: string
@@ -188,10 +281,37 @@ export function searchHistory(history: CompactedHistory, query: string, limit = 
   }))
 }
 
+/** A part of a chat to search: messages that are numbered in their own chapter */
+export interface SearchPart {
+  /** Set when the chat has several chapters; goes into the hits */
+  chapter?: { number: number; name: string }
+  history: CompactedHistory
+}
+
+/** Keyword search over several parts (the hidden part of the current chapter, other chapters) at once */
+export function searchParts(parts: SearchPart[], query: string, limit = 8): HistorySearchHit[] {
+  const flat = parts.flatMap((part) => part.history.messages.map((m) => ({ part, m })))
+  const docs = flat.map(({ m }) => toSearchDocument(historyMessageText(m.message)))
+  const { terms, phrase, ranked } = rank(docs, query, limit)
+  return ranked.map((i) => ({
+    ...(flat[i].part.chapter
+      ? {
+          chapter: flat[i].part.chapter.number,
+          ...(flat[i].part.chapter.name ? { chapterName: flat[i].part.chapter.name } : {}),
+        }
+      : {}),
+    n: flat[i].m.n,
+    role: flat[i].m.message.role,
+    snippet: snippet(docs[i].text, terms, phrase),
+  }))
+}
+
 /** One message of some chat, for searching across chats */
 export interface ChatDocument extends SearchDocument {
   chatId: string
   chat: string
+  chapter?: number
+  chapterName?: string
   n: number
   role: string
   timestamp?: number
@@ -200,6 +320,9 @@ export interface ChatDocument extends SearchDocument {
 export interface ChatSearchHit {
   chat: string
   chatId: string
+  /** Which chapter of that chat, when it has more than one */
+  chapter?: number
+  chapterName?: string
   n: number
   role: string
   date?: string
@@ -209,22 +332,35 @@ export interface ChatSearchHit {
 /** Max characters of one message that are kept for searching across chats (reading gets all of it) */
 export const CHAT_DOCUMENT_MAX_CHARS = 8000
 
-/** Searchable messages of one chat, numbered like in the chat (#1, #2…) */
-export function chatDocuments(chatId: string, chat: string, messages: Message[]): ChatDocument[] {
-  const numbers = numberMessages(messages)
+/**
+ * Searchable messages of one chat, numbered like in the chat (#1, #2…). Every chapter is indexed, numbered
+ * within itself; with more than one, the hits say which chapter they are from.
+ */
+export function chatDocuments(chatId: string, chat: string, chapters: ChatChapters | Message[]): ChatDocument[] {
+  const list: { number?: number; name: string; messages: Message[] }[] = Array.isArray(chapters)
+    ? [{ name: '', messages: chapters }]
+    : chaptersOf(chapters).length > 1
+      ? chaptersOf(chapters)
+      : [{ name: '', messages: chapters.messages }]
   const docs: ChatDocument[] = []
-  for (const message of messages) {
-    if (!isContent(message)) continue
-    const text = clip(historyMessageText(message), CHAT_DOCUMENT_MAX_CHARS)
-    if (!text.trim()) continue
-    docs.push({
-      ...toSearchDocument(text),
-      chatId,
-      chat,
-      n: numbers.get(message.id) as number,
-      role: message.role,
-      timestamp: message.timestamp,
-    })
+  for (const part of list) {
+    const numbers = numberMessages(part.messages)
+    for (const message of part.messages) {
+      if (!isContent(message)) continue
+      const text = clip(historyMessageText(message), CHAT_DOCUMENT_MAX_CHARS)
+      if (!text.trim()) continue
+      docs.push({
+        ...toSearchDocument(text),
+        chatId,
+        chat,
+        ...(part.number !== undefined
+          ? { chapter: part.number, ...(part.name ? { chapterName: part.name } : {}) }
+          : {}),
+        n: numbers.get(message.id) as number,
+        role: message.role,
+        timestamp: message.timestamp,
+      })
+    }
   }
   return docs
 }
@@ -235,6 +371,9 @@ export function searchChats(docs: ChatDocument[], query: string, limit = 8): Cha
   return ranked.map((i) => ({
     chat: docs[i].chat,
     chatId: docs[i].chatId,
+    ...(docs[i].chapter !== undefined
+      ? { chapter: docs[i].chapter, ...(docs[i].chapterName ? { chapterName: docs[i].chapterName } : {}) }
+      : {}),
     n: docs[i].n,
     role: docs[i].role,
     ...(docs[i].timestamp ? { date: new Date(docs[i].timestamp as number).toISOString().slice(0, 10) } : {}),

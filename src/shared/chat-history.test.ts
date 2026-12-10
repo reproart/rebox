@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  chapterCountOf,
+  chapterOf,
+  chaptersOf,
   chatDocuments,
+  currentChapterNumber,
   getCompactedHistory,
   getHiddenHistory,
   numberMessages,
+  otherChapters,
   readHistory,
   searchChats,
   searchHistory,
+  searchParts,
   wholeHistory,
 } from './chat-history'
 import type { Message } from './types'
@@ -252,5 +258,70 @@ describe('the second pass card in searchable text', () => {
     expect(doc.text).toContain('Final answer')
     expect(doc.text).not.toContain('REPORT-WORD')
     expect(doc.text).not.toContain('DRAFT-WORD')
+  })
+})
+
+describe('chapters of a chat', () => {
+  const m = (id: string, role: Message['role'], text: string, timestamp: number) => msg(id, role, text, { timestamp })
+  const first = [m('a1', 'user', 'контракт на 3 года, ставка 1450', 1000), m('a2', 'assistant', 'итого 52 200', 2000)]
+  const second = [m('b1', 'user', 'now the invoices parser', 9000), m('b2', 'assistant', 'def parse(row)', 9500)]
+  // Switch can leave the older chapter as the current one: the order of the list says nothing
+  const chat = { messages: first, threadName: 'Rent', threads: [{ name: 'Parser', messages: second }] }
+
+  it('numbers chapters by the time they began, and finds the current one', () => {
+    expect(chaptersOf(chat).map((c) => [c.number, c.name, c.current, c.date])).toEqual([
+      [1, 'Rent', true, '1970-01-01'],
+      [2, 'Parser', false, '1970-01-01'],
+    ])
+    expect(currentChapterNumber(chat)).toBe(1)
+    expect(currentChapterNumber({ messages: second, threads: [{ name: '', messages: first }] })).toBe(2)
+    expect(currentChapterNumber({ messages: second })).toBe(1)
+  })
+
+  it('puts a chapter just started, with nothing in it, last', () => {
+    const empty = { messages: [msg('s', 'system', 'sys')], threads: [{ name: 'Old', messages: second }] }
+    expect(currentChapterNumber(empty)).toBe(2)
+  })
+
+  it('offers the other chapters whole, each numbered within itself, minus what is in the context', () => {
+    const others = otherChapters(chat)
+    expect(others.map((c) => [c.number, c.name, c.history.messages.map((x) => x.n)])).toEqual([[2, 'Parser', [1, 2]]])
+    const carried = otherChapters(chat, [second[1]])
+    expect(carried[0].history.messages.map((x) => x.message.id)).toEqual(['b1'])
+    expect(otherChapters({ messages: first })).toEqual([])
+  })
+
+  it('searches the hidden part and the other chapters together, hits say which chapter', () => {
+    const parts = [
+      { history: wholeHistory(first), chapter: { number: 1, name: 'Rent' } },
+      ...otherChapters(chat).map((c) => ({ history: c.history, chapter: { number: c.number, name: c.name } })),
+    ]
+    const hits = searchParts(parts, 'invoices parser')
+    expect(hits[0]).toMatchObject({ chapter: 2, chapterName: 'Parser', n: 1 })
+    expect(searchParts(parts, 'ставку контракта')[0]).toMatchObject({ chapter: 1, n: 1 })
+    // a chat with one chapter reports no chapters
+    expect(searchParts([{ history: wholeHistory(first) }], 'контракт')[0]).not.toHaveProperty('chapter')
+  })
+
+  it('indexes every chapter of a chat for the search across chats', () => {
+    const docs = chatDocuments('c', 'Chat', chat)
+    expect(docs.map((d) => [d.chapter, d.n])).toEqual([
+      [1, 1],
+      [1, 2],
+      [2, 1],
+      [2, 2],
+    ])
+    const hit = searchChats(docs, 'invoices parser')[0]
+    expect(hit).toMatchObject({ chatId: 'c', chapter: 2, chapterName: 'Parser', n: 1 })
+    // one chapter: as before, no chapter in the hits
+    expect(chatDocuments('c', 'Chat', { messages: first })[0]).not.toHaveProperty('chapter')
+    expect(chatDocuments('c', 'Chat', first)[0]).not.toHaveProperty('chapter')
+  })
+
+  it('reads a chapter of a chat by its number', () => {
+    expect(chapterOf(chat, 2)?.messages).toBe(second)
+    expect(chapterOf(chat, 3)).toBeUndefined()
+    expect(chapterCountOf(chat)).toBe(2)
+    expect(chapterCountOf({ messages: first })).toBe(1)
   })
 })

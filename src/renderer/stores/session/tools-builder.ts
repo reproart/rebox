@@ -1,4 +1,4 @@
-import { getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
+import { type ChapterHistory, getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
@@ -35,6 +35,9 @@ export interface BuildToolsOptions {
     /** What the model gets in its context; the rest of `messages` is what it can look up */
     contextMessages?: Message[]
     sessionId?: string
+    /** The other chapters of the chat, none of which is in the context, and the number of the current one */
+    chapters?: ChapterHistory[]
+    currentChapter?: number
   }
   /** What of the user's conversations the model may search (the setting "Chat memory"), default this chat */
   chatMemory?: ChatMemoryScope /**
@@ -123,8 +126,15 @@ export async function buildToolsForSession(
         ? getHiddenHistory(history.messages, history.contextMessages)
         : getCompactedHistory(history.messages, history.compactionPoints)
       : null
+  const otherChapters = toolsOk ? (history?.chapters ?? []) : []
   const chatHistoryToolSet = toolsOk
-    ? getChatMemoryToolSet({ hidden: hiddenHistory, scope: chatMemory, currentChatId: history?.sessionId })
+    ? getChatMemoryToolSet({
+        hidden: hiddenHistory,
+        scope: chatMemory,
+        currentChatId: history?.sessionId,
+        chapters: otherChapters,
+        currentChapter: history?.currentChapter,
+      })
     : null
 
   const expertToolSet = getExpertToolSet(model)

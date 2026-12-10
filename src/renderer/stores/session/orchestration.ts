@@ -18,6 +18,7 @@ import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-c
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
+import { currentChapterNumber, otherChapters } from '@shared/chat-history'
 import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
 import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
 import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
@@ -220,10 +221,14 @@ export async function orchestrateGeneration(
       zimBooks,
       messages: promptMsgs,
       history: {
-        messages: messagesForPrompt,
+        // the numbers the model sees (#1, #2…) are those of the chapter: the carried exchanges are not part of it
+        messages: messages.slice(0, targetMsgIx),
         compactionPoints: session.compactionPoints,
         contextMessages: promptMsgs,
         sessionId: session.id,
+        // the other chapters of this chat are outside the context, and can be searched
+        chapters: otherChapters(session, promptMsgs),
+        currentChapter: (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined,
       },
       chatMemory: globalSettings.chatMemory ?? 'chat',
       readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
