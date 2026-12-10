@@ -3,7 +3,7 @@ import { ResultPersister, resultPersister } from '../result-persister'
 import type { TaskResult } from '../types'
 
 vi.mock('@/stores/chatStore', () => ({
-  updateMessages: vi.fn().mockResolvedValue({
+  updateMessagesOfAllChapters: vi.fn().mockResolvedValue({
     id: 'session-1',
     name: 'Test Session',
     messages: [],
@@ -74,14 +74,14 @@ describe('ResultPersister', () => {
       persister.addResult(createMessageTextResult())
       // With throttle, first call triggers immediate flush
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('adds attachment result to pending updates', async () => {
       persister.addResult(createAttachmentResult())
       // With throttle, first call triggers immediate flush
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('merges multiple results for same message', async () => {
@@ -89,19 +89,19 @@ describe('ResultPersister', () => {
       vi.clearAllMocks()
       persister.addResult(createMessageTextResult({ tokenizerType: 'deepseek', tokens: 150 }))
       // Second result within throttle window should be batched, not flushed yet
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
 
     it('keeps separate entries for different messages', async () => {
       persister.addResult(createMessageTextResult({ messageId: 'msg-1' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       // Reset mock for second message
       vi.clearAllMocks()
       persister.addResult(createMessageTextResult({ messageId: 'msg-2' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('merges multiple attachment results for same message', async () => {
@@ -109,7 +109,7 @@ describe('ResultPersister', () => {
       vi.clearAllMocks()
       persister.addResult(createAttachmentResult({ attachmentId: 'att-2' }))
       // Second result within throttle window should be batched, not flushed yet
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
 
     it('updates existing attachment in pending updates', async () => {
@@ -117,13 +117,13 @@ describe('ResultPersister', () => {
       vi.clearAllMocks()
       persister.addResult(createAttachmentResult({ attachmentId: 'att-1', tokens: 200 }))
       // Second result within throttle window should be batched, not flushed yet
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
 
     it('handles preview content mode for attachments', async () => {
       persister.addResult(createAttachmentResult({ contentMode: 'preview' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -131,13 +131,13 @@ describe('ResultPersister', () => {
     it('flushes immediately on first call', async () => {
       persister.addResult(createMessageTextResult())
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('batches results within throttle window (1000ms)', async () => {
       persister.addResult(createMessageTextResult({ messageId: 'msg-1' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       vi.clearAllMocks()
 
@@ -145,25 +145,25 @@ describe('ResultPersister', () => {
       vi.advanceTimersByTime(500)
       persister.addResult(createMessageTextResult({ messageId: 'msg-2' }))
       // Don't run timers yet - the scheduled flush should happen at 1000ms
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
 
       // Advance to complete the throttle window
       vi.advanceTimersByTime(500)
       await vi.runAllTimersAsync()
       // Now the batched result should flush
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('flushes after throttle delay (1000ms) if no flush occurred', async () => {
       persister.addResult(createMessageTextResult())
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       // Add result after throttle window expires
       vi.advanceTimersByTime(1000)
       persister.addResult(createMessageTextResult({ messageId: 'msg-2' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(2)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -171,7 +171,7 @@ describe('ResultPersister', () => {
     it('flushes immediately without waiting for debounce', async () => {
       persister.addResult(createMessageTextResult())
       await persister.flushNow()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('clears pending updates after flush', async () => {
@@ -186,22 +186,22 @@ describe('ResultPersister', () => {
 
       vi.advanceTimersByTime(500)
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
     })
 
     it('handles empty pending updates', async () => {
       await persister.flushNow()
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
 
     it('waits for in-progress flush to complete', async () => {
       let resolveUpdate: (() => void) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementationOnce(
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveUpdate = () =>
-              resolve(mockSession as ReturnType<typeof chatStore.updateMessages> extends Promise<infer T> ? T : never)
-          }) as ReturnType<typeof chatStore.updateMessages>
+              resolve(mockSession as ReturnType<typeof chatStore.updateMessagesOfAllChapters> extends Promise<infer T> ? T : never)
+          }) as ReturnType<typeof chatStore.updateMessagesOfAllChapters>
       )
 
       persister.addResult(createMessageTextResult({ messageId: 'msg-1' }))
@@ -210,13 +210,13 @@ describe('ResultPersister', () => {
       persister.addResult(createMessageTextResult({ messageId: 'msg-2' }))
       const secondFlush = persister.flushNow()
 
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       resolveUpdate?.()
       await firstFlush
       await secondFlush
 
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(2)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -224,20 +224,20 @@ describe('ResultPersister', () => {
     it('clears pending updates', async () => {
       persister.addResult(createMessageTextResult())
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       vi.clearAllMocks()
       persister.cancel()
 
       vi.advanceTimersByTime(1000)
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
 
     it('cancels pending throttle timer', async () => {
       persister.addResult(createMessageTextResult())
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       vi.clearAllMocks()
       persister.addResult(createMessageTextResult({ messageId: 'msg-2' }))
@@ -245,7 +245,7 @@ describe('ResultPersister', () => {
 
       vi.advanceTimersByTime(1000)
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).not.toHaveBeenCalled()
+      expect(chatStore.updateMessagesOfAllChapters).not.toHaveBeenCalled()
     })
   })
 
@@ -293,7 +293,7 @@ describe('ResultPersister', () => {
     it('groups updates by sessionId', async () => {
       persister.addResult(createMessageTextResult({ sessionId: 'session-1', messageId: 'msg-1' }))
       await vi.runAllTimersAsync()
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
 
       vi.clearAllMocks()
       persister.addResult(createMessageTextResult({ sessionId: 'session-1', messageId: 'msg-2' }))
@@ -301,32 +301,32 @@ describe('ResultPersister', () => {
 
       await persister.flushNow()
 
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(2)
-      expect(chatStore.updateMessages).toHaveBeenCalledWith('session-1', expect.any(Function))
-      expect(chatStore.updateMessages).toHaveBeenCalledWith('session-2', expect.any(Function))
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(2)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledWith('session-1', expect.any(Function))
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledWith('session-2', expect.any(Function))
     })
 
-    it('handles updateMessages errors gracefully', async () => {
-      vi.mocked(chatStore.updateMessages).mockRejectedValueOnce(new Error('Update failed'))
+    it('handles updateMessagesOfAllChapters errors gracefully', async () => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockRejectedValueOnce(new Error('Update failed'))
 
       persister.addResult(createMessageTextResult({ sessionId: 'session-1' }))
       persister.addResult(createMessageTextResult({ sessionId: 'session-2' }))
 
       await persister.flushNow()
 
-      expect(chatStore.updateMessages).toHaveBeenCalledTimes(2)
+      expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(2)
     })
   })
 
   describe('update application', () => {
     it('applies message text token updates correctly', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(
         createMessageTextResult({
@@ -352,12 +352,12 @@ describe('ResultPersister', () => {
 
     it('applies attachment token updates correctly', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(
         createAttachmentResult({
@@ -393,12 +393,12 @@ describe('ResultPersister', () => {
 
     it('applies link attachment updates correctly', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(
         createAttachmentResult({
@@ -428,12 +428,12 @@ describe('ResultPersister', () => {
 
     it('uses preview cache key for preview content mode', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(
         createAttachmentResult({
@@ -464,12 +464,12 @@ describe('ResultPersister', () => {
 
     it('preserves existing token data when adding new', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(
         createMessageTextResult({
@@ -501,12 +501,12 @@ describe('ResultPersister', () => {
 
     it('returns empty array when messages is null', async () => {
       let capturedUpdater: ((messages: unknown[] | null) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[] | null) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(createMessageTextResult())
       await persister.flushNow()
@@ -517,12 +517,12 @@ describe('ResultPersister', () => {
 
     it('leaves unmatched messages unchanged', async () => {
       let capturedUpdater: ((messages: unknown[]) => unknown[]) | undefined
-      vi.mocked(chatStore.updateMessages).mockImplementation((async (_sessionId, updater) => {
+      vi.mocked(chatStore.updateMessagesOfAllChapters).mockImplementation((async (_sessionId, updater) => {
         if (typeof updater === 'function') {
           capturedUpdater = updater as (messages: unknown[]) => unknown[]
         }
         return mockSession
-      }) as typeof chatStore.updateMessages)
+      }) as typeof chatStore.updateMessagesOfAllChapters)
 
       persister.addResult(createMessageTextResult({ messageId: 'msg-1', tokens: 100 }))
       await persister.flushNow()
@@ -556,6 +556,6 @@ describe('resultPersister singleton', () => {
   it('can be used directly', async () => {
     resultPersister.addResult(createMessageTextResult())
     await vi.runAllTimersAsync()
-    expect(chatStore.updateMessages).toHaveBeenCalledTimes(1)
+    expect(chatStore.updateMessagesOfAllChapters).toHaveBeenCalledTimes(1)
   })
 })

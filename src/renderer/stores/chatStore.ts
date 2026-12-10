@@ -26,7 +26,7 @@ import { sortSessionRecords } from '@/storage/SessionMetaStorage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import * as defaults from '../../shared/defaults'
 import { getLogger } from '../lib/utils'
-import { migrateSession } from '../utils/session-utils'
+import { mapMessagesOfAllChapters, migrateSession } from '../utils/session-utils'
 import { uiStore } from './uiStore'
 
 const log = getLogger('chat-store')
@@ -490,6 +490,20 @@ export async function updateMessages(sessionId: string, updater: Updater<Message
       ...session,
       messages: updated,
     }
+  })
+}
+
+/**
+ * Applies `updater` to the messages of every chapter of the chat, not only the current one. For what is stored
+ * about a message wherever it is (token counts): the exchanges a new chapter takes along from the one before
+ * it are counted too, and their counts have to be kept in that chapter.
+ */
+export async function updateMessagesOfAllChapters(sessionId: string, updater: (messages: Message[]) => Message[]) {
+  return await updateSessionWithMessages(sessionId, (session) => {
+    if (!session) {
+      throw new Error(`session ${sessionId} not found`)
+    }
+    return mapMessagesOfAllChapters(session, (messages) => compact(updater(messages)))
   })
 }
 

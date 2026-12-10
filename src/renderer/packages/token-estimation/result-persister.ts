@@ -220,7 +220,10 @@ class ResultPersister {
 
     for (const [sessionId, sessionUpdates] of bySession) {
       try {
-        await chatStore.updateMessages(sessionId, (messages) => applyUpdatesToMessages(messages, sessionUpdates))
+        // every chapter: the exchanges a new chapter takes along are counted in the context, and live in the chapter before it
+        await chatStore.updateMessagesOfAllChapters(sessionId, (messages) =>
+          applyUpdatesToMessages(messages, sessionUpdates)
+        )
 
         log.debug('Flush completed for session', { sessionId, updateCount: sessionUpdates.length })
       } catch (error) {

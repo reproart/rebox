@@ -1,4 +1,4 @@
-import type { Session, SessionMeta, SessionMetaRecord } from '@shared/types'
+import type { Message, Session, SessionMeta, SessionMetaRecord } from '@shared/types'
 import { mapValues } from 'lodash'
 import { migrateMessage } from '../../shared/utils/message'
 
@@ -79,4 +79,19 @@ export function createSessionMetaRecordsFromLegacyList(sessions: SessionMeta[], 
     sortOrder: sortOrderById.get(session.id) ?? hiddenSortOrderStart - i * 1000,
     createdAt: now - i * 1000,
   }))
+}
+
+/**
+ * The session with `map` applied to the messages of every chapter, not only the current one. For what is stored
+ * about a message wherever it is (token counts): the exchanges a new chapter takes along from the one before it
+ * are counted in the context, and their counts have to be kept in that chapter.
+ */
+export function mapMessagesOfAllChapters(session: Session, map: (messages: Message[]) => Message[]): Session {
+  return {
+    ...session,
+    messages: map(session.messages),
+    ...(session.threads?.length
+      ? { threads: session.threads.map((thread) => ({ ...thread, messages: map(thread.messages) })) }
+      : {}),
+  }
 }

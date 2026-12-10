@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SessionMeta } from '@shared/types'
+import type { Message, Session, SessionMeta } from '@shared/types'
 import { sortSessionRecords } from '@/storage/SessionMetaStorage'
 
 import {
   createSessionMetaRecordsFromLegacyList,
+  mapMessagesOfAllChapters,
   sortSessions,
   threadBadgeName,
   threadNameAfterRename,
@@ -102,5 +103,33 @@ describe('threadNameAfterRename', () => {
       threadNameAfterRename({ threads: [{ id: 't', name: 'x', messages: [], createdAt: 0 }] }, 'Old', 'New')
     ).toBeUndefined()
     expect(threadNameAfterRename({}, 'Same', 'Same')).toBeUndefined()
+  })
+})
+
+describe('mapMessagesOfAllChapters', () => {
+  const msg = (id: string): Message => ({ id, role: 'user', contentParts: [{ type: 'text', text: id }] })
+  const mark = (messages: Message[]) => messages.map((m) => ({ ...m, tokenCount: 1 }))
+
+  it('applies the change to the current chapter and to every other one', () => {
+    const session = {
+      id: 's',
+      name: 'chat',
+      messages: [msg('now')],
+      threads: [
+        { id: 't1', name: 'one', createdAt: 1, messages: [msg('old-1')] },
+        { id: 't2', name: 'two', createdAt: 2, messages: [msg('old-2')] },
+      ],
+    } as unknown as Session
+    const mapped = mapMessagesOfAllChapters(session, mark)
+    expect(mapped.messages.map((m) => m.tokenCount)).toEqual([1])
+    expect(mapped.threads?.flatMap((t) => t.messages.map((m) => m.tokenCount))).toEqual([1, 1])
+    expect(mapped.threads?.map((t) => t.name)).toEqual(['one', 'two'])
+    // the original is not changed
+    expect(session.messages[0].tokenCount).toBeUndefined()
+  })
+
+  it('adds no threads to a chat that has none', () => {
+    const session = { id: 's', name: 'chat', messages: [msg('a')] } as unknown as Session
+    expect(mapMessagesOfAllChapters(session, mark)).not.toHaveProperty('threads')
   })
 })
