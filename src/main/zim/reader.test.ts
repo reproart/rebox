@@ -97,3 +97,42 @@ describe('snapshotDate', () => {
     expect(snapshotDate('', 'medlineplus')).toBe('')
   })
 })
+
+describe('pictures of an article', () => {
+  const html = `<html><head><title>Heart</title></head><body>
+    <p>The heart pumps blood.</p>
+    <figure><img src="../I/heart diagram.png" alt="Heart: [chambers] | diagram" width="300" height="320"><figcaption>Chambers</figcaption></figure>
+    <img src="../I/Icon_edit.png" alt="edit" width="16" height="16">
+    <img src="../I/Padlock.svg" alt="lock">
+    <img class="mwe-math-fallback-image-inline" src="../I/math1.svg" alt="x">
+    <img src="http://elsewhere.example/x.png" alt="outside">
+    <img src="data:image/png;base64,AAAA" alt="inline">
+    <h2>Valves</h2>
+    <img src="../I/valves.jpg" alt="Valves" width="640">
+  </body></html>`
+
+  it('are not listed unless asked for', () => {
+    const { sections } = htmlToSections(html)
+    expect(formatSections(sections)).not.toContain('rebox-zim')
+  })
+
+  it('are listed where they stand, with an address the model can show', () => {
+    const { sections } = htmlToSections(html, { book: 'wikipedia_en', path: 'A/Heart' })
+    const text = formatSections(sections)
+    expect(text).toContain('[picture: Heart: chambers diagram | rebox-zim://wikipedia_en/I/heart%20diagram.png]')
+    // under its heading
+    expect(sections.find((s) => s.heading === 'Valves')?.text).toContain('rebox-zim://wikipedia_en/I/valves.jpg')
+  })
+
+  it('leave out icons, formulas, small ones, other sites and data addresses', () => {
+    const { sections } = htmlToSections(html, { book: 'wikipedia_en', path: 'A/Heart' })
+    const text = formatSections(sections)
+    expect(text).not.toMatch(/Icon_edit|Padlock|math1|elsewhere|data:/)
+  })
+
+  it('are at most four to a section', () => {
+    const many = `<html><body><p>x</p>${Array.from({ length: 9 }, (_, i) => `<img src="../I/p${i}.png" alt="p${i}" width="300">`).join('')}</body></html>`
+    const text = formatSections(htmlToSections(many, { book: 'b', path: 'A/X' }).sections)
+    expect((text.match(/\[picture:/g) ?? []).length).toBe(4)
+  })
+})

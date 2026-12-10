@@ -1263,5 +1263,14 @@
   "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.": "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.",
   "Chapter Name": "Chapter Name",
   "The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.": "The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.",
-  "The model sees only this chapter, not the whole chat.": "The model sees only this chapter, not the whole chat."
+  "The model sees only this chapter, not the whole chat.": "The model sees only this chapter, not the whole chat.",
+  "Hints about tables, diagrams and pictures": "Hints about tables, diagrams and pictures",
+  "A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.": "A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.",
+  "Pictures from the web in answers": "Pictures from the web in answers",
+  "The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.": "The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.",
+  "picture": "picture",
+  "Pictures from the web are off in the settings": "Pictures from the web are off in the settings",
+  "Not shown: this address did not come from the chat or its sources": "Not shown: this address did not come from the chat or its sources",
+  "The picture could not be loaded": "The picture could not be loaded",
+  "Not a picture address": "Not a picture address"
 }

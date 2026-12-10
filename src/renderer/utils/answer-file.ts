@@ -38,3 +38,24 @@ export function answerFileName(text: string): string {
 export function markdownFileContent(text: string): string {
   return `${text.replace(/\s+$/, '')}\n`
 }
+
+export type PictureData = { type: string; base64: string } | { error: string }
+
+/**
+ * A picture of an offline library (`rebox-zim://…`) means nothing outside the app, so a saved answer holds it as
+ * data in the file. One that cannot be read becomes its caption in italics. Pictures from the web stay links:
+ * they work wherever the file is opened, as long as the site keeps them.
+ */
+export async function embedLibraryPictures(text: string, read: (src: string) => Promise<PictureData>): Promise<string> {
+  const pictures = [...text.matchAll(/!\[([^\]]*)\]\((rebox-zim:\/\/[^)\s]+)\)/g)]
+  if (pictures.length === 0) return text
+  const data = new Map<string, PictureData>()
+  for (const src of new Set(pictures.map((m) => m[2]))) {
+    data.set(src, await read(src).catch((err) => ({ error: String(err) })))
+  }
+  return text.replace(/!\[([^\]]*)\]\((rebox-zim:\/\/[^)\s]+)\)/g, (_all, alt: string, src: string) => {
+    const picture = data.get(src)
+    if (picture && 'base64' in picture) return `![${alt}](data:${picture.type};base64,${picture.base64})`
+    return alt.trim() ? `*${alt.trim()}*` : ''
+  })
+}

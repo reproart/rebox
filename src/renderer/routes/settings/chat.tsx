@@ -432,6 +432,22 @@ export function RouteComponent() {
             onChange={(e) => setSettings({ workingRules: e.currentTarget.checked })}
           />
           <Switch
+            label={t('Hints about tables, diagrams and pictures')}
+            checked={settings.visualHints !== false}
+            description={t(
+              'A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.'
+            )}
+            onChange={(e) => setSettings({ visualHints: e.currentTarget.checked })}
+          />
+          <Switch
+            label={t('Pictures from the web in answers')}
+            checked={settings.webPicturesInAnswers !== false}
+            description={t(
+              'The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.'
+            )}
+            onChange={(e) => setSettings({ webPicturesInAnswers: e.currentTarget.checked })}
+          />
+          <Switch
             label={t('Inject default metadata')}
             checked={settings.injectDefaultMetadata}
             description={t('The current date, time and time zone')}

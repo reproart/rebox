@@ -52,7 +52,8 @@ import { initTelegram } from './telegram'
 import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
-import { registerArtifactProtocol, registerArtifactScheme } from './artifact-protocol'
+import { registerImageProtocol } from './answer-images-main'
+import { registerAppSchemes, registerArtifactProtocol } from './artifact-protocol'
 import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
 
@@ -113,7 +114,7 @@ function getLinuxRuntimeFlags(): LinuxRuntimeFlags {
 }
 
 // The scheme HTML artifacts are shown from (src/main/artifact-protocol.ts); must be declared before the app is ready
-registerArtifactScheme()
+registerAppSchemes()
 
 // Linux startup compatibility flags:
 // - Disable GPU only in constrained environments (CI/container/headless) or when explicitly requested.
@@ -578,6 +579,7 @@ if (!gotTheLock) {
     .then(async () => {
       await knowledgeBaseInitPromise
       registerArtifactProtocol()
+      registerImageProtocol()
       // recognized pages of scanned PDFs are kept here (pdf/ocr-cache.ts), so nothing is paid for twice
       setOcrCacheDir(path.join(app.getPath('userData'), 'ocr-cache'))
       await createWindow()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerFileName, markdownFileContent } from './answer-file'
+import { answerFileName, embedLibraryPictures, markdownFileContent } from './answer-file'
 
 describe('answerFileName', () => {
   it('takes the first heading, wherever it is', () => {
@@ -42,5 +42,34 @@ describe('markdownFileContent', () => {
   it('ends with exactly one newline', () => {
     expect(markdownFileContent('text\n\n\n')).toBe('text\n')
     expect(markdownFileContent('text')).toBe('text\n')
+  })
+})
+
+describe('pictures of a library in a saved answer', () => {
+  const read = async (src: string) =>
+    src.includes('gone') ? { error: 'not found' } : { type: 'image/png', base64: 'QUJD' }
+
+  it('go into the file as data, the rest of the text is untouched', async () => {
+    const text = 'Intro\n\n![Heart](rebox-zim://b/I/heart.png)\n\nSee ![web](https://example.com/a.png) too.'
+    expect(await embedLibraryPictures(text, read)).toBe(
+      'Intro\n\n![Heart](data:image/png;base64,QUJD)\n\nSee ![web](https://example.com/a.png) too.'
+    )
+  })
+
+  it('become their caption when they cannot be read, and are read once each', async () => {
+    let calls = 0
+    const counting = async (src: string) => {
+      calls++
+      return read(src)
+    }
+    const text = '![One](rebox-zim://b/I/a.png) ![Gone](rebox-zim://b/I/gone.png) ![Again](rebox-zim://b/I/a.png)'
+    expect(await embedLibraryPictures(text, counting)).toBe(
+      '![One](data:image/png;base64,QUJD) *Gone* ![Again](data:image/png;base64,QUJD)'
+    )
+    expect(calls).toBe(2)
+  })
+
+  it('leaves a text without such pictures as it is', async () => {
+    expect(await embedLibraryPictures('plain ![w](https://x.y/z.png)', read)).toBe('plain ![w](https://x.y/z.png)')
   })
 })

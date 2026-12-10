@@ -57,6 +57,15 @@ beforeAll(async () => {
     } else if (url === '/big') {
       res.writeHead(200, { 'Content-Type': 'text/plain' })
       res.end('x'.repeat(200_000))
+    } else if (url === '/echo-headers') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          accept: req.headers.accept,
+          referer: req.headers.referer ?? null,
+          cookie: req.headers.cookie ?? null,
+        })
+      )
     } else if (url === '/image') {
       res.writeHead(200, { 'Content-Type': 'image/png' })
       res.end(Buffer.from([1, 2, 3]))
@@ -265,6 +274,20 @@ describe('fetchPage size cap', () => {
     const page = await fetchPage(`${base}/big`, { ...opts, maxBytes: 1000 })
     expect(page.body.length).toBe(1000)
     expect(page.truncated).toBe(true)
+  })
+})
+
+describe('fetchPage headers', () => {
+  it('can ask for a picture with its own Accept and Referer, and sends no cookies', async () => {
+    const page = await fetchPage(`${base}/echo-headers`, {
+      ...opts,
+      headers: { Accept: 'image/webp,image/*', Referer: 'https://site.example/' },
+    })
+    expect(JSON.parse(page.body.toString())).toEqual({
+      accept: 'image/webp,image/*',
+      referer: 'https://site.example/',
+      cookie: null,
+    })
   })
 })
 

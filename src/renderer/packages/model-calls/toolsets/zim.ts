@@ -16,7 +16,7 @@ export function getZimToolSet(files: string[], books: SessionZimBook[]) {
     .join('; ')
   const description = `
 
-Offline reference libraries are attached: ${list}. To answer from them, call zim_search, then zim_read for the articles that fit. The search matches WORDS, not meaning: use 1–4 keywords in the library's language (for an English library search in English even when the user writes in another language), and try synonyms or the article's likely title if nothing fits. Mention which article the answer comes from. A library is a snapshot: events after its snapshot date are not in it.`
+Offline reference libraries are attached: ${list}. To answer from them, call zim_search, then zim_read for the articles that fit. The search matches WORDS, not meaning: use 1–4 keywords in the library's language (for an English library search in English even when the user writes in another language), and try synonyms or the article's likely title if nothing fits. Mention which article the answer comes from. An article lists its pictures where they are, as [picture: caption | rebox-zim://…]; when one explains what you describe (a diagram, a map, an anatomy plate, a device), you may show it in your answer with ![caption](rebox-zim://…) on a line of its own, using the address exactly as listed. A library is a snapshot: events after its snapshot date are not in it.`
 
   const tools = {
     zim_search: tool({

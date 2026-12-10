@@ -1,4 +1,5 @@
 import { parseHTML } from 'linkedom'
+import { zimImageUrl } from '../../shared/answer-images'
 
 /**
  * Reading ZIM content served by kiwix-serve: search results and articles, split into sections.
@@ -64,8 +65,54 @@ const HEADING = /^h[1-4]$/
 const BLOCK =
   /^(p|div|li|ul|ol|dl|dt|dd|tr|table|thead|tbody|section|article|details|summary|blockquote|pre|figure|figcaption|br|hr|h[5-6])$/
 
-/** Article HTML → its title and h1–h4 sections, in document order (text before the first heading as an untitled one) */
-export function htmlToSections(html: string): { title: string; sections: ZimSection[] } {
+/** Where an article is, to find the pictures in it: they are listed with addresses the model can show */
+export interface ZimImageContext {
+  book: string
+  /** the article's path in the book */
+  path: string
+}
+
+const MIN_IMAGE_SIDE = 100
+const IMAGES_PER_SECTION = 4
+const IMAGES_PER_ARTICLE = 30
+/** Pictures that are part of the page's furniture or of its formulas, not of what it explains */
+const FURNITURE =
+  /(^|[/_.-])(icon|logo|sprite|ambox|flag|symbol|edit|commons-logo|wikidata|padlock|pencil)([/_.\d-]|$)/i
+
+/** `[picture: caption | rebox-zim://…]`: a picture of the article the model can show in its answer */
+function zimPicture(node: Element, context: ZimImageContext): string {
+  const src = node.getAttribute('src')?.trim()
+  if (!src || /^data:/i.test(src)) return ''
+  if (/math/i.test(node.getAttribute('class') ?? '')) return ''
+  const side = (name: string) => Number.parseInt(node.getAttribute(name) ?? '', 10)
+  const w = side('width')
+  const h = side('height')
+  if ((w > 0 && w < MIN_IMAGE_SIDE) || (h > 0 && h < MIN_IMAGE_SIDE)) return ''
+  let target: URL
+  try {
+    // the article is /content/<book>/<path>; a picture is addressed relative to it
+    const articleAt = `http://zim.invalid/content/${encodeURIComponent(context.book)}/${context.path
+      .replace(/^\/+/, '')
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')}`
+    target = new URL(src, articleAt)
+  } catch {
+    return ''
+  }
+  const prefix = `/content/${encodeURIComponent(context.book)}/`
+  if (target.hostname !== 'zim.invalid' || !target.pathname.startsWith(prefix)) return ''
+  const path = decodeURIComponent(target.pathname.slice(prefix.length))
+  if (FURNITURE.test(path.split('/').pop() ?? '')) return ''
+  const alt = (node.getAttribute('alt') ?? '').replace(/[\[\]|\n]+/g, ' ').trim()
+  return `[picture: ${alt || 'no caption'} | ${zimImageUrl(context.book, path)}]`
+}
+
+/**
+ * Article HTML → its title and h1–h4 sections, in document order (text before the first heading as an
+ * untitled one). With `images`, the article's pictures stand in the text where they are.
+ */
+export function htmlToSections(html: string, images?: ZimImageContext): { title: string; sections: ZimSection[] } {
   const { document } = parseHTML(html)
   const title = document.querySelector('title')?.textContent?.trim() ?? ''
   const sections: ZimSection[] = []
@@ -80,6 +127,8 @@ export function htmlToSections(html: string): { title: string; sections: ZimSect
     if (heading || text) sections.push({ heading, text })
     buf = ''
   }
+  let inSection = 0
+  let inArticle = 0
   const walk = (node: Node) => {
     if (node.nodeType === 3) {
       buf += node.textContent ?? ''
@@ -88,8 +137,18 @@ export function htmlToSections(html: string): { title: string; sections: ZimSect
     if (node.nodeType !== 1) return
     const name = (node as Element).tagName.toLowerCase()
     if (SKIP.has(name)) return
+    if (name === 'img' && images && inSection < IMAGES_PER_SECTION && inArticle < IMAGES_PER_ARTICLE) {
+      const picture = zimPicture(node as Element, images)
+      if (picture) {
+        inSection++
+        inArticle++
+        buf += `\n${picture}\n`
+      }
+      return
+    }
     if (HEADING.test(name)) {
       flush()
+      inSection = 0
       heading = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
       return
     }

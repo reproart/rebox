@@ -1263,5 +1263,14 @@
   "Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.": "Ключи хранятся в файле настроек как есть: системная связка ключей не найдена (в Linux установите и разблокируйте GNOME Keyring или KWallet и перезапустите Rebox, чтобы ключи шифровались). Файл доступен для чтения только вашему пользователю.",
   "Chapter Name": "Название главы",
   "The model sees only this chapter and the last exchanges of the previous one ({{count}} messages), not the whole chat.": "Модель видит только эту главу и последние обмены предыдущей ({{count}} сообщ.), а не весь чат.",
-  "The model sees only this chapter, not the whole chat.": "Модель видит только эту главу, а не весь чат."
+  "The model sees only this chapter, not the whole chat.": "Модель видит только эту главу, а не весь чат.",
+  "Hints about tables, diagrams and pictures": "Подсказки про таблицы, схемы и картинки",
+  "A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.": "Короткая подсказка модели: когда таблица, схема или картинка делают ответ понятнее, а когда не нужны. В ответы, которые уходят в Telegram, не добавляется.",
+  "Pictures from the web in answers": "Картинки из интернета в ответах",
+  "The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.": "Модель может показывать картинки со страниц, которые она прочитала. Их загружает приложение, а не окно (без ваших cookie и без адресов вашей сети), и только если адрес взят из чата или его источников. Выключено: показывается только подпись со ссылкой.",
+  "picture": "картинка",
+  "Pictures from the web are off in the settings": "Картинки из интернета выключены в настройках",
+  "Not shown: this address did not come from the chat or its sources": "Не показано: этого адреса нет ни в чате, ни в его источниках",
+  "The picture could not be loaded": "Картинку не удалось загрузить",
+  "Not a picture address": "Это не адрес картинки"
 }

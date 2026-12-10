@@ -49,6 +49,54 @@ interface Ctx {
   pre: boolean
 }
 
+/**
+ * Pictures of the page that are kept in the text as `![caption](address)`, so that the model can show one in
+ * its answer. Off unless asked (extractPage's `images`): other readers of a page want only its words.
+ */
+const IMAGES_PER_PAGE = 12
+const MIN_IMAGE_SIDE = 150
+/** What a page's furniture is called: logos, icons, trackers, avatars… */
+const FURNITURE =
+  /(^|[/_.-])(sprite|logo|icon|icons|avatar|favicon|pixel|tracker|tracking|badge|emoji|spacer|blank|loader|banner|ads?)([/_.-]|\d|$)/i
+let imageState: { on: boolean; count: number } = { on: false, count: 0 }
+
+function bestSource(node: Node_): string {
+  const get = (name: string) => node.getAttribute?.(name)?.trim() || ''
+  const srcset = get('srcset') || get('data-srcset')
+  if (srcset) {
+    // the widest candidate
+    let best = ''
+    let width = -1
+    for (const item of srcset.split(',')) {
+      const [url, size] = item.trim().split(/\s+/)
+      const w = Number.parseInt(size ?? '', 10) || 0
+      if (url && w > width) {
+        best = url
+        width = w
+      }
+    }
+    if (best) return best
+  }
+  return get('src') || get('data-src') || get('data-original') || get('data-lazy-src')
+}
+
+function pageImage(node: Node_, base: string): string {
+  if (!imageState.on || imageState.count >= IMAGES_PER_PAGE) return ''
+  const raw = bestSource(node)
+  if (!raw || /^data:/i.test(raw)) return ''
+  const side = (name: string) => Number.parseInt(node.getAttribute?.(name) ?? '', 10)
+  const w = side('width')
+  const h = side('height')
+  if ((w > 0 && w < MIN_IMAGE_SIDE) || (h > 0 && h < MIN_IMAGE_SIDE)) return ''
+  const url = absolute(raw, base)
+  if (!/^https?:/i.test(url)) return ''
+  const pathname = new URL(url).pathname
+  if (/\.(svg|ico)$/i.test(pathname) || FURNITURE.test(pathname)) return ''
+  const alt = (node.getAttribute?.('alt') ?? '').replace(/[\[\]\n]+/g, ' ').trim()
+  imageState.count++
+  return `![${alt}](${url})`
+}
+
 function absolute(href: string | null | undefined, base: string): string {
   if (!href) return ''
   const value = href.trim()
@@ -111,6 +159,8 @@ function walk(node: Node_, base: string, ctx: Ctx): string {
       return href ? `[${text}](${href})` : text
     }
     case 'img': {
+      const picture = pageImage(node, base)
+      if (picture) return `\n\n${picture}\n\n`
       const alt = (node.getAttribute?.('alt') ?? '').trim()
       return alt ? `[image: ${alt}]` : ''
     }
@@ -199,7 +249,16 @@ export interface ExtractedPage {
 /** On a page with many links an "article" smaller than this share of the page text is probably one item of a list */
 const LISTING_ARTICLE_SHARE = 0.25
 
-export function extractPage(source: string, baseUrl: string): ExtractedPage {
+export function extractPage(source: string, baseUrl: string, options: { images?: boolean } = {}): ExtractedPage {
+  const before = imageState
+  try {
+    return extract(source, baseUrl, options.images === true)
+  } finally {
+    imageState = before
+  }
+}
+
+function extract(source: string, baseUrl: string, images: boolean): ExtractedPage {
   // a bare fragment (an RFC is one <pre> with no <html> or <body>) would become the document element itself
   const html = /<(html|body)[\s>]/i.test(source) ? source : `<html><body>${source}</body></html>`
   const { document } = parseHTML(html)
@@ -213,7 +272,9 @@ export function extractPage(source: string, baseUrl: string): ExtractedPage {
   } catch {
     article = null
   }
+  imageState = { on: images, count: 0 }
   const articleMd = article?.content ? htmlFragmentToMarkdown(article.content, baseUrl) : ''
+  imageState = { on: images, count: 0 }
 
   let markdown = articleMd
   // A listing (front page, feed, search results) has no single article: Readability then takes one

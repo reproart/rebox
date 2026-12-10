@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils'
 import { navigateToSettings } from '@/modals/Settings'
 import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
-import { answerFileName, markdownFileContent } from '@/utils/answer-file'
+import { answerFileName, embedLibraryPictures, markdownFileContent, type PictureData } from '@/utils/answer-file'
 import platform from '@/platform'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -151,9 +151,17 @@ const _Message: FC<Props> = (props) => {
   }, [msg, t])
 
   // the answer as a Markdown file (the system's save dialog asks where)
-  const onSaveMarkdown = useCallback(() => {
+  const onSaveMarkdown = useCallback(async () => {
     const text = getMessageText(msg, false, false)
-    void platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(text))
+    // pictures of an offline library go into the file as data: outside the app their address means nothing
+    const content =
+      platform.type === 'desktop'
+        ? await embedLibraryPictures(
+            text,
+            (src) => window.electronAPI.invoke('image:data', src) as Promise<PictureData>
+          )
+        : text
+    void platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(content))
   }, [msg])
 
   // 复制特定 reasoning 内容

@@ -17,6 +17,7 @@ import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
+import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { currentChapterNumber, otherChapters } from '@shared/chat-history'
 import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
@@ -239,8 +240,13 @@ export async function orchestrateGeneration(
     const toolResults = globalSettings.toolResultsInHistory === 'always' ? 'all' : 'current-turn'
     const toolNames = Object.keys(tools)
     const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
+    // not for a Telegram reply: tables render there, diagrams and pictures from the app's own scheme do not
+    const visualHints =
+      globalSettings.visualHints !== false && !answeredUserMessage?.telegram
+        ? composeVisualHints({ toolNames, webPictures: globalSettings.webPicturesInAnswers !== false })
+        : ''
     const tailBlock = buildTailBlock({
-      instructions: [workingRules, instructions.trim()].filter(Boolean).join('\n\n'),
+      instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
       answerNotes: answeredUserMessage?.telegram?.prompt,
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),

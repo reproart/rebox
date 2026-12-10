@@ -25,6 +25,8 @@ export interface FetchPageOptions {
   maxBytes?: number
   /** tests only: let requests reach 127.0.0.1 */
   allowPrivate?: boolean
+  /** replaces the headers a page request sends (a picture is asked for with its own Accept and Referer) */
+  headers?: Record<string, string>
 }
 
 export class HttpStatusError extends Error {
@@ -75,6 +77,7 @@ function requestOnce(url: URL, signal: AbortSignal, options: FetchPageOptions): 
           Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,text/plain;q=0.8,*/*;q=0.5',
           'Accept-Encoding': 'gzip, deflate, br',
           'Accept-Language': 'en-US,en;q=0.9,ru;q=0.8',
+          ...options.headers,
         },
       },
       (res) => {

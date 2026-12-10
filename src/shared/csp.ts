@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { IMAGE_SCHEME } from './answer-images'
 
 /**
  * The Content-Security-Policy of the app's page (a <meta> tag put into index.html by the production build, see
@@ -27,7 +28,7 @@ export function buildCsp(inlineScripts: string[] = []): string {
     'script-src': ["'self'", "'wasm-unsafe-eval'", ...inlineScripts.map(sha256Source)],
     'style-src': ["'self'", "'unsafe-inline'"],
     // pictures come from anywhere (links in answers), from attachments (data, blob) and from the disk (file)
-    'img-src': ['*', 'data:', 'blob:', 'file:', 'about:'],
+    'img-src': ['*', `${IMAGE_SCHEME}:`, 'data:', 'blob:', 'file:', 'about:'],
     'font-src': ["'self'", 'data:'],
     'media-src': ["'self'", 'data:', 'blob:'],
     // providers, local model servers, MCP servers: the user's choice

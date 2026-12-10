@@ -133,6 +133,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'updater:download',
   'updater:get-state',
   'updater:show-in-folder',
+  'image:data',
   'web-fetch',
   'web-fetch:cancel',
   'window:close',

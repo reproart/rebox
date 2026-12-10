@@ -39,5 +39,5 @@ encrypted in `config.json` with the system's secret storage (plain text, in a fi
 only, `0600`, where there is no keyring, e.g. Linux without one) but the page itself uses them in the clear; the main window runs
 with `webSecurity: false`. The page has a Content-Security-Policy (only the app's own scripts run, no
 `eval`; connections stay open because providers are the user's choice, see `src/shared/csp.ts`), and HTML
-artifacts run in a sandboxed frame from their own `rebox-artifact:` scheme. A report about one of these is
+artifacts run in a sandboxed frame from their own `rebox-artifact:` scheme. Pictures in answers are fetched by the main process (`rebox-image:` scheme, `src/main/answer-images.ts`: no private addresses, only image types, size cap) and a web picture is shown only if its address came from the chat's own sources. A report about one of these is
 welcome if it shows a way to use it that the document does not describe.

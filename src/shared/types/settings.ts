@@ -462,6 +462,10 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   injectDefaultMetadata: z.boolean().default(true), // 是否注入默认附加元数据（如模型名称、当前日期）
   // Rebox's working rules (sources, checking, computing) at the start of the system message
   workingRules: z.boolean().optional().catch(undefined),
+  // Rebox: a hint to the model about tables, diagrams and pictures in answers (default on), and whether
+  // pictures from web pages are shown in answers (default on)
+  visualHints: z.boolean().optional().catch(undefined),
+  webPicturesInAnswers: z.boolean().optional().catch(undefined),
   // Keep large tool results (files read, search hits, MCP output) only for the turn they were
   // produced in ('turn', default) or send them with every later request ('always').
   toolResultsInHistory: z.enum(['turn', 'always']).optional().catch(undefined),

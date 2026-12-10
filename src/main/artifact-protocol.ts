@@ -1,4 +1,5 @@
 import { ipcMain, protocol } from 'electron'
+import { IMAGE_SCHEME_PRIVILEGES } from '../shared/answer-images'
 import { ARTIFACT_SCHEME } from '../shared/csp'
 
 /**
@@ -59,9 +60,15 @@ export function artifactResponse(address: string): Response {
   })
 }
 
-/** Before the app is ready: the scheme is standard and secure, so that pages from it behave like web pages */
-export function registerArtifactScheme() {
-  protocol.registerSchemesAsPrivileged([{ scheme: ARTIFACT_SCHEME, privileges: { standard: true, secure: true } }])
+/**
+ * The app's own schemes, declared before the app is ready (in one call: a second one would replace the first).
+ * They are standard and secure, so that what is served from them behaves like web content.
+ */
+export function registerAppSchemes() {
+  protocol.registerSchemesAsPrivileged([
+    { scheme: ARTIFACT_SCHEME, privileges: { standard: true, secure: true } },
+    IMAGE_SCHEME_PRIVILEGES,
+  ])
 }
 
 /** When the app is ready */

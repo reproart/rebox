@@ -77,7 +77,7 @@ export async function readZim(
   if (!book) throw new Error(`No ZIM book "${input.book}". Use the book id from zim_search results.`)
   const urlPath = input.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')
   const html = await getText(`${base}/content/${encodeURIComponent(book.id)}/${urlPath}`)
-  const { title, sections } = htmlToSections(html)
+  const { title, sections } = htmlToSections(html, { book: book.id, path: input.path })
   const outline = sections.map((s) => s.heading).filter(Boolean)
 
   let chosen = input.section

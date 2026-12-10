@@ -57,7 +57,7 @@ const ANTI_BOT_MESSAGE = 'The site shows an anti-bot check that this app cannot 
 async function viaBrowser(url: string, options: WebFetchOptions): Promise<WebFetchResult | null> {
   if (!options.renderPage) return null
   const rendered = await options.renderPage(url, { signal: options.signal })
-  const { title, markdown } = extractPage(rendered.html, rendered.url)
+  const { title, markdown } = extractPage(rendered.html, rendered.url, { images: true })
   if (isChallengePage(title, markdown, rendered.url)) {
     throw new Error(ANTI_BOT_MESSAGE)
   }
@@ -120,7 +120,7 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
 
   const text = decodeBody(page.body, contentType)
   if (/html/i.test(contentType) || /^\s*(<!doctype html|<html)/i.test(text)) {
-    const { title, markdown } = extractPage(text, page.url)
+    const { title, markdown } = extractPage(text, page.url, { images: true })
     if (isChallengePage(title, markdown)) {
       // a browser may pass it; viaBrowser reports it if it does not
       const rendered = await viaBrowser(page.url, options)

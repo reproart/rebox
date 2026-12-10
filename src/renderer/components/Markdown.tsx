@@ -20,6 +20,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import * as latex from '../packages/latex'
 import { isRenderableCodeLanguage } from './Artifact'
+import { AnswerImage } from './AnswerImage'
 import 'katex/dist/katex.min.css' // `rehype-katex` does not import the CSS for you
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Flex, Loader, Stack, Text, Tooltip, useComputedColorScheme } from '@mantine/core'
@@ -142,6 +143,7 @@ function Markdown(props: {
               />
             )
           },
+          img: ({ src, alt }) => <AnswerImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
           a: ({ node, ...props }) => {
             const internal = !!onInternalLink && !!props.href?.startsWith('#')
             return (

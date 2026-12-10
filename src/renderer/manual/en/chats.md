@@ -61,3 +61,16 @@ The lightbulb next to the input sets how much the model reasons: *Model default*
 ## Reply display
 
 Markdown, formulas (LaTeX) and diagrams (Mermaid) are rendered; code blocks collapse automatically and can be copied. HTML answers can be previewed as artifacts. These are in **Settings → Chat Settings**, together with the avatar, the font for replies, message timestamps, token counts and other details.
+
+### Tables, diagrams and pictures in answers
+
+The model is given a short hint (it can be turned off in **Chat Settings → Hints about tables, diagrams and pictures**): use a **table** to compare things, a **Mermaid diagram** for a process or relations, an **svg** block for a small illustration, and none of them in a short answer or just for decoration.
+
+When a chat reads web pages (the page-reading tool), the pictures of the page are listed in what the model gets, and it may show one in its answer, at most three, only a picture that explains something. When a chat uses an **offline library (ZIM)**, the pictures of its articles are listed the same way and are shown from the library itself.
+
+How pictures are handled, for the sake of your privacy:
+- **The window never asks a web server for a picture; the app does.** It refuses addresses of your own network and machine, takes only something that really is a picture (not a page or a script), limits the size, sends no cookies and keeps what it fetched on the disk (up to 200 MB), so the chat still shows it offline.
+- **A web picture is shown only if its address came from the chat itself**: your own message, a page the model read, a search result. An address that only the model's text contains is shown as its caption with a link, so a prompt hidden in a page cannot make the app pass your conversation to a stranger's server through a picture address.
+- **Pictures from the web can be turned off** in **Chat Settings → Pictures from the web in answers**: then only the caption and a link are shown.
+- **Save as Markdown** puts the pictures of an offline library into the file; pictures from the web stay links.
+
