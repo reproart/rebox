@@ -231,7 +231,9 @@ export async function orchestrateGeneration(
         chapters: otherChapters(session, promptMsgs),
         currentChapter: (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined,
       },
-      chatMemory: globalSettings.chatMemory ?? 'chat',
+      // a copilot's profile may set both for its chats
+      chatMemory: settings.chatMemory ?? globalSettings.chatMemory ?? 'chat',
+      mcpServers: settings.mcpServers,
       readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
     })
 

@@ -71,3 +71,38 @@ describe('moveUndoToUi', () => {
     expect(moveUndoToUi(undefined)).toBeUndefined()
   })
 })
+
+describe('mcpController limited to some servers (a copilot profile)', () => {
+  function two() {
+    const make = (tool: string) => ({
+      readOnlyTools: new Set([tool]),
+      getAvailableTools: () => ({ [tool]: { description: tool, inputSchema: {}, execute: vi.fn() } }),
+    })
+    mcpController.servers.clear()
+    mcpController.servers.set('a', {
+      instance: make('read') as never,
+      config: { id: 'a', name: 'files', enabled: true, transport: { type: 'stdio', command: 'x', args: [] } },
+    })
+    mcpController.servers.set('b', {
+      instance: make('run') as never,
+      config: { id: 'b', name: 'shell', enabled: true, transport: { type: 'stdio', command: 'x', args: [] } },
+    })
+  }
+
+  it('gives the tools of all servers without a limit, of the listed ones with it, of none for an empty list', () => {
+    two()
+    expect(Object.keys(mcpController.getAvailableTools()).sort()).toEqual(['mcp__files__read', 'mcp__shell__run'])
+    expect(Object.keys(mcpController.getAvailableTools(['a']))).toEqual(['mcp__files__read'])
+    expect(Object.keys(mcpController.getAvailableTools([]))).toEqual([])
+  })
+
+  it('can only narrow: a listed server that is not running adds nothing', () => {
+    two()
+    expect(Object.keys(mcpController.getAvailableTools(['a', 'not-running']))).toEqual(['mcp__files__read'])
+  })
+
+  it('limits the read-only names the same way', () => {
+    two()
+    expect([...mcpController.getReadOnlyToolNames(['b'])]).toEqual(['mcp__shell__run'])
+  })
+})

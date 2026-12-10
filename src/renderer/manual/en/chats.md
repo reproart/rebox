@@ -18,6 +18,8 @@ The model does not see the other chapters, but it **can look them up**: with the
 
 A copilot is a saved set of instructions (a prompt, a name, an avatar) that you can start a chat from: a translator, a code reviewer, a style for reports. Open the *My Copilots* icon in the sidebar to create or edit them. **Show My Copilots in New Conversations** puts them on the new-chat screen.
 
+A copilot can also carry **chat settings** (the *Chat settings of this copilot* section in its editor): a model, thinking level, temperature, web search on or off, knowledge bases, offline libraries, memory of earlier conversations and which tool servers (MCP) the chat uses. A chat started from the copilot gets them at once; whatever is left *As in the settings* follows the app. So a translator can be a small fast model with no tools, and a contract analyst a strong model with the knowledge base of contracts. A copilot can only **choose among what you already have**: it cannot switch a tool server on or give access to a folder (those stay in the settings), and a tool server it lists is used only if it is on there. A knowledge base is found by its name, so a copilot moved to another computer takes the base of the same name, if there is one. The copilot's card shows what it sets.
+
 A copilot's prompt can also be given to the *agent* ([Agent and expert](#agent)).
 
 ## Working rules

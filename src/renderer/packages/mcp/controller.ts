@@ -203,9 +203,10 @@ export const mcpController = {
   },
 
   /** Names (as in getAvailableTools) of the tools their servers declare read-only */
-  getReadOnlyToolNames(): Set<string> {
+  getReadOnlyToolNames(onlyServers?: string[]): Set<string> {
     const names = new Set<string>()
     for (const { instance, config } of this.servers.values()) {
+      if (onlyServers && !onlyServers.includes(config.id)) continue
       for (const toolName of Object.keys(instance.getAvailableTools())) {
         if (instance.readOnlyTools.has(toolName)) names.add(normalizeToolName(config.name, toolName))
       }
@@ -213,9 +214,11 @@ export const mcpController = {
     return names
   },
 
-  getAvailableTools(): ToolSet {
+  /** `onlyServers`: the servers (by id) a chat is limited to (a copilot's profile); a server that is off stays off */
+  getAvailableTools(onlyServers?: string[]): ToolSet {
     const toolSet: ToolSet = {}
     for (const { instance, config } of this.servers.values()) {
+      if (onlyServers && !onlyServers.includes(config.id)) continue
       const mcpTools = instance.getAvailableTools()
       for (const [toolName, tool] of Object.entries(mcpTools)) {
         const rawExecute = tool.execute?.bind(tool)

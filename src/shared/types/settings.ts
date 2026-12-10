@@ -151,6 +151,10 @@ export const SessionSettingsSchema = GlobalSessionSettingsSchema.extend({
   imageGenerateNum: z.number().optional().catch(1),
   providerOptions: ProviderOptionsSchema.optional().catch(undefined),
   autoCompaction: z.boolean().optional().catch(undefined),
+  // Rebox: set by a copilot's profile (see CopilotProfile): what the model may look up of earlier conversations,
+  // and the tool servers (by id) this chat uses; unset: as the app's settings say
+  chatMemory: z.enum(['off', 'chat', 'all']).optional().catch(undefined),
+  mcpServers: z.array(z.string()).optional().catch(undefined),
 })
 
 const UnifiedTokenUsageDetailSchema = z.object({

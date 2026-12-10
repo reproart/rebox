@@ -10,6 +10,7 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { trackingEvent } from '@/packages/event'
+import { CopilotProfileEditor } from './CopilotProfileEditor'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 
@@ -302,6 +303,8 @@ const CopilotSettingsModal = NiceModal.create(
             maxRows={10}
             autosize
           />
+
+          <CopilotProfileEditor value={formData.profile} onChange={(profile) => updateField('profile', profile)} />
         </Stack>
 
         {/* Footer Actions */}

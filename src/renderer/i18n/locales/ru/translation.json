@@ -1272,5 +1272,16 @@
   "Pictures from the web are off in the settings": "Картинки из интернета выключены в настройках",
   "Not shown: this address did not come from the chat or its sources": "Не показано: этого адреса нет ни в чате, ни в его источниках",
   "The picture could not be loaded": "Картинку не удалось загрузить",
-  "Not a picture address": "Это не адрес картинки"
+  "Not a picture address": "Это не адрес картинки",
+  "Chat settings of this copilot": "Настройки чата для этого Copilot",
+  "A chat started from this copilot gets these settings. What is left as in the settings follows the app. A copilot can only choose among what you already have: it cannot switch a tool server on or give access to a folder.": "Чат, начатый из этого Copilot, получает эти настройки. Что оставлено «как в настройках», следует за приложением. Copilot может выбирать только из того, что у вас уже есть: включить сервер инструментов или дать доступ к папке он не может.",
+  "As in the settings": "Как в настройках",
+  "Web search": "Поиск в интернете",
+  "On": "Вкл",
+  "Offline libraries": "Офлайн-библиотеки",
+  "Tool servers (MCP)": "Серверы инструментов (MCP)",
+  "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.": "Пусто: все, что включены в настройках. Выбрано: только эти из включённых; выключенный сервер остаётся выключенным.",
+  "All that are on": "Все включённые",
+  "No tool servers at all": "Совсем без серверов инструментов",
+  "No tool servers in chats of this copilot": "В чатах этого Copilot нет серверов инструментов"
 }

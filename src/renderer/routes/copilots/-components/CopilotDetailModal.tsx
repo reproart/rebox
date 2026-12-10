@@ -3,7 +3,7 @@ import { Avatar, Button, CloseButton, Flex, ScrollArea, Stack, Text } from '@man
 import type { CopilotDetail, ImageSource } from '@shared/types'
 import { IconEdit, IconMessageCircle2Filled } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Gallery, Item as GalleryItem } from 'react-photoswipe-gallery'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
@@ -11,6 +11,8 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { ImageInStorage } from '@/components/Image'
 import { useFetchBlob } from '@/hooks/useBlob'
 import { useMyCopilots } from '@/hooks/useCopilots'
+import { useProviders } from '@/hooks/useProviders'
+import { describeProfile } from '@/packages/copilot-profile'
 
 function loadImageSize(src: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -100,6 +102,13 @@ export function CopilotDetailModal({ opened, onClose, type, copilot, onUse }: Co
   if (!copilot) return null
 
   const { name, avatar, picUrl, description, prompt, tags, screenshots, createdAt } = copilot
+  const { providers } = useProviders()
+  const profileLines = useMemo(() => {
+    const p = copilot.profile
+    const model = p?.provider ? providers.find((x) => x.id === p.provider) : undefined
+    const nick = model?.models?.find((m) => m.modelId === p?.modelId)?.nickname
+    return describeProfile(p, t, p?.modelId ? `${model?.name ?? p.provider} · ${nick ?? p.modelId}` : undefined)
+  }, [copilot.profile, providers, t])
 
   const formattedDate = createdAt
     ? new Date(createdAt).toLocaleDateString(i18n.language, {
@@ -203,6 +212,22 @@ export function CopilotDetailModal({ opened, onClose, type, copilot, onUse }: Co
                   {prompt}
                 </Text>
               </ScrollArea.Autosize>
+            </Stack>
+          )}
+
+          {/* What a chat started from this copilot is set up with, besides the prompt */}
+          {profileLines.length > 0 && (
+            <Stack gap="xxs" my="xs">
+              <Text size="sm" c="chatbox-secondary">
+                {t('Chat settings of this copilot')}
+              </Text>
+              <Stack gap={2} p="xs" className="rounded-sm border border-solid border-chatbox-border-primary">
+                {profileLines.map((line) => (
+                  <Text key={line} size="sm" c="chatbox-primary">
+                    {line}
+                  </Text>
+                ))}
+              </Stack>
             </Stack>
           )}
 

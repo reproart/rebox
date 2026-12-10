@@ -40,7 +40,10 @@ export interface BuildToolsOptions {
     currentChapter?: number
   }
   /** What of the user's conversations the model may search (the setting "Chat memory"), default this chat */
-  chatMemory?: ChatMemoryScope /**
+  chatMemory?: ChatMemoryScope
+  /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
+  mcpServers?: string[]
+  /**
    * Only tools their servers declare read-only (no Shell, no file changes). Used for messages that
    * come from Telegram, which nobody watches at the computer.
    */
@@ -82,7 +85,16 @@ export async function buildToolsForSession(
   model: ModelInterface,
   options: BuildToolsOptions
 ): Promise<BuildToolsResult> {
-  const { webBrowsing, knowledgeBases, zimBooks, messages, history, chatMemory = 'chat', readOnlyTools } = options
+  const {
+    webBrowsing,
+    knowledgeBases,
+    zimBooks,
+    messages,
+    history,
+    chatMemory = 'chat',
+    mcpServers,
+    readOnlyTools,
+  } = options
 
   const hasInlineFileOrLink = messages.some(
     (m) => m.links?.length || m.files?.some((file) => file.ragMode !== 'session-retrieval')
@@ -163,10 +175,10 @@ export async function buildToolsForSession(
   }
 
   let tools: ToolSet = {
-    ...mcpController.getAvailableTools(),
+    ...mcpController.getAvailableTools(mcpServers),
   }
   if (readOnlyTools) {
-    const allowed = mcpController.getReadOnlyToolNames()
+    const allowed = mcpController.getReadOnlyToolNames(mcpServers)
     tools = Object.fromEntries(Object.entries(tools).filter(([name]) => allowed.has(name)))
   }
 

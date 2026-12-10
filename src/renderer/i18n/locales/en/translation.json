@@ -1272,5 +1272,16 @@
   "Pictures from the web are off in the settings": "Pictures from the web are off in the settings",
   "Not shown: this address did not come from the chat or its sources": "Not shown: this address did not come from the chat or its sources",
   "The picture could not be loaded": "The picture could not be loaded",
-  "Not a picture address": "Not a picture address"
+  "Not a picture address": "Not a picture address",
+  "Chat settings of this copilot": "Chat settings of this copilot",
+  "A chat started from this copilot gets these settings. What is left as in the settings follows the app. A copilot can only choose among what you already have: it cannot switch a tool server on or give access to a folder.": "A chat started from this copilot gets these settings. What is left as in the settings follows the app. A copilot can only choose among what you already have: it cannot switch a tool server on or give access to a folder.",
+  "As in the settings": "As in the settings",
+  "Web search": "Web search",
+  "On": "On",
+  "Offline libraries": "Offline libraries",
+  "Tool servers (MCP)": "Tool servers (MCP)",
+  "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.": "Empty: all that are on in the settings. Chosen: only these, of those that are on; a server that is off stays off.",
+  "All that are on": "All that are on",
+  "No tool servers at all": "No tool servers at all",
+  "No tool servers in chats of this copilot": "No tool servers in chats of this copilot"
 }

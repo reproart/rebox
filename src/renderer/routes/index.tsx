@@ -1,7 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stack, Text } from '@mantine/core'
 import type { ThinkingLevel } from '@shared/models/thinking'
-import type { CopilotDetail, ImageSource, Session } from '@shared/types'
+import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
 import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
@@ -17,10 +17,13 @@ import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
 import Page from '@/components/layout/Page'
+import { useKnowledgeBases } from '@/hooks/knowledge-base'
 import { useMyCopilots, useRemoteCopilotsByCursor } from '@/hooks/useCopilots'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { useZimLibrary } from '@/hooks/zim'
 import { navigateToSettings } from '@/modals/Settings'
+import { applyProfileToSettings, usableProfile } from '@/packages/copilot-profile'
 import * as remote from '@/packages/remote'
 import { router } from '@/router'
 import { createSession as createSessionStore } from '@/stores/chatStore'
@@ -105,6 +108,35 @@ function Index() {
         : initEmptyChatSession().messages,
     }))
   }, [selectedCopilot])
+
+  // What the copilot's profile sets for the new chat: model and the like in the session's settings, the knowledge
+  // bases, library books and web search in what the new-chat screen carries over (see handleSubmit). The
+  // profile of the copilot chosen before is taken back first.
+  const { data: knowledgeBases } = useKnowledgeBases()
+  const { status: zimStatus } = useZimLibrary()
+  const appliedProfile = useRef<CopilotProfile | undefined>(undefined)
+  const knowledgeBasesKnown = knowledgeBases !== undefined
+  const zimKnown = zimStatus !== null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the profile is applied when the copilot changes (or what exists becomes known), not on every refetch
+  useEffect(() => {
+    const profile = usableProfile(selectedCopilot?.profile, {
+      knowledgeBases: knowledgeBases?.map((kb) => ({ id: kb.id, name: kb.name })),
+      zimBookIds: zimStatus?.books.map((b) => b.id),
+    })
+    const before = appliedProfile.current
+    setSession((old) => ({ ...old, settings: applyProfileToSettings(old.settings, profile, before) }))
+    setNewSessionState((prev) => {
+      const next = { ...prev }
+      if (profile?.knowledgeBases?.length) next.knowledgeBases = profile.knowledgeBases
+      else if (before?.knowledgeBases?.length) next.knowledgeBases = undefined
+      if (profile?.zimBooks?.length) next.zimBooks = profile.zimBooks
+      else if (before?.zimBooks?.length) next.zimBooks = undefined
+      return next
+    })
+    if (profile?.webBrowsing !== undefined) setSessionWebBrowsing('new', profile.webBrowsing)
+    else if (before?.webBrowsing !== undefined) clearSessionWebBrowsing('new')
+    appliedProfile.current = profile
+  }, [selectedCopilot?.id, selectedCopilot?.updatedAt, knowledgeBasesKnown, zimKnown])
 
   const routerState = useRouterState()
   useEffect(() => {

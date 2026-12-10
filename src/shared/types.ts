@@ -8,6 +8,8 @@ import {
   type SessionThread,
   type TokenCountMap,
 } from './types/session'
+import type { ThinkingLevel } from './models/thinking'
+import type { SessionZimBook } from './zim'
 import type { DocumentParserConfig, DocumentParserType } from './types/settings'
 
 export type Updater<T extends object> = Partial<T> | UpdaterFn<T>
@@ -81,10 +83,31 @@ export type ImageSource =
       storageKey: string
     }
 
+/**
+ * What a chat started from a copilot is set up with, besides the prompt. Every field is optional: unset means
+ * "as the app's settings say". A profile only picks among what the user already has: it cannot switch on a tool
+ * server or give access to a folder, which stay settings of the user's own.
+ */
+export interface CopilotProfile {
+  provider?: string
+  modelId?: string
+  thinkingLevel?: ThinkingLevel
+  temperature?: number
+  /** web search on or off for the chat */
+  webBrowsing?: boolean
+  knowledgeBases?: { id: number; name: string }[]
+  zimBooks?: SessionZimBook[]
+  /** what the model may look up of earlier conversations */
+  chatMemory?: 'off' | 'chat' | 'all'
+  /** only these tool servers (by id) are used in the chat, of those that are on in the settings */
+  mcpServers?: string[]
+}
+
 export interface CopilotDetail {
   id: string
   name: string
   prompt: string
+  profile?: CopilotProfile
   picUrl?: string // Deprecated
   avatar?: ImageSource
   backgroundImage?: ImageSource
