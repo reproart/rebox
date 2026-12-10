@@ -1287,5 +1287,19 @@
   "The next message is answered in the way of this copilot, and then the chat goes on as before": "Следующее сообщение будет отвечено так, как делает этот Copilot, а дальше чат продолжится как раньше",
   "Copilots": "Copilot",
   "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close": "Следующее сообщение отвечается так, как делает этот Copilot. ↑↓ выбор, Enter — взять, Esc — закрыть",
-  "The answer to this message was given in the way of this copilot": "Ответ на это сообщение дан так, как делает этот Copilot"
+  "The answer to this message was given in the way of this copilot": "Ответ на это сообщение дан так, как делает этот Copilot",
+  "Skills of this copilot": "Навыки этого Copilot",
+  "A skill is a piece of instructions (a style guide, a checklist, a glossary) that the model loads only when the task needs it. Every request holds just the list of names and descriptions, so a copilot can carry a lot of know-how at a small cost. A skill is text only: it runs nothing.": "Навык — кусок инструкций (руководство по стилю, чек-лист, глоссарий), который модель загружает, только когда он нужен задаче. В каждом запросе идёт лишь список названий и описаний, поэтому Copilot может нести много знаний за небольшую цену. Навык — только текст: он ничего не запускает.",
+  "Imported {{count}} skills, {{skipped}} files had no name or text": "Импортировано навыков: {{count}}; файлов без названия или текста: {{skipped}}",
+  "Imported {{count}} skills": "Импортировано навыков: {{count}}",
+  "New skill": "Новый навык",
+  "Another skill has this name: this one will not be saved": "У другого навыка то же название: этот не сохранится",
+  "A skill needs a name: this one will not be saved": "Навыку нужно название: этот не сохранится",
+  "A skill needs instructions: this one will not be saved": "Навыку нужны инструкции: этот не сохранится",
+  "What it is for": "Для чего он",
+  "The model decides by this line whether to load the skill": "По этой строке модель решает, загружать ли навык",
+  "Instructions": "Инструкции",
+  "Add a skill": "Добавить навык",
+  "Import from Markdown files": "Импорт из файлов Markdown",
+  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "В каждом запросе: список, ~{{list}} токенов. Только при загрузке: тексты, ~{{text}} токенов."
 }

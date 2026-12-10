@@ -82,6 +82,19 @@ describe('the copilot kept on a message', () => {
     expect(makeCopilotCall(gone, { knowledgeBases: [] })).not.toHaveProperty('profile')
   })
 
+  it('keeps the skills of the copilot, cleaned, and none when it has none', () => {
+    const skills = [
+      { name: ' Report style ', description: 'for reports', content: ' Headings first. ' },
+      { name: 'report style', description: 'a duplicate', content: 'x' },
+      { name: 'Empty', description: '', content: '  ' },
+    ]
+    expect(makeCopilotCall(cp('Writer', { skills })).skills).toEqual([
+      { name: 'Report style', description: 'for reports', content: 'Headings first.' },
+    ])
+    expect(makeCopilotCall(cp('Plain'))).not.toHaveProperty('skills')
+    expect(makeCopilotCall(cp('Bare', { skills: [] }))).not.toHaveProperty('skills')
+  })
+
   it('tells the model to follow the instructions for this message only', () => {
     const note = copilotAnswerNote(makeCopilotCall(cp('Translator')))
     expect(note).toContain('"Translator"')

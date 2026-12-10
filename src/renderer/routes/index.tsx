@@ -1,6 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stack, Text } from '@mantine/core'
 import type { ThinkingLevel } from '@shared/models/thinking'
+import { cleanSkills, type Skill } from '@shared/skills'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
 import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
@@ -43,6 +44,12 @@ export const Route = createFileRoute('/')({
     })
   ),
 })
+
+/** The skills to keep in a chat started from a copilot; undefined when it has none */
+function skillsOf(skills: Skill[] | undefined): Skill[] | undefined {
+  const clean = cleanSkills(skills)
+  return clean.length > 0 ? clean : undefined
+}
 
 function Index() {
   const { t } = useTranslation()
@@ -91,6 +98,8 @@ function Index() {
         selectedCopilot?.avatar?.type === 'storage-key' ? selectedCopilot.avatar.storageKey : undefined,
       picUrl: selectedCopilot?.avatar?.type === 'url' ? selectedCopilot.avatar.url : selectedCopilot?.picUrl,
       backgroundImage: selectedCopilot?.backgroundImage,
+      // the copilot's skills as they are now: the chat keeps them (see shared/skills.ts)
+      skills: skillsOf(selectedCopilot?.skills),
       name: selectedCopilot?.name || 'Untitled',
       messages: selectedCopilot
         ? [
@@ -155,6 +164,7 @@ function Index() {
         assistantAvatarKey: c.avatar?.type === 'storage-key' ? c.avatar.storageKey : undefined,
         picUrl: c.avatar?.type === 'url' ? c.avatar.url : c.picUrl,
         backgroundImage: c.backgroundImage,
+        skills: skillsOf(c.skills),
         name: c.name || 'Untitled',
         messages: [
           {
@@ -184,6 +194,7 @@ function Index() {
         backgroundImage: session.backgroundImage,
         messages: session.messages,
         copilotId: session.copilotId,
+        skills: session.skills,
         settings: session.settings,
       })
 

@@ -1287,5 +1287,19 @@
   "The next message is answered in the way of this copilot, and then the chat goes on as before": "The next message is answered in the way of this copilot, and then the chat goes on as before",
   "Copilots": "Copilots",
   "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close": "Answers the next message in this copilot’s way. ↑↓ choose, Enter pick, Esc close",
-  "The answer to this message was given in the way of this copilot": "The answer to this message was given in the way of this copilot"
+  "The answer to this message was given in the way of this copilot": "The answer to this message was given in the way of this copilot",
+  "Skills of this copilot": "Skills of this copilot",
+  "A skill is a piece of instructions (a style guide, a checklist, a glossary) that the model loads only when the task needs it. Every request holds just the list of names and descriptions, so a copilot can carry a lot of know-how at a small cost. A skill is text only: it runs nothing.": "A skill is a piece of instructions (a style guide, a checklist, a glossary) that the model loads only when the task needs it. Every request holds just the list of names and descriptions, so a copilot can carry a lot of know-how at a small cost. A skill is text only: it runs nothing.",
+  "Imported {{count}} skills, {{skipped}} files had no name or text": "Imported {{count}} skills, {{skipped}} files had no name or text",
+  "Imported {{count}} skills": "Imported {{count}} skills",
+  "New skill": "New skill",
+  "Another skill has this name: this one will not be saved": "Another skill has this name: this one will not be saved",
+  "A skill needs a name: this one will not be saved": "A skill needs a name: this one will not be saved",
+  "A skill needs instructions: this one will not be saved": "A skill needs instructions: this one will not be saved",
+  "What it is for": "What it is for",
+  "The model decides by this line whether to load the skill": "The model decides by this line whether to load the skill",
+  "Instructions": "Instructions",
+  "Add a skill": "Add a skill",
+  "Import from Markdown files": "Import from Markdown files",
+  "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens.": "In every request: the list, ~{{list}} tokens. Only when loaded: the texts, ~{{text}} tokens."
 }

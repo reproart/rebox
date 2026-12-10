@@ -20,7 +20,7 @@ const READ_MAX_CHARS = 20_000
 const SEARCH_MAX_MATCHES = 50
 
 /** Tools whose results are already condensed or are themselves reads of stored text */
-const NOT_CUT = new Set(['delegate_task', 'ask_expert', 'read_tool_result', 'read_chat_history'])
+const NOT_CUT = new Set(['delegate_task', 'ask_expert', 'read_tool_result', 'read_chat_history', 'load_skill'])
 
 type ModelOutput =
   | { type: 'text' | 'error-text'; value: string }

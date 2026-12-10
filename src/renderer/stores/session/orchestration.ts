@@ -17,6 +17,7 @@ import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
+import { mergeSkills } from '@shared/skills'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
@@ -248,6 +249,8 @@ export async function orchestrateGeneration(
       // a copilot's profile may set both for its chats
       chatMemory: settings.chatMemory ?? globalSettings.chatMemory ?? 'chat',
       mcpServers: settings.mcpServers,
+      // the copilot's skills: the chat's own, and those of a copilot called for this message
+      skills: mergeSkills(session.skills, copilotCall?.skills),
       readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
     })
 

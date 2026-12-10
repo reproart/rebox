@@ -9,6 +9,7 @@ import {
   type TokenCountMap,
 } from './types/session'
 import type { ThinkingLevel } from './models/thinking'
+import type { Skill } from './skills'
 import type { SessionZimBook } from './zim'
 import type { DocumentParserConfig, DocumentParserType } from './types/settings'
 
@@ -108,6 +109,8 @@ export interface CopilotDetail {
   name: string
   prompt: string
   profile?: CopilotProfile
+  /** instructions the model loads on demand (see shared/skills.ts) */
+  skills?: Skill[]
   picUrl?: string // Deprecated
   avatar?: ImageSource
   backgroundImage?: ImageSource

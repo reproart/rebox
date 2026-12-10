@@ -51,6 +51,24 @@ describe('tool results in history', () => {
     ])
   })
 
+  it('keeps a loaded skill in later turns however long: it is the instructions the model works by', async () => {
+    const skill = assistantWithTool('a1', `# Skill: Report style\n\n${'rule\n'.repeat(600)}`)
+    const loaded = {
+      ...skill,
+      contentParts: skill.contentParts.map((p) => (p.type === 'tool-call' ? { ...p, toolName: 'load_skill' } : p)),
+    } as Message
+    const out = await convertToModelMessages(
+      [user('u1'), loaded, user('u2'), assistantWithTool('a2', small), user('u3')],
+      {
+        modelSupportVision: true,
+        toolResults: 'current-turn',
+      }
+    )
+    const first = toolOutputs(out)[0]
+    expect(first.type).toBe('json')
+    expect(String(first.value)).toContain('Report style')
+  })
+
   it('keeps results of the newest reply when it stopped on tool calls (so "continue" works)', async () => {
     const stopped = assistantWithTool('a2', big, { finishReason: 'tool-calls' })
     const out = await convertToModelMessages(

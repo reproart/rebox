@@ -12,6 +12,8 @@ const HELPER_TOOLS = new Set([
   'read_other_chat',
   'ask_expert',
   'delegate_task',
+  // the copilot's own instructions, not outside data
+  'load_skill',
 ])
 
 /** Any tool that brings in outside text: the web, files, a knowledge base, an MCP server, offline libraries */

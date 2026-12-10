@@ -10,7 +10,8 @@ import { createModelDependencies } from '@/adapters'
 import platform from '@/platform'
 import { getMessageText } from '../../../shared/utils/message'
 
-const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert'])
+// a loaded skill stays too: it is the instructions the model works by, and is short (see shared/skills.ts)
+const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill'])
 
 async function resolveImageData(
   storageKey: string,

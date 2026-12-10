@@ -231,6 +231,28 @@ export function CopilotDetailModal({ opened, onClose, type, copilot, onUse }: Co
             </Stack>
           )}
 
+          {/* Skills: instructions the model loads on demand */}
+          {copilot.skills && copilot.skills.length > 0 && (
+            <Stack gap="xxs" my="xs">
+              <Text size="sm" c="chatbox-secondary">
+                {t('Skills of this copilot')} ({copilot.skills.length})
+              </Text>
+              <Stack gap={2} p="xs" className="rounded-sm border border-solid border-chatbox-border-primary">
+                {copilot.skills.map((skill) => (
+                  <Text key={skill.name} size="sm" c="chatbox-primary">
+                    {skill.name}
+                    {skill.description ? (
+                      <Text component="span" size="xs" c="chatbox-tertiary">
+                        {' '}
+                        — {skill.description}
+                      </Text>
+                    ) : null}
+                  </Text>
+                ))}
+              </Stack>
+            </Stack>
+          )}
+
           {/* Screenshots */}
           {screenshots && screenshots.length > 0 && (
             <Stack gap="xxs">

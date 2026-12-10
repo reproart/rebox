@@ -34,3 +34,17 @@ describe('buildToolsForSession and the tool servers of a copilot profile', () =>
     expect(getReadOnlyToolNames).toHaveBeenLastCalledWith([])
   })
 })
+
+describe('buildToolsForSession and the skills of a copilot', () => {
+  const skills = [{ name: 'Report style', description: 'how to format a report', content: 'Headings first.' }]
+
+  it('offers the list and load_skill when the chat has skills, and nothing when it has none', async () => {
+    const without = await buildToolsForSession(model, { webBrowsing: false, messages: [] })
+    expect(Object.keys(without.tools)).not.toContain('load_skill')
+    expect(without.instructions).not.toContain('Skills')
+    const withSkills = await buildToolsForSession(model, { webBrowsing: false, messages: [], skills })
+    expect(Object.keys(withSkills.tools)).toContain('load_skill')
+    expect(withSkills.instructions).toContain('- Report style: how to format a report')
+    expect(withSkills.instructions).not.toContain('Headings first')
+  })
+})

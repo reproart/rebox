@@ -1,3 +1,4 @@
+import { cleanSkills } from '@shared/skills'
 import type { CopilotDetail, Message, SessionSettings } from '@shared/types'
 import type { SessionZimBook } from '@shared/zim'
 import { cleanProfile, profileSessionSettings, usableProfile } from './copilot-profile'
@@ -36,7 +37,14 @@ export function makeCopilotCall(
   available: { knowledgeBases?: { id: number; name: string }[]; zimBookIds?: string[] } = {}
 ): CopilotCall {
   const profile = copilot.profile ? cleanProfile(usableProfile(copilot.profile, available) ?? {}) : undefined
-  return { id: copilot.id, name: copilot.name, prompt: copilot.prompt.trim(), ...(profile ? { profile } : {}) }
+  const skills = cleanSkills(copilot.skills)
+  return {
+    id: copilot.id,
+    name: copilot.name,
+    prompt: copilot.prompt.trim(),
+    ...(profile ? { profile } : {}),
+    ...(skills.length > 0 ? { skills } : {}),
+  }
 }
 
 /** How the model is told to answer this message (goes into the request's per-message block) */

@@ -1,5 +1,6 @@
 import { type ChapterHistory, getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
+import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
 import { mcpController } from '@/packages/mcp/controller'
@@ -10,6 +11,7 @@ import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
+import { getSkillsToolSet } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
@@ -41,6 +43,8 @@ export interface BuildToolsOptions {
   }
   /** What of the user's conversations the model may search (the setting "Chat memory"), default this chat */
   chatMemory?: ChatMemoryScope
+  /** The skills of the copilot the chat (or this message) is from: offered as a list, loaded on demand */
+  skills?: Skill[]
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /**
@@ -93,6 +97,7 @@ export async function buildToolsForSession(
     history,
     chatMemory = 'chat',
     mcpServers,
+    skills,
     readOnlyTools,
   } = options
 
@@ -149,6 +154,8 @@ export async function buildToolsForSession(
       })
     : null
 
+  const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills) : null
+
   const expertToolSet = getExpertToolSet(model)
 
   let instructions = ''
@@ -169,6 +176,9 @@ export async function buildToolsForSession(
   }
   if (webSupported) {
     instructions += getToolSetDescription({ includeParseLink: includeParseLinkTool })
+  }
+  if (skillsToolSet) {
+    instructions += skillsToolSet.description
   }
   if (expertToolSet) {
     instructions += expertToolSet.description
@@ -193,6 +203,10 @@ export async function buildToolsForSession(
 
   if (chatHistoryToolSet) {
     tools = { ...tools, ...chatHistoryToolSet.tools }
+  }
+
+  if (skillsToolSet) {
+    tools = { ...tools, ...skillsToolSet.tools }
   }
 
   if (expertToolSet) {
