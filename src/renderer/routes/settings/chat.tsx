@@ -431,6 +431,24 @@ export function RouteComponent() {
             )}
             onChange={(e) => setSettings({ workingRules: e.currentTarget.checked })}
           />
+          <Stack gap={4}>
+            <Text size="sm">{t('Order of the chat list')}</Text>
+            <SegmentedControl
+              value={settings.chatListSort === 'manual' ? 'manual' : 'activity'}
+              onChange={(value) => setSettings({ chatListSort: value as 'activity' | 'manual' })}
+              data={[
+                { value: 'activity', label: t('By activity') },
+                { value: 'manual', label: t('By hand') },
+              ]}
+            />
+            <Text c="chatbox-tertiary" size="xs">
+              {settings.chatListSort === 'manual'
+                ? t('Chats stay where you put them by dragging; a new chat goes to the top.')
+                : t(
+                    'A chat you write in moves to the top, below the pinned ones, and the list is grouped by day. You can still drag a chat; the next message you write in it moves it up again.'
+                  )}
+            </Text>
+          </Stack>
           <Switch
             label={t('Hints about tables, diagrams and pictures')}
             checked={settings.visualHints !== false}

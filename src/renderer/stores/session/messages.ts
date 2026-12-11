@@ -227,6 +227,11 @@ export async function submitNewUserMessage(
   await insertMessage(sessionId, newUserMsg)
   newUserMsg = await attachLargeFileRagMetadata(sessionId, newUserMsg)
 
+  // a chat you write in moves to the top of the list (unless the order is kept by hand)
+  if (settingsStore.getState().getSettings().chatListSort !== 'manual') {
+    void chatStore.moveSessionToTop(sessionId).catch((err) => console.warn('could not move the chat up', err))
+  }
+
   const globalSettings = settingsStore.getState().getSettings()
   const isPro = settingActions.isPro()
   const remoteConfig = await settingActions.getRemoteConfig()

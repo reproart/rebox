@@ -235,6 +235,20 @@ export async function createSession(newSession: Omit<Session, 'id'>, previousId?
   return session
 }
 
+/**
+ * Puts a chat at the top of the list (below the pinned ones): its order key becomes now. The list is ordered by that
+ * key, the same one a drag changes, so no other field is needed.
+ */
+export async function moveSessionToTop(sessionId: string) {
+  const list = getCachedSessionsMeta()
+  const firstUnpinned = list.find((s) => !s.starred && !s.hidden)
+  if (firstUnpinned?.id === sessionId) return
+  const sortOrder = Date.now()
+  const metaStorage = await getMetaStorage()
+  if (!(await metaStorage.update(sessionId, { sortOrder }))) return
+  updateSessionListData((items) => sortSessionRecords(items.map((s) => (s.id === sessionId ? { ...s, sortOrder } : s))))
+}
+
 const sessionUpdateQueues: Record<string, UpdateQueue<Session>> = {}
 
 export async function updateSessionWithMessages(sessionId: string, updater: Updater<Session>) {

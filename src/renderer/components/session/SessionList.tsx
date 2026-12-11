@@ -23,7 +23,10 @@ import { IconLoader2 } from '@tabler/icons-react'
 import { useRouterState } from '@tanstack/react-router'
 import { type CSSProperties, type MutableRefObject, useCallback, useMemo, useState } from 'react'
 import { Virtuoso } from 'react-virtuoso'
+import { useTranslation } from 'react-i18next'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useSessionList } from '@/stores/chatStore'
+import { type ActivityGroupKey, type ListEntry, withActivityHeaders } from '@/utils/session-groups'
 import { reorderSessions } from '@/stores/sessionActions'
 import SessionItem from './SessionItem'
 
@@ -79,6 +82,24 @@ export default function SessionList(props: Props) {
     () => sortedSessions?.find((session) => session.id === activeDragId),
     [activeDragId, sortedSessions]
   )
+  // by activity (the default), the chats are grouped under headings by when they were last written in
+  const byActivity = useSettingsStore((s) => s.chatListSort !== 'manual')
+  const { t } = useTranslation()
+  const groupLabels: Record<ActivityGroupKey, string> = {
+    pinned: t('Pinned'),
+    today: t('Today'),
+    yesterday: t('Yesterday'),
+    week: t('Previous 7 days'),
+    month: t('Previous 30 days'),
+    older: t('Older'),
+  }
+  const entries = useMemo<ListEntry[]>(
+    () =>
+      byActivity
+        ? withActivityHeaders(sortedSessions ?? [])
+        : (sortedSessions ?? []).map((session) => ({ type: 'session' as const, session })),
+    [byActivity, sortedSessions]
+  )
   const sortableSessionIds = useMemo(() => sortedSessions?.map((session) => session.id) ?? [], [sortedSessions])
   const routerState = useRouterState()
   const onEndReached = useCallback(() => {
@@ -114,8 +135,8 @@ export default function SessionList(props: Props) {
           <SortableContext items={sortableSessionIds} strategy={verticalListSortingStrategy}>
             <Virtuoso
               style={{ flex: 1 }}
-              data={sortedSessions}
-              computeItemKey={(_index, session) => session.id}
+              data={entries}
+              computeItemKey={(_index, entry) => (entry.type === 'header' ? `group-${entry.key}` : entry.session.id)}
               scrollerRef={(ref) => {
                 if (ref instanceof HTMLDivElement) {
                   props.sessionListViewportRef.current = ref
@@ -123,14 +144,18 @@ export default function SessionList(props: Props) {
               }}
               endReached={onEndReached}
               components={virtuosoComponents}
-              itemContent={(_index, session) => (
-                <SortableItem id={session.id}>
-                  <SessionItem
-                    selected={routerState.location.pathname === `/session/${session.id}`}
-                    session={session}
-                  />
-                </SortableItem>
-              )}
+              itemContent={(_index, entry) =>
+                entry.type === 'header' ? (
+                  <GroupHeading label={groupLabels[entry.key]} first={_index === 0} />
+                ) : (
+                  <SortableItem id={entry.session.id}>
+                    <SessionItem
+                      selected={routerState.location.pathname === `/session/${entry.session.id}`}
+                      session={entry.session}
+                    />
+                  </SortableItem>
+                )
+              }
             />
             <DragOverlay>
               {activeDragSession ? (
@@ -146,6 +171,14 @@ export default function SessionList(props: Props) {
         )}
       </DndContext>
     </>
+  )
+}
+
+function GroupHeading(props: { label: string; first: boolean }) {
+  return (
+    <div className={`px-3 pb-1 text-xs font-medium text-chatbox-tint-tertiary ${props.first ? 'pt-1' : 'pt-3'}`}>
+      {props.label}
+    </div>
   )
 }
 

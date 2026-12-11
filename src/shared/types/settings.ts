@@ -469,6 +469,9 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   // Rebox: a hint to the model about tables, diagrams and pictures in answers (default on), and whether
   // pictures from web pages are shown in answers (default on)
   visualHints: z.boolean().optional().catch(undefined),
+  // Rebox: the order of the chat list: a chat moves to the top when you write in it ('activity', the default), or
+  // stays where it was put by hand ('manual')
+  chatListSort: z.enum(['activity', 'manual']).optional().catch(undefined),
   webPicturesInAnswers: z.boolean().optional().catch(undefined),
   // Keep large tool results (files read, search hits, MCP output) only for the turn they were
   // produced in ('turn', default) or send them with every later request ('always').
