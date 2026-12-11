@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import {
+  extractTags,
+  hasAllTags,
+  hashtagsFromUserText,
+  nameWithoutTags,
+  normalizeTag,
+  tagCounts,
+  tokenizeName,
+  withTags,
+} from './tags'
+
+describe('tags in a chat name', () => {
+  it('are a # at the start of a word, then a letter and at least one more character', () => {
+    expect(extractTags('Sales report #work')).toEqual(['work'])
+    expect(extractTags('#personal Budget plan #Home-2026 #работа')).toEqual(['personal', 'home-2026', 'работа'])
+    expect(extractTags('Plain name')).toEqual([])
+  })
+
+  it('are not issue numbers, C#, a # inside a word, a lone # or a heading mark', () => {
+    for (const name of [
+      'Issue #1 and #42',
+      'Learning C# basics',
+      'a#bc',
+      'Price # high',
+      '# Heading',
+      'Done #',
+      '#!/bin/bash',
+      '#a',
+    ]) {
+      expect(extractTags(name), name).toEqual([])
+    }
+  })
+
+  it('are compared without regard to case, and listed once', () => {
+    expect(extractTags('x #Work y #work #WORK')).toEqual(['work'])
+    expect(normalizeTag('#Работа')).toBe('работа')
+  })
+
+  it('are cut out of the name as tokens that join back into the name', () => {
+    const name = 'Sales #Work report #q4'
+    const tokens = tokenizeName(name)
+    expect(tokens).toEqual([
+      { type: 'text', value: 'Sales ' },
+      { type: 'tag', value: '#Work', tag: 'work' },
+      { type: 'text', value: ' report ' },
+      { type: 'tag', value: '#q4', tag: 'q4' },
+    ])
+    expect(tokens.map((t) => t.value).join('')).toBe(name)
+    expect(nameWithoutTags(name)).toBe('Sales report')
+    expect(nameWithoutTags('#only')).toBe('')
+  })
+})
+
+describe('the filter by tags', () => {
+  it('keeps a chat that has all the chosen tags, so each tag narrows the list', () => {
+    expect(hasAllTags('Report #work #q4', ['work'])).toBe(true)
+    expect(hasAllTags('Report #work #q4', ['Work', 'q4'])).toBe(true)
+    expect(hasAllTags('Report #work', ['work', 'q4'])).toBe(false)
+    expect(hasAllTags('No tags', ['work'])).toBe(false)
+    expect(hasAllTags('No tags', [])).toBe(true)
+  })
+
+  it('counts every tag of the names, the most used first', () => {
+    expect(tagCounts(['a #work', 'b #work #home', 'c #Home', 'd', 'e #zeta'])).toEqual([
+      { tag: 'home', count: 2 },
+      { tag: 'work', count: 2 },
+      { tag: 'zeta', count: 1 },
+    ])
+    expect(tagCounts([])).toEqual([])
+  })
+})
+
+describe('tags the user asks for in a message', () => {
+  it('are taken from the prose, not from code, and not the words of C preprocessor lines', () => {
+    expect(hashtagsFromUserText('Help me with the report #Work please #q4')).toEqual(['work', 'q4'])
+    expect(hashtagsFromUserText('```c\n#include <stdio.h>\n#define X 1\n```\nwhy? #ctips')).toEqual(['ctips'])
+    expect(hashtagsFromUserText('use `#fff` as the color, and #include here')).toEqual([])
+    expect(hashtagsFromUserText('```\n#unclosed code #notatag')).toEqual([])
+  })
+
+  it('are added to the title when the title lacks them, and only those it lacks', () => {
+    expect(withTags('Sales report', ['work', 'q4'])).toBe('Sales report #work #q4')
+    expect(withTags('Sales report #Work', ['work', 'q4'])).toBe('Sales report #Work #q4')
+    expect(withTags('Sales report #work #q4', ['work', 'q4'])).toBe('Sales report #work #q4')
+    expect(withTags('Sales report', [])).toBe('Sales report')
+  })
+})

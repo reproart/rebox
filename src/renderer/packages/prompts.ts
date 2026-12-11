@@ -1,4 +1,5 @@
 import type { Message } from '../../shared/types'
+import { nameWithoutTags, tokenizeName } from '../../shared/tags'
 import { getMessageText } from '../../shared/utils/message'
 
 /** How much of each message the title prompt sees: enough to tell the topic, cheap to send. */
@@ -30,6 +31,7 @@ export function nameConversation(msgs: Message[], language: string): Message[] {
 - 3 to 7 words that name its specific topic, like a good email subject: "Настройка WireGuard для домашней сети", "Lua as a query language for SQL databases". Not a generic label such as "Question", "Greeting" or "Help".
 - If the conversation starts with a greeting, title the actual request that follows.
 - Write it in the language the user writes in (if unclear, use ${language}).
+- If the user wrote hashtags (like #work), keep them unchanged at the end of the title; they do not count as words.
 - No quotes, no "Title:" prefix, no emoji, no period at the end.
 
 <conversation>
@@ -58,7 +60,16 @@ export function cleanConversationTitle(raw: string): string {
     .replace(/^["'«»“”„‘’]+|["'«»“”„‘’]+$/g, '')
     .replace(/[.。!！]+$/, '')
     .trim()
-  return title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title
+  if (title.length <= 80) return title
+  // tags are the user's: when the title is cut, the words give way, the tags stay
+  const tags = tokenizeName(title)
+    .filter((t) => t.type === 'tag')
+    .map((t) => t.value)
+  if (tags.length === 0) return `${title.slice(0, 79).trimEnd()}…`
+  const tail = ` ${tags.join(' ')}`
+  const words = nameWithoutTags(title)
+  const room = Math.max(10, 79 - tail.length)
+  return `${words.length > room ? `${words.slice(0, room).trimEnd()}…` : words}${tail}`
 }
 
 export function answerWithSearchResults(): string {

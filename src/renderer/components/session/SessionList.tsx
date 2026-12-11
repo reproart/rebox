@@ -25,7 +25,9 @@ import { type CSSProperties, type MutableRefObject, useCallback, useMemo, useSta
 import { Virtuoso } from 'react-virtuoso'
 import { useTranslation } from 'react-i18next'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useSessionList } from '@/stores/chatStore'
+import { hasAllTags } from '@shared/tags'
+import { useAllSessionMeta, useSessionList } from '@/stores/chatStore'
+import { useUIStore } from '@/stores/uiStore'
 import { type ActivityGroupKey, type ListEntry, withActivityHeaders } from '@/utils/session-groups'
 import { reorderSessions } from '@/stores/sessionActions'
 import SessionItem from './SessionItem'
@@ -35,7 +37,15 @@ export interface Props {
 }
 
 export default function SessionList(props: Props) {
-  const { sessionMetaList: sortedSessions, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionList()
+  const { sessionMetaList: pagedSessions, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionList()
+  // Rebox: filtered by tags, the list is every chat that has all of them, not the pages loaded so far
+  const tagFilter = useUIStore((s) => s.tagFilter)
+  const filtering = tagFilter.length > 0
+  const allSessions = useAllSessionMeta(filtering)
+  const sortedSessions = useMemo(
+    () => (filtering ? (allSessions ?? []).filter((s) => hasAllTags(s.name, tagFilter)) : pagedSessions),
+    [filtering, allSessions, tagFilter, pagedSessions]
+  )
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const sensors = useSensors(
     useSensor(TouchSensor, {
@@ -58,7 +68,8 @@ export default function SessionList(props: Props) {
   }
   const onDragEnd = async (event: DragEndEvent) => {
     setActiveDragId(null)
-    if (!event.over) {
+    // a filtered list is not the whole order: there is no dragging in it
+    if (!event.over || filtering) {
       return
     }
     if (!sortedSessions) {
@@ -103,13 +114,13 @@ export default function SessionList(props: Props) {
   const sortableSessionIds = useMemo(() => sortedSessions?.map((session) => session.id) ?? [], [sortedSessions])
   const routerState = useRouterState()
   const onEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
+    if (!filtering && hasNextPage && !isFetchingNextPage) {
       fetchNextPage()
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [filtering, hasNextPage, isFetchingNextPage, fetchNextPage])
   const virtuosoComponents = useMemo(
     () =>
-      hasNextPage
+      hasNextPage && !filtering
         ? {
             Footer: () => (
               <Flex justify="center" py="xs">
@@ -118,7 +129,7 @@ export default function SessionList(props: Props) {
             ),
           }
         : {},
-    [hasNextPage]
+    [hasNextPage, filtering]
   )
 
   return (
@@ -131,6 +142,9 @@ export default function SessionList(props: Props) {
         onDragEnd={onDragEnd}
         onDragCancel={onDragCancel}
       >
+        {filtering && allSessions !== null && sortedSessions && sortedSessions.length === 0 && (
+          <div className="px-4 py-3 text-xs text-chatbox-tint-tertiary">{t('No chat has all the chosen tags.')}</div>
+        )}
         {sortedSessions && (
           <SortableContext items={sortableSessionIds} strategy={verticalListSortingStrategy}>
             <Virtuoso

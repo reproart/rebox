@@ -17,7 +17,7 @@ import {
 import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import compact from 'lodash/compact'
 import isEmpty from 'lodash/isEmpty'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import platform from '@/platform'
 import storage, { StorageKey } from '@/storage'
@@ -100,6 +100,27 @@ export async function listSessionsMeta(): Promise<SessionMetaRecord[]> {
 export async function listAllSessionsMeta(): Promise<SessionMetaRecord[]> {
   const metaStorage = await getMetaStorage()
   return await metaStorage.getAll()
+}
+
+/**
+ * All the chats (not only the pages loaded so far), in list order, kept up to date with the list. Off, it loads
+ * nothing: filtering by a tag and counting tags need every name, and the list otherwise comes page by page.
+ */
+export function useAllSessionMeta(enabled: boolean): SessionMetaRecord[] | null {
+  const { sessionMetaList } = useSessionList()
+  const [all, setAll] = useState<SessionMetaRecord[] | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list changing is the cue to read all again
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    void listAllSessionsMeta().then((items) => {
+      if (!cancelled) setAll(sortSessionRecords(items))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, sessionMetaList])
+  return enabled ? all : null
 }
 
 export function useSessionList() {

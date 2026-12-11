@@ -25,6 +25,7 @@ import { ScalableIcon } from './components/common/ScalableIcon'
 import SessionAttachmentRagDevPane from './components/dev/SessionAttachmentRagDevPane'
 import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
+import { ActiveTagFilter, TagFilterButton } from './components/session/TagFilter'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
 import useNeedRoomForMacWinControls from './hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen, useSidebarWidth } from './hooks/useScreenChange'
@@ -208,6 +209,7 @@ export default function Sidebar() {
                   <IconSearch />
                 </ActionIcon>
               </Tooltip>
+              <TagFilterButton />
               <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
                 <ActionIcon
                   variant="subtle"
@@ -228,6 +230,7 @@ export default function Sidebar() {
           </Flex>
         </Flex>
 
+        <ActiveTagFilter />
         <SessionList sessionListViewportRef={sessionListViewportRef} />
 
         <SidebarUpdateBanner />

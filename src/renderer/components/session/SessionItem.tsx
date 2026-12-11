@@ -5,6 +5,7 @@ import { IconCopy, IconDots, IconEdit, IconStar, IconStarFilled, IconTrash } fro
 import clsx from 'clsx'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { tokenizeName } from '@shared/tags'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { router } from '@/router'
 import {
@@ -27,6 +28,8 @@ function SessionItem(props: Props) {
   const { session, selected } = props
   const { t } = useTranslation()
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  const tagFilter = useUIStore((s) => s.tagFilter)
+  const toggleTagFilter = useUIStore((s) => s.toggleTagFilter)
   // this chat was just clicked and is still being drawn
   const opening = useUIStore((s) => s.openingSessionId === session.id)
   const onClick = () => {
@@ -121,7 +124,30 @@ function SessionItem(props: Props) {
       )}
 
       <Text span flex={1} lineClamp={1} c="chatbox-primary" fw={selected ? 500 : undefined}>
-        {session.name}
+        {tokenizeName(session.name).map((token, i) =>
+          token.type === 'tag' ? (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: the tokens of a name have no id
+              key={i}
+              role="button"
+              title={t('Filter by this tag') ?? undefined}
+              className={clsx(
+                'hover:underline',
+                tagFilter.includes(token.tag)
+                  ? 'text-[var(--chatbox-tint-brand)] font-medium'
+                  : 'text-chatbox-tint-tertiary'
+              )}
+              onClick={(event) => {
+                event.stopPropagation()
+                toggleTagFilter(token.tag)
+              }}
+            >
+              {token.value}
+            </span>
+          ) : (
+            token.value
+          )
+        )}
       </Text>
 
       {opening && (

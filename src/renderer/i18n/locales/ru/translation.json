@@ -1369,5 +1369,12 @@
   "By activity": "По активности",
   "By hand": "Вручную",
   "Chats stay where you put them by dragging; a new chat goes to the top.": "Чаты остаются там, куда вы их перетащили; новый чат встаёт наверх.",
-  "A chat you write in moves to the top, below the pinned ones, and the list is grouped by day. You can still drag a chat; the next message you write in it moves it up again.": "Чат, в котором вы пишете, поднимается наверх, под закреплёнными, а список разбит по дням. Чат всё ещё можно перетащить; следующее сообщение в нём снова поднимет его."
+  "A chat you write in moves to the top, below the pinned ones, and the list is grouped by day. You can still drag a chat; the next message you write in it moves it up again.": "Чат, в котором вы пишете, поднимается наверх, под закреплёнными, а список разбит по дням. Чат всё ещё можно перетащить; следующее сообщение в нём снова поднимет его.",
+  "Filter by tag": "Фильтр по тегу",
+  "Tags": "Теги",
+  "Clear": "Сбросить",
+  "Write a tag in a chat name, like \"Sales report #work\", and it appears here.": "Напишите тег в названии чата, например «Отчёт по продажам #работа», и он появится здесь.",
+  "Chats that have all the chosen tags.": "Чаты, у которых есть все выбранные теги.",
+  "No chat has all the chosen tags.": "Нет чата со всеми выбранными тегами.",
+  "Filter by this tag": "Фильтр по этому тегу"
 }

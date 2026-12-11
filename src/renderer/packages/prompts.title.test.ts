@@ -49,3 +49,25 @@ describe('cleanConversationTitle', () => {
     expect(cleanConversationTitle('x'.repeat(200)).length).toBe(80)
   })
 })
+
+describe('tags in a title', () => {
+  it('the prompt asks to keep the hashtags the user wrote', () => {
+    const text = (
+      nameConversation([msg('user', 'Help with the report #work')], 'English')[0].contentParts[0] as { text: string }
+    ).text
+    expect(text).toContain('keep them unchanged at the end of the title')
+  })
+
+  it('stay on the title when it is cut for length: the words give way', () => {
+    const long = `${'Очень длинное описание темы разговора '.repeat(4)}#работа #q4`
+    const cleaned = cleanConversationTitle(long)
+    expect(cleaned.length).toBeLessThanOrEqual(80)
+    expect(cleaned.endsWith(' #работа #q4')).toBe(true)
+    expect(cleaned).toContain('…')
+  })
+
+  it('are not touched when the title is short, and a leading # is still a heading mark', () => {
+    expect(cleanConversationTitle('Sales report #work')).toBe('Sales report #work')
+    expect(cleanConversationTitle('# Sales report')).toBe('Sales report')
+  })
+})
