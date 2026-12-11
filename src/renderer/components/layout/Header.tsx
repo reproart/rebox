@@ -1,10 +1,8 @@
-import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Badge, Flex, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Badge, Flex, Text } from '@mantine/core'
 import type { Session } from '@shared/types'
-import { IconLayoutSidebarLeftExpand, IconMenu2, IconPencil } from '@tabler/icons-react'
+import { IconLayoutSidebarLeftExpand, IconMenu2 } from '@tabler/icons-react'
 import clsx from 'clsx'
 import { useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { scheduleGenerateNameAndThreadName, scheduleGenerateThreadName } from '@/stores/sessionActions'
@@ -13,12 +11,10 @@ import { displayName } from '@shared/tags'
 import { threadBadgeName } from '@/utils/session-utils'
 import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
-import { ScalableIcon } from '../common/ScalableIcon'
 import Toolbar from './Toolbar'
 import WindowControls from './WindowControls'
 
 export default function Header(props: { session: Session }) {
-  const { t } = useTranslation()
   const showSidebar = useUIStore((s) => s.showSidebar)
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
 
@@ -47,13 +43,6 @@ export default function Header(props: { session: Session }) {
       scheduleGenerateThreadName(currentSession.id)
     }
   }, [currentSession])
-
-  const editCurrentSession = () => {
-    if (!currentSession) {
-      return
-    }
-    NiceModal.show('session-settings', { session: currentSession })
-  }
 
   return (
     <>
@@ -100,18 +89,6 @@ export default function Header(props: { session: Session }) {
               {threadBadge}
             </Badge>
           )}
-          <Tooltip label={t('Customize settings for the current conversation')}>
-            <ActionIcon
-              className="controls"
-              variant="subtle"
-              color="chatbox-tertiary"
-              size={isSmallScreen ? 20 : 16}
-              ml={4}
-              onClick={editCurrentSession}
-            >
-              <ScalableIcon icon={IconPencil} size={14} />
-            </ActionIcon>
-          </Tooltip>
         </Flex>
 
         <Toolbar sessionId={currentSession.id} />
