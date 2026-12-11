@@ -147,7 +147,7 @@ function SessionItem(props: Props) {
           }}
         >
           {session.starred ? (
-            <ScalableIcon icon={IconStarFilled} className="text-inherit" size={16} />
+            <ScalableIcon icon={IconStar} className="text-inherit" size={16} />
           ) : (
             <ScalableIcon icon={IconDots} className="text-inherit" size={16} />
           )}

@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Box, Button, Flex, Image, NavLink, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Box, Button, Flex, NavLink, Stack, Text, Tooltip } from '@mantine/core'
 import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
   IconArchive,
@@ -34,7 +34,6 @@ import useVersion from './hooks/useVersion'
 import { navigateToSettings } from './modals/Settings'
 import { trackingEvent } from './packages/event'
 import platform from './platform'
-import icon from './static/icon.png'
 import { settingsStore, useLanguage } from './stores/settingsStore'
 import { useUIStore } from './stores/uiStore'
 import { installUpdate, showUpdateInFolder, useUpdateStore } from './stores/updateStore'
@@ -188,8 +187,19 @@ export default function Sidebar() {
           {...(needRoomForMacWindowControls ? { py: 'sm' } : { h: 'var(--rebox-titlebar-height)' })}
         >
           <Flex align="center" gap="sm">
-            <Flex align="center" gap="sm" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
-              <Image src={icon} w={20} h={20} />
+            {/* in the place of the app icon: the button that opens the sidebar again sits at the same spot */}
+            <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="chatbox-tertiary"
+                size={20}
+                aria-label={t('Collapse') ?? 'Collapse'}
+                onClick={() => setShowSidebar(false)}
+              >
+                <IconLayoutSidebarLeftCollapse />
+              </ActionIcon>
+            </Tooltip>
+            <Flex align="center" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
                 Rebox
               </Text>
@@ -223,11 +233,6 @@ export default function Sidebar() {
                 </ActionIcon>
               </Tooltip>
             </>
-            <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
-              <ActionIcon variant="subtle" color="chatbox-tertiary" size={20} onClick={() => setShowSidebar(false)}>
-                <IconLayoutSidebarLeftCollapse />
-              </ActionIcon>
-            </Tooltip>
           </Flex>
         </Flex>
 
