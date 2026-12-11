@@ -57,6 +57,15 @@ beforeAll(async () => {
     } else if (url === '/big') {
       res.writeHead(200, { 'Content-Type': 'text/plain' })
       res.end('x'.repeat(200_000))
+    } else if (url === '/huge-page') {
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      res.end(Buffer.alloc(6 * 1024 * 1024, 'x'))
+    } else if (url === '/huge.pdf') {
+      res.writeHead(200, { 'Content-Type': 'application/pdf' })
+      res.end(Buffer.alloc(6 * 1024 * 1024, 'x'))
+    } else if (url === '/huge-octet.pdf') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' })
+      res.end(Buffer.alloc(6 * 1024 * 1024, 'x'))
     } else if (url === '/echo-headers') {
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(
@@ -274,6 +283,20 @@ describe('fetchPage size cap', () => {
     const page = await fetchPage(`${base}/big`, { ...opts, maxBytes: 1000 })
     expect(page.body.length).toBe(1000)
     expect(page.truncated).toBe(true)
+  })
+})
+
+describe('fetchPage size cap by kind', () => {
+  it('cuts a page at 5 MB but lets a document come whole', async () => {
+    const page = await fetchPage(`${base}/huge-page`, opts)
+    expect(page.truncated).toBe(true)
+    expect(page.body.length).toBe(5 * 1024 * 1024)
+    const pdf = await fetchPage(`${base}/huge.pdf`, opts)
+    expect(pdf.truncated).toBe(false)
+    expect(pdf.body.length).toBe(6 * 1024 * 1024)
+    // a generic type with a document extension counts as a document
+    const octet = await fetchPage(`${base}/huge-octet.pdf`, opts)
+    expect(octet.truncated).toBe(false)
   })
 })
 

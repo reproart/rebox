@@ -99,7 +99,7 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
     if (!options.parseDocument) throw new Error('Reading documents is not available here')
     if (page.truncated) {
       throw new Error(
-        'The document is larger than 5 MB and cannot be read from a link; download it and attach the file'
+        'The document is larger than 50 MB and cannot be read from a link; download it and attach the file to a Knowledge Base'
       )
     }
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rebox-fetch-'))
