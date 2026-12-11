@@ -1,4 +1,4 @@
-import { Button, Flex, Paper, Text, Textarea } from '@mantine/core'
+import { ActionIcon, Button, Flex, Paper, Text, Textarea, Tooltip } from '@mantine/core'
 import { displayName, tokenizeName } from '@shared/tags'
 import type { Note } from '@shared/notes'
 import {
@@ -19,6 +19,23 @@ import { useUIStore } from '@/stores/uiStore'
 
 /** No picture address is known to a note: one from the web is shown as its caption, as in any text that came from a model */
 const knownNothing = () => new Set<string>()
+
+/** A note's action: the icon alone, named for a screen reader and by a hint on hover */
+function NoteAction(props: { icon: typeof IconCopy; label: string; onClick: () => void; color?: string }) {
+  return (
+    <Tooltip label={props.label} withArrow openDelay={400}>
+      <ActionIcon
+        variant="subtle"
+        color={props.color ?? 'chatbox-tertiary'}
+        size="md"
+        aria-label={props.label}
+        onClick={props.onClick}
+      >
+        <ScalableIcon icon={props.icon} size={16} />
+      </ActionIcon>
+    </Tooltip>
+  )
+}
 
 export interface NoteCardProps {
   note: Note
@@ -142,47 +159,11 @@ export function NoteCard(props: NoteCardProps) {
           </>
         ) : (
           <>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              leftSection={<ScalableIcon icon={IconCopy} size={14} />}
-              onClick={props.onCopy}
-            >
-              {t('Copy')}
-            </Button>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              leftSection={<ScalableIcon icon={IconMessagePlus} size={14} />}
-              onClick={props.onStartChat}
-            >
-              {t('Start a chat with this')}
-            </Button>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              leftSection={<ScalableIcon icon={IconFileDownload} size={14} />}
-              onClick={props.onSaveFile}
-            >
-              {t('Save as file')}
-            </Button>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              leftSection={<ScalableIcon icon={IconEdit} size={14} />}
-              onClick={startEdit}
-            >
-              {t('Edit')}
-            </Button>
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="red"
-              leftSection={<ScalableIcon icon={IconTrash} size={14} />}
-              onClick={() => setConfirmDelete(true)}
-            >
-              {t('Delete')}
-            </Button>
+            <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
+            <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
+            <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
+            <NoteAction icon={IconEdit} label={t('Edit')} onClick={startEdit} />
+            <NoteAction icon={IconTrash} label={t('Delete')} color="red" onClick={() => setConfirmDelete(true)} />
           </>
         )}
       </Flex>

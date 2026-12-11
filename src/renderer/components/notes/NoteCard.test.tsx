@@ -28,6 +28,7 @@ globalThis.ResizeObserver ??= class {
 } as never
 
 const { NoteCard } = await import('./NoteCard')
+const { NewNote } = await import('./NewNote')
 const { uiStore } = await import('@/stores/uiStore')
 
 const note: Note = {
@@ -63,9 +64,9 @@ describe('a note card', () => {
     expect(screen.getByText('Check the contract #work')).toBeTruthy()
     fireEvent.click(screen.getByText('Contracts chat'))
     expect(h.onOpenSource).toHaveBeenCalled()
-    fireEvent.click(screen.getByText('Copy'))
-    fireEvent.click(screen.getByText('Start a chat with this'))
-    fireEvent.click(screen.getByText('Save as file'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start a chat with this' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save as file' }))
     expect(h.onCopy).toHaveBeenCalled()
     expect(h.onStartChat).toHaveBeenCalled()
     expect(h.onSaveFile).toHaveBeenCalled()
@@ -84,14 +85,14 @@ describe('a note card', () => {
 
   it('edits the text and saves it; an empty text cannot be saved; cancel leaves it', () => {
     const h = setup()
-    fireEvent.click(screen.getByText('Edit'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const box = screen.getByLabelText('Note') as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: 'Check the contract #work #q4' } })
     fireEvent.click(screen.getByText('Save'))
     expect(h.onEdit).toHaveBeenCalledWith('Check the contract #work #q4')
     cleanup()
     const h2 = setup()
-    fireEvent.click(screen.getByText('Edit'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: '   ' } })
     expect((screen.getByText('Save').closest('button') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByText('cancel'))
@@ -101,15 +102,35 @@ describe('a note card', () => {
 
   it('asks before it deletes', () => {
     const h = setup()
-    fireEvent.click(screen.getByText('Delete'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(h.onDelete).not.toHaveBeenCalled()
     expect(screen.getByText('Delete this note?')).toBeTruthy()
-    fireEvent.click(screen.getAllByText('Delete')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(h.onDelete).toHaveBeenCalled()
   })
 
   it('has no way back for a note that did not come from a chat', () => {
     setup({ note: { id: 'n2', text: 'Typed by hand', createdAt: 1 } })
     expect(screen.queryByText('Contracts chat')).toBeNull()
+  })
+})
+
+describe('NewNote', () => {
+  it('saves what is written, and does not save an empty text', () => {
+    const onSave = vi.fn()
+    const onCancel = vi.fn()
+    render(
+      <MantineProvider env="test">
+        <NewNote onSave={onSave} onCancel={onCancel} />
+      </MantineProvider>
+    )
+    const save = screen.getByText('Save').closest('button') as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('New note'), { target: { value: 'Idea #work' } })
+    expect(save.disabled).toBe(false)
+    fireEvent.click(save)
+    expect(onSave).toHaveBeenCalledWith('Idea #work')
+    fireEvent.click(screen.getByText('cancel'))
+    expect(onCancel).toHaveBeenCalled()
   })
 })

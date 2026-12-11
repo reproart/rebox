@@ -1378,6 +1378,8 @@
   "Filter by this tag": "Фильтр по этому тегу",
   "Chats and notes that have all the chosen tags.": "Чаты и заметки, у которых есть все выбранные теги.",
   "Notes": "Заметки",
+  "New note": "Новая заметка",
+  "Write a note. Markdown and #tags work here.": "Напишите заметку. Здесь работают Markdown и #теги.",
   "Search notes": "Поиск по заметкам",
   "No notes yet. Select a passage in an answer and press \"Save to notes\", or use the menu of a message.": "Заметок пока нет. Выделите фрагмент в ответе и нажмите «В заметки» или используйте меню сообщения.",
   "No note matches.": "Ни одна заметка не подходит.",

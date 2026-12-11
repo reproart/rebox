@@ -1,10 +1,11 @@
-import { Flex, Stack, Text, TextInput } from '@mantine/core'
+import { ActionIcon, Flex, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { hasAllTags } from '@shared/tags'
 import { searchNotes } from '@shared/notes'
-import { IconSearch } from '@tabler/icons-react'
+import { IconPlus, IconSearch } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NewNote } from '@/components/notes/NewNote'
 import { NoteCard } from '@/components/notes/NoteCard'
 import Page from '@/components/layout/Page'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
@@ -23,10 +24,11 @@ export const Route = createFileRoute('/notes')({
 function NotesPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { notes, update, remove } = useNotes()
+  const { notes, add, update, remove } = useNotes()
   const tagFilter = useUIStore((s) => s.tagFilter)
   const setQuote = useUIStore((s) => s.setQuote)
   const [query, setQuery] = useState('')
+  const [writing, setWriting] = useState(false)
   const chats = useAllSessionMeta(true)
   const chatIds = useMemo(() => new Set((chats ?? []).map((c) => c.id)), [chats])
 
@@ -55,16 +57,42 @@ function NotesPage() {
   return (
     <Page title={t('Notes')}>
       <Stack className="max-w-3xl mx-auto w-full" p="md" gap="sm">
-        <TextInput
-          leftSection={<IconSearch size={16} />}
-          placeholder={t('Search notes') ?? ''}
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-        />
+        <Flex gap="xs" align="center">
+          <TextInput
+            flex={1}
+            leftSection={<IconSearch size={16} />}
+            placeholder={t('Search notes') ?? ''}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+          />
+          <Tooltip label={t('New note')} withArrow openDelay={400}>
+            <ActionIcon
+              variant="light"
+              size={36}
+              aria-label={t('New note') ?? 'New note'}
+              onClick={() => setWriting(true)}
+            >
+              <IconPlus size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </Flex>
+        {writing && (
+          <NewNote
+            onSave={(text) => {
+              void add(text)
+              setWriting(false)
+            }}
+            onCancel={() => setWriting(false)}
+          />
+        )}
         {notes.length === 0 ? (
-          <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
-            {t('No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.')}
-          </Text>
+          writing ? null : (
+            <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
+              {t(
+                'No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.'
+              )}
+            </Text>
+          )
         ) : shown.length === 0 ? (
           <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
             {t('No note matches.')}
