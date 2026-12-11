@@ -57,7 +57,9 @@ describe('the tag filter', () => {
   it('lists the tags of the chat names without the # and without counts, the most used first, hidden chats left out', () => {
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
-    const chips = [...screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')].map((e) => e.textContent)
+    const chips = Array.from(screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')).map(
+      (e) => e.textContent
+    )
     expect(chips).toEqual(['work', 'personal', 'q4'])
     expect(screen.getByRole('dialog').textContent).not.toMatch(/[#·]/)
   })
@@ -66,7 +68,9 @@ describe('the tag filter', () => {
     notes.push({ id: 'n1', text: 'Check the contract #work' }, { id: 'n2', text: 'Idea #ideas' })
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
-    const chips = [...screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')].map((e) => e.textContent)
+    const chips = Array.from(screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')).map(
+      (e) => e.textContent
+    )
     // work is on two chats and one note: the most used, first
     expect(chips[0]).toBe('work')
     expect(chips).toContain('ideas')
