@@ -20,6 +20,8 @@ export interface ExportReport {
   chats: number
   settings: boolean
   copilots: boolean
+  /** the user's notes are in the file */
+  notes?: boolean
   /** attachments and pictures in the archive (zip exports only) */
   blobs?: number
   /** everything that was meant to be in the file but is not */
@@ -40,6 +42,8 @@ export function shouldExportKey(key: string, items: ExportDataItem[]): boolean {
   if (key === StorageKey.ConfigVersion) return true
   if (key === StorageKey.Settings) return items.includes(ExportDataItem.Setting)
   if (key === StorageKey.MyCopilots) return items.includes(ExportDataItem.Copilot)
+  // notes are passages saved from conversations: they go with them
+  if (key === StorageKey.Notes) return items.includes(ExportDataItem.Conversations)
   if (key.startsWith('session:')) return items.includes(ExportDataItem.Conversations)
   if (key === StorageKey.ChatSessionSettings || key === StorageKey.PictureSessionSettings) {
     return items.includes(ExportDataItem.Conversations)
@@ -106,6 +110,7 @@ export function createBackupExport(items: ExportDataItem[], sources: ExportSourc
       }
       if (key === StorageKey.Settings) report.settings = true
       else if (key === StorageKey.MyCopilots) report.copilots = true
+      else if (key === StorageKey.Notes) report.notes = true
       else if (key.startsWith('session:')) report.chats++
       yield `,${JSON.stringify(key)}:${json}`
     }

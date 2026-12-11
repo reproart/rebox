@@ -3,6 +3,7 @@ import { tagCounts } from '@shared/tags'
 import { IconHash, IconX } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNotes } from '@/hooks/useNotes'
 import { useAllSessionMeta } from '@/stores/chatStore'
 import { useUIStore } from '@/stores/uiStore'
 
@@ -17,7 +18,12 @@ export function TagFilterButton() {
   const toggle = useUIStore((s) => s.toggleTagFilter)
   const clear = useUIStore((s) => s.setTagFilter)
   const all = useAllSessionMeta(opened)
-  const tags = useMemo(() => (all ? tagCounts(all.filter((s) => !s.hidden).map((s) => s.name)) : []), [all])
+  const { notes } = useNotes()
+  // the count is of chats and notes together: the filter narrows both
+  const tags = useMemo(
+    () => (all ? tagCounts([...all.filter((s) => !s.hidden).map((s) => s.name), ...notes.map((n) => n.text)]) : []),
+    [all, notes]
+  )
 
   return (
     <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" width={260} withArrow>
@@ -70,7 +76,7 @@ export function TagFilterButton() {
         )}
         {tagFilter.length > 0 && (
           <Text size="xs" c="chatbox-tertiary" mt={8}>
-            {t('Chats that have all the chosen tags.')}
+            {t('Chats and notes that have all the chosen tags.')}
           </Text>
         )}
       </Popover.Dropdown>

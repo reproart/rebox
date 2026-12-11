@@ -200,3 +200,25 @@ describe('undo of the last import', () => {
     expect(parseUndoLog('{"version":2}')).toBeNull()
   })
 })
+
+describe('notes in a backup', () => {
+  it('are restored, and the old ones are put back by the undo', async () => {
+    const { deps, kv } = profile({ notes: [{ id: 'old', text: 'before', createdAt: 1 }] })
+    const prepared = await prepareImport(
+      { notes: [{ id: 'new', text: 'from the file', createdAt: 2 }] },
+      { getAllKeys: deps.getAllKeys, hasChat: async () => false }
+    )
+    expect(prepared.plan.notes).toBe(true)
+    expect(prepared.plan.dropped).toEqual([])
+    const outcome = await applyImport(prepared, deps)
+    expect(outcome.ok).toBe(true)
+    expect(kv.get('notes')).toEqual([{ id: 'new', text: 'from the file', createdAt: 2 }])
+  })
+
+  it('must be a list, or the file is refused', async () => {
+    const { deps } = profile()
+    await expect(
+      prepareImport({ notes: { id: 'x' } }, { getAllKeys: deps.getAllKeys, hasChat: async () => false })
+    ).rejects.toThrow(/notes in the file are not valid/)
+  })
+})

@@ -11,6 +11,7 @@ import {
   IconDotsVertical,
   IconInfoCircle,
   IconMarkdown,
+  IconNotes,
   IconMessageReport,
   IconPencil,
   IconPhotoPlus,
@@ -39,6 +40,7 @@ import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
 import { answerFileName, embedLibraryPictures, markdownFileContent, type PictureData } from '@/utils/answer-file'
 import platform from '@/platform'
+import { saveNote } from '@/hooks/useNotes'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -163,6 +165,17 @@ const _Message: FC<Props> = (props) => {
         : text
     void platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(content))
   }, [msg])
+
+  // the whole message as a note (a selected passage is saved from the button next to Reply)
+  const onSaveNote = useCallback(async () => {
+    const chat = await getSession(sessionId).catch(() => null)
+    const note = await saveNote(getMessageText(msg, false, false), {
+      sessionId,
+      sessionName: chat?.name ?? '',
+      messageId: msg.id,
+    })
+    if (note) toastActions.add(t('Saved to notes'), 2000)
+  }, [msg, sessionId, t])
 
   // 复制特定 reasoning 内容
   const onCopyReasoningContent =
@@ -362,6 +375,15 @@ const _Message: FC<Props> = (props) => {
             },
           ]
         : []),
+      ...(getMessageText(msg, false, false).trim() !== '' && !msg.generating
+        ? [
+            {
+              text: t('Save to notes'),
+              icon: IconNotes,
+              onClick: onSaveNote,
+            },
+          ]
+        : []),
       {
         text: t('Quote'),
         icon: IconQuoteFilled,
@@ -449,6 +471,8 @@ const _Message: FC<Props> = (props) => {
         <Box
           className={cn('msg-content', { 'msg-content-small': small })}
           data-role={msg.role}
+          data-message-id={msg.id}
+          data-session-id={sessionId}
           sx={small ? { fontSize: theme.typography.body2.fontSize } : {}}
         >
           {msg.reasoningContent && <ReasoningContentUI message={msg} onCopyReasoningContent={onCopyReasoningContent} />}

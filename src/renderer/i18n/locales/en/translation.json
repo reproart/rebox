@@ -1374,7 +1374,19 @@
   "Tags": "Tags",
   "Clear": "Clear",
   "Write a tag in a chat name, like \"Sales report #work\", and it appears here.": "Write a tag in a chat name, like \"Sales report #work\", and it appears here.",
-  "Chats that have all the chosen tags.": "Chats that have all the chosen tags.",
   "No chat has all the chosen tags.": "No chat has all the chosen tags.",
-  "Filter by this tag": "Filter by this tag"
+  "Filter by this tag": "Filter by this tag",
+  "Chats and notes that have all the chosen tags.": "Chats and notes that have all the chosen tags.",
+  "Notes": "Notes",
+  "Search notes": "Search notes",
+  "No notes yet. Select a passage in an answer and press \"Save to notes\", or use the menu of a message.": "No notes yet. Select a passage in an answer and press \"Save to notes\", or use the menu of a message.",
+  "No note matches.": "No note matches.",
+  "Open the chat this note came from": "Open the chat this note came from",
+  "That chat has been deleted": "That chat has been deleted",
+  "Note": "Note",
+  "Delete this note?": "Delete this note?",
+  "Start a chat with this": "Start a chat with this",
+  "Save as file": "Save as file",
+  "Saved to notes": "Saved to notes",
+  "Save to notes": "Save to notes"
 }

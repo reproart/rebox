@@ -15,6 +15,8 @@ const chats = [
   meta('4', 'Secret #hidden', true),
   meta('5', 'No tags'),
 ]
+const notes: { id: string; text: string }[] = []
+vi.mock('@/hooks/useNotes', () => ({ useNotes: () => ({ notes }) }))
 vi.mock('@/stores/chatStore', () => ({ useAllSessionMeta: (enabled: boolean) => (enabled ? chats : null) }))
 
 // jsdom has neither
@@ -37,7 +39,10 @@ globalThis.ResizeObserver ??= class {
 const { TagFilterButton, ActiveTagFilter } = await import('./TagFilter')
 const { uiStore } = await import('@/stores/uiStore')
 
-beforeEach(() => uiStore.getState().setTagFilter([]))
+beforeEach(() => {
+  uiStore.getState().setTagFilter([])
+  notes.length = 0
+})
 afterEach(cleanup)
 
 const renderButton = () =>
@@ -58,6 +63,15 @@ describe('the tag filter', () => {
     expect(text).toContain('#personal · 1')
     expect(text).not.toContain('hidden')
     expect(text.indexOf('#work')).toBeLessThan(text.indexOf('#personal'))
+  })
+
+  it('counts the tags of notes together with those of chats', () => {
+    notes.push({ id: 'n1', text: 'Check the contract #work' }, { id: 'n2', text: 'Idea #ideas' })
+    renderButton()
+    fireEvent.click(screen.getByLabelText('Filter by tag'))
+    const text = screen.getByRole('dialog').textContent ?? ''
+    expect(text).toContain('#work · 3')
+    expect(text).toContain('#ideas · 1')
   })
 
   it('narrows with each tag chosen, shows the chosen ones in a row with a cross, and clears', () => {

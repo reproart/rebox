@@ -27,6 +27,13 @@ async function run(items: ExportDataItem[], sources: Partial<ExportSources>) {
 
 const ALL = [ExportDataItem.Setting, ExportDataItem.Conversations, ExportDataItem.Copilot]
 
+describe('notes in a backup', () => {
+  it('go with the conversations: they are passages saved from them', () => {
+    expect(shouldExportKey('notes', [ExportDataItem.Conversations])).toBe(true)
+    expect(shouldExportKey('notes', [ExportDataItem.Setting, ExportDataItem.Copilot])).toBe(false)
+  })
+})
+
 describe('shouldExportKey', () => {
   it('follows the chosen items', () => {
     expect(shouldExportKey('settings', [ExportDataItem.Setting])).toBe(true)

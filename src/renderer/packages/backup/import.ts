@@ -17,6 +17,7 @@ export function isImportableKey(key: string): boolean {
   return (
     key === StorageKey.Settings ||
     key === StorageKey.MyCopilots ||
+    key === StorageKey.Notes ||
     key === StorageKey.ChatSessionSettings ||
     key === StorageKey.PictureSessionSettings ||
     (key.startsWith('session:') && key.length > 'session:'.length)
@@ -26,6 +27,7 @@ export function isImportableKey(key: string): boolean {
 export interface ImportPlan {
   settings: boolean
   copilots: boolean
+  notes?: boolean
   chatSettings: boolean
   chats: { newIds: string[]; replacedIds: string[] }
   chatList: SessionMetaRecord[]
@@ -90,6 +92,9 @@ export async function prepareImport(
     } else if (key === StorageKey.MyCopilots) {
       if (!Array.isArray(value)) throw new ImportError('My Copilots in the file are not valid')
       plan.copilots = true
+    } else if (key === StorageKey.Notes) {
+      if (!Array.isArray(value)) throw new ImportError('The notes in the file are not valid')
+      plan.notes = true
     } else if (key === StorageKey.ChatSessionSettings || key === StorageKey.PictureSessionSettings) {
       if (!isObject(value)) {
         plan.dropped.push(key)

@@ -1374,7 +1374,19 @@
   "Tags": "Теги",
   "Clear": "Сбросить",
   "Write a tag in a chat name, like \"Sales report #work\", and it appears here.": "Напишите тег в названии чата, например «Отчёт по продажам #работа», и он появится здесь.",
-  "Chats that have all the chosen tags.": "Чаты, у которых есть все выбранные теги.",
   "No chat has all the chosen tags.": "Нет чата со всеми выбранными тегами.",
-  "Filter by this tag": "Фильтр по этому тегу"
+  "Filter by this tag": "Фильтр по этому тегу",
+  "Chats and notes that have all the chosen tags.": "Чаты и заметки, у которых есть все выбранные теги.",
+  "Notes": "Заметки",
+  "Search notes": "Поиск по заметкам",
+  "No notes yet. Select a passage in an answer and press \"Save to notes\", or use the menu of a message.": "Заметок пока нет. Выделите фрагмент в ответе и нажмите «В заметки» или используйте меню сообщения.",
+  "No note matches.": "Ни одна заметка не подходит.",
+  "Open the chat this note came from": "Открыть чат, из которого эта заметка",
+  "That chat has been deleted": "Этот чат удалён",
+  "Note": "Заметка",
+  "Delete this note?": "Удалить эту заметку?",
+  "Start a chat with this": "Начать чат с этим",
+  "Save as file": "Сохранить как файл",
+  "Saved to notes": "Сохранено в заметки",
+  "Save to notes": "В заметки"
 }

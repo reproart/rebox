@@ -3,12 +3,19 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+const saveNote = vi.fn(async (text: string, _source?: unknown) => ({ id: 'n', text, createdAt: 1 }))
+vi.mock('@/hooks/useNotes', () => ({ saveNote: (text: string, source?: unknown) => saveNote(text, source as never) }))
+vi.mock('@/stores/chatStore', () => ({
+  getSession: async (id: string) => (id === 's1' ? { id, name: 'My chat' } : null),
+}))
+const toasts: string[] = []
+vi.mock('@/stores/toastActions', () => ({ add: (text: string) => toasts.push(text) }))
 
 const { SelectionReply } = await import('./SelectionReply')
 const { uiStore } = await import('@/stores/uiStore')
 
-function select(text: string) {
-  document.body.insertAdjacentHTML('beforeend', `<div class="msg-content"><p id="p">${text}</p></div>`)
+function select(text: string, attrs = '') {
+  document.body.insertAdjacentHTML('beforeend', `<div class="msg-content" ${attrs}><p id="p">${text}</p></div>`)
   const node = document.getElementById('p')?.firstChild as Node
   const range = document.createRange()
   range.setStart(node, 0)
@@ -27,7 +34,11 @@ const released = () =>
     await new Promise((r) => setTimeout(r, 10))
   })
 
-beforeEach(() => uiStore.getState().setQuote(''))
+beforeEach(() => {
+  uiStore.getState().setQuote('')
+  saveNote.mockClear()
+  toasts.length = 0
+})
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ''
@@ -40,12 +51,42 @@ describe('SelectionReply', () => {
     expect(screen.queryByText('Reply')).toBeNull()
     select('Удачи в следующих проектах!')
     await released()
-    const button = screen.getByText('Reply').closest('button') as HTMLButtonElement
-    expect(button.style.top).toBe('258px') // above the first line: 300 - 36 - 6
-    fireEvent.click(button)
+    const bar = screen.getByText('Reply').closest('div') as HTMLElement
+    expect(bar.style.top).toBe('258px') // above the first line: 300 - 36 - 6
+    fireEvent.click(screen.getByText('Reply').closest('button') as HTMLButtonElement)
     expect(uiStore.getState().quote).toBe('> Удачи в следующих проектах!\n\n')
     expect(screen.queryByText('Reply')).toBeNull()
     expect(window.getSelection()?.isCollapsed).toBe(true)
+  })
+
+  it('saves the selection as a note with the chat and message it came from, and says so', async () => {
+    render(<SelectionReply />)
+    select('Важное решение: берём вариант B', 'data-session-id="s1" data-message-id="m7"')
+    await released()
+    await act(async () => {
+      fireEvent.click(screen.getByText('Note').closest('button') as HTMLButtonElement)
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    expect(saveNote).toHaveBeenCalledWith('Важное решение: берём вариант B', {
+      sessionId: 's1',
+      sessionName: 'My chat',
+      messageId: 'm7',
+    })
+    expect(toasts).toEqual(['Saved to notes'])
+    expect(uiStore.getState().quote).toBe('') // it is not a reply
+    expect(screen.queryByText('Note')).toBeNull()
+    expect(window.getSelection()?.isCollapsed).toBe(true)
+  })
+
+  it('saves a note without a source when the message has no marks', async () => {
+    render(<SelectionReply />)
+    select('plain text')
+    await released()
+    await act(async () => {
+      fireEvent.click(screen.getByText('Note').closest('button') as HTMLButtonElement)
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    expect(saveNote).toHaveBeenCalledWith('plain text', undefined)
   })
 
   it('goes away when the selection is cleared or the page is clicked', async () => {

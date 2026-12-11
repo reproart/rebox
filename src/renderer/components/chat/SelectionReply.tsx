@@ -1,7 +1,10 @@
-import { IconArrowBackUp } from '@tabler/icons-react'
+import { IconArrowBackUp, IconNotes } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { saveNote } from '@/hooks/useNotes'
+import { getSession } from '@/stores/chatStore'
+import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
 
 /**
@@ -20,7 +23,7 @@ export function formatSelectionQuote(selected: string): string {
 
 const MESSAGE_BODY = '.msg-content'
 const PILL_HEIGHT = 36
-const PILL_WIDTH = 92
+const PILL_WIDTH = 150
 const GAP = 6
 
 /** The element of a message body a selection node is in */
@@ -36,6 +39,11 @@ export function readMessageSelection(selection: Selection | null) {
   if (!body || body !== bodyOf(selection.focusNode)) return null
   const text = selection.toString()
   if (!text.trim()) return null
+  // where it came from, for a note (see Message.tsx)
+  const origin = {
+    sessionId: (body as HTMLElement).dataset?.sessionId,
+    messageId: (body as HTMLElement).dataset?.messageId,
+  }
   const range = selection.getRangeAt(0)
   const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
   const first = rects[0] ?? range.getBoundingClientRect()
@@ -44,7 +52,7 @@ export function readMessageSelection(selection: Selection | null) {
   const above = first.top - PILL_HEIGHT - GAP
   const top = above >= 8 ? above : last.bottom + GAP
   const left = Math.min(Math.max(8, first.left), window.innerWidth - PILL_WIDTH - 8)
-  return { text, top, left }
+  return { text, top, left, ...origin }
 }
 
 /**
@@ -54,8 +62,14 @@ export function readMessageSelection(selection: Selection | null) {
 export const SelectionReply: FC = () => {
   const { t } = useTranslation()
   const setQuote = useUIStore((state) => state.setQuote)
-  const [pill, setPill] = useState<{ text: string; top: number; left: number } | null>(null)
-  const pillRef = useRef<HTMLButtonElement>(null)
+  const [pill, setPill] = useState<{
+    text: string
+    top: number
+    left: number
+    sessionId?: string
+    messageId?: string
+  } | null>(null)
+  const pillRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     // after the mouse button or the key is released: not while the selection is still being dragged
@@ -92,27 +106,46 @@ export const SelectionReply: FC = () => {
     setPill(null)
   }, [pill, setQuote])
 
+  const saveToNotes = useCallback(async () => {
+    if (!pill) return
+    const chat = pill.sessionId ? await getSession(pill.sessionId).catch(() => null) : null
+    const note = await saveNote(
+      pill.text,
+      pill.sessionId
+        ? { sessionId: pill.sessionId, sessionName: chat?.name ?? '', messageId: pill.messageId }
+        : undefined
+    )
+    window.getSelection()?.removeAllRanges()
+    setPill(null)
+    if (note) toastActions.add(t('Saved to notes'), 2000)
+  }, [pill, t])
+
   if (!pill) return null
+  const buttonClass =
+    'flex items-center gap-1.5 bg-transparent border-0 px-3 text-sm text-chatbox-secondary hover:bg-chatbox-background-secondary cursor-pointer h-full'
   return createPortal(
-    <button
+    <div
       ref={pillRef}
-      type="button"
       // the click must not take the selection away before it is read
       onMouseDown={(e) => e.preventDefault()}
-      onClick={reply}
-      className="flex items-center gap-1.5 rounded-xl border border-solid border-chatbox-border-primary bg-chatbox-background-primary px-3 text-sm text-chatbox-secondary shadow-md hover:bg-chatbox-background-secondary cursor-pointer"
-      style={{
-        position: 'fixed',
-        top: pill.top,
-        left: pill.left,
-        height: PILL_HEIGHT,
-        width: PILL_WIDTH,
-        zIndex: 1000,
-      }}
+      className="flex items-center rounded-xl border border-solid border-chatbox-border-primary bg-chatbox-background-primary shadow-md overflow-hidden"
+      style={{ position: 'fixed', top: pill.top, left: pill.left, height: PILL_HEIGHT, zIndex: 1000 }}
     >
-      {t('Reply')}
-      <IconArrowBackUp size={16} />
-    </button>,
+      <button type="button" onClick={reply} className={buttonClass}>
+        {t('Reply')}
+        <IconArrowBackUp size={16} />
+      </button>
+      <span className="self-stretch w-px bg-chatbox-border-primary" />
+      <button
+        type="button"
+        onClick={() => void saveToNotes()}
+        className={buttonClass}
+        aria-label={t('Save to notes') ?? undefined}
+      >
+        {t('Note')}
+        <IconNotes size={16} />
+      </button>
+    </div>,
     document.body
   )
 }

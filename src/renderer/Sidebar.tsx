@@ -25,6 +25,7 @@ import { ScalableIcon } from './components/common/ScalableIcon'
 import SessionAttachmentRagDevPane from './components/dev/SessionAttachmentRagDevPane'
 import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
+import { NotesEntry } from './components/session/NotesEntry'
 import { ActiveTagFilter, TagFilterButton } from './components/session/TagFilter'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
 import useNeedRoomForMacWinControls from './hooks/useNeedRoomForWinControls'
@@ -230,6 +231,7 @@ export default function Sidebar() {
           </Flex>
         </Flex>
 
+        <NotesEntry />
         <ActiveTagFilter />
         <SessionList sessionListViewportRef={sessionListViewportRef} />
 
