@@ -17,8 +17,16 @@ import { cloneMessage } from '../../../shared/utils/message'
 
 export const TAIL_SEPARATOR = '\n\n---\n\n'
 
-export const EPHEMERAL_TOOL_RESULTS_NOTE =
-  'Large tool results of earlier turns are replaced with a note: state in your answer the facts of a result that you will need later.'
+/**
+ * A large tool result is whole only in the turn that produced it; later it is a short note. What the model said
+ * itself stays, so it is told to say aloud, while it reads, what it will need: this is its memory of a long text.
+ */
+export const EPHEMERAL_TOOL_RESULTS_NOTE = `## Reading long material
+A large tool result (a file, a page, a search) is shown to you in full only in the turn that produced it; in later turns it becomes a short note (read_tool_result brings it back, but that costs time). Your own words stay in the conversation, so think aloud as you read:
+- after each part, write a few lines of what you may need later: key facts, figures, names, short exact quotes, and where they are (page, section, offset);
+- before you ask for the next part, say what is still missing;
+- end your final answer with what matters most for the user's likely next questions.
+Write what matters, do not paste the text back.`
 
 /** "Tuesday, 2026-12-08 14:32 (Europe/Berlin)": what a model cannot know and often needs */
 export function formatNow(now = new Date(), timeZone?: string): string {

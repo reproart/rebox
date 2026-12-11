@@ -89,4 +89,9 @@ describe('answer notes', () => {
     expect(block).toBe('TOOLS\n\n## How to answer this message\nBe brief.')
     expect(buildTailBlock({ includeMetadata: false, answerNotes: '   ' })).toBe('')
   })
+
+  it('tells the model to say aloud what it will need from a long read', () => {
+    expect(EPHEMERAL_TOOL_RESULTS_NOTE).toContain('think aloud')
+    expect(EPHEMERAL_TOOL_RESULTS_NOTE).toContain('read_tool_result')
+  })
 })
