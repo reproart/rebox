@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 // the text of a note is drawn by the Markdown component, which is heavy; here it is only text
-vi.mock('@/components/Markdown', () => ({ default: ({ children }: { children: string }) => <p>{children}</p> }))
+vi.mock('@/components/Markdown', () => ({
+  default: ({ children }: { children: string }) => <p>{children}</p>,
+  BlockCodeCollapsedStateProvider: ({ children }: { children: unknown }) => <>{children}</>,
+}))
 
 window.matchMedia ??= ((query: string) => ({
   matches: false,

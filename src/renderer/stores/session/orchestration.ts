@@ -18,6 +18,7 @@ import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-c
 import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
+import { getNotes } from '@/hooks/useNotes'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
@@ -251,6 +252,8 @@ export async function orchestrateGeneration(
       mcpServers: settings.mcpServers,
       // the copilot's skills: the chat's own, and those of a copilot called for this message
       skills: mergeSkills(session.skills, copilotCall?.skills),
+      // the user's notes, when they allowed the model to search them
+      notes: globalSettings.notesForModel === true ? getNotes : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
     })

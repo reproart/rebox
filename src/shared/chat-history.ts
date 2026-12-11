@@ -306,6 +306,13 @@ export function searchParts(parts: SearchPart[], query: string, limit = 8): Hist
   }))
 }
 
+/** Keyword search over plain texts (word forms, rarer words weigh more): the indexes of the best, with a snippet each */
+export function searchTexts(texts: string[], query: string, limit = 8): { index: number; snippet: string }[] {
+  const docs = texts.map((t) => toSearchDocument(t))
+  const { terms, phrase, ranked } = rank(docs, query, limit)
+  return ranked.map((i) => ({ index: i, snippet: snippet(docs[i].text, terms, phrase) }))
+}
+
 /** One message of some chat, for searching across chats */
 export interface ChatDocument extends SearchDocument {
   chatId: string

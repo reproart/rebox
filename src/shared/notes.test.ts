@@ -64,3 +64,41 @@ describe('searching notes', () => {
     expect(searchNotes(notes, 'нет такого')).toEqual([])
   })
 })
+
+describe('notes for the model', () => {
+  const notes = cleanNotes([
+    {
+      id: 'a',
+      text: 'Договор аренды: ставка 1450 евро в месяц #работа',
+      createdAt: Date.UTC(2026, 11, 10),
+      source: { sessionId: 's', sessionName: 'Аренда офиса' },
+    },
+    { id: 'b', text: 'Рецепт борща со свёклой #личное', createdAt: Date.UTC(2026, 11, 1) },
+    { id: 'c', text: 'Протокол встречи по договору поставки #работа #q4', createdAt: Date.UTC(2026, 10, 20) },
+  ])
+
+  it('are found by keywords, word forms included, each with its date, tags, chat and a snippet', async () => {
+    const { searchNotesForModel } = await import('./notes')
+    const hits = searchNotesForModel(notes, 'ставку аренды')
+    expect(hits[0]).toMatchObject({ id: 'a', date: '2026-12-10', tags: ['работа'], chat: 'Аренда офиса' })
+    expect(hits[0].snippet).toContain('1450')
+    expect(searchNotesForModel(notes, 'квантовая физика')).toEqual([])
+  })
+
+  it('can be narrowed to a tag, with or without keywords', async () => {
+    const { searchNotesForModel } = await import('./notes')
+    expect(
+      searchNotesForModel(notes, 'договор', { tag: 'работа' })
+        .map((h) => h.id)
+        .sort()
+    ).toEqual(['a', 'c'])
+    expect(searchNotesForModel(notes, '', { tag: 'Работа' }).map((h) => h.id)).toEqual(['a', 'c'])
+    expect(searchNotesForModel(notes, 'борщ', { tag: 'работа' })).toEqual([])
+    expect(searchNotesForModel(notes, '').map((h) => h.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('give at most the limit', async () => {
+    const { searchNotesForModel } = await import('./notes')
+    expect(searchNotesForModel(notes, '', { limit: 2 })).toHaveLength(2)
+  })
+})

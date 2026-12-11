@@ -1,5 +1,6 @@
 import { type ChapterHistory, getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
 import type { ModelInterface } from '@shared/models/types'
+import type { Note } from '@shared/notes'
 import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
@@ -12,6 +13,7 @@ import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
+import { getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
@@ -46,6 +48,8 @@ export interface BuildToolsOptions {
   chatMemory?: ChatMemoryScope
   /** The skills of the copilot the chat (or this message) is from: offered as a list, loaded on demand */
   skills?: Skill[]
+  /** Lets the model search the user's notes: how to read them (see toolsets/notes.ts); unset: no such tools */
+  notes?: () => Promise<Note[]> | Note[]
   /** The copilot the skills are from, named when the user is asked whether a script may run */
   skillsSource?: string
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
@@ -102,6 +106,7 @@ export async function buildToolsForSession(
     mcpServers,
     skills,
     skillsSource,
+    notes,
     readOnlyTools,
   } = options
 
@@ -168,6 +173,7 @@ export async function buildToolsForSession(
       ? { system: (run: Parameters<SystemScriptRunner>[0]) => platform.runSystemScript?.(run) ?? Promise.resolve({}) }
       : {}),
   }
+  const notesToolSet = toolsOk && notes ? getNotesToolSet(notes) : null
   const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills, scriptRunners, skillsSource) : null
 
   const expertToolSet = getExpertToolSet(model)
@@ -193,6 +199,9 @@ export async function buildToolsForSession(
   }
   if (skillsToolSet) {
     instructions += skillsToolSet.description
+  }
+  if (notesToolSet) {
+    instructions += notesToolSet.description
   }
   if (expertToolSet) {
     instructions += expertToolSet.description
@@ -221,6 +230,10 @@ export async function buildToolsForSession(
 
   if (skillsToolSet) {
     tools = { ...tools, ...skillsToolSet.tools }
+  }
+
+  if (notesToolSet) {
+    tools = { ...tools, ...notesToolSet.tools }
   }
 
   if (expertToolSet) {

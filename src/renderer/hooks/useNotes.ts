@@ -20,6 +20,11 @@ export async function saveNote(text: string, source?: NoteSource): Promise<Note 
   return note
 }
 
+/** The notes as they are now (for a tool the model uses, which has no component to subscribe from) */
+export async function getNotes(): Promise<Note[]> {
+  return cleanNotes(await getDefaultStore().get(notesAtom))
+}
+
 /** The user's notes (see shared/notes.ts), newest first, kept in the app's storage */
 export function useNotes() {
   const [stored, setNotes] = useAtom(notesAtom)

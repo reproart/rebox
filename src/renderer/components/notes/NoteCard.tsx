@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KnownImagesProvider } from '@/components/AnswerImage'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
-import Markdown from '@/components/Markdown'
+import Markdown, { BlockCodeCollapsedStateProvider } from '@/components/Markdown'
 import { useUIStore } from '@/stores/uiStore'
 
 /** No picture address is known to a note: one from the web is shown as its caption, as in any text that came from a model */
@@ -88,9 +88,11 @@ export function NoteCard(props: NoteCardProps) {
         />
       ) : (
         <KnownImagesProvider known={knownNothing}>
-          <div className="msg-content break-words">
-            <Markdown>{note.text}</Markdown>
-          </div>
+          <BlockCodeCollapsedStateProvider>
+            <div className="msg-content break-words">
+              <Markdown uniqueId={`note-${note.id}`}>{note.text}</Markdown>
+            </div>
+          </BlockCodeCollapsedStateProvider>
         </KnownImagesProvider>
       )}
 

@@ -78,6 +78,30 @@ describe('SelectionReply', () => {
     expect(window.getSelection()?.isCollapsed).toBe(true)
   })
 
+  it('saves the Markdown of the selection, so that links and lists are not lost', async () => {
+    render(<SelectionReply />)
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="msg-content" data-session-id="s1" data-message-id="m1" id="m"><ol><li><strong>Explore</strong></li></ol><p>See <a href="https://example.com/a">the article</a> and <a href="https://example.com/b">the thread</a></p></div>'
+    )
+    const range = document.createRange()
+    range.selectNodeContents(document.getElementById('m') as Node)
+    const rect = { top: 300, bottom: 320, left: 100, right: 400, width: 300, height: 20 } as DOMRect
+    range.getClientRects = () => [rect] as unknown as DOMRectList
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    await released()
+    await act(async () => {
+      fireEvent.click(screen.getByText('Note').closest('button') as HTMLButtonElement)
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    expect(saveNote.mock.calls[0][0]).toBe(
+      '1. **Explore**\n\nSee [the article](https://example.com/a) and [the thread](https://example.com/b)'
+    )
+    // Reply still quotes the plain text
+    expect(uiStore.getState().quote).toBe('')
+  })
+
   it('saves a note without a source when the message has no marks', async () => {
     render(<SelectionReply />)
     select('plain text')

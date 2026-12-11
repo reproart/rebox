@@ -9,6 +9,8 @@ const HELPER_TOOLS = new Set([
   'search_chat_history',
   'read_chat_history',
   'search_other_chats',
+  'search_notes',
+  'read_note',
   'read_other_chat',
   'ask_expert',
   'delegate_task',

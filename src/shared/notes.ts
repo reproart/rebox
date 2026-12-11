@@ -4,6 +4,9 @@
  * text (`#work`, see tags.ts), so there is no separate list of tags.
  */
 
+import { searchTexts } from './chat-history'
+import { extractTags, hasAllTags, normalizeTag } from './tags'
+
 export interface NoteSource {
   sessionId: string
   /** the chat's name when the note was saved, shown when the chat is gone */
@@ -68,4 +71,42 @@ export function cleanNotes(raw: unknown): Note[] {
 export function searchNotes(notes: Note[], query: string): Note[] {
   const q = query.trim().toLocaleLowerCase()
   return q ? notes.filter((n) => n.text.toLocaleLowerCase().includes(q)) : notes
+}
+
+export interface NoteHit {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  tags: string[]
+  /** the chat the note came from, when it said */
+  chat?: string
+  snippet: string
+}
+
+const isoDate = (time: number) => (time > 0 ? new Date(time).toISOString().slice(0, 10) : '')
+
+/**
+ * Notes for the model: the best matches of a keyword query (word forms found, rarer words weigh more), each with a
+ * snippet; with `tag`, only notes that carry it. Without a query, the newest notes of that tag (or the newest).
+ */
+export function searchNotesForModel(
+  notes: Note[],
+  query: string,
+  options: { limit?: number; tag?: string } = {}
+): NoteHit[] {
+  const limit = options.limit ?? 8
+  const pool = options.tag ? notes.filter((n) => hasAllTags(n.text, [normalizeTag(options.tag as string)])) : notes
+  const hit = (n: Note, snippet: string): NoteHit => ({
+    id: n.id,
+    date: isoDate(n.createdAt),
+    tags: extractTags(n.text),
+    ...(n.source?.sessionName ? { chat: n.source.sessionName } : {}),
+    snippet,
+  })
+  if (!query.trim()) return pool.slice(0, limit).map((n) => hit(n, n.text.replace(/\s+/g, ' ').slice(0, 400)))
+  return searchTexts(
+    pool.map((n) => n.text),
+    query,
+    limit
+  ).map((r) => hit(pool[r.index], r.snippet))
 }

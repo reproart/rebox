@@ -661,6 +661,16 @@ function ContextManagementSection() {
                 )}
         </Text>
       </Stack>
+
+      {/* The notes the user saved: may the model search them */}
+      <Switch
+        label={t('Let the model search my notes')}
+        checked={settings.notesForModel === true}
+        description={t(
+          'The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.'
+        )}
+        onChange={(e) => setSettings({ notesForModel: e.currentTarget.checked })}
+      />
     </Stack>
   )
 }

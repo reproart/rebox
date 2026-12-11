@@ -1388,5 +1388,7 @@
   "Start a chat with this": "Начать чат с этим",
   "Save as file": "Сохранить как файл",
   "Saved to notes": "Сохранено в заметки",
-  "Save to notes": "В заметки"
+  "Save to notes": "В заметки",
+  "Let the model search my notes": "Разрешить модели искать по моим заметкам",
+  "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.": "Модель получает инструменты, чтобы искать и читать сохранённые вами заметки, когда вы на них ссылаетесь. Прочитанное уходит провайдеру модели, как любое сообщение. По умолчанию выключено."
 }

@@ -48,3 +48,13 @@ describe('buildToolsForSession and the skills of a copilot', () => {
     expect(withSkills.instructions).not.toContain('Headings first')
   })
 })
+
+describe('buildToolsForSession and the notes', () => {
+  it('offers the notes tools only when the user allowed it (the caller passes how to read them)', async () => {
+    const off = await buildToolsForSession(model, { webBrowsing: false, messages: [] })
+    expect(Object.keys(off.tools)).not.toContain('search_notes')
+    const on = await buildToolsForSession(model, { webBrowsing: false, messages: [], notes: () => [] })
+    expect(Object.keys(on.tools)).toEqual(expect.arrayContaining(['search_notes', 'read_note']))
+    expect(on.instructions).toContain("The user's notes")
+  })
+})

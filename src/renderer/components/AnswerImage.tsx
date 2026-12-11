@@ -66,6 +66,8 @@ export function AnswerImage(props: { src?: string; alt?: string }) {
     <img
       src={url}
       alt={alt}
+      // the address in the answer, for a note that keeps the Markdown of what was selected
+      data-original-src={src}
       title={alt || undefined}
       loading="lazy"
       referrerPolicy="no-referrer"

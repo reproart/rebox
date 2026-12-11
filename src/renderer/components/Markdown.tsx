@@ -518,6 +518,7 @@ const BlockCode = memo(
     return (
       <Stack gap={0}>
         <Flex
+          data-note-skip=""
           justify="space-between"
           className={clsx(
             'p-xs bg-chatbox-background-secondary rounded-t-md border border-solid border-[var(--chatbox-border-primary)] select-none',
@@ -588,6 +589,7 @@ const BlockCode = memo(
         </Flex>
 
         <Stack
+          data-code-language={language}
           className={clsx(
             'border border-t-0 border-solid border-[var(--chatbox-border-primary)] rounded-b-md',
             needCollapse && collapsed && generating ? 'h-[10rem] overflow-hidden justify-end' : '',

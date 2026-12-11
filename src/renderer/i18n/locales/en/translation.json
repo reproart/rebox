@@ -1388,5 +1388,7 @@
   "Start a chat with this": "Start a chat with this",
   "Save as file": "Save as file",
   "Saved to notes": "Saved to notes",
-  "Save to notes": "Save to notes"
+  "Save to notes": "Save to notes",
+  "Let the model search my notes": "Let the model search my notes",
+  "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.": "The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default."
 }

@@ -3,6 +3,7 @@ import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { saveNote } from '@/hooks/useNotes'
+import { domToMarkdown } from '@/utils/dom-to-markdown'
 import { getSession } from '@/stores/chatStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
@@ -52,7 +53,9 @@ export function readMessageSelection(selection: Selection | null) {
   const above = first.top - PILL_HEIGHT - GAP
   const top = above >= 8 ? above : last.bottom + GAP
   const left = Math.min(Math.max(8, first.left), window.innerWidth - PILL_WIDTH - 8)
-  return { text, top, left, ...origin }
+  // the same passage as Markdown (links, lists, code), for a note
+  const markdown = domToMarkdown(range.cloneContents())
+  return { text, markdown: markdown || text, top, left, ...origin }
 }
 
 /**
@@ -64,6 +67,8 @@ export const SelectionReply: FC = () => {
   const setQuote = useUIStore((state) => state.setQuote)
   const [pill, setPill] = useState<{
     text: string
+    /** the selection as Markdown, for a note */
+    markdown?: string
     top: number
     left: number
     sessionId?: string
@@ -110,7 +115,7 @@ export const SelectionReply: FC = () => {
     if (!pill) return
     const chat = pill.sessionId ? await getSession(pill.sessionId).catch(() => null) : null
     const note = await saveNote(
-      pill.text,
+      pill.markdown ?? pill.text,
       pill.sessionId
         ? { sessionId: pill.sessionId, sessionName: chat?.name ?? '', messageId: pill.messageId }
         : undefined
