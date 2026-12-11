@@ -88,3 +88,11 @@ export function withTags(title: string, tags: string[]): string {
   const missing = tags.filter((t) => !own.has(normalizeTag(t)))
   return missing.length === 0 ? title : `${title} ${missing.map((t) => `#${normalizeTag(t)}`).join(' ')}`.trim()
 }
+
+/**
+ * A chat's name as it is shown: without its tags, which are for filtering and not for reading. A name that is
+ * nothing but tags is shown as it is, so that a row is never blank.
+ */
+export function displayName(name: string): string {
+  return nameWithoutTags(name) || name
+}

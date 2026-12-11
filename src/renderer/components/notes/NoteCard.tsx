@@ -1,5 +1,5 @@
 import { Button, Flex, Paper, Text, Textarea } from '@mantine/core'
-import { tokenizeName } from '@shared/tags'
+import { displayName, tokenizeName } from '@shared/tags'
 import type { Note } from '@shared/notes'
 import {
   IconCopy,
@@ -68,11 +68,11 @@ export function NoteCard(props: NoteCardProps) {
               onClick={props.onOpenSource}
               title={t('Open the chat this note came from') ?? undefined}
             >
-              {note.source.sessionName || t('Chat')}
+              {displayName(note.source.sessionName) || t('Chat')}
             </Button>
           ) : (
             <Text size="xs" c="chatbox-tertiary" title={t('That chat has been deleted') ?? undefined}>
-              {note.source.sessionName}
+              {displayName(note.source.sessionName)}
             </Text>
           ))}
       </Flex>

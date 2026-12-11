@@ -9,6 +9,7 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { scheduleGenerateNameAndThreadName, scheduleGenerateThreadName } from '@/stores/sessionActions'
 import * as settingActions from '@/stores/settingActions'
+import { displayName } from '@shared/tags'
 import { threadBadgeName } from '@/utils/session-utils'
 import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
@@ -84,7 +85,7 @@ export default function Header(props: { session: Session }) {
           {...(isSmallScreen ? { justify: 'center', pl: 28, pr: 8 } : {})}
         >
           <Text fw={500} size="15px" lineClamp={1}>
-            {currentSession?.name}
+            {currentSession?.name ? displayName(currentSession.name) : currentSession?.name}
           </Text>
           {threadBadge && (
             <Badge

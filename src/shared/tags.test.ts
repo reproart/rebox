@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  displayName,
   extractTags,
   hasAllTags,
   hashtagsFromUserText,
@@ -84,5 +85,18 @@ describe('tags the user asks for in a message', () => {
     expect(withTags('Sales report #Work', ['work', 'q4'])).toBe('Sales report #Work #q4')
     expect(withTags('Sales report #work #q4', ['work', 'q4'])).toBe('Sales report #work #q4')
     expect(withTags('Sales report', [])).toBe('Sales report')
+  })
+})
+
+describe('a chat name as it is shown', () => {
+  it('has no tags: they are for filtering, not for reading', () => {
+    expect(displayName('Sales report #work #q4')).toBe('Sales report')
+    expect(displayName('#work Sales #q4 report')).toBe('Sales report')
+    expect(displayName('Plain name')).toBe('Plain name')
+    expect(displayName('Issue #1 and C#')).toBe('Issue #1 and C#')
+  })
+
+  it('is the whole name when it is nothing but tags, so that a row is never blank', () => {
+    expect(displayName('#work #q4')).toBe('#work #q4')
   })
 })

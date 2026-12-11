@@ -54,34 +54,32 @@ const renderButton = () =>
   )
 
 describe('the tag filter', () => {
-  it('lists the tags of the chat names with how many chats carry each, the most used first, hidden chats left out', () => {
+  it('lists the tags of the chat names without the # and without counts, the most used first, hidden chats left out', () => {
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
-    const text = screen.getByRole('dialog').textContent ?? ''
-    expect(text).toContain('#work · 2')
-    expect(text).toContain('#q4 · 1')
-    expect(text).toContain('#personal · 1')
-    expect(text).not.toContain('hidden')
-    expect(text.indexOf('#work')).toBeLessThan(text.indexOf('#personal'))
+    const chips = [...screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')].map((e) => e.textContent)
+    expect(chips).toEqual(['work', 'personal', 'q4'])
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/[#·]/)
   })
 
   it('counts the tags of notes together with those of chats', () => {
     notes.push({ id: 'n1', text: 'Check the contract #work' }, { id: 'n2', text: 'Idea #ideas' })
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
-    const text = screen.getByRole('dialog').textContent ?? ''
-    expect(text).toContain('#work · 3')
-    expect(text).toContain('#ideas · 1')
+    const chips = [...screen.getByRole('dialog').querySelectorAll('.mantine-Badge-label')].map((e) => e.textContent)
+    // work is on two chats and one note: the most used, first
+    expect(chips[0]).toBe('work')
+    expect(chips).toContain('ideas')
   })
 
   it('narrows with each tag chosen, shows the chosen ones in a row with a cross, and clears', () => {
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
-    fireEvent.click(screen.getByText('#work · 2'))
-    fireEvent.click(screen.getByText('#q4 · 1'))
+    fireEvent.click(screen.getByText('work'))
+    fireEvent.click(screen.getByText('q4'))
     expect(uiStore.getState().tagFilter).toEqual(['work', 'q4'])
     // the row under the header names them
-    expect(screen.getAllByText('#work').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('work').length).toBeGreaterThan(1)
     fireEvent.click(screen.getAllByLabelText('Remove')[0])
     expect(uiStore.getState().tagFilter).toEqual(['q4'])
     fireEvent.click(screen.getAllByText('Clear')[0])

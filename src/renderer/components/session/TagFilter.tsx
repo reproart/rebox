@@ -57,7 +57,7 @@ export function TagFilterButton() {
           </Text>
         ) : (
           <Flex gap={6} wrap="wrap" style={{ maxHeight: 260, overflowY: 'auto' }}>
-            {tags.map(({ tag, count }) => {
+            {tags.map(({ tag }) => {
               const on = tagFilter.includes(tag)
               return (
                 <Badge
@@ -68,7 +68,7 @@ export function TagFilterButton() {
                   style={{ textTransform: 'none' }}
                   onClick={() => toggle(tag)}
                 >
-                  #{tag} · {count}
+                  {tag}
                 </Badge>
               )
             })}
@@ -108,7 +108,7 @@ export function ActiveTagFilter() {
             />
           }
         >
-          #{tag}
+          {tag}
         </Badge>
       ))}
       <Button size="compact-xs" variant="subtle" onClick={() => clear([])}>
