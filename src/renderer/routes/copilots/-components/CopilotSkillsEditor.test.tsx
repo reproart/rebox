@@ -13,12 +13,18 @@ vi.mock('react-i18next', () => ({
 }))
 const parseFileLocally = vi.fn()
 const runSkillScript = vi.fn()
+const runSystemScript = vi.fn()
+const isSkillScriptAllowed = vi.fn(async (_runtime: string, _code: string) => false)
+const forgetSkillScript = vi.fn(async (_runtime: string, _code: string) => true)
 const getBlob = vi.fn()
 vi.mock('@/platform', () => ({
   default: {
     type: 'desktop',
     parseFileLocally: (f: File) => parseFileLocally(f),
     runSkillScript: (c: string, i: string) => runSkillScript(c, i),
+    runSystemScript: (r: unknown) => runSystemScript(r),
+    isSkillScriptAllowed: (r: string, c: string) => isSkillScriptAllowed(r, c),
+    forgetSkillScript: (r: string, c: string) => forgetSkillScript(r, c),
   },
 }))
 vi.mock('@/storage', () => ({ default: { getBlob: (k: string) => getBlob(k) } }))
@@ -56,6 +62,7 @@ const { CopilotSkillsEditor, skillIssue } = await import('./CopilotSkillsEditor'
 
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
   toasts.length = 0
 })
 
@@ -178,6 +185,62 @@ describe('the skills editor', () => {
     fireEvent.change(screen.getByLabelText('Try it: arguments as JSON'), { target: { value: '{}' } })
     fireEvent.click(screen.getByText('Run'))
     expect(await screen.findByText(/Missing argument "n"/)).toBeTruthy()
+  })
+
+  it('marks a system script with a warning, and tries it through the same path as the model: the app asks first', async () => {
+    runSystemScript.mockResolvedValueOnce({ result: 'Exit code: 0\n\n3 rows' })
+    const start = [
+      {
+        name: 'Files',
+        description: '',
+        content: 'text',
+        scripts: [
+          {
+            name: 'count',
+            description: '',
+            runtime: 'python' as const,
+            code: 'print(3)',
+            args: [{ name: 'path', description: '', type: 'string' as const, required: true }],
+          },
+        ],
+      },
+    ]
+    render(<Harness start={start} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
+    expect(screen.getByText(/runs on your computer with your rights/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Try it: arguments as JSON'), { target: { value: '{"path":"a b.csv"}' } })
+    fireEvent.click(screen.getByText('Run'))
+    await waitFor(() => expect(screen.getByText(/3 rows/)).toBeTruthy())
+    expect(runSystemScript).toHaveBeenCalledWith({
+      skill: 'Files',
+      script: 'count',
+      runtime: 'python',
+      code: 'print(3)',
+      argv: ['a b.csv'],
+      stdin: '{"path":"a b.csv"}',
+      workdir: 'temp',
+    })
+    expect(runSkillScript).not.toHaveBeenCalled()
+  })
+
+  it('says when a system script is allowed to run without asking, and takes that back on a click', async () => {
+    isSkillScriptAllowed.mockResolvedValue(true)
+    const start = [
+      {
+        name: 'Files',
+        description: '',
+        content: 'text',
+        scripts: [{ name: 'c', description: '', runtime: 'node' as const, code: 'x' }],
+      },
+    ]
+    render(<Harness start={start} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Files' }))
+    expect(await screen.findByText('Allowed to run without asking (this exact text).')).toBeTruthy()
+    isSkillScriptAllowed.mockResolvedValue(false)
+    fireEvent.click(screen.getByText('Ask again'))
+    await waitFor(() => expect(forgetSkillScript).toHaveBeenCalledWith('node', 'x'))
+    await waitFor(() => expect(screen.queryByText('Allowed to run without asking (this exact text).')).toBeNull())
+    isSkillScriptAllowed.mockResolvedValue(false)
   })
 
   it('deletes a skill', () => {

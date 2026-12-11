@@ -1345,5 +1345,18 @@
   "required": "required",
   "what it is": "what it is",
   "Add an argument": "Add an argument",
-  "Add a script": "Add a script"
+  "Add a script": "Add a script",
+  "It carries {{count}} scripts that run ON YOUR COMPUTER (Python, Node.js, shell) with your rights. Read them before you save. None runs without asking you first, and a changed script asks again.": "It carries {{count}} scripts that run ON YOUR COMPUTER (Python, Node.js, shell) with your rights. Read them before you save. None runs without asking you first, and a changed script asks again.",
+  "Allowed to run without asking (this exact text).": "Allowed to run without asking (this exact text).",
+  "Ask again": "Ask again",
+  "Isolated sandbox (JavaScript, no files, no network)": "Isolated sandbox (JavaScript, no files, no network)",
+  "Node.js on this computer": "Node.js on this computer",
+  "Python on this computer": "Python on this computer",
+  "Shell on this computer (macOS and Linux)": "Shell on this computer (macOS and Linux)",
+  "PowerShell on this computer (Windows)": "PowerShell on this computer (Windows)",
+  "Runs in": "Runs in",
+  "This script runs on your computer with your rights: it can read and change any file you can and use the network. Whoever uses this copilot is shown the whole script and asked before it runs. The arguments reach it in the order below and as JSON on stdin.": "This script runs on your computer with your rights: it can read and change any file you can and use the network. Whoever uses this copilot is shown the whole script and asked before it runs. The arguments reach it in the order below and as JSON on stdin.",
+  "Starts in": "Starts in",
+  "A new empty folder (deleted afterwards)": "A new empty folder (deleted afterwards)",
+  "The first folder shared with the Files tools (changes are listed)": "The first folder shared with the Files tools (changes are listed)"
 }

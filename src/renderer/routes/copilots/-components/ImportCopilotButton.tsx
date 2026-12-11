@@ -52,11 +52,19 @@ export function ImportCopilotButton() {
           'Imported from a file. Read the prompt and the skills before you save: they are instructions the model will follow.'
         ),
         ...describeDropped(result.dropped, t),
-        ...(result.scripts > 0
+        ...(result.scripts - result.systemScripts > 0
           ? [
               t(
                 'It carries {{count}} scripts. They run in an isolated sandbox (no files, no network, 5 seconds) and only when the model calls them.',
-                { count: result.scripts }
+                { count: result.scripts - result.systemScripts }
+              ),
+            ]
+          : []),
+        ...(result.systemScripts > 0
+          ? [
+              t(
+                'It carries {{count}} scripts that run ON YOUR COMPUTER (Python, Node.js, shell) with your rights. Read them before you save. None runs without asking you first, and a changed script asks again.',
+                { count: result.systemScripts }
               ),
             ]
           : []),

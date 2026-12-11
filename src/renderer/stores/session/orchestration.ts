@@ -251,6 +251,7 @@ export async function orchestrateGeneration(
       mcpServers: settings.mcpServers,
       // the copilot's skills: the chat's own, and those of a copilot called for this message
       skills: mergeSkills(session.skills, copilotCall?.skills),
+      skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
     })
 

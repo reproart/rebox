@@ -442,6 +442,18 @@ export default class DesktopPlatform implements Platform {
     return this.ipc.invoke('skill-script:run', code, inputJson)
   }
 
+  public async runSystemScript(run: Parameters<NonNullable<Platform['runSystemScript']>>[0]) {
+    return this.ipc.invoke('skill-script:run-system', run)
+  }
+
+  public async isSkillScriptAllowed(runtime: string, code: string) {
+    return (await this.ipc.invoke('skill-script:is-allowed', runtime, code)) as boolean
+  }
+
+  public async forgetSkillScript(runtime: string, code: string) {
+    return (await this.ipc.invoke('skill-script:forget', runtime, code)) as boolean
+  }
+
   public minimize() {
     return this.ipc.invoke('window:minimize')
   }

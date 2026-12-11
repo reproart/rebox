@@ -23,7 +23,7 @@ import { askToRun, getMcpTrust } from './mcp-trust-electron'
 import { shellEnv } from './shell-env'
 import { createShellServer } from './shell-server'
 
-async function enhanceEnv(configEnv?: Record<string, string>) {
+export async function enhanceEnv(configEnv?: Record<string, string>) {
   let env = await shellEnv().catch((err) => {
     logger.error('shell-env', err)
     return {}

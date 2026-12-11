@@ -1345,5 +1345,18 @@
   "required": "обязательный",
   "what it is": "что это",
   "Add an argument": "Добавить аргумент",
-  "Add a script": "Добавить скрипт"
+  "Add a script": "Добавить скрипт",
+  "It carries {{count}} scripts that run ON YOUR COMPUTER (Python, Node.js, shell) with your rights. Read them before you save. None runs without asking you first, and a changed script asks again.": "Он содержит скриптов, которые выполняются НА ВАШЕМ КОМПЬЮТЕРЕ (Python, Node.js, shell) с вашими правами: {{count}}. Прочитайте их перед сохранением. Ни один не запускается без вашего вопроса, а изменённый спросит снова.",
+  "Allowed to run without asking (this exact text).": "Разрешён к запуску без вопросов (именно этот текст).",
+  "Ask again": "Спрашивать снова",
+  "Isolated sandbox (JavaScript, no files, no network)": "Изолированная песочница (JavaScript, без файлов и сети)",
+  "Node.js on this computer": "Node.js на этом компьютере",
+  "Python on this computer": "Python на этом компьютере",
+  "Shell on this computer (macOS and Linux)": "Shell на этом компьютере (macOS и Linux)",
+  "PowerShell on this computer (Windows)": "PowerShell на этом компьютере (Windows)",
+  "Runs in": "Где выполняется",
+  "This script runs on your computer with your rights: it can read and change any file you can and use the network. Whoever uses this copilot is shown the whole script and asked before it runs. The arguments reach it in the order below and as JSON on stdin.": "Этот скрипт выполняется на вашем компьютере с вашими правами: он может читать и менять любые файлы, доступные вам, и пользоваться сетью. Тому, кто использует этот Copilot, показывают весь скрипт и спрашивают перед запуском. Аргументы приходят в порядке ниже и как JSON на stdin.",
+  "Starts in": "Запускается в",
+  "A new empty folder (deleted afterwards)": "Новая пустая папка (потом удаляется)",
+  "The first folder shared with the Files tools (changes are listed)": "Первая папка, открытая инструментам Files (изменения перечисляются)"
 }

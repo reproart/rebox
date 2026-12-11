@@ -45,16 +45,19 @@ function defaultShell() {
 export function runProcess(
   file: string,
   args: string[],
-  opts: { cwd: string; env: NodeJS.ProcessEnv; timeoutS: number; signal?: AbortSignal }
+  opts: { cwd: string; env: NodeJS.ProcessEnv; timeoutS: number; signal?: AbortSignal; stdin?: string }
 ): Promise<{ output: string; exitCode: number | null; timedOut: boolean; aborted: boolean; truncated: boolean }> {
   return new Promise((resolve) => {
     const child = spawn(file, args, {
       cwd: opts.cwd,
       env: opts.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [opts.stdin !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
       windowsHide: true,
     })
+    // the program may not read its input at all: a closed pipe is not an error of ours
+    child.stdin?.on('error', () => {})
+    if (opts.stdin !== undefined) child.stdin?.end(opts.stdin)
     let output = ''
     let truncated = false
     let timedOut = false

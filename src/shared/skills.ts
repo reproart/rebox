@@ -18,14 +18,31 @@ export interface ScriptArg {
   required?: boolean
 }
 
+/**
+ * Where a script runs. Without a runtime it runs in the isolated sandbox (see above). With one it is a **system
+ * script**: a program started on the user's computer with the user's rights, which can read and change files and
+ * use the network. A system script never runs without the user's say-so (see src/main/skill-system-script.ts).
+ */
+export const SCRIPT_RUNTIMES = ['node', 'python', 'shell', 'powershell'] as const
+export type ScriptRuntime = (typeof SCRIPT_RUNTIMES)[number]
+
 export interface SkillScript {
   name: string
   /** what it does and when to run it */
   description: string
   args?: ScriptArg[]
-  /** JavaScript: reads `input`, ends with an expression or `return`s the result */
+  /**
+   * Sandbox: JavaScript that reads `input` and ends with an expression or `return`s the result. System script: the
+   * program's source (Node.js, Python, shell or PowerShell), which gets the arguments in order and as JSON on stdin.
+   */
   code: string
+  /** unset: the sandbox */
+  runtime?: ScriptRuntime
+  /** system scripts only: a new empty folder (default) or the first folder the user shared with the Files tools */
+  workdir?: 'temp' | 'folder'
 }
+
+export const isSystemScript = (script: SkillScript): boolean => script.runtime !== undefined
 
 export interface Skill {
   name: string
@@ -79,11 +96,15 @@ export function cleanScripts(scripts: SkillScript[] | undefined): SkillScript[] 
         ...(arg.required ? { required: true } : {}),
       })
     }
+    const runtime = (SCRIPT_RUNTIMES as readonly string[]).includes(script.runtime as string)
+      ? (script.runtime as ScriptRuntime)
+      : undefined
     out.push({
       name,
       description: singleLine(script.description, SKILL_DESCRIPTION_MAX),
       ...(args.length > 0 ? { args } : {}),
       code,
+      ...(runtime ? { runtime, ...(script.workdir === 'folder' ? { workdir: 'folder' as const } : {}) } : {}),
     })
   }
   return out
@@ -193,7 +214,25 @@ export function parseSkillMarkdown(text: string, fileName = ''): Skill | null {
 /** `name(arg, arg?)`: how a script is called, for the model to read */
 export function scriptSignature(script: SkillScript): string {
   const args = (script.args ?? []).map((a) => `${a.name}${a.required ? '' : '?'}: ${a.type}`).join(', ')
-  return `${script.name}(${args})`
+  return `${script.name}(${args})${script.runtime ? ` [runs on the user's computer: ${script.runtime}]` : ''}`
+}
+
+/**
+ * The arguments of a system script as a program gets them: in the order they are declared, each as text (JSON
+ * as its JSON text, an argument that was not given as an empty string, so that the positions hold), and the same
+ * values as one JSON object for stdin. They are passed as separate arguments of the program, never joined into a
+ * command line, so a value cannot become a command.
+ */
+export function scriptCommandInput(
+  script: SkillScript,
+  input: Record<string, unknown>
+): { argv: string[]; stdin: string } {
+  const argv = (script.args ?? []).map((a) => {
+    const v = input[a.name]
+    if (v === undefined || v === null) return ''
+    return typeof v === 'string' ? v : JSON.stringify(v)
+  })
+  return { argv, stdin: JSON.stringify(input) }
 }
 
 /** The script of a skill by name (ignoring case and extra spaces) */

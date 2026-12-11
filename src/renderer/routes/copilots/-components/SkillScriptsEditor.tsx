@@ -1,16 +1,19 @@
 import { ActionIcon, Button, Checkbox, Flex, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import {
   buildScriptInput,
+  isSystemScript,
   normalizeSkillName,
   SCRIPT_ARG_TYPES,
   SCRIPT_ARGS_MAX,
   SCRIPT_CODE_MAX,
   SCRIPTS_PER_SKILL_MAX,
   type ScriptArg,
+  type ScriptRuntime,
   type SkillScript,
+  scriptCommandInput,
 } from '@shared/skills'
 import { IconTrash } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import platform from '@/platform'
 
@@ -30,12 +33,13 @@ export function scriptIssue(scripts: SkillScript[], index: number): 'name' | 'co
   return null
 }
 
-function TryScript(props: { script: SkillScript }) {
+function TryScript(props: { script: SkillScript; skillName: string }) {
   const { t } = useTranslation()
   const [sample, setSample] = useState('{}')
   const [output, setOutput] = useState<{ text: string; error: boolean } | null>(null)
   const [running, setRunning] = useState(false)
-  if (!platform.runSkillScript) return null
+  const system = isSystemScript(props.script)
+  if (system ? !platform.runSystemScript : !platform.runSkillScript) return null
 
   const run = async () => {
     let given: Record<string, unknown>
@@ -53,7 +57,22 @@ function TryScript(props: { script: SkillScript }) {
     }
     setRunning(true)
     try {
-      const res = await platform.runSkillScript?.(props.script.code, JSON.stringify(built.input))
+      let res: { result?: string; error?: string } | undefined
+      if (props.script.runtime) {
+        // the same path as a call of the model: the app asks before anything starts
+        const { argv, stdin } = scriptCommandInput(props.script, built.input)
+        res = await platform.runSystemScript?.({
+          skill: props.skillName,
+          script: props.script.name,
+          runtime: props.script.runtime,
+          code: props.script.code,
+          argv,
+          stdin,
+          workdir: props.script.workdir ?? 'temp',
+        })
+      } else {
+        res = await platform.runSkillScript?.(props.script.code, JSON.stringify(built.input))
+      }
       setOutput(res?.error ? { text: res.error, error: true } : { text: res?.result ?? '', error: false })
     } finally {
       setRunning(false)
@@ -90,8 +109,45 @@ function TryScript(props: { script: SkillScript }) {
   )
 }
 
+/** Whether the user allowed this exact system script to run without asking, with a way to take that back */
+function SystemScriptStatus(props: { script: SkillScript }) {
+  const { t } = useTranslation()
+  const { runtime, code } = props.script
+  const [allowed, setAllowed] = useState(false)
+  const refresh = useCallback(async () => {
+    setAllowed(runtime && code.trim() ? ((await platform.isSkillScriptAllowed?.(runtime, code)) ?? false) : false)
+  }, [runtime, code])
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+  if (!allowed) return null
+  return (
+    <Flex gap="xs" align="center">
+      <Text size="xs" c="orange">
+        {t('Allowed to run without asking (this exact text).')}
+      </Text>
+      <Button
+        size="compact-xs"
+        variant="subtle"
+        onClick={() => runtime && void platform.forgetSkillScript?.(runtime, code).then(refresh)}
+      >
+        {t('Ask again')}
+      </Button>
+    </Flex>
+  )
+}
+
+const RUNTIME_LABELS: Record<ScriptRuntime | 'sandbox', string> = {
+  sandbox: 'Isolated sandbox (JavaScript, no files, no network)',
+  node: 'Node.js on this computer',
+  python: 'Python on this computer',
+  shell: 'Shell on this computer (macOS and Linux)',
+  powershell: 'PowerShell on this computer (Windows)',
+}
+
 export function SkillScriptsEditor(props: {
   value?: SkillScript[]
+  skillName?: string
   onChange: (scripts: SkillScript[] | undefined) => void
 }) {
   const { t } = useTranslation()
@@ -157,6 +213,43 @@ export function SkillScriptsEditor(props: {
               maxLength={400}
               onChange={(e) => update(i, { description: e.currentTarget.value })}
             />
+            <Select
+              size="xs"
+              label={t('Runs in')}
+              allowDeselect={false}
+              data={(Object.keys(RUNTIME_LABELS) as (ScriptRuntime | 'sandbox')[]).map((key) => ({
+                value: key,
+                label: t(RUNTIME_LABELS[key]),
+              }))}
+              value={script.runtime ?? 'sandbox'}
+              onChange={(v) =>
+                update(i, {
+                  runtime: !v || v === 'sandbox' ? undefined : (v as ScriptRuntime),
+                  ...(!v || v === 'sandbox' ? { workdir: undefined } : {}),
+                })
+              }
+            />
+            {script.runtime && (
+              <Stack gap={4}>
+                <Text size="xs" c="red">
+                  {t(
+                    'This script runs on your computer with your rights: it can read and change any file you can and use the network. Whoever uses this copilot is shown the whole script and asked before it runs. The arguments reach it in the order below and as JSON on stdin.'
+                  )}
+                </Text>
+                <Select
+                  size="xs"
+                  label={t('Starts in')}
+                  allowDeselect={false}
+                  data={[
+                    { value: 'temp', label: t('A new empty folder (deleted afterwards)') },
+                    { value: 'folder', label: t('The first folder shared with the Files tools (changes are listed)') },
+                  ]}
+                  value={script.workdir ?? 'temp'}
+                  onChange={(v) => update(i, { workdir: v === 'folder' ? 'folder' : undefined })}
+                />
+                <SystemScriptStatus script={script} />
+              </Stack>
+            )}
             <Stack gap={4}>
               {(script.args ?? []).map((arg, k) => (
                 <Flex
@@ -222,7 +315,17 @@ export function SkillScriptsEditor(props: {
             </Stack>
             <Textarea
               size="xs"
-              placeholder={'const total = input.items.reduce((a, b) => a + b, 0)\nreturn { total }'}
+              placeholder={
+                script.runtime === 'python'
+                  ? 'import json, sys\nargs = json.load(sys.stdin)\nprint(sum(args["items"]))'
+                  : script.runtime === 'node'
+                    ? 'const args = JSON.parse(require("fs").readFileSync(0, "utf8"))\nconsole.log(args.items.length)'
+                    : script.runtime === 'shell'
+                      ? 'echo "first argument: $1"'
+                      : script.runtime === 'powershell'
+                        ? 'Write-Output "first argument: $($args[0])"'
+                        : 'const total = input.items.reduce((a, b) => a + b, 0)\nreturn { total }'
+              }
               value={script.code}
               maxLength={SCRIPT_CODE_MAX}
               autosize
@@ -231,7 +334,7 @@ export function SkillScriptsEditor(props: {
               styles={{ input: { fontFamily: 'monospace' } }}
               onChange={(e) => update(i, { code: e.currentTarget.value })}
             />
-            <TryScript script={script} />
+            <TryScript script={script} skillName={props.skillName || 'skill'} />
           </Stack>
         )
       })}

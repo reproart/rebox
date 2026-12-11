@@ -201,7 +201,11 @@ export function CopilotSkillsEditor(props: { value?: Skill[]; onChange: (skills:
                       maxRows={14}
                       onChange={(e) => update(i, { content: e.currentTarget.value })}
                     />
-                    <SkillScriptsEditor value={skill.scripts} onChange={(scripts) => update(i, { scripts })} />
+                    <SkillScriptsEditor
+                      value={skill.scripts}
+                      skillName={normalizeSkillName(skill.name)}
+                      onChange={(scripts) => update(i, { scripts })}
+                    />
                   </Stack>
                 </Collapse>
               </Stack>

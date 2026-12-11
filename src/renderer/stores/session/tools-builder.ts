@@ -12,7 +12,7 @@ import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
-import { getSkillsToolSet } from '@/packages/model-calls/toolsets/skills'
+import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
@@ -46,6 +46,8 @@ export interface BuildToolsOptions {
   chatMemory?: ChatMemoryScope
   /** The skills of the copilot the chat (or this message) is from: offered as a list, loaded on demand */
   skills?: Skill[]
+  /** The copilot the skills are from, named when the user is asked whether a script may run */
+  skillsSource?: string
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /**
@@ -99,6 +101,7 @@ export async function buildToolsForSession(
     chatMemory = 'chat',
     mcpServers,
     skills,
+    skillsSource,
     readOnlyTools,
   } = options
 
@@ -155,16 +158,17 @@ export async function buildToolsForSession(
       })
     : null
 
-  const skillsToolSet =
-    toolsOk && skills?.length
-      ? getSkillsToolSet(
-          skills,
-          platform.runSkillScript
-            ? (code, input) =>
-                platform.runSkillScript?.(code, input) ?? Promise.resolve({ error: 'Scripts are not available here' })
-            : undefined
-        )
-      : null
+  // scripts of skills: in the sandbox where the app has one; on the user's computer only here in the desktop app,
+  // and never for a message from Telegram (nobody is at the computer to be asked)
+  const scriptRunners: ScriptRunners = {
+    ...(platform.runSkillScript
+      ? { sandbox: (code: string, input: string) => platform.runSkillScript?.(code, input) ?? Promise.resolve({}) }
+      : {}),
+    ...(platform.runSystemScript && !readOnlyTools
+      ? { system: (run: Parameters<SystemScriptRunner>[0]) => platform.runSystemScript?.(run) ?? Promise.resolve({}) }
+      : {}),
+  }
+  const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills, scriptRunners, skillsSource) : null
 
   const expertToolSet = getExpertToolSet(model)
 

@@ -213,6 +213,8 @@ export const SkillScriptSchema = z.object({
     )
     .optional(),
   code: z.string(),
+  runtime: z.enum(['node', 'python', 'shell', 'powershell']).optional().catch(undefined),
+  workdir: z.enum(['temp', 'folder']).optional().catch(undefined),
 })
 export const SkillSchema = z.object({
   name: z.string(),

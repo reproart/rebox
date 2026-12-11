@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { hasDataTools } from '../tool-kinds'
 import { getSkillsToolSet } from './skills'
 
@@ -62,7 +62,7 @@ describe('skills with scripts', () => {
       : { error: 'bad' }
 
   it('mark the skill in the list and show the scripts when it is loaded', async () => {
-    const set = getSkillsToolSet([math, ...skills], runner)
+    const set = getSkillsToolSet([math, ...skills], { sandbox: runner })
     expect(set?.description).toContain('- Math: exact numbers [has scripts]')
     const loaded = await run(set?.tools.load_skill, { name: 'Math' })
     expect(loaded).toContain('Use the scripts.')
@@ -72,19 +72,19 @@ describe('skills with scripts', () => {
   })
 
   it('give run_skill_script, which runs a script with its arguments and returns the result', async () => {
-    const set = getSkillsToolSet([math, ...skills], runner)
+    const set = getSkillsToolSet([math, ...skills], { sandbox: runner })
     expect(Object.keys(set?.tools ?? {}).sort()).toEqual(['load_skill', 'run_skill_script'])
     const res = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'Total', args: { items: [1, 2, 3] } })
     expect(res).toEqual({ result: 'Result:\n6' })
   })
 
   it('tell the model what is wrong with a call: unknown script, missing argument, error of the script', async () => {
-    const set = getSkillsToolSet([math], runner)
+    const set = getSkillsToolSet([math], { sandbox: runner })
     const unknown = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'nope' })
     expect(unknown.error).toContain('total(items: json)')
     const missing = await run(set?.tools.run_skill_script, { skill: 'Math', script: 'total', args: {} })
     expect(missing.error).toContain('Missing argument "items"')
-    const failing = getSkillsToolSet([{ ...math, scripts: [{ ...math.scripts[0], code: 'x' }] }], runner)
+    const failing = getSkillsToolSet([{ ...math, scripts: [{ ...math.scripts[0], code: 'x' }] }], { sandbox: runner })
     expect(await run(failing?.tools.run_skill_script, { skill: 'Math', script: 'total', args: { items: [] } })).toEqual(
       { error: 'bad' }
     )
@@ -97,10 +97,99 @@ describe('skills with scripts', () => {
   })
 
   it('give no run_skill_script when no skill has scripts', () => {
-    expect(Object.keys(getSkillsToolSet(skills, runner)?.tools ?? {})).toEqual(['load_skill'])
+    expect(Object.keys(getSkillsToolSet(skills, { sandbox: runner })?.tools ?? {})).toEqual(['load_skill'])
   })
 
   it("count as the copilot's own tools, not as outside data", () => {
     expect(hasDataTools(['run_skill_script', 'load_skill'])).toBe(false)
+  })
+})
+
+describe('system scripts of a skill', () => {
+  const analyst = {
+    name: 'Files',
+    description: 'work on files',
+    content: 'Use the scripts.',
+    scripts: [
+      {
+        name: 'summarize',
+        description: 'counts rows',
+        runtime: 'python' as const,
+        workdir: 'folder' as const,
+        args: [
+          { name: 'path', description: 'the file', type: 'string' as const, required: true },
+          { name: 'limit', description: '', type: 'number' as const },
+        ],
+        code: 'print(1)',
+      },
+      {
+        name: 'add',
+        description: 'adds',
+        code: 'input.a + input.b',
+        args: [
+          { name: 'a', description: '', type: 'number' as const },
+          { name: 'b', description: '', type: 'number' as const },
+        ],
+      },
+    ],
+  }
+  const sandbox = vi.fn(async () => ({ result: 'Result:\n3' }))
+  const system = vi.fn(async () => ({ result: 'Exit code: 0\n\n3 rows' }))
+
+  it("are marked as running on the user's computer when the skill is loaded, with the warning that the user is asked first", async () => {
+    const set = getSkillsToolSet([analyst], { sandbox, system })
+    const loaded = await run(set?.tools.load_skill, { name: 'Files' })
+    expect(loaded).toContain("summarize(path: string, limit?: number) [runs on the user's computer: python]")
+    expect(loaded).toContain('add(a?: number, b?: number)')
+    expect(loaded).toContain('the user is shown it and asked first')
+    expect(loaded).toContain('Prefer a sandbox script')
+  })
+
+  it('run through the system runner with the arguments in order, as JSON on stdin, and the source named', async () => {
+    const set = getSkillsToolSet([analyst], { sandbox, system }, 'Accountant')
+    const res = await run(set?.tools.run_skill_script, {
+      skill: 'Files',
+      script: 'summarize',
+      args: { path: 'a b.csv', limit: '5' },
+    })
+    expect(res).toEqual({ result: 'Exit code: 0\n\n3 rows' })
+    expect(system).toHaveBeenCalledWith({
+      copilot: 'Accountant',
+      skill: 'Files',
+      script: 'summarize',
+      runtime: 'python',
+      code: 'print(1)',
+      argv: ['a b.csv', '5'],
+      stdin: JSON.stringify({ path: 'a b.csv', limit: 5 }),
+      workdir: 'folder',
+    })
+    expect(sandbox).not.toHaveBeenCalled()
+  })
+
+  it('keep a sandbox script in the sandbox even in a skill that has system scripts', async () => {
+    const set = getSkillsToolSet([analyst], { sandbox, system })
+    await run(set?.tools.run_skill_script, { skill: 'Files', script: 'add', args: { a: 1, b: 2 } })
+    expect(sandbox).toHaveBeenCalledWith('input.a + input.b', '{"a":1,"b":2}')
+  })
+
+  it('are not offered where nothing can ask the user: no tool for them, no mention in the list', async () => {
+    const set = getSkillsToolSet([analyst], { sandbox })
+    expect(set?.description).toContain('- Files: work on files [has scripts]')
+    const loaded = await run(set?.tools.load_skill, { name: 'Files' })
+    expect(loaded).not.toContain('summarize')
+    expect(loaded).toContain('add(')
+    const none = getSkillsToolSet([{ ...analyst, scripts: [analyst.scripts[0]] }], { sandbox })
+    expect(Object.keys(none?.tools ?? {})).toEqual(['load_skill'])
+    expect(none?.description).not.toContain('[has scripts]')
+  })
+
+  it('pass an error of the runner back to the model, as when the user says no', async () => {
+    const denied = vi.fn(async () => ({ error: 'The user did not allow this script to run. Do not try it again.' }))
+    const set = getSkillsToolSet([analyst], { system: denied })
+    expect(
+      await run(set?.tools.run_skill_script, { skill: 'Files', script: 'summarize', args: { path: 'x' } })
+    ).toEqual({
+      error: 'The user did not allow this script to run. Do not try it again.',
+    })
   })
 })

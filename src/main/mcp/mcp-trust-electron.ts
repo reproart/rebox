@@ -5,6 +5,7 @@ import { FILES_SERVER_COMMAND } from '../../shared/mcp-files'
 import { SHELL_SERVER_COMMAND } from '../../shared/mcp-shell'
 import { getSettings } from '../store-node'
 import { McpTrust, type StdioParams, type TrustQuestion } from './mcp-trust'
+import type { Decision, SystemScriptAsk } from '../skill-system-script'
 import type { ShellRun } from './shell-server'
 
 /** The MCP trust store of this app (see mcp-trust.ts), asking in native dialogs */
@@ -35,6 +36,16 @@ const TEXT = {
       'From now on the model will run commands and Python on this computer without showing them to you first. You can turn the questions back on in Settings → MCP → Shell.',
     allow: 'Allow',
     cancel: 'Cancel',
+    scriptTitle: 'Run this script?',
+    scriptWarning:
+      'It runs on this computer with your rights: it can read and change any file you can and use the network, whatever folder it starts in. Allow it only if you have read it and trust it.',
+    scriptArgs: 'Arguments',
+    scriptNewFolder: 'a new empty folder (deleted afterwards)',
+    scriptFrom: 'From',
+    scriptMore: 'more characters. The whole script is in the copilot editor',
+    scriptOnce: 'Run once',
+    scriptAlways: 'Always allow this exact script',
+    scriptAlwaysHint: 'Always allow remembers this exact text. If the script changes, you are asked again.',
   },
   ru: {
     commandTitle: 'Запустить MCP-сервер?',
@@ -62,6 +73,16 @@ const TEXT = {
       'С этого момента модель будет запускать команды и Python на этом компьютере, не показывая их вам. Вопросы можно снова включить в Settings → MCP → Shell.',
     allow: 'Разрешить',
     cancel: 'Отмена',
+    scriptTitle: 'Запустить этот скрипт?',
+    scriptWarning:
+      'Он выполняется на этом компьютере с вашими правами: может читать и менять любые файлы, доступные вам, и пользоваться сетью, в какой бы папке ни стартовал. Разрешайте, только если прочитали его и доверяете.',
+    scriptArgs: 'Аргументы',
+    scriptNewFolder: 'новая пустая папка (потом удаляется)',
+    scriptFrom: 'От',
+    scriptMore: 'символов ещё. Весь скрипт в редакторе Copilot',
+    scriptOnce: 'Запустить один раз',
+    scriptAlways: 'Всегда разрешать именно этот скрипт',
+    scriptAlwaysHint: '«Всегда» запоминает именно этот текст. Если скрипт изменится, вас спросят снова.',
   },
 }
 
@@ -117,6 +138,38 @@ export async function askToRun(run: ShellRun): Promise<boolean> {
   )
   if (answer === 2) getMcpTrust().setShellAutoRun(true)
   return answer === 1 || answer === 2
+}
+
+const MAX_SCRIPT_SHOWN = 4000
+const MAX_ARGS_SHOWN = 600
+
+/**
+ * Asks before a system script of a copilot's skill runs (see skill-system-script.ts), in a native dialog the page
+ * can't click: the whole script (as far as a dialog can show it), where it runs, the arguments, and what "always"
+ * means. The fingerprint's start lets the user tell this exact text from another.
+ */
+export async function askToRunSkillScript(ask: SystemScriptAsk): Promise<Decision> {
+  const t = texts()
+  const code =
+    ask.code.length > MAX_SCRIPT_SHOWN
+      ? `${ask.code.slice(0, MAX_SCRIPT_SHOWN)}\n… (${ask.code.length - MAX_SCRIPT_SHOWN} ${t.scriptMore})`
+      : ask.code
+  const args = ask.args.length > MAX_ARGS_SHOWN ? `${ask.args.slice(0, MAX_ARGS_SHOWN)}…` : ask.args
+  const label = (value: string) => value.replace(/\s+/g, ' ').slice(0, 80)
+  const detail = [
+    `${ask.copilot ? `${t.scriptFrom}: ${label(ask.copilot)} · ` : ''}${label(ask.skill)} / ${label(ask.script)} (${ask.runtime})`,
+    t.scriptWarning,
+    '',
+    `${t.runIn}: ${ask.folder ?? t.scriptNewFolder}`,
+    `${t.scriptArgs}: ${args}`,
+    `SHA-256: ${ask.hash.slice(0, 16)}`,
+    '',
+    code,
+    '',
+    t.scriptAlwaysHint,
+  ].join('\n')
+  const answer = await showButtons(t.scriptTitle, detail, [t.cancel, t.scriptOnce, t.scriptAlways])
+  return answer === 2 ? 'always' : answer === 1 ? 'once' : 'deny'
 }
 
 /** Settings → MCP → Shell: asking again is one click; not asking needs a native confirmation */

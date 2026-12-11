@@ -95,6 +95,8 @@ const FileSchema = z.object({
                   )
                   .optional(),
                 code: z.string(),
+                runtime: z.string().optional().catch(undefined),
+                workdir: z.string().optional().catch(undefined),
               })
             )
             .optional()
@@ -124,8 +126,9 @@ export type ParsedCopilot =
       ok: true
       copilot: CopilotDetail
       dropped: Dropped[]
-      /** how many scripts the skills carry: they run in the isolated sandbox, and the user is told */
+      /** how many scripts the skills carry, and how many of them are system scripts (run on the computer): the user is told */
       scripts: number
+      systemScripts: number
     }
   | { ok: false; error: 'too-large' | 'not-json' | 'not-a-copilot' | 'newer-version' | 'empty' }
 
@@ -197,6 +200,8 @@ export function parseCopilotFile(
       description: s.description ?? '',
       scripts: s.scripts?.map((sc) => ({
         ...sc,
+        runtime: sc.runtime as 'node' | undefined,
+        workdir: sc.workdir as 'temp' | undefined,
         description: sc.description ?? '',
         args: sc.args?.map((a) => ({
           name: a.name,
@@ -223,7 +228,14 @@ export function parseCopilotFile(
     createdAt: now,
     updatedAt: now,
   }
-  return { ok: true, copilot, dropped, scripts: skills.reduce((n, sk) => n + (sk.scripts?.length ?? 0), 0) }
+  const allScripts = skills.flatMap((sk) => sk.scripts ?? [])
+  return {
+    ok: true,
+    copilot,
+    dropped,
+    scripts: allScripts.length,
+    systemScripts: allScripts.filter((sc) => sc.runtime !== undefined).length,
+  }
 }
 
 /** A name for the copy that is not yet taken: "Name", then "Name (2)", "Name (3)" */

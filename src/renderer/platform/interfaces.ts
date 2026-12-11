@@ -152,6 +152,21 @@ export interface Platform extends Storage {
   calculate?(code: string): Promise<{ result?: string; error?: string }>
   /** Runs a skill's script in the same sandbox, its arguments (JSON text) as the global `input` */
   runSkillScript?(code: string, inputJson: string): Promise<{ result?: string; error?: string }>
+  /** Runs a system script of a skill on this computer, after the user's say-so in a native dialog (see skill-system-script.ts) */
+  runSystemScript?(run: {
+    copilot?: string
+    skill: string
+    script: string
+    runtime: 'node' | 'python' | 'shell' | 'powershell'
+    code: string
+    argv: string[]
+    stdin: string
+    workdir: 'temp' | 'folder'
+  }): Promise<{ result?: string; error?: string }>
+  /** Whether the user allowed this exact system script to run without asking */
+  isSkillScriptAllowed?(runtime: string, code: string): Promise<boolean>
+  /** Takes back that allowance */
+  forgetSkillScript?(runtime: string, code: string): Promise<boolean>
 
   // window controls
   minimize(): Promise<void>
