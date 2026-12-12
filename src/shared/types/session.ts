@@ -297,8 +297,34 @@ export const MessageSchema = z.object({
   // Rebox: on a user message, what was found automatically in the user's other chats and notes for it (see shared/recall.ts)
   recall: z
     .object({
-      text: z.string(),
-      hits: z.array(z.object({ kind: z.enum(['chat', 'note']), title: z.string(), ref: z.string().optional() })),
+      hits: z.array(
+        z.discriminatedUnion('kind', [
+          z.object({
+            kind: z.literal('chat'),
+            chat: z.string(),
+            chatId: z.string(),
+            chapter: z.number().optional(),
+            n: z.number(),
+            role: z.string(),
+            date: z.string().optional(),
+            snippet: z.string(),
+          }),
+          z.object({
+            kind: z.literal('this'),
+            chapter: z.number().optional(),
+            n: z.number(),
+            role: z.string(),
+            snippet: z.string(),
+          }),
+          z.object({
+            kind: z.literal('note'),
+            id: z.string(),
+            date: z.string(),
+            chat: z.string().optional(),
+            snippet: z.string(),
+          }),
+        ])
+      ),
     })
     .optional()
     .catch(undefined),

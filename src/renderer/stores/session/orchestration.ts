@@ -22,7 +22,9 @@ import { getNotes } from '@/hooks/useNotes'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
-import { currentChapterNumber, otherChapters } from '@shared/chat-history'
+import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
+import { formatRecall, recallAccess } from '@shared/recall'
+import { appRecallDeps, findRecall } from '@/packages/recall'
 import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
 import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
 import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
@@ -269,6 +271,37 @@ export async function orchestrateGeneration(
       globalSettings.visualHints !== false && !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled?.prompt
         ? composeVisualHints({ toolNames, webPictures: globalSettings.webPicturesInAnswers !== false })
         : ''
+    // A message that points back ("do you remember we discussed…") gets what the model cannot see: the part of this chat
+    // outside its context and, where allowed, the other chats and notes. The finds are kept on the message, so
+    // regenerating gives the same result; the text is built from what the settings allow now (see shared/recall.ts).
+    const chatMemoryNow = settings.chatMemory ?? globalSettings.chatMemory ?? 'chat'
+    const access = recallAccess(chatMemoryNow, globalSettings.notesForModel === true)
+    if (answeredUserMessage && !answeredUserMessage.recall && !answeredUserMessage.scheduled) {
+      // the part of this chat outside the context is worked out only when the message points back
+      const found = await findRecall(
+        getMessageText(answeredUserMessage),
+        { access, currentChatId: sessionId },
+        appRecallDeps((query, limit) =>
+          searchParts(
+            memoryParts(
+              getHiddenHistory(messages.slice(0, targetMsgIx), promptMsgs),
+              otherChapters(session, promptMsgs),
+              (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined
+            ),
+            query,
+            limit
+          )
+        )
+      )
+      if (found) {
+        answeredUserMessage = { ...answeredUserMessage, recall: found }
+        const keep = answeredUserMessage
+        void chatStore
+          .updateMessage(sessionId, keep.id, { recall: found })
+          .catch((err) => console.warn('could not keep what was found for a message', err))
+      }
+    }
+    const recallText = answeredUserMessage?.recall ? formatRecall(answeredUserMessage.recall.hits, access) : undefined
     const tailBlock = buildTailBlock({
       instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
       answerNotes: [
@@ -278,7 +311,7 @@ export async function orchestrateGeneration(
       ]
         .filter(Boolean)
         .join('\n\n'),
-      recall: answeredUserMessage?.recall?.text,
+      recall: recallText,
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
     })

@@ -1,10 +1,4 @@
-import {
-  type ChapterHistory,
-  type CompactedHistory,
-  readHistory,
-  type SearchPart,
-  searchParts,
-} from '@shared/chat-history'
+import { type ChapterHistory, type CompactedHistory, memoryParts, readHistory, searchParts } from '@shared/chat-history'
 import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 
@@ -48,13 +42,7 @@ export function getChatMemoryToolSet(options: {
 ## Earlier conversation
 Not in your context, but still available word for word: ${where.join('; and ')}. When the user refers to something earlier that you don't have in enough detail (exact numbers, code, names, wording, a file's content discussed earlier), look it up with search_chat_history and read_chat_history instead of guessing or asking the user to repeat. References like [#42] in a summary are message numbers.${chapters.length > 0 ? ' Messages are numbered within their chapter (#1, #2…): use the chapter number of a hit to read it.' : ''}`
 
-    const parts: SearchPart[] = []
-    if (hidden) {
-      const here =
-        chapters.length > 0 && currentChapter !== undefined ? { number: currentChapter, name: '' } : undefined
-      parts.push({ history: hidden, ...(here ? { chapter: here } : {}) })
-    }
-    for (const c of chapters) parts.push({ history: c.history, chapter: { number: c.number, name: c.name } })
+    const parts = memoryParts(hidden, chapters, currentChapter)
 
     tools.search_chat_history = tool({
       // static: what is out of the context, and its numbers, are told in the per-request block (see tail-context.ts)

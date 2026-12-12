@@ -2,6 +2,7 @@ import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, type ActionIconProps, Flex, Image as Img, Loader, Text, Tooltip as Tooltip1 } from '@mantine/core'
 import { Box, Grid, useTheme } from '@mui/material'
 import type { Message, MessagePicture, MessageToolCallPart, SessionType } from '@shared/types'
+import { recallMark } from '@shared/recall'
 import { getMessageText } from '@shared/utils/message'
 import {
   IconArrowDown,
@@ -255,13 +256,14 @@ const _Message: FC<Props> = (props) => {
   }
 
   if (msg.role === 'user' && msg.recall && msg.recall.hits.length > 0) {
+    const marks = recallMark(msg.recall.hits)
     tips.unshift({
-      label: t('Memory: {{count}}', { count: msg.recall.hits.length }) as string,
+      label: t('Memory: {{count}}', { count: marks.length }) as string,
       tooltip: [
         t('Found automatically in your earlier conversations and notes for this message:'),
-        ...msg.recall.hits.map(
+        ...marks.map(
           (h) =>
-            `• ${h.kind === 'note' ? `${t('Note')}${h.title !== 'Note' ? ` (${h.title})` : ''}` : h.title}${h.ref ? `, ${h.ref}` : ''}`
+            `• ${h.kind === 'this' ? t('This chat') : h.kind === 'note' ? `${t('Note')}${h.title ? ` (${h.title})` : ''}` : h.title}${h.ref ? `, ${h.ref}` : ''}`
         ),
       ].join('\n') as string,
     })

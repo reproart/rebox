@@ -6,14 +6,13 @@ import {
   NetworkError,
 } from '@shared/models/errors'
 import { createMessage, type Message } from '@shared/types'
+import { withoutStaleRecall } from '@shared/recall'
 import { countMessageWords } from '@shared/utils/message'
 import * as Sentry from '@shared/utils/sentry'
 import { createModel } from '@/adapters'
 import { getLogger } from '@/lib/utils'
-import { settingsForCall } from '@/packages/copilot-call'
 import { runCompactionWithUIState } from '@/packages/context-management'
 import { getModelDisplayName } from '@/packages/model-setting-utils'
-import { withRecall } from '@/packages/recall'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../../shared/session-attachment-rag/logging'
@@ -123,6 +122,12 @@ export async function modifyMessage(
     updated.tokenCountMap = undefined
   }
 
+  // what was found for a user message belongs to its words (see shared/recall.ts)
+  updated = withoutStaleRecall(
+    session.messages.find((m) => m.id === updated.id),
+    updated
+  )
+
   // 更新消息时间戳
   updated.timestamp = Date.now()
   if (updateOnlyCache) {
@@ -223,18 +228,6 @@ export async function submitNewUserMessage(
   if (needGenerating && !newUserMsg.telegram && !newUserMsg.scheduled && copilotNext) {
     newUserMsg = { ...newUserMsg, copilotCall: copilotNext }
     uiStore.getState().setCopilotNext(null)
-  }
-
-  // Rebox: a message that points back ("do you remember we discussed…") gets what the user's other chats and notes hold
-  // about it, kept on the message (see shared/recall.ts); only where the model may read the other chats
-  if (needGenerating && !newUserMsg.scheduled) {
-    const callSettings = settingsForCall(settings, newUserMsg.copilotCall)
-    const globalNow = settingsStore.getState().getSettings()
-    newUserMsg = await withRecall(newUserMsg, {
-      scope: callSettings.chatMemory ?? globalNow.chatMemory ?? 'chat',
-      currentChatId: sessionId,
-      notesForModel: globalNow.notesForModel === true,
-    })
   }
 
   // 先在聊天列表中插入发送的用户消息

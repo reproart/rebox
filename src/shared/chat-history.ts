@@ -288,6 +288,24 @@ export interface SearchPart {
   history: CompactedHistory
 }
 
+/**
+ * The parts of a chat that are outside the model's context and can be searched: the hidden part of the current
+ * chapter and the other chapters (the tools and the recall search the same).
+ */
+export function memoryParts(
+  hidden: CompactedHistory | null,
+  chapters: ChapterHistory[],
+  currentChapter?: number
+): SearchPart[] {
+  const parts: SearchPart[] = []
+  if (hidden) {
+    const here = chapters.length > 0 && currentChapter !== undefined ? { number: currentChapter, name: '' } : undefined
+    parts.push({ history: hidden, ...(here ? { chapter: here } : {}) })
+  }
+  for (const c of chapters) parts.push({ history: c.history, chapter: { number: c.number, name: c.name } })
+  return parts
+}
+
 /** Keyword search over several parts (the hidden part of the current chapter, other chapters) at once */
 export function searchParts(parts: SearchPart[], query: string, limit = 8): HistorySearchHit[] {
   const flat = parts.flatMap((part) => part.history.messages.map((m) => ({ part, m })))

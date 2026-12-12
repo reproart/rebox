@@ -1,12 +1,16 @@
-import type { ChatSearchHit } from './chat-history'
+import type { ChatSearchHit, HistorySearchHit } from './chat-history'
 import type { NoteHit } from './notes'
+import type { Message } from './types'
+import { getMessageText } from './utils/message'
 
 /**
  * Recall: when the user's message points back ("а помнишь мы обсуждали…", "do you remember we discussed…"), Rebox
- * searches the user's other chats (and notes, when the model may search them) by the words of the message and puts
- * what it found into the per-request block of that message (see tail-context.ts), so a model that would not think of
- * calling the search tool still has it. It works only where the chat memory of other chats is on, and the message
- * carries a mark that shows what was found (and keeps it, so regenerating the answer uses the same text).
+ * searches by the words of the message what the model cannot see: the part of this chat that is outside its context
+ * (compacted, cut off, other chapters), and, where the model may use them, the user's other chats and notes. What it
+ * finds goes into the per-request block of that message (see tail-context.ts), so a model that would not think of
+ * calling the search tool still has it. The message carries a mark that shows what was found, and keeps the finds (not
+ * the text built from them), so regenerating the answer gives the same result, while the text is built anew from what the
+ * settings allow at that moment.
  */
 
 /** Phrases that point back to an earlier conversation, in Russian and English; deliberately few, to be right when they fire */
@@ -51,57 +55,157 @@ export function recallQuery(text: string): string | null {
   return words.join(' ').slice(0, RECALL_QUERY_MAX)
 }
 
-/** What the message shows of a find: enough to see where it came from */
-export interface RecallMarkHit {
-  kind: 'chat' | 'note'
-  title: string
-  /** where in it: "#14", or the date of a note */
-  ref?: string
-}
+/** One find, with what is needed to show it to the model and to the user */
+export type RecallHit =
+  | {
+      kind: 'chat'
+      chat: string
+      chatId: string
+      chapter?: number
+      n: number
+      role: string
+      date?: string
+      snippet: string
+    }
+  /** this chat, outside the model's context */
+  | { kind: 'this'; chapter?: number; n: number; role: string; snippet: string }
+  | { kind: 'note'; id: string; date: string; chat?: string; snippet: string }
 
 export interface Recall {
-  /** the section of the per-request block */
-  text: string
-  hits: RecallMarkHit[]
+  hits: RecallHit[]
+}
+
+/** What the settings let recall use now */
+export interface RecallAccess {
+  /** the other chats (the memory of all chats) */
+  chats: boolean
+  /** the part of this chat outside the context (any memory but off) */
+  thisChat: boolean
+  /** the notes: with the memory of all chats, and when the model may search them */
+  notes: boolean
+}
+
+export function recallAccess(scope: 'off' | 'chat' | 'all', notesForModel: boolean): RecallAccess {
+  return { chats: scope === 'all', thisChat: scope !== 'off', notes: scope === 'all' && notesForModel }
 }
 
 export const RECALL_CHAT_HITS = 5
 export const RECALL_NOTE_HITS = 3
+export const RECALL_THIS_HITS = 3
 export const RECALL_PER_CHAT = 2
 export const RECALL_SNIPPET_MAX = 350
 export const RECALL_TEXT_MAX = 5000
+
+/** The finds to keep: at most two of one other chat, so that one long chat does not fill the place of the others */
+export function pickHits(found: {
+  this?: HistorySearchHit[]
+  chats?: ChatSearchHit[]
+  notes?: NoteHit[]
+}): RecallHit[] {
+  const hits: RecallHit[] = []
+  for (const h of (found.this ?? []).slice(0, RECALL_THIS_HITS)) {
+    hits.push({ kind: 'this', ...(h.chapter ? { chapter: h.chapter } : {}), n: h.n, role: h.role, snippet: h.snippet })
+  }
+  const perChat = new Map<string, number>()
+  let chats = 0
+  for (const h of found.chats ?? []) {
+    const count = (perChat.get(h.chatId) ?? 0) + 1
+    perChat.set(h.chatId, count)
+    if (count > RECALL_PER_CHAT || chats >= RECALL_CHAT_HITS) continue
+    chats++
+    hits.push({
+      kind: 'chat',
+      chat: h.chat,
+      chatId: h.chatId,
+      ...(h.chapter ? { chapter: h.chapter } : {}),
+      n: h.n,
+      role: h.role,
+      ...(h.date ? { date: h.date } : {}),
+      snippet: h.snippet,
+    })
+  }
+  for (const n of (found.notes ?? []).slice(0, RECALL_NOTE_HITS)) {
+    hits.push({ kind: 'note', id: n.id, date: n.date, ...(n.chat ? { chat: n.chat } : {}), snippet: n.snippet })
+  }
+  return hits
+}
 
 const clip = (s: string) => {
   const flat = s.replace(/\s+/g, ' ').trim()
   return flat.length > RECALL_SNIPPET_MAX ? `${flat.slice(0, RECALL_SNIPPET_MAX)}…` : flat
 }
 
-/** The section for the model, and the mark for the message; undefined when nothing was found */
-export function formatRecall(chats: ChatSearchHit[], notes: NoteHit[]): Recall | undefined {
-  if (chats.length === 0 && notes.length === 0) return undefined
-  const lines: string[] = []
-  const hits: RecallMarkHit[] = []
-  // two finds of one chat at most, so that one long chat does not fill the place of the others
-  const perChat = new Map<string, number>()
-  const spread = chats.filter((h) => {
-    const n = (perChat.get(h.chatId) ?? 0) + 1
-    perChat.set(h.chatId, n)
-    return n <= RECALL_PER_CHAT
-  })
-  for (const h of spread.slice(0, RECALL_CHAT_HITS)) {
+/** The hits that the settings allow now */
+export function allowedHits(hits: RecallHit[], access: RecallAccess): RecallHit[] {
+  return hits.filter((h) => (h.kind === 'chat' ? access.chats : h.kind === 'this' ? access.thisChat : access.notes))
+}
+
+const LINE_LABEL = (h: RecallHit): string => {
+  if (h.kind === 'this') {
+    return `- This chat (${[h.chapter ? `chapter ${h.chapter}` : '', `#${h.n}`, h.role].filter(Boolean).join(', ')}): ${clip(h.snippet)}`
+  }
+  if (h.kind === 'chat') {
     const where = [h.chapter ? `chapter ${h.chapter}` : '', `#${h.n}`, h.date ?? '', h.role].filter(Boolean).join(', ')
-    lines.push(`- Chat "${h.chat}" (id: ${h.chatId}, ${where}): ${clip(h.snippet)}`)
-    hits.push({ kind: 'chat', title: h.chat, ref: `#${h.n}` })
+    return `- Chat "${h.chat}" (id: ${h.chatId}, ${where}): ${clip(h.snippet)}`
   }
-  for (const n of notes.slice(0, RECALL_NOTE_HITS)) {
-    lines.push(
-      `- Note (id: ${n.id}${n.date ? `, ${n.date}` : ''}${n.chat ? `, from chat "${n.chat}"` : ''}): ${clip(n.snippet)}`
-    )
-    hits.push({ kind: 'note', title: n.chat ?? 'Note', ref: n.date || undefined })
+  return `- Note (id: ${h.id}${h.date ? `, ${h.date}` : ''}${h.chat ? `, from chat "${h.chat}"` : ''}): ${clip(h.snippet)}`
+}
+
+const FOOTER =
+  'This is shown to you only for this message and is not there next turn: state in your answer the facts you use from it.'
+
+/**
+ * The section for the model, built from the hits the settings allow now; undefined when there are none. A long text
+ * loses its last lines, never the closing sentence, which is the one the next turn depends on.
+ */
+export function formatRecall(hits: RecallHit[], access: RecallAccess): string | undefined {
+  const usable = allowedHits(hits, access)
+  if (usable.length === 0) return undefined
+  const tools = [
+    usable.some((h) => h.kind === 'this') ? 'read_chat_history (this chat, by message number and chapter)' : '',
+    usable.some((h) => h.kind === 'chat') ? 'read_other_chat (the chat id and message numbers)' : '',
+    usable.some((h) => h.kind === 'note') ? 'read_note (the note id)' : '',
+  ].filter(Boolean)
+  const head = `## From the user's earlier conversations and notes
+Found automatically for this message by its wording, not verified: it may be incomplete or beside the point, and what an assistant said then is not established truth. Use only what fits, say where it comes from, and check before you rely on it. Read more with ${tools.join(', ')}.`
+  const lines = usable.map(LINE_LABEL)
+  const room = RECALL_TEXT_MAX - head.length - FOOTER.length - 4
+  const kept: string[] = []
+  let used = 0
+  for (const line of lines) {
+    if (used + line.length + 1 > room) break
+    kept.push(line)
+    used += line.length + 1
   }
-  const text = `## From the user's earlier conversations and notes
-Found automatically for this message by its words: it may be incomplete or beside the point, so use only what fits, and say where it comes from. Read more with read_other_chat (the chat id and message numbers)${notes.length > 0 ? ' or read_note (the note id)' : ''}.
-${lines.join('\n')}
-This is shown to you only for this message and is not there next turn: state in your answer the facts you use from it.`
-  return { text: text.slice(0, RECALL_TEXT_MAX), hits }
+  return `${head}\n${kept.join('\n')}\n${FOOTER}`
+}
+
+/** What the message shows of the finds: where each came from */
+export interface RecallMarkHit {
+  kind: 'chat' | 'this' | 'note'
+  title: string
+  /** where in it: "#14", or the date of a note */
+  ref?: string
+}
+
+export function recallMark(hits: RecallHit[]): RecallMarkHit[] {
+  return hits.map((h): RecallMarkHit => {
+    if (h.kind === 'this')
+      return {
+        kind: 'this',
+        title: '',
+        ref: [h.chapter ? `ch. ${h.chapter}` : '', `#${h.n}`].filter(Boolean).join(' '),
+      }
+    if (h.kind === 'chat') return { kind: 'chat', title: h.chat, ref: `#${h.n}` }
+    return { kind: 'note', title: h.chat ?? '', ref: h.date || undefined }
+  })
+}
+
+/**
+ * A user message saved after an edit: what was found for its old words is dropped when the text changed, and is
+ * searched for again when the answer is made (the finds belong to the words).
+ */
+export function withoutStaleRecall<M extends Message>(before: M | undefined, updated: M): M {
+  if (updated.role !== 'user' || !updated.recall || !before) return updated
+  return getMessageText(before) === getMessageText(updated) ? updated : { ...updated, recall: undefined }
 }
