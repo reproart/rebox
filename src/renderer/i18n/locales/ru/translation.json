@@ -1151,6 +1151,8 @@
   "Start a new chapter for each run": "Начинать новую главу при каждом запуске",
   "The model then reads only the current question, not the earlier runs. Switch it off to continue one conversation.": "Тогда модель читает только текущий вопрос, а не прошлые запуски. Выключите, чтобы вести один общий разговор.",
   "(chat deleted)": "(чат удалён)",
+  "Memory: {{count}}": "Память: {{count}}",
+  "Found automatically in your earlier conversations and notes for this message:": "Найдено автоматически в ваших прошлых разговорах и заметках для этого сообщения:",
   "Recent folders": "Недавние папки",
   "Allow changes": "Разрешить изменения",
   "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "Это скан PDF без текстового слоя. Выберите <OpenDefaultModelsSettingButton>OCR-модель</OpenDefaultModelsSettingButton> (модель, которая видит изображения) и прикрепите файл снова: Rebox распознает страницы с её помощью.",

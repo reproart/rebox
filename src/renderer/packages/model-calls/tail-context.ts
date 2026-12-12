@@ -52,6 +52,8 @@ export function buildTailBlock(options: {
   instructions?: string
   /** how to answer this particular message (e.g. the user's notes for messages from Telegram) */
   answerNotes?: string
+  /** what was found in the user's other chats and notes for this message (see shared/recall.ts) */
+  recall?: string
   /** the current date and time (Settings → Chat → "Inject default metadata") */
   includeMetadata: boolean
   /** Tools with bulky results are offered and their results are ephemeral: tell the model to state what it needs */
@@ -69,6 +71,10 @@ export function buildTailBlock(options: {
   }
   if (options.ephemeralToolResults) {
     lines.push(EPHEMERAL_TOOL_RESULTS_NOTE)
+  }
+  const recall = options.recall?.trim()
+  if (recall) {
+    lines.push(recall)
   }
   const notes = options.answerNotes?.trim()
   if (notes) {

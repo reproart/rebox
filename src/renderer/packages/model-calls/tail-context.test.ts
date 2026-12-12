@@ -93,4 +93,15 @@ describe('answer notes', () => {
   it('tells the model to say aloud what it will need from a long read', () => {
     expect(EPHEMERAL_TOOL_RESULTS_NOTE).toContain('think aloud')
   })
+
+  it('puts what was found for a message into the block, before the notes on how to answer', () => {
+    const block = buildTailBlock({
+      includeMetadata: false,
+      recall: '## From the user\'s earlier conversations and notes\n- Chat "A" (id: c1, #3): text',
+      answerNotes: 'Short.',
+    })
+    expect(block.indexOf('## From the user')).toBeGreaterThanOrEqual(0)
+    expect(block.indexOf('## From the user')).toBeLessThan(block.indexOf('## How to answer this message'))
+    expect(buildTailBlock({ includeMetadata: false, recall: '  ' })).toBe('')
+  })
 })

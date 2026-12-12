@@ -271,9 +271,14 @@ export async function orchestrateGeneration(
         : ''
     const tailBlock = buildTailBlock({
       instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
-      answerNotes: [answeredUserMessage?.telegram?.prompt, answeredUserMessage?.scheduled?.prompt, copilotCall ? copilotAnswerNote(copilotCall) : '']
+      answerNotes: [
+        answeredUserMessage?.telegram?.prompt,
+        answeredUserMessage?.scheduled?.prompt,
+        copilotCall ? copilotAnswerNote(copilotCall) : '',
+      ]
         .filter(Boolean)
         .join('\n\n'),
+      recall: answeredUserMessage?.recall?.text,
       includeMetadata: globalSettings.injectDefaultMetadata !== false,
       ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
     })

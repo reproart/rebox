@@ -254,6 +254,19 @@ const _Message: FC<Props> = (props) => {
     })
   }
 
+  if (msg.role === 'user' && msg.recall && msg.recall.hits.length > 0) {
+    tips.unshift({
+      label: t('Memory: {{count}}', { count: msg.recall.hits.length }) as string,
+      tooltip: [
+        t('Found automatically in your earlier conversations and notes for this message:'),
+        ...msg.recall.hits.map(
+          (h) =>
+            `• ${h.kind === 'note' ? `${t('Note')}${h.title !== 'Note' ? ` (${h.title})` : ''}` : h.title}${h.ref ? `, ${h.ref}` : ''}`
+        ),
+      ].join('\n') as string,
+    })
+  }
+
   if (msg.role === 'user' && msg.scheduled) {
     tips.unshift({
       label: msg.scheduled.taskName,

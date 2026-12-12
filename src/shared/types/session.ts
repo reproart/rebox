@@ -294,6 +294,14 @@ export const MessageSchema = z.object({
   scheduled: z
     .object({ taskId: z.string(), taskName: z.string(), restricted: z.boolean(), prompt: z.string().optional() })
     .optional(),
+  // Rebox: on a user message, what was found automatically in the user's other chats and notes for it (see shared/recall.ts)
+  recall: z
+    .object({
+      text: z.string(),
+      hits: z.array(z.object({ kind: z.enum(['chat', 'note']), title: z.string(), ref: z.string().optional() })),
+    })
+    .optional()
+    .catch(undefined),
   // Rebox: on a user message, the answer to it is given by this copilot (called with `/`), for this message only
   copilotCall: CopilotCallSchema.optional().catch(undefined),
 })

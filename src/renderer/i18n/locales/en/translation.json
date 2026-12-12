@@ -1151,6 +1151,8 @@
   "Start a new chapter for each run": "Start a new chapter for each run",
   "The model then reads only the current question, not the earlier runs. Switch it off to continue one conversation.": "The model then reads only the current question, not the earlier runs. Switch it off to continue one conversation.",
   "(chat deleted)": "(chat deleted)",
+  "Memory: {{count}}": "Memory: {{count}}",
+  "Found automatically in your earlier conversations and notes for this message:": "Found automatically in your earlier conversations and notes for this message:",
   "Recent folders": "Recent folders",
   "Allow changes": "Allow changes",
   "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.",
