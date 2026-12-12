@@ -16,7 +16,6 @@ export function TagFilterButton() {
   const [opened, setOpened] = useState(false)
   const tagFilter = useUIStore((s) => s.tagFilter)
   const toggle = useUIStore((s) => s.toggleTagFilter)
-  const clear = useUIStore((s) => s.setTagFilter)
   const all = useAllSessionMeta(opened)
   const { notes } = useNotes()
   // the count is of chats and notes together: the filter narrows both
@@ -41,16 +40,9 @@ export function TagFilterButton() {
         </Tooltip>
       </Popover.Target>
       <Popover.Dropdown p="xs">
-        <Flex justify="space-between" align="center" mb={6}>
-          <Text size="xs" fw={600}>
-            {t('Tags')}
-          </Text>
-          {tagFilter.length > 0 && (
-            <Button size="compact-xs" variant="subtle" onClick={() => clear([])}>
-              {t('Clear')}
-            </Button>
-          )}
-        </Flex>
+        <Text size="xs" fw={600} mb={6}>
+          {t('Tags')}
+        </Text>
         {tags.length === 0 ? (
           <Text size="xs" c="chatbox-tertiary">
             {t('Write a tag in a chat name, like "Sales report #work", and it appears here.')}
@@ -66,7 +58,11 @@ export function TagFilterButton() {
                   color="chatbox-brand"
                   className="cursor-pointer normal-case"
                   style={{ textTransform: 'none' }}
-                  onClick={() => toggle(tag)}
+                  onClick={() => {
+                    // usually one tag is wanted: choosing it is the whole job; for more, open the window again
+                    toggle(tag)
+                    setOpened(false)
+                  }}
                 >
                   {tag}
                 </Badge>

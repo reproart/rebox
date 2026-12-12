@@ -80,10 +80,13 @@ describe('the tag filter', () => {
     renderButton()
     fireEvent.click(screen.getByLabelText('Filter by tag'))
     fireEvent.click(screen.getByText('work'))
+    // choosing a tag closes the window; for a second one it is opened again
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Filter by tag'))
     fireEvent.click(screen.getByText('q4'))
     expect(uiStore.getState().tagFilter).toEqual(['work', 'q4'])
     // the row under the header names them
-    expect(screen.getAllByText('work').length).toBeGreaterThan(1)
+    expect(screen.getByText('work')).toBeTruthy()
     fireEvent.click(screen.getAllByLabelText('Remove')[0])
     expect(uiStore.getState().tagFilter).toEqual(['q4'])
     fireEvent.click(screen.getAllByText('Clear')[0])
@@ -96,5 +99,14 @@ describe('the tag filter', () => {
     fireEvent.click(screen.getByLabelText('Filter by tag'))
     expect(screen.getByText(/Write a tag in a chat name/)).toBeTruthy()
     expect(screen.queryByText('Clear')).toBeNull()
+  })
+
+  it('has no Clear button in the window: the row of chosen tags has it', () => {
+    uiStore.getState().setTagFilter(['work'])
+    renderButton()
+    fireEvent.click(screen.getByLabelText('Filter by tag'))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).not.toContain('Clear')
+    expect(screen.getAllByText('Clear')).toHaveLength(1)
   })
 })
