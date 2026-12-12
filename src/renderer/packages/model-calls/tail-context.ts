@@ -10,7 +10,10 @@ import { cloneMessage } from '../../../shared/utils/message'
  * and the cache is invalidated from the first changed token. Writing the date or the
  * web-search instructions into the system prompt made every date change or tool
  * toggle re-process the whole conversation. In the tail, only the last exchange is
- * recomputed. The block is added to the request only; it is never saved to history,
+ * recomputed. The same goes for the schema of the tools (their names, descriptions and parameters), which stands in
+ * front of the messages: a text in it that varies with the chat (a number of messages, the count of knowledge bases, a
+ * model's name) breaks the cache as well, so a tool's description is one static line and what varies is told here
+ * (tests keep the descriptions of the memory and knowledge base tools static). The block is added to the request only; it is never saved to history,
  * so next turn the same message goes out clean and the block moves on to the new
  * newest message.
  */
@@ -22,11 +25,11 @@ export const TAIL_SEPARATOR = '\n\n---\n\n'
  * itself stays, so it is told to say aloud, while it reads, what it will need: this is its memory of a long text.
  */
 export const EPHEMERAL_TOOL_RESULTS_NOTE = `## Reading long material
-A large tool result (a file, a page, a search) is shown to you in full only in the turn that produced it; in later turns it becomes a short note (read_tool_result brings it back, but that costs time). Your own words stay in the conversation, so think aloud as you read:
-- after each part, write a few lines of what you may need later: key facts, figures, names, short exact quotes, and where they are (page, section, offset);
-- before you ask for the next part, say what is still missing;
-- end your final answer with what matters most for the user's likely next questions.
-Write what matters, do not paste the text back.`
+A large tool result is full only in the turn that produced it; later it is a short note. Your own words stay, so think aloud as you read:
+- after each part, write what you may need later: key facts, figures, names, short exact quotes, and where they are (page, section, offset);
+- before the next part, say what is still missing;
+- end with what matters for the user's likely next questions.
+Summarize, do not paste the text back.`
 
 /** "Tuesday, 2026-12-08 14:32 (Europe/Berlin)": what a model cannot know and often needs */
 export function formatNow(now = new Date(), timeZone?: string): string {

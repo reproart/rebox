@@ -265,14 +265,13 @@ export function getAgentToolSet(chatModel: ModelInterface, tools: ToolSet, toolI
   const description = `
 
 ## Agent
-For bulky, self-contained work call delegate_task: an agent with the same tools does it in a clean context and returns only a report, so your context stays small. Good for reading or searching many files, collecting data from a folder, research with several searches. The agent does NOT see this conversation: describe the task fully (paths, what to find, the format you need back). Do small things (one file, one search) yourself. Independent tasks can be delegated in parallel.`
+delegate_task hands bulky, self-contained work (many files or searches) to an agent with the same tools: it works in a clean context and returns only a report, so yours stays small. Do small things (one file, one search) yourself; delegate independent tasks in parallel. The agent does NOT see this conversation: put the paths, the goal and the report format you need into the task.`
 
   return {
     description,
     tools: {
       delegate_task: tool({
-        description:
-          'Hand a self-contained task to an agent with the same tools (files, search…) and a clean context; returns its report. The agent sees only the task and context you write.',
+        description: 'Hand a self-contained task to an agent with a clean context; returns its report.',
         inputSchema: z.object({
           task: z.string().describe('What to do and what to report back, self-contained'),
           context: z.string().optional().describe('Anything else the agent needs: paths, names, data, constraints'),

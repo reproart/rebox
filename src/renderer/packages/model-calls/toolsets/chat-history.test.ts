@@ -49,3 +49,24 @@ describe('chat memory over chapters', () => {
     expect((await run(tools.search_chat_history, { query: 'invoice' })).results[0]).not.toHaveProperty('chapter')
   })
 })
+
+describe('the schema of the memory tools does not change with the chat', () => {
+  // the tools go in front of the messages of a request: a text in them that changes breaks the prompt cache
+  it('has the same descriptions however much is hidden and however many chapters there are', () => {
+    const describeTools = (hiddenLast: number, chapters: ChapterHistory[]) => {
+      const hidden = wholeHistory(
+        Array.from({ length: hiddenLast }, (_, i) => msg(`m${i}`, i % 2 ? 'assistant' : 'user', `message ${i}`))
+      )
+      const { tools } = getChatMemoryToolSet({
+        hidden,
+        scope: 'chat',
+        chapters,
+        currentChapter: chapters.length ? 2 : undefined,
+      })
+      // biome-ignore lint/suspicious/noExplicitAny: reading the description of a tool
+      return Object.fromEntries(Object.entries(tools).map(([name, t]) => [name, (t as any).description]))
+    }
+    expect(describeTools(4, [])).toEqual(describeTools(40, []))
+    expect(describeTools(4, [])).toEqual(describeTools(4, [earlier]))
+  })
+})

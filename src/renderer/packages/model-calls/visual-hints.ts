@@ -9,20 +9,18 @@
  */
 
 const FORMS = `## Visual aids
-The app shows Markdown tables, diagrams in \`\`\`mermaid blocks, \`\`\`svg blocks, LaTeX formulas and HTML artifacts. Use one when it makes the answer clearer, never as decoration, and not in a short or conversational answer:
-- a table to compare several things by several features, or for data with rows and columns;
-- a mermaid diagram for a process, a sequence of steps or messages, a hierarchy, relations between parts, a timeline;
-- an svg block for a small illustration or scheme a diagram cannot express.
-Put the explanation in words as well: the picture supports the text, it does not replace it.`
+The app shows Markdown tables, \`\`\`mermaid diagrams, \`\`\`svg blocks, LaTeX formulas and HTML artifacts. Use one only when it makes the answer clearer, never as decoration, and not in a short or conversational answer; explain in words as well, the picture supports the text:
+- a table: several things compared by several features, or data in rows and columns;
+- a mermaid diagram: a process, a sequence of steps or messages, a hierarchy, a timeline;
+- an svg block: a small scheme a diagram cannot express.`
 
-const PICTURES_ZIM = `- A library article lists its pictures where they are, as [picture: caption | rebox-zim://…]. Show one with ![caption](rebox-zim://…), the address exactly as listed.`
+const PICTURES_ZIM = `- A library article lists its pictures as [picture: caption | rebox-zim://…]. Show one with ![caption](rebox-zim://…), the address exactly as listed.`
 
-const PICTURES_WEB = `- A page you read lists its pictures in the text as ![caption](https://…). Show one the same way, with the address exactly as it stands there. Never write the address of a picture you did not get from a tool result, and never guess one.`
+const PICTURES_WEB = `- A page you read lists its pictures as ![caption](https://…). Show one the same way, with the address exactly as it stands there; never write or guess an address you did not get from a tool result.`
 
 const PICTURES_RULES = `## Pictures
 ${'{sources}'}
-- Show a picture only when it explains something the words cannot (a diagram, a map, an anatomy plate, a device, what a thing looks like), on a line of its own after the paragraph it belongs to, with a caption that says what to look at.
-- At most 3 pictures in an answer, none that is decoration (logos, icons, stock photos, banners), none already shown earlier in this chat.`
+- Only when words cannot show it (a diagram, a map, an anatomy plate, a device, an appearance): on its own line after its paragraph, the caption says what to look at. At most 3, no decoration, none already shown in this chat.`
 
 export interface VisualHintsInput {
   toolNames: string[]

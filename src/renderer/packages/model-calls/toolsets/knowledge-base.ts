@@ -69,11 +69,9 @@ export async function searchScope(scope: KbScope, query: string, only?: string) 
 }
 
 export const queryKnowledgeBaseTool = (scope: KbScope) => {
-  const multi = many(scope)
   return tool({
-    description: `Search the knowledge base${multi ? 's (all of them, or one by name)' : ''} (by meaning and by exact words). Returns the relevant sections of documents: file, section heading path, and text — a whole section when it fits, otherwise the matching part.${multi ? ' Each result says which knowledge base it is from; pass that name to the other tools.' : ''} An empty result means the documents do not cover the query.
-
-Call this when the user's question is related to the attached documents and searching would help you answer more accurately. For greetings, chit-chat, or questions clearly unrelated to the knowledge base, answer directly. For follow-up questions on the same topic, reuse earlier results when they still apply.`,
+    description:
+      'Search the knowledge base by meaning and by exact words. Returns the relevant sections: file, heading path and text. An empty result means the documents do not cover the query.',
     inputSchema: z.object({
       query: z.string().describe('The search query - rephrase the user question for better semantic matching'),
       ...kbShape(scope, false),

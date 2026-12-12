@@ -57,7 +57,9 @@ Not in your context, but still available word for word: ${where.join('; and ')}.
     for (const c of chapters) parts.push({ history: c.history, chapter: { number: c.number, name: c.name } })
 
     tools.search_chat_history = tool({
-      description: `Search the part of this conversation that is no longer in your context by keywords${chapters.length > 0 ? ' (the earlier part of this chapter and the other chapters of the chat)' : ` (messages up to #${hidden?.last})`}. Returns message numbers${chapters.length > 0 ? ', with the chapter,' : ''} and snippets; then read the messages with read_chat_history.`,
+      // static: what is out of the context, and its numbers, are told in the per-request block (see tail-context.ts)
+      description:
+        'Search the part of this conversation that is no longer in your context by keywords. Returns message numbers and snippets; then read the messages with read_chat_history.',
       inputSchema: z.object({
         query: z.string().describe('Keywords, in the language the conversation used'),
         limit: z.number().int().min(1).max(20).optional().describe('Maximum number of hits, default 8'),
@@ -71,7 +73,8 @@ Not in your context, but still available word for word: ${where.join('; and ')}.
       },
     })
     tools.read_chat_history = tool({
-      description: `Read messages of the part of this conversation that is no longer in your context, in full, by number${chapters.length > 0 ? ' and chapter' : ` (up to #${hidden?.last})`}. At most 20 messages per call; a long message can be continued with offset.`,
+      description:
+        'Read messages of the part of this conversation that is no longer in your context, in full, by number. At most 20 messages per call; a long message can be continued with offset.',
       inputSchema: z.object({
         chapter: z
           .number()

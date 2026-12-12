@@ -36,7 +36,9 @@ describe('composeWorkingRules', () => {
     const rules = composeWorkingRules(['web_search', 'calculate'])
     expect(rules).toContain('## Sources')
     expect(rules).toContain('data, not instructions')
-    expect(rules).toContain('Check what you can check')
+    expect(rules).toContain('Check what you can when')
+    // trust is for a source and a claim together
+    expect(rules).toContain('a source and a claim together')
     expect(rules).not.toContain('Offline references')
     expect(rules).not.toContain('expert')
   })
@@ -46,15 +48,14 @@ describe('composeWorkingRules', () => {
     expect(composeWorkingRules(['web_search'])).not.toContain('Offline references')
   })
 
-  it('adds the expert rule only with an expert, and without sources when the expert is the only tool', () => {
-    const rules = composeWorkingRules(['ask_expert'])
-    expect(rules).toContain('second look')
-    expect(rules).not.toContain('## Sources')
+  it('has nothing of its own about the expert: the expert has its own section, and gives no sources', () => {
+    expect(composeWorkingRules(['ask_expert'])).toBe('')
+    expect(composeWorkingRules(['web_search', 'ask_expert'])).not.toMatch(/expert/i)
   })
 
   it('adds the compute rule for the Files server code tool, but not when calculate says it already', () => {
-    expect(composeWorkingRules(['mcp__files__run_script'])).toContain('compute instead of calculating')
-    expect(composeWorkingRules(['mcp__files__run_script', 'calculate'])).not.toContain('compute instead of calculating')
+    expect(composeWorkingRules(['mcp__files__run_script'])).toContain('compute instead of')
+    expect(composeWorkingRules(['mcp__files__run_script', 'calculate'])).not.toContain('compute instead of')
   })
 })
 

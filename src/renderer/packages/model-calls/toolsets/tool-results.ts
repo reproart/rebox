@@ -114,8 +114,7 @@ export function addToolResultReading(tools: ToolSet, history: Message[]): { tool
   }
 
   wrapped.read_tool_result = tool({
-    description:
-      'Read the full result of an earlier tool call by its id (shown where a result was cut or omitted): lines from an offset, or the lines that contain some text.',
+    description: 'Read the full result of an earlier tool call by its id.',
     inputSchema: z.object({
       id: z.string().describe('The tool call id from the note'),
       offset: z.number().int().min(1).optional().describe('First line to read, 1-based'),
@@ -165,7 +164,7 @@ export function addToolResultReading(tools: ToolSet, history: Message[]): { tool
   const description = `
 
 ## Large tool results
-A very large tool result is shown cut, and results from earlier turns are replaced with a note; both give the call id. Read or search the full result with read_tool_result instead of running the tool again.`
+A very large result is shown cut, and earlier turns' results become a note; both give the call id. Read it, from a line offset or by the lines that contain some text, with read_tool_result instead of running the tool again.`
 
   return { tools: wrapped, description }
 }

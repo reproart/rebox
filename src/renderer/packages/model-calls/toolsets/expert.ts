@@ -84,11 +84,11 @@ export function getExpertToolSet(model: ModelInterface) {
   const description = `
 
 ## Expert
-You can consult a stronger model (${name}) with ask_expert: when you are not sure of an answer, to verify a non-trivial conclusion, calculation or piece of code, or when the task is beyond you. Also when the user asks you to consult the expert. The expert does NOT see this conversation, its tools or files: put into the call everything it needs (the question, the relevant data, code or text, your draft answer). Do not ask about things you can answer reliably yourself; at most ${EXPERT_CALLS_PER_ANSWER} calls per answer. Tell the user what the expert said when it matters for your answer.`
+ask_expert consults a stronger model (${name}) that has knowledge, not fresh data. Use it when you are unsure, when a mistake would be costly (a non-trivial conclusion, calculation or code), when the task is beyond you, and always when the user asks. Not for what you can answer reliably yourself. It does NOT see this conversation, its tools or files: put everything it needs into the call (the question, the data, your draft answer). At most ${EXPERT_CALLS_PER_ANSWER} calls per answer; tell the user what it said when that affects your answer.`
 
   const tools = {
     ask_expert: tool({
-      description: `Ask a stronger model (${name}) for advice or for a check. It sees only what you send: the question and the context. It answers with careful reasoning, which can take a while.`,
+      description: 'Ask a stronger model for advice or a check.',
       inputSchema: z.object({
         question: z.string().describe('The question or what to check, self-contained'),
         context: z

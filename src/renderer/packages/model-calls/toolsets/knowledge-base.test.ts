@@ -86,3 +86,16 @@ describe('knowledge base toolset', () => {
     expect(pickKb(scope, 'Docs (#2)')).toEqual({ id: 2, name: 'Docs' })
   })
 })
+
+describe('the schema of the search tool does not change with the number of knowledge bases', () => {
+  it('has one description for one knowledge base and for several (the prompt cache depends on it)', async () => {
+    const { queryKnowledgeBaseTool } = await import('./knowledge-base')
+    const one = makeScope([{ id: 1, name: 'A' }] as never)
+    const two = makeScope([
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B' },
+    ] as never)
+    // biome-ignore lint/suspicious/noExplicitAny: reading the description of a tool
+    expect((queryKnowledgeBaseTool(one) as any).description).toBe((queryKnowledgeBaseTool(two) as any).description)
+  })
+})

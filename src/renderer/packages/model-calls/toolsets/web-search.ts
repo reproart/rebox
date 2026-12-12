@@ -22,8 +22,7 @@ export function getToolSetDescription(options: { includeParseLink: boolean }) {
 }
 
 export const webSearchTool = tool({
-  description:
-    'Search the web for information. Use it when fresh, real-time, or source-specific data would improve the answer (current events, recent releases, live data, facts you are unsure about). For questions you can answer confidently from your own knowledge, answer directly instead. Use short, concise queries (English preferred).',
+  description: 'Search the web for information.',
   inputSchema: z.object({
     query: z.string().describe('the search query'),
   }),
@@ -35,8 +34,7 @@ export const webSearchTool = tool({
 const DEFAULT_PARSE_LINK_MAX_CHARS = 12_000
 
 export const parseLinkTool = tool({
-  description:
-    'Parses the readable content of a web page. Use this when you need detailed information from a specific URL — typically one the user shared or that was returned by a prior search.',
+  description: 'Read the content of a web page by its URL.',
   inputSchema: z.object({
     url: z.string().url().describe('The URL to parse. Always include the schema, e.g. https://example.com'),
     maxLength: z
