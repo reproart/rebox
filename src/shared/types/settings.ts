@@ -308,6 +308,8 @@ const MCPSettingsSchema = z.object({
     .object({ folders: z.array(z.string()), allowWrite: z.boolean() })
     .optional()
     .catch(undefined),
+  // Folders that were shared before and taken off (newest first), to share them again with one click
+  recentFolders: z.array(z.string()).optional().catch(undefined),
 })
 
 export const DEFAULT_MAX_TOOL_STEPS = 30

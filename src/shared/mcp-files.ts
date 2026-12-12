@@ -21,6 +21,20 @@ export function parseFilesServerArgs(args: string[]): { folders: string[]; allow
   }
 }
 
+/** How many folders that were shared before are remembered, for sharing them again with one click */
+export const RECENT_FOLDERS_MAX = 8
+
+/** The list of recent folders after `folder` was taken off sharing: it goes first, without repeats */
+export function rememberFolder(recent: string[] | undefined, folder: string, max = RECENT_FOLDERS_MAX): string[] {
+  return [folder, ...(recent ?? []).filter((f) => f !== folder)].slice(0, max)
+}
+
+/** The name of a folder for a short label: its last part, whatever the separator */
+export function folderLabel(folder: string): string {
+  const parts = folder.split(/[\\/]+/).filter(Boolean)
+  return parts[parts.length - 1] ?? folder
+}
+
 /**
  * Key in a Files tool result's _meta: the change can be reverted (see src/main/mcp/files-undo.ts).
  * The value is one change, or a list of them (a script that wrote several files, one record each).

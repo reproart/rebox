@@ -25,6 +25,7 @@ import { ScalableIcon } from './components/common/ScalableIcon'
 import SessionAttachmentRagDevPane from './components/dev/SessionAttachmentRagDevPane'
 import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
+import { FilesButton } from './components/session/FilesButton'
 import { NotesEntry } from './components/session/NotesEntry'
 import { ActiveTagFilter, TagFilterButton } from './components/session/TagFilter'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
@@ -295,6 +296,7 @@ export default function Sidebar() {
                 body: { minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
               }}
             />
+            <FilesButton />
             <Tooltip label={t('My Copilots')} openDelay={300}>
               <ActionIcon
                 variant="subtle"

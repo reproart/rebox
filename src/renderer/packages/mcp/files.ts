@@ -2,7 +2,7 @@ import type { Settings } from '@shared/types'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 import { DOCS_SERVER_ID } from '../../../shared/mcp-docs'
-import { FILES_SERVER_ID } from '../../../shared/mcp-files'
+import { FILES_SERVER_ID, rememberFolder } from '../../../shared/mcp-files'
 import { DEFAULT_FILE_ACCESS, getBuiltinServerConfig } from './builtin'
 import { mcpController } from './controller'
 
@@ -35,7 +35,14 @@ async function syncDocsServer() {
 function updateFileAccess(update: (access: FileAccess) => void) {
   settingsStore.getState().setSettings((draft) => {
     draft.mcp.fileAccess ??= { ...DEFAULT_FILE_ACCESS, folders: [] }
+    const before = [...draft.mcp.fileAccess.folders]
     update(draft.mcp.fileAccess)
+    const now = draft.mcp.fileAccess.folders
+    // a folder taken off is remembered, a folder put back is no longer "recent"
+    for (const gone of before.filter((f) => !now.includes(f))) {
+      draft.mcp.recentFolders = rememberFolder(draft.mcp.recentFolders, gone)
+    }
+    if (draft.mcp.recentFolders) draft.mcp.recentFolders = draft.mcp.recentFolders.filter((f) => !now.includes(f))
     const enabled = draft.mcp.enabledBuiltinServers
     const index = enabled.indexOf(FILES_SERVER_ID)
     // sharing a folder turns Files on; removing the last one turns it off
@@ -57,6 +64,13 @@ export async function addSharedFolder(): Promise<boolean> {
     if (!access.folders.includes(folder)) access.folders.push(folder)
   })
   return true
+}
+
+/** Shares a folder that is already known (one of the recent ones), without the system dialog */
+export function shareFolder(folder: string) {
+  updateFileAccess((access) => {
+    if (!access.folders.includes(folder)) access.folders.push(folder)
+  })
 }
 
 export function removeSharedFolder(folder: string) {
