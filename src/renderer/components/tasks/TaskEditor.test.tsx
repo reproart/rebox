@@ -10,6 +10,13 @@ vi.mock('@/hooks/useCopilots', () => ({
   useMyCopilots: () => ({ copilots: [{ id: 'c1', name: 'Analyst', prompt: 'p' }] }),
 }))
 
+vi.mock('@/stores/chatStore', () => ({
+  useAllSessionMeta: () => [
+    { id: 'chat-1', name: 'Weather chat #work', type: 'chat' },
+    { id: 'pic-1', name: 'Pictures', type: 'picture' },
+  ],
+}))
+
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,
@@ -75,5 +82,18 @@ describe('TaskEditor', () => {
     const { onCancel } = renderEditor(true)
     fireEvent.click(screen.getByText('cancel'))
     expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('asks in a new chat by default, and needs a chat to be chosen once "In an existing chat" is picked', () => {
+    const { onSave, save } = renderEditor(true)
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Weather' } })
+    fireEvent.change(screen.getByLabelText('What to ask'), { target: { value: 'Weather in Paphos?' } })
+    expect(screen.getByText(/web search is off there/)).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('In an existing chat'))
+    // the chapter switch is there, on by default; no chat is chosen yet
+    const chapter = screen.getByText('Start a new chapter for each run')
+    expect((chapter.closest('.mantine-Switch-root')?.querySelector('input') as HTMLInputElement).checked).toBe(true)
+    expect(save().disabled).toBe(true)
+    expect(onSave).not.toHaveBeenCalled()
   })
 })

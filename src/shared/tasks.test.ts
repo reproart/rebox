@@ -130,6 +130,15 @@ describe('tasks', () => {
     expect(done.nextRunAt).toBeNull()
   })
 
+  it('keeps the chat of a task (a new chapter by default), and nothing of it for a task that makes chats', () => {
+    const bound = makeTask({ ...input, chatId: 'chat-1', telegram: false }, 'b', 1) as ScheduledTask
+    expect(bound).toMatchObject({ chatId: 'chat-1', freshChapter: true })
+    const kept = makeTask({ ...input, chatId: 'chat-1', freshChapter: false, telegram: false }, 'c', 1) as ScheduledTask
+    expect(kept.freshChapter).toBe(false)
+    expect(makeTask({ ...input, telegram: false }, 'n', 1)).not.toHaveProperty('chatId')
+    expect(cleanTasks([bound, kept])[1]).toMatchObject({ chatId: 'chat-1', freshChapter: false })
+  })
+
   it('names the task first in what goes to Telegram', () => {
     expect(taskHeader({ name: 'Digest' }, false)).toBe('⏰ Digest')
     expect(taskHeader({ name: 'Digest' }, true)).toContain('missed its time')

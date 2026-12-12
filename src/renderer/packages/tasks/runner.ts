@@ -13,6 +13,11 @@ export interface RunnerDeps {
   now(): number
   /** a new chat that the window does not switch to; resolves with its id */
   createChat(name: string): Promise<string>
+  /**
+   * Gets the chat of a task ready: 'missing' when it is gone, 'busy' while an answer is being given in it, otherwise
+   * (after a new chapter was started, when asked, so that the earlier runs are not read) 'ready'.
+   */
+  prepareChat(sessionId: string, freshChapter: boolean): Promise<'missing' | 'busy' | 'ready'>
   getCopilot(id: string): Promise<CopilotDetail | undefined>
   makeCopilotCall(copilot: CopilotDetail): NonNullable<Message['copilotCall']>
   submit(sessionId: string, message: Message): Promise<void>
@@ -30,8 +35,11 @@ export interface RunnerDeps {
 
 export type RunOutcome = Omit<TaskRun, 'late'>
 
+/** What a run came to; 'busy': the chat of the task was in use, nothing was done, the next check tries again */
+export type RunResult = RunOutcome | 'busy'
+
 export function createTaskRunner(deps: RunnerDeps) {
-  return async function runTask(task: ScheduledTask, ctx: { late: boolean }): Promise<RunOutcome> {
+  return async function runTask(task: ScheduledTask, ctx: { late: boolean }): Promise<RunResult> {
     const startedAt = deps.now()
     const finish = async (
       status: TaskRun['status'],
@@ -56,7 +64,18 @@ export function createTaskRunner(deps: RunnerDeps) {
     let sessionId: string | undefined
     try {
       const state = task.telegram ? await deps.telegramState() : undefined
-      const chat = await deps.createChat(`${task.name} — ${deps.formatDate(startedAt)} #task`)
+      let chat: string
+      if (task.chatId) {
+        const ready = await deps.prepareChat(task.chatId, task.freshChapter !== false)
+        if (ready === 'busy') return 'busy'
+        if (ready === 'missing') {
+          const error = 'The chat of this task no longer exists. Choose another one in the task.'
+          return finish('error', `⚠️ ${error}`, undefined, error)
+        }
+        chat = task.chatId
+      } else {
+        chat = await deps.createChat(`${task.name} — ${deps.formatDate(startedAt)} #task`)
+      }
       sessionId = chat
       const message = createMessage('user', task.prompt)
       message.scheduled = {

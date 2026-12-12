@@ -1,6 +1,6 @@
 import { makeTask, type ScheduledTask } from '@shared/tasks'
 import { describe, expect, it, vi } from 'vitest'
-import type { RunOutcome } from './runner'
+import type { RunOutcome, RunResult } from './runner'
 import { createScheduler } from './scheduler'
 
 const base = makeTask(
@@ -18,7 +18,7 @@ function setup(tasks: ScheduledTask[], now = 10_000_000) {
     patchTask: async (id: string, change: (t: ScheduledTask) => ScheduledTask) => {
       stored = stored.map((t) => (t.id === id ? change(t) : t))
     },
-    runTask: vi.fn(async (task: ScheduledTask): Promise<RunOutcome> => {
+    runTask: vi.fn(async (task: ScheduledTask): Promise<RunResult> => {
       ran.push(task.id)
       return { at: now, status: 'done', sessionId: `chat-${task.id}` }
     }),
@@ -102,5 +102,23 @@ describe('the scheduler', () => {
     await t.scheduler.tick()
     expect(t.tasks()[0].name).toBe('Renamed')
     expect(t.tasks()[0].lastRun?.status).toBe('done')
+  })
+
+  it('leaves a task whose chat is in use due, and goes on to the next one', async () => {
+    const t = setup([
+      { ...base, id: 'busy', nextRunAt: 1_000_000 },
+      { ...base, id: 'free', nextRunAt: 2_000_000 },
+    ])
+    t.deps.runTask.mockImplementation(async (task: ScheduledTask) => {
+      if (task.id === 'busy') return 'busy'
+      t.ran.push(task.id)
+      return { at: 10_000_000, status: 'done' }
+    })
+    await t.scheduler.tickAll()
+    expect(t.ran).toEqual(['free'])
+    const busy = t.tasks().find((x) => x.id === 'busy')
+    expect(busy?.lastRun).toBeUndefined()
+    expect(busy?.nextRunAt).toBe(1_000_000)
+    expect(t.scheduler.busy).toBe(false)
   })
 })

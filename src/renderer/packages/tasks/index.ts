@@ -15,7 +15,12 @@ type Scheduler = ReturnType<typeof createScheduler>
 let scheduler: Promise<Scheduler> | undefined
 
 async function build(): Promise<Scheduler> {
-  const [{ getTasks, patchTask }, chatStore, { submitNewUserMessage }, { initEmptyChatSession }] = await Promise.all([
+  const [
+    { getTasks, patchTask },
+    chatStore,
+    { submitNewUserMessage, refreshContextAndCreateNewThread },
+    { initEmptyChatSession },
+  ] = await Promise.all([
     import('@/hooks/useTasks'),
     import('@/stores/chatStore'),
     import('@/stores/sessionActions'),
@@ -25,6 +30,17 @@ async function build(): Promise<Scheduler> {
   const runTask = createTaskRunner({
     now: () => Date.now(),
     createChat: async (name) => (await chatStore.createSession({ ...initEmptyChatSession(), name })).id,
+    prepareChat: async (sessionId, freshChapter) => {
+      const [session, messages] = await Promise.all([
+        chatStore.getSession(sessionId),
+        chatStore.listMessages(sessionId),
+      ])
+      if (!session) return 'missing'
+      if (messages.some((m) => m.generating)) return 'busy'
+      // a chapter only when there is something to leave behind
+      if (freshChapter && messages.some((m) => m.role !== 'system')) await refreshContextAndCreateNewThread(sessionId)
+      return 'ready'
+    },
     getCopilot: async (id) => {
       const copilots = (await storage.getItem<CopilotDetail[]>(StorageKey.MyCopilots, [])) ?? []
       return copilots.find((c) => c.id === id)
@@ -49,6 +65,7 @@ async function build(): Promise<Scheduler> {
     patchTask,
     runTask: async (task, ctx) => {
       const outcome = await runTask(task, ctx)
+      if (outcome === 'busy') return outcome
       try {
         // a quiet note from the system, for someone who is not looking at the window
         new Notification(task.name, {

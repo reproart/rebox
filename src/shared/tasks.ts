@@ -33,6 +33,13 @@ export interface ScheduledTask {
   prompt: string
   /** a copilot that answers in its own way (see copilot-call.ts); unset: the chat as it is by default */
   copilotId?: string
+  /**
+   * The chat the task asks in, with its model, web search and other tools as the user set them. Unset: every run
+   * makes a new chat, which has the defaults (web search is off there).
+   */
+  chatId?: string
+  /** In a chat of its own choice: every run starts a new chapter, so the model does not read the earlier runs */
+  freshChapter?: boolean
   schedule: Schedule
   enabled: boolean
   /** the answer is sent to the linked Telegram account */
@@ -113,6 +120,8 @@ export interface TaskInput {
   name: string
   prompt: string
   copilotId?: string
+  chatId?: string
+  freshChapter?: boolean
   schedule: Schedule
   telegram: boolean
 }
@@ -128,6 +137,7 @@ export function makeTask(input: TaskInput, id: string, now = Date.now()): Schedu
     name,
     prompt,
     ...(input.copilotId ? { copilotId: input.copilotId } : {}),
+    ...(input.chatId ? { chatId: input.chatId, freshChapter: input.freshChapter !== false } : {}),
     schedule,
     enabled: true,
     telegram: input.telegram,
@@ -154,6 +164,7 @@ export function cleanTasks(raw: unknown): ScheduledTask[] {
       name: t.name.trim().slice(0, TASK_NAME_MAX),
       prompt: t.prompt.slice(0, TASK_PROMPT_MAX),
       ...(typeof t.copilotId === 'string' && t.copilotId ? { copilotId: t.copilotId } : {}),
+      ...(typeof t.chatId === 'string' && t.chatId ? { chatId: t.chatId, freshChapter: t.freshChapter !== false } : {}),
       schedule,
       enabled: t.enabled !== false,
       telegram: t.telegram === true,

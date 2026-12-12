@@ -1,5 +1,5 @@
 import { afterRun, dueTasks, LATE_AFTER_MS, type ScheduledTask } from '@shared/tasks'
-import type { RunOutcome } from './runner'
+import type { RunOutcome, RunResult } from './runner'
 
 /**
  * Starts tasks when their time comes, one at a time. The check runs every half minute while the window is up, and
@@ -11,7 +11,7 @@ import type { RunOutcome } from './runner'
 export interface SchedulerDeps {
   getTasks(): Promise<ScheduledTask[]>
   patchTask(id: string, change: (task: ScheduledTask) => ScheduledTask): Promise<void>
-  runTask(task: ScheduledTask, ctx: { late: boolean }): Promise<RunOutcome>
+  runTask(task: ScheduledTask, ctx: { late: boolean }): Promise<RunResult>
   now(): number
   onRunning(taskId: string | null): void
 }
@@ -24,7 +24,8 @@ export function createScheduler(deps: SchedulerDeps) {
   let timer: ReturnType<typeof setInterval> | undefined
   let first: ReturnType<typeof setTimeout> | undefined
 
-  async function execute(task: ScheduledTask, scheduled: boolean) {
+  /** Returns false when the chat of the task was in use: nothing was done and the task stays due */
+  async function execute(task: ScheduledTask, scheduled: boolean): Promise<boolean> {
     busy = true
     deps.onRunning(task.id)
     const dueAt = task.nextRunAt ?? deps.now()
@@ -32,7 +33,9 @@ export function createScheduler(deps: SchedulerDeps) {
     try {
       let outcome: RunOutcome
       try {
-        outcome = await deps.runTask(task, { late })
+        const result = await deps.runTask(task, { late })
+        if (result === 'busy') return false
+        outcome = result
       } catch (err) {
         outcome = { at: deps.now(), status: 'error', error: err instanceof Error ? err.message : String(err) }
       }
@@ -41,19 +44,20 @@ export function createScheduler(deps: SchedulerDeps) {
           ? afterRun(stored, outcome, dueAt, deps.now())
           : { ...stored, lastRun: { ...outcome, ...(late ? { late: true } : {}) } }
       )
+      return true
     } finally {
       busy = false
       deps.onRunning(null)
     }
   }
 
-  /** Runs the task that is due, if any; returns whether one ran */
+  /** Runs the task that is due, if any (one whose chat is in use waits, the next one goes); returns whether one ran */
   async function tick(): Promise<boolean> {
     if (busy) return false
-    const [task] = dueTasks(await deps.getTasks(), deps.now())
-    if (!task) return false
-    await execute(task, true)
-    return true
+    for (const task of dueTasks(await deps.getTasks(), deps.now())) {
+      if (await execute(task, true)) return true
+    }
+    return false
   }
 
   /** All the tasks that are due, one after another */
@@ -71,8 +75,7 @@ export function createScheduler(deps: SchedulerDeps) {
       if (busy) return false
       const task = (await deps.getTasks()).find((t) => t.id === id)
       if (!task) return false
-      await execute(task, false)
-      return true
+      return execute(task, false)
     },
     get busy() {
       return busy

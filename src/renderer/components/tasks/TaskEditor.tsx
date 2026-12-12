@@ -1,10 +1,25 @@
-import { Button, Chip, Flex, NumberInput, Paper, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
+import {
+  Button,
+  Chip,
+  Flex,
+  NumberInput,
+  Paper,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core'
+import { displayName } from '@shared/tags'
 import { cleanSchedule, INTERVAL_HOURS_MAX, type Schedule, type ScheduledTask, type TaskInput } from '@shared/tasks'
 import { IconDeviceFloppy } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useMyCopilots } from '@/hooks/useCopilots'
+import { useAllSessionMeta } from '@/stores/chatStore'
 import { fromLocalInput, toLocalInput, WEEK_ORDER, weekdayName } from './schedule-text'
 
 type Kind = Schedule['kind']
@@ -19,10 +34,21 @@ export function TaskEditor(props: {
 }) {
   const { t, i18n } = useTranslation()
   const { copilots } = useMyCopilots()
+  const chats = useAllSessionMeta(true)
+  const chatOptions = useMemo(
+    () =>
+      (chats ?? [])
+        .filter((c) => !c.hidden && c.type !== 'picture')
+        .map((c) => ({ value: c.id, label: displayName(c.name) || t('Untitled') })),
+    [chats, t]
+  )
   const initial = props.task
   const [name, setName] = useState(initial?.name ?? '')
   const [prompt, setPrompt] = useState(initial?.prompt ?? '')
   const [copilotId, setCopilotId] = useState<string | null>(initial?.copilotId ?? null)
+  const [where, setWhere] = useState<'new' | 'chat'>(initial?.chatId ? 'chat' : 'new')
+  const [chatId, setChatId] = useState<string | null>(initial?.chatId ?? null)
+  const [freshChapter, setFreshChapter] = useState(initial?.freshChapter !== false)
   const [kind, setKind] = useState<Kind>(initial?.schedule.kind ?? 'daily')
   const [time, setTime] = useState(initial && 'time' in initial.schedule ? initial.schedule.time : '08:00')
   const [days, setDays] = useState<string[]>(
@@ -54,7 +80,7 @@ export function TaskEditor(props: {
       ),
     [kind, time, days, hours, once]
   )
-  const valid = name.trim() !== '' && prompt.trim() !== '' && schedule !== null
+  const valid = name.trim() !== '' && prompt.trim() !== '' && schedule !== null && (where === 'new' || chatId !== null)
 
   const kinds: { value: Kind; label: string }[] = [
     { value: 'daily', label: t('Every day') },
@@ -83,6 +109,48 @@ export function TaskEditor(props: {
           onChange={(e) => setPrompt(e.currentTarget.value)}
           placeholder={t('Find the main news about … and summarize them in five lines') ?? ''}
         />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            {t('Where')}
+          </Text>
+          <SegmentedControl
+            size="xs"
+            value={where}
+            onChange={(v) => setWhere(v as 'new' | 'chat')}
+            data={[
+              { value: 'new', label: t('New chat each time') },
+              { value: 'chat', label: t('In an existing chat') },
+            ]}
+          />
+        </div>
+        {where === 'new' ? (
+          <Text size="xs" c="chatbox-tertiary">
+            {t(
+              'A new chat has the default tools: web search is off there. To search the web, use an existing chat that is set up for it.'
+            )}
+          </Text>
+        ) : (
+          <>
+            <Select
+              label={t('Chat')}
+              data={chatOptions}
+              value={chatId}
+              onChange={setChatId}
+              placeholder={t('Choose a chat') ?? ''}
+              searchable
+              nothingFoundMessage={t('No chats')}
+            />
+            <Switch
+              size="xs"
+              label={t('Start a new chapter for each run')}
+              description={t(
+                'The model then reads only the current question, not the earlier runs. Switch it off to continue one conversation.'
+              )}
+              checked={freshChapter}
+              onChange={(e) => setFreshChapter(e.currentTarget.checked)}
+            />
+          </>
+        )}
         <Select
           label={t('Copilot')}
           data={copilots.map((c) => ({ value: c.id, label: c.name }))}
@@ -155,7 +223,7 @@ export function TaskEditor(props: {
         )}
         <Text size="xs" c="chatbox-tertiary">
           {t(
-            'The task runs while Rebox is open, in a new chat each time, without Shell and without changing files (nobody is there to confirm).'
+            'The task runs while Rebox is open, without Shell and without changing files (nobody is there to confirm).'
           )}
         </Text>
         <Flex gap={2}>
@@ -170,6 +238,8 @@ export function TaskEditor(props: {
                 name,
                 prompt,
                 copilotId: copilotId ?? undefined,
+                chatId: where === 'chat' ? (chatId ?? undefined) : undefined,
+                freshChapter: where === 'chat' ? freshChapter : undefined,
                 schedule,
                 telegram: telegram && props.telegramConnected,
               })

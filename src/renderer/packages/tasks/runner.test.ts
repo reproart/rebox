@@ -17,7 +17,11 @@ const task = (extra: Partial<ScheduledTask> = {}): ScheduledTask => ({
 })
 
 function setup(
-  options: { reply?: (message: Message, sessionId: string) => ReplyDone | null; timeoutMs?: number } = {}
+  options: {
+    reply?: (message: Message, sessionId: string) => ReplyDone | null
+    timeoutMs?: number
+    chat?: 'missing' | 'busy' | 'ready'
+  } = {}
 ) {
   const listeners = new Set<(r: ReplyDone) => void>()
   const submitted: { sessionId: string; message: Message }[] = []
@@ -30,6 +34,7 @@ function setup(
       created.push(name)
       return 'chat-1'
     }),
+    prepareChat: vi.fn(async () => options.chat ?? 'ready'),
     getCopilot: vi.fn(async (id: string) =>
       id === 'c1' ? ({ id: 'c1', name: 'Analyst', prompt: 'Be an analyst' } as never) : undefined
     ),
@@ -54,7 +59,14 @@ function setup(
     formatDate: () => 'Dec 12',
     timeoutMs: options.timeoutMs,
   }
-  return { deps, run: createTaskRunner(deps), submitted, notified, created, aborted, listeners }
+  const runRaw = createTaskRunner(deps)
+  // most tests expect a run that happened
+  const run = async (task: ScheduledTask, ctx: { late: boolean }) => {
+    const result = await runRaw(task, ctx)
+    if (result === 'busy') throw new Error('the run did not happen')
+    return result
+  }
+  return { deps, run, runRaw, submitted, notified, created, aborted, listeners }
 }
 
 function for_each(listeners: Set<(r: ReplyDone) => void>, reply: ReplyDone) {
@@ -143,5 +155,31 @@ describe('running a task', () => {
     const outcome = await t.run(task(), { late: false })
     expect(t.notified[0]).toContain('mine')
     expect(outcome.status).toBe('done')
+  })
+
+  it('asks in the chat of the task, with a new chapter by default, and makes no chat of its own', async () => {
+    const t = setup({ reply: answer('Sunny') })
+    const outcome = await t.run(task({ chatId: 'weather-chat', freshChapter: true }), { late: false })
+    expect(t.deps.prepareChat).toHaveBeenCalledWith('weather-chat', true)
+    expect(t.created).toEqual([])
+    expect(t.submitted[0].sessionId).toBe('weather-chat')
+    expect(outcome).toMatchObject({ status: 'done', sessionId: 'weather-chat' })
+    await t.run(task({ chatId: 'weather-chat', freshChapter: false }), { late: false })
+    expect(t.deps.prepareChat).toHaveBeenLastCalledWith('weather-chat', false)
+  })
+
+  it('does nothing while the chat is in use, so that the next check tries again', async () => {
+    const t = setup({ chat: 'busy' })
+    expect(await t.runRaw(task({ chatId: 'c' }), { late: false })).toBe('busy')
+    expect(t.submitted).toEqual([])
+    expect(t.notified).toEqual([])
+  })
+
+  it('reports a chat that is gone, in Telegram too, and does not make another', async () => {
+    const t = setup({ chat: 'missing' })
+    const outcome = await t.run(task({ chatId: 'gone' }), { late: false })
+    expect(outcome).toMatchObject({ status: 'error', error: expect.stringContaining('no longer exists') })
+    expect(t.created).toEqual([])
+    expect(t.notified[0]).toContain('no longer exists')
   })
 })

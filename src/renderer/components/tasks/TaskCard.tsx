@@ -20,6 +20,8 @@ export function TaskCard(props: {
   /** another task is running: "Run now" waits */
   busy: boolean
   copilotName?: string
+  /** the chat the task asks in (unset: a new chat each time) */
+  chatName?: string
   /** the chat of the last run is still there */
   chatExists: boolean
   onOpenChat: () => void
@@ -50,6 +52,7 @@ export function TaskCard(props: {
       </Flex>
       <Text size="xs" c="chatbox-tertiary" mt={2}>
         {describeSchedule(task.schedule, t as never, i18n.language)}
+        {props.chatName ? ` · ${props.chatName}` : ''}
         {props.copilotName ? ` · ${props.copilotName}` : ''}
         {task.telegram ? ' · Telegram' : ''}
       </Text>

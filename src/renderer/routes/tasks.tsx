@@ -1,4 +1,5 @@
 import { ActionIcon, Flex, Stack, Text, Tooltip } from '@mantine/core'
+import { displayName } from '@shared/tags'
 import type { TaskInput } from '@shared/tasks'
 import { IconPlus } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -28,6 +29,7 @@ function TasksPage() {
   const telegramConnected = telegram?.state === 'connected' && !!telegram.user
   const chats = useAllSessionMeta(true)
   const chatIds = useMemo(() => new Set((chats ?? []).map((c) => c.id)), [chats])
+  const chatNames = useMemo(() => new Map((chats ?? []).map((c) => [c.id, displayName(c.name)])), [chats])
   /** 'new', or the id of the task being changed */
   const [editing, setEditing] = useState<string | null>(null)
 
@@ -86,6 +88,7 @@ function TasksPage() {
               task={task}
               running={running === task.id}
               busy={running !== null}
+              chatName={task.chatId ? (chatNames.get(task.chatId) ?? String(t('(chat deleted)'))) : undefined}
               copilotName={task.copilotId ? copilots.find((c) => c.id === task.copilotId)?.name : undefined}
               chatExists={!!task.lastRun?.sessionId && chatIds.has(task.lastRun.sessionId)}
               onOpenChat={() =>

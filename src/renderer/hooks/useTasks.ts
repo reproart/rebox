@@ -32,6 +32,8 @@ export function edited(task: ScheduledTask, input: TaskInput, now = Date.now()):
     name: made.name,
     prompt: made.prompt,
     copilotId: made.copilotId,
+    chatId: made.chatId,
+    freshChapter: made.freshChapter,
     schedule: made.schedule,
     telegram: made.telegram,
     nextRunAt: task.enabled ? made.nextRunAt : task.nextRunAt,
@@ -65,9 +67,7 @@ export function useTasks() {
     async (id: string, enabled: boolean) => {
       await setTasks(async (prev) =>
         cleanTasks(await prev).map((t) =>
-          t.id === id
-            ? { ...t, enabled, nextRunAt: enabled ? nextRunAfter(t.schedule, Date.now()) : t.nextRunAt }
-            : t
+          t.id === id ? { ...t, enabled, nextRunAt: enabled ? nextRunAfter(t.schedule, Date.now()) : t.nextRunAt } : t
         )
       )
     },
