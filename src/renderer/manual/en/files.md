@@ -5,7 +5,7 @@ The built-in **Files** server lets the model list, read and search files in fold
 ## Set it up
 
 1. **Settings → MCP → Files → Add folder** and pick a folder with the system dialog. You can add several.
-   **The same card opens from the folder icon at the bottom of the left panel** (a dot on it means Files are on; hover to see the folders), so changing the folder takes a click, not a trip to the settings. A folder you take off goes to **Recent folders** in that card: one click shares it again.
+   **The same card opens from the folder icon at the bottom of the left panel** (a dot on it means Files are on; hover to see the folders), so changing the folder takes a click, not a trip to the settings. A folder you take off goes to **Recent folders** in that card: one click shares it again. Each folder has two small buttons: **Open in Visual Studio Code** (it needs VS Code installed; Rebox uses the `vscode://` link, so the `code` command need not be in PATH) and **Show in the file manager**. They open only folders that are shared here.
 2. The server turns on by itself when the first folder is added. Remove the last folder and it turns off.
 3. **Allow changes** lets the model create and edit files, create folders and move files. It is on by default but **every change asks for your confirmation**, and Rebox asks once more in a system window when you first let it change files in a folder. Turn it off for read-only work.
 

@@ -1102,6 +1102,8 @@
   "Files in the folders you choose.": "Файлы в выбранных вами папках.",
   "The model can read and search files in the folders you choose, and edit them if you allow it. Every change asks for your confirmation; nothing gets deleted.": "Модель может читать и искать файлы в выбранных папках, а если разрешить, то и править их. Каждое изменение требует вашего подтверждения, удалять файлы модель не может.",
   "Add folder": "Добавить папку",
+  "Open in Visual Studio Code": "Открыть в Visual Studio Code",
+  "Show in the file manager": "Показать в файловом менеджере",
   "Recent folders": "Недавние папки",
   "Allow changes": "Разрешить изменения",
   "This PDF is a scan without a text layer. Choose an <OpenDefaultModelsSettingButton>OCR model</OpenDefaultModelsSettingButton> (a model that can see images) and attach the file again: Rebox will recognize the pages with it.": "Это скан PDF без текстового слоя. Выберите <OpenDefaultModelsSettingButton>OCR-модель</OpenDefaultModelsSettingButton> (модель, которая видит изображения) и прикрепите файл снова: Rebox распознает страницы с её помощью.",

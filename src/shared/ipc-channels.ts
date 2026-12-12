@@ -138,6 +138,8 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'updater:get-state',
   'updater:show-in-folder',
   'image:data',
+  'folder:open-in-vscode',
+  'folder:show',
   'web-fetch',
   'web-fetch:cancel',
   'window:close',

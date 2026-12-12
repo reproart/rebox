@@ -1,13 +1,26 @@
 import { ActionIcon, Button, Flex, Paper, Stack, Switch, Text } from '@mantine/core'
-import { IconFolder, IconFolderPlus, IconPlus, IconX } from '@tabler/icons-react'
+import { IconBrandVscode, IconFolder, IconFolderPlus, IconFolderSearch, IconPlus, IconX } from '@tabler/icons-react'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useMCPServerStatus } from '@/hooks/mcp'
 import { DEFAULT_FILE_ACCESS } from '@/packages/mcp/builtin'
 import { addSharedFolder, removeSharedFolder, setFilesAllowWrite, shareFolder } from '@/packages/mcp/files'
+import platform from '@/platform'
 import { useMcpSettings } from '@/stores/settingsStore'
+import * as toastActions from '@/stores/toastActions'
 import { FILES_SERVER_ID, folderLabel } from '../../../../shared/mcp-files'
+import type { OpenFolderResult } from '../../../../shared/open-folder'
+
+/** Opens a shared folder in VS Code or in the file manager; says so when that did not work */
+async function openFolder(channel: 'folder:open-in-vscode' | 'folder:show', folder: string) {
+  try {
+    const result = (await window.electronAPI.invoke(channel, folder)) as OpenFolderResult
+    if (!result.ok) toastActions.add(result.error, 5000)
+  } catch (err) {
+    toastActions.add(err instanceof Error ? err.message : String(err), 5000)
+  }
+}
 
 /**
  * Built-in Files server: the folders the model may work with, and whether it may change them.
@@ -63,6 +76,30 @@ export const FilesServerCard: FC<{
                 {/* truncate="start" works through RTL; isolate the path so its leading "/" stays in front */}
                 <bdi>{folder}</bdi>
               </Text>
+              {platform.type === 'desktop' && (
+                <>
+                  <ActionIcon
+                    variant="subtle"
+                    color="chatbox-tertiary"
+                    size={18}
+                    aria-label={t('Open in Visual Studio Code') ?? 'Open in Visual Studio Code'}
+                    title={t('Open in Visual Studio Code') ?? undefined}
+                    onClick={() => void openFolder('folder:open-in-vscode', folder)}
+                  >
+                    <ScalableIcon icon={IconBrandVscode} size={14} />
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="subtle"
+                    color="chatbox-tertiary"
+                    size={18}
+                    aria-label={t('Show in the file manager') ?? 'Show in the file manager'}
+                    title={t('Show in the file manager') ?? undefined}
+                    onClick={() => void openFolder('folder:show', folder)}
+                  >
+                    <ScalableIcon icon={IconFolderSearch} size={14} />
+                  </ActionIcon>
+                </>
+              )}
               <ActionIcon
                 variant="subtle"
                 color="chatbox-tertiary"
