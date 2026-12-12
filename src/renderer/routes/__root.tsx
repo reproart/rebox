@@ -155,6 +155,10 @@ function Root() {
       void import('@/packages/telegram')
         .then((m) => m.initTelegramBridge())
         .catch((err) => console.error('telegram bridge', err))
+      // Rebox: scheduled tasks run from here on (desktop only; nothing happens without a task)
+      void import('@/packages/tasks')
+        .then((m) => m.initTaskScheduler())
+        .catch((err) => console.error('task scheduler', err))
 
       const remoteConfig = await remote
         .getRemoteConfig('setting_chatboxai_first')

@@ -126,6 +126,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'shouldUseDarkColors',
   'switch-theme',
   'telegram:busy',
+  'telegram:notify',
   'telegram:connect',
   'telegram:disconnect',
   'telegram:options',

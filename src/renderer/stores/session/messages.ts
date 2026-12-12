@@ -211,14 +211,14 @@ export async function submitNewUserMessage(
   const webBrowsing = getSessionWebBrowsing(sessionId, settings.provider)
 
   // Rebox: the second pass was switched on for this message; it is one-shot, so the switch goes off
-  if (needGenerating && !newUserMsg.telegram && uiStore.getState().secondPassNext) {
+  if (needGenerating && !newUserMsg.telegram && !newUserMsg.scheduled && uiStore.getState().secondPassNext) {
     newUserMsg = { ...newUserMsg, secondPass: true }
     uiStore.getState().setSecondPassNext(false)
   }
 
   // Rebox: a copilot was called for this message with `/`; one-shot, like the second pass
   const copilotNext = uiStore.getState().copilotNext
-  if (needGenerating && !newUserMsg.telegram && copilotNext) {
+  if (needGenerating && !newUserMsg.telegram && !newUserMsg.scheduled && copilotNext) {
     newUserMsg = { ...newUserMsg, copilotCall: copilotNext }
     uiStore.getState().setCopilotNext(null)
   }

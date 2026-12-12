@@ -1,0 +1,204 @@
+/**
+ * Scheduled tasks: a prompt that Rebox runs by itself at the times the user chose, in a new chat each time, and
+ * (when asked) sends the answer to the linked Telegram account. The chat is run by the window (see
+ * src/renderer/packages/tasks), so a task runs only while Rebox is open on the computer. Times are the computer's
+ * local time.
+ */
+
+export type Schedule =
+  | { kind: 'daily'; time: string }
+  | { kind: 'weekdays'; time: string }
+  /** days of the week as Date#getDay: 0 is Sunday */
+  | { kind: 'weekly'; days: number[]; time: string }
+  | { kind: 'interval'; hours: number }
+  | { kind: 'once'; at: number }
+
+export type ScheduleKind = Schedule['kind']
+
+export interface TaskRun {
+  at: number
+  status: 'done' | 'error'
+  /** the chat the run made */
+  sessionId?: string
+  error?: string
+  /** the run started long after its time (the computer slept or Rebox was closed) */
+  late?: boolean
+  /** what became of the answer for Telegram, when the task sends it */
+  telegram?: 'sent' | 'not-sent'
+}
+
+export interface ScheduledTask {
+  id: string
+  name: string
+  prompt: string
+  /** a copilot that answers in its own way (see copilot-call.ts); unset: the chat as it is by default */
+  copilotId?: string
+  schedule: Schedule
+  enabled: boolean
+  /** the answer is sent to the linked Telegram account */
+  telegram: boolean
+  createdAt: number
+  /** when it runs next; null: never again (a task that ran once) */
+  nextRunAt: number | null
+  lastRun?: TaskRun
+}
+
+export const TASK_NAME_MAX = 120
+export const TASK_PROMPT_MAX = 20_000
+export const TASKS_MAX = 200
+export const INTERVAL_HOURS_MAX = 24 * 14
+/** A run that starts later than this after its time is marked late */
+export const LATE_AFTER_MS = 10 * 60 * 1000
+/** A run is stopped after this long, so that one task cannot hold up the others for ever */
+export const TASK_TIMEOUT_MS = 20 * 60 * 1000
+
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/
+
+export const isValidTime = (time: unknown): time is string => typeof time === 'string' && TIME.test(time)
+
+/** The schedule if it is valid (times as HH:MM, days 0–6, hours in range), cleaned; null otherwise */
+export function cleanSchedule(raw: unknown): Schedule | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Record<string, unknown>
+  switch (s.kind) {
+    case 'daily':
+    case 'weekdays':
+      return isValidTime(s.time) ? { kind: s.kind, time: s.time } : null
+    case 'weekly': {
+      if (!isValidTime(s.time) || !Array.isArray(s.days)) return null
+      const days = [...new Set(s.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
+      return days.length > 0 ? { kind: 'weekly', days, time: s.time } : null
+    }
+    case 'interval': {
+      const hours = Number(s.hours)
+      return Number.isInteger(hours) && hours >= 1 && hours <= INTERVAL_HOURS_MAX ? { kind: 'interval', hours } : null
+    }
+    case 'once':
+      return typeof s.at === 'number' && Number.isFinite(s.at) ? { kind: 'once', at: s.at } : null
+    default:
+      return null
+  }
+}
+
+/** The first moment after `after` at which the schedule fires, in local time; null when it never does again */
+export function nextRunAfter(schedule: Schedule, after: number): number | null {
+  switch (schedule.kind) {
+    case 'once':
+      return schedule.at > after ? schedule.at : null
+    case 'interval':
+      return after + schedule.hours * 3_600_000
+    case 'daily':
+    case 'weekdays':
+    case 'weekly': {
+      const [h, m] = schedule.time.split(':').map(Number)
+      const allowed = (day: number) =>
+        schedule.kind === 'daily'
+          ? true
+          : schedule.kind === 'weekdays'
+            ? day >= 1 && day <= 5
+            : schedule.days.includes(day)
+      // at most a week ahead covers every pattern
+      for (let offset = 0; offset <= 7; offset++) {
+        const candidate = new Date(after)
+        candidate.setDate(candidate.getDate() + offset)
+        candidate.setHours(h, m, 0, 0)
+        if (candidate.getTime() > after && allowed(candidate.getDay())) return candidate.getTime()
+      }
+      return null
+    }
+  }
+}
+
+export interface TaskInput {
+  name: string
+  prompt: string
+  copilotId?: string
+  schedule: Schedule
+  telegram: boolean
+}
+
+/** A new task from the form, or null when the name, the prompt or the schedule is missing */
+export function makeTask(input: TaskInput, id: string, now = Date.now()): ScheduledTask | null {
+  const name = input.name.trim().slice(0, TASK_NAME_MAX)
+  const prompt = input.prompt.replace(/\r\n?/g, '\n').trim().slice(0, TASK_PROMPT_MAX)
+  const schedule = cleanSchedule(input.schedule)
+  if (!name || !prompt || !schedule) return null
+  return {
+    id,
+    name,
+    prompt,
+    ...(input.copilotId ? { copilotId: input.copilotId } : {}),
+    schedule,
+    enabled: true,
+    telegram: input.telegram,
+    createdAt: now,
+    nextRunAt: nextRunAfter(schedule, now),
+  }
+}
+
+/** The tasks of whatever was stored or imported: only valid ones, each id once, in the order they were made */
+export function cleanTasks(raw: unknown): ScheduledTask[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: ScheduledTask[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const t = item as Partial<ScheduledTask>
+    const schedule = cleanSchedule(t.schedule)
+    if (typeof t.id !== 'string' || !t.id || seen.has(t.id) || !schedule) continue
+    if (typeof t.name !== 'string' || !t.name.trim() || typeof t.prompt !== 'string' || !t.prompt.trim()) continue
+    seen.add(t.id)
+    const run = t.lastRun
+    out.push({
+      id: t.id,
+      name: t.name.trim().slice(0, TASK_NAME_MAX),
+      prompt: t.prompt.slice(0, TASK_PROMPT_MAX),
+      ...(typeof t.copilotId === 'string' && t.copilotId ? { copilotId: t.copilotId } : {}),
+      schedule,
+      enabled: t.enabled !== false,
+      telegram: t.telegram === true,
+      createdAt: typeof t.createdAt === 'number' ? t.createdAt : 0,
+      nextRunAt: typeof t.nextRunAt === 'number' ? t.nextRunAt : null,
+      ...(run && typeof run.at === 'number' && (run.status === 'done' || run.status === 'error')
+        ? {
+            lastRun: {
+              at: run.at,
+              status: run.status,
+              ...(typeof run.sessionId === 'string' ? { sessionId: run.sessionId } : {}),
+              ...(typeof run.error === 'string' ? { error: run.error.slice(0, 500) } : {}),
+              ...(run.late === true ? { late: true } : {}),
+              ...(run.telegram === 'sent' || run.telegram === 'not-sent' ? { telegram: run.telegram } : {}),
+            },
+          }
+        : {}),
+    })
+  }
+  return out.slice(0, TASKS_MAX)
+}
+
+/** Tasks whose time has come, the earliest first */
+export function dueTasks(tasks: ScheduledTask[], now: number): ScheduledTask[] {
+  return tasks
+    .filter((t) => t.enabled && t.nextRunAt !== null && t.nextRunAt <= now)
+    .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))
+}
+
+/**
+ * What a task looks like after a run that began at `startedAt` for the time `dueAt`: the next time is counted from
+ * now (so a computer that slept does not run the missed times one after another), and a task that was to run once
+ * is switched off.
+ */
+export function afterRun(task: ScheduledTask, run: Omit<TaskRun, 'late'>, dueAt: number, now: number): ScheduledTask {
+  const next = nextRunAfter(task.schedule, now)
+  return {
+    ...task,
+    lastRun: { ...run, ...(run.at - dueAt > LATE_AFTER_MS ? { late: true } : {}) },
+    nextRunAt: next,
+    enabled: task.schedule.kind === 'once' ? false : task.enabled,
+  }
+}
+
+/** What goes to Telegram first: which task this is */
+export function taskHeader(task: Pick<ScheduledTask, 'name'>, late: boolean): string {
+  return `⏰ ${task.name}${late ? ' (missed its time, ran later)' : ''}`
+}

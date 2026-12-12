@@ -255,7 +255,8 @@ export async function orchestrateGeneration(
       // the user's notes, when they allowed the model to search them
       notes: globalSettings.notesForModel === true ? getNotes : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
-      readOnlyTools: answeredUserMessage?.telegram?.restricted === true,
+      readOnlyTools:
+        answeredUserMessage?.telegram?.restricted === true || answeredUserMessage?.scheduled?.restricted === true,
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
@@ -265,12 +266,12 @@ export async function orchestrateGeneration(
     const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
     // not for a Telegram reply: tables render there, diagrams and pictures from the app's own scheme do not
     const visualHints =
-      globalSettings.visualHints !== false && !answeredUserMessage?.telegram
+      globalSettings.visualHints !== false && !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled?.prompt
         ? composeVisualHints({ toolNames, webPictures: globalSettings.webPicturesInAnswers !== false })
         : ''
     const tailBlock = buildTailBlock({
       instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
-      answerNotes: [answeredUserMessage?.telegram?.prompt, copilotCall ? copilotAnswerNote(copilotCall) : '']
+      answerNotes: [answeredUserMessage?.telegram?.prompt, answeredUserMessage?.scheduled?.prompt, copilotCall ? copilotAnswerNote(copilotCall) : '']
         .filter(Boolean)
         .join('\n\n'),
       includeMetadata: globalSettings.injectDefaultMetadata !== false,

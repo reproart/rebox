@@ -1,0 +1,106 @@
+import { type CopilotDetail, createMessage, type Message } from '@shared/types'
+import { type ScheduledTask, TASK_TIMEOUT_MS, type TaskRun, taskHeader } from '@shared/tasks'
+import type { ReplyDone } from '@/stores/replyEvents'
+import { replyText } from '../telegram/bridge'
+
+/**
+ * Runs one scheduled task: a new chat with the task's prompt as the first message (answered the way of the task's
+ * copilot, when it has one), without Shell and without changing files, because nobody is there to confirm. The answer
+ * goes to Telegram when the task asks for it. Everything outside comes in through `RunnerDeps`, so tests need no window.
+ */
+
+export interface RunnerDeps {
+  now(): number
+  /** a new chat that the window does not switch to; resolves with its id */
+  createChat(name: string): Promise<string>
+  getCopilot(id: string): Promise<CopilotDetail | undefined>
+  makeCopilotCall(copilot: CopilotDetail): NonNullable<Message['copilotCall']>
+  submit(sessionId: string, message: Message): Promise<void>
+  /** listens for the end of the answers; returns how to stop listening */
+  onReplyDone(listener: (reply: ReplyDone) => void): () => void
+  /** stops the generation of a chat */
+  abort(sessionId: string): Promise<void>
+  /** the instructions for answers read in Telegram */
+  telegramState(): Promise<{ answerPrompt: string }>
+  /** sends text to the linked Telegram account; false when it cannot be sent */
+  notifyTelegram(text: string): Promise<boolean>
+  formatDate(at: number): string
+  timeoutMs?: number
+}
+
+export type RunOutcome = Omit<TaskRun, 'late'>
+
+export function createTaskRunner(deps: RunnerDeps) {
+  return async function runTask(task: ScheduledTask, ctx: { late: boolean }): Promise<RunOutcome> {
+    const startedAt = deps.now()
+    const finish = async (
+      status: TaskRun['status'],
+      text: string,
+      sessionId?: string,
+      error?: string
+    ): Promise<RunOutcome> => {
+      let telegram: TaskRun['telegram']
+      if (task.telegram) {
+        const sent = await deps.notifyTelegram(`${taskHeader(task, ctx.late)}\n\n${text}`).catch(() => false)
+        telegram = sent ? 'sent' : 'not-sent'
+      }
+      return {
+        at: startedAt,
+        status,
+        ...(sessionId ? { sessionId } : {}),
+        ...(error ? { error } : {}),
+        ...(telegram ? { telegram } : {}),
+      }
+    }
+
+    let sessionId: string | undefined
+    try {
+      const state = task.telegram ? await deps.telegramState() : undefined
+      const chat = await deps.createChat(`${task.name} — ${deps.formatDate(startedAt)} #task`)
+      sessionId = chat
+      const message = createMessage('user', task.prompt)
+      message.scheduled = {
+        taskId: task.id,
+        taskName: task.name,
+        restricted: true,
+        ...(state?.answerPrompt ? { prompt: state.answerPrompt } : {}),
+      }
+      if (task.copilotId) {
+        const copilot = await deps.getCopilot(task.copilotId)
+        if (copilot) message.copilotCall = deps.makeCopilotCall(copilot)
+      }
+
+      const reply = await new Promise<ReplyDone | 'timeout'>((resolve, reject) => {
+        const stop = deps.onReplyDone((r) => {
+          if (r.sessionId !== chat || (r.userMessage && r.userMessage.id !== message.id)) return
+          clearTimeout(timer)
+          stop()
+          resolve(r)
+        })
+        const timer = setTimeout(() => {
+          stop()
+          resolve('timeout')
+        }, deps.timeoutMs ?? TASK_TIMEOUT_MS)
+        deps.submit(chat, message).catch((err) => {
+          clearTimeout(timer)
+          stop()
+          reject(err)
+        })
+      })
+
+      if (reply === 'timeout') {
+        await deps.abort(chat).catch(() => undefined)
+        const error = 'The task took too long and was stopped.'
+        return finish('error', `⚠️ ${error}`, chat, error)
+      }
+      const text = replyText(reply)
+      if (reply.status === 'done' && !reply.message.error && !reply.message.errorCode) {
+        return finish('done', text, chat)
+      }
+      return finish('error', text, chat, text.replace(/^⚠️\s*/, '').slice(0, 500))
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      return finish('error', `⚠️ ${error}`, sessionId, error.slice(0, 500))
+    }
+  }
+}

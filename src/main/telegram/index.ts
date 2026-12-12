@@ -137,6 +137,10 @@ export function initTelegram(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('telegram:reply', async (_e, reply: TelegramReply) => {
     await connector.reply(reply)
   })
+  ipcMain.handle('telegram:notify', async (_e, text: unknown) => {
+    if (typeof text !== 'string' || !text.trim()) return false
+    return connector.notify(text.slice(0, 20_000))
+  })
   ipcMain.handle('telegram:busy', (_e, sessionId: string, busy: boolean) => {
     connector.setBusy(sessionId, busy)
   })

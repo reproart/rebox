@@ -532,3 +532,20 @@ describe('voice messages', () => {
     u.connector.stop()
   })
 })
+
+describe('notify', () => {
+  it('sends a message of its own to the linked account, and only when connected', async () => {
+    const t = await paired()
+    expect(await t.connector.notify('⏰ Digest\n\nNews')).toBe(true)
+    expect(t.sent.at(-1)).toMatchObject({ chatId: 50 })
+    expect(t.sent.at(-1)?.text).toContain('Digest')
+    t.connector.stop()
+
+    const unlinked = setup()
+    await unlinked.connector.connect({ token: 'T', sessionId: 'chat-1' })
+    expect(await unlinked.connector.notify('x')).toBe(false)
+    expect(unlinked.sent).toEqual([])
+    unlinked.connector.stop()
+    expect(await setup().connector.notify('x')).toBe(false)
+  })
+})

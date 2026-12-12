@@ -459,6 +459,17 @@ export class TelegramConnector {
     await this.say(p.chatId, reply.text, true)
   }
 
+  /**
+   * A message of Rebox's own to the linked account, whatever chat it belongs to (the result of a scheduled task).
+   * False when nothing can be sent: the bot is off, not linked yet, or not connected.
+   */
+  async notify(text: string): Promise<boolean> {
+    const p = this.persisted
+    if (!this.api || !p.userId || !p.chatId || this.state !== 'connected') return false
+    await this.say(p.chatId, text, true)
+    return true
+  }
+
   setBusy(sessionId: string, busy: boolean) {
     const p = this.persisted
     if (!this.api || !p.chatId || sessionId !== p.sessionId) return

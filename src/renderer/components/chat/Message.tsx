@@ -254,6 +254,15 @@ const _Message: FC<Props> = (props) => {
     })
   }
 
+  if (msg.role === 'user' && msg.scheduled) {
+    tips.unshift({
+      label: msg.scheduled.taskName,
+      tooltip: (msg.scheduled.restricted
+        ? t('Sent by a scheduled task. The answer ran without Shell and without changing files.')
+        : t('Sent by a scheduled task.')) as string,
+    })
+  }
+
   if (msg.role === 'user' && msg.copilotCall) {
     tips.unshift({
       label: `/${msg.copilotCall.name}`,
