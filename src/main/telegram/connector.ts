@@ -6,7 +6,13 @@ import {
   type TelegramReply,
   type TelegramStatus,
 } from '../../shared/telegram'
-import { type TelegramApi, TelegramApiError, type TelegramMessage, type TelegramUpdate } from './api'
+import {
+  TELEGRAM_DOWNLOAD_MAX_BYTES,
+  type TelegramApi,
+  TelegramApiError,
+  type TelegramMessage,
+  type TelegramUpdate,
+} from './api'
 import { telegramChunks } from './format'
 
 /**
@@ -32,7 +38,13 @@ export interface PersistedTelegram {
   answerPrompt?: string
 }
 
-export type ApiLike = Pick<TelegramApi, 'getMe' | 'getUpdates' | 'sendMessage' | 'sendChatAction'>
+export type ApiLike = Pick<
+  TelegramApi,
+  'getMe' | 'getUpdates' | 'sendMessage' | 'sendChatAction' | 'getFile' | 'downloadFile'
+>
+
+/** What recognizing a voice message came to: the words, or what to tell the user */
+export type VoiceTranscript = { ok: true; text: string } | { ok: false; error: string }
 
 export interface Deps {
   createApi(token: string): ApiLike
@@ -43,6 +55,8 @@ export interface Deps {
   onStatus(status: TelegramStatus): void
   /** the app may not use the network on its own (Settings → General) */
   networkAllowed(): boolean
+  /** speech to text for a voice message (Ogg/Opus bytes); absent where there is no recognizer */
+  transcribeVoice?(audio: Buffer): Promise<VoiceTranscript>
   log(message: string, err?: unknown): void
   now(): number
   randomCode(): string
@@ -310,8 +324,42 @@ export class TelegramConnector {
     // once linked, nobody else is answered, not even with "no"
     if (m.from.id !== p.userId) return
 
-    if (!text) return this.say(m.chat.id, 'Only text messages are supported for now.')
+    if (!text && m.voice) return this.handleVoice(m.chat.id, m.voice)
+    if (!text) return this.say(m.chat.id, 'Only text and voice messages are supported for now.')
     if (text.startsWith('/')) return this.command(m.chat.id, text)
+    this.accept(text)
+  }
+
+  /** A voice message: recognized here, shown back to the user so a misheard word is seen, then handled as text */
+  private async handleVoice(chatId: number, voice: NonNullable<TelegramMessage['voice']>) {
+    const api = this.api
+    if (!api) return
+    if (!this.deps.transcribeVoice) return this.say(chatId, 'Only text messages are supported for now.')
+    if (voice.file_size && voice.file_size > TELEGRAM_DOWNLOAD_MAX_BYTES) {
+      return this.say(chatId, 'That voice message is too large to download.')
+    }
+    // recognition takes a while: show that something is going on
+    void api.sendChatAction(chatId, 'typing').catch(() => undefined)
+    let audio: Buffer
+    try {
+      const file = await api.getFile(voice.file_id)
+      if (!file.file_path) throw new Error('Telegram gave no path for the file')
+      audio = await api.downloadFile(file.file_path)
+    } catch (err) {
+      this.deps.log('telegram: downloading a voice message failed', err)
+      return this.say(chatId, 'Could not download the voice message from Telegram. Try sending it again.')
+    }
+    let result: VoiceTranscript
+    try {
+      result = await this.deps.transcribeVoice(audio)
+    } catch (err) {
+      this.deps.log('telegram: recognizing a voice message failed', err)
+      return this.say(chatId, 'Could not recognize the voice message.')
+    }
+    if (!result.ok) return this.say(chatId, result.error)
+    const text = result.text.trim()
+    if (!text) return this.say(chatId, 'I could not make out any speech in that voice message.')
+    await this.say(chatId, `🎤 ${text}`)
     this.accept(text)
   }
 

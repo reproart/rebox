@@ -76,4 +76,30 @@ describe('TelegramApi', () => {
     expect(bodies[0]).toEqual({ chat_id: 5, text: 'plain', link_preview_options: { is_disabled: true } })
     expect(bodies[1]).toMatchObject({ parse_mode: 'HTML' })
   })
+
+  it('asks for a file by its id and downloads it from /file/bot<token>/<path>', async () => {
+    const fetchImpl = vi.fn(async () => reply({ ok: true, result: { file_id: 'v1', file_path: 'voice/1.oga' } }))
+    const download = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+    }))
+    const api = new TelegramApi('123:abc', 'https://tg.example', fetchImpl as unknown as FetchLike, download)
+    expect((await api.getFile('v1')).file_path).toBe('voice/1.oga')
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://tg.example/bot123:abc/getFile',
+      expect.objectContaining({ body: '{"file_id":"v1"}' })
+    )
+    expect(await api.downloadFile('voice/1.oga')).toEqual(Buffer.from([1, 2, 3]))
+    expect(download).toHaveBeenCalledWith('https://tg.example/file/bot123:abc/voice/1.oga')
+  })
+
+  it('reports a failed download', async () => {
+    const api = new TelegramApi('t', 'https://tg.example', undefined, (async () => ({
+      ok: false,
+      status: 404,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    })) as never)
+    await expect(api.downloadFile('x')).rejects.toMatchObject({ code: 404 })
+  })
 })

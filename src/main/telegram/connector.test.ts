@@ -6,11 +6,19 @@ import {
   type TelegramStatus,
 } from '../../shared/telegram'
 import { TelegramApiError, type TelegramUpdate } from './api'
-import { type ApiLike, type Deps, type PersistedTelegram, TelegramConnector } from './connector'
+import { type ApiLike, type Deps, type PersistedTelegram, TelegramConnector, type VoiceTranscript } from './connector'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
-function setup(options: { persisted?: PersistedTelegram; token?: string; network?: boolean; window?: boolean } = {}) {
+function setup(
+  options: {
+    persisted?: PersistedTelegram
+    token?: string
+    network?: boolean
+    window?: boolean
+    transcribe?: (audio: Buffer) => Promise<VoiceTranscript>
+  } = {}
+) {
   const sent: { chatId: number; text: string; mode?: string }[] = []
   const incoming: TelegramIncoming[] = []
   const statuses: TelegramStatus[] = []
@@ -55,6 +63,8 @@ function setup(options: { persisted?: PersistedTelegram; token?: string; network
       actions.push(chatId)
       return true
     }),
+    getFile: vi.fn(async (fileId: string) => ({ file_id: fileId, file_path: `voice/${fileId}.oga` })),
+    downloadFile: vi.fn(async () => Buffer.from('ogg-bytes')),
   } as unknown as ApiLike
 
   const deps: Deps = {
@@ -68,6 +78,7 @@ function setup(options: { persisted?: PersistedTelegram; token?: string; network
     },
     onStatus: (s) => statuses.push(s),
     networkAllowed: () => options.network !== false,
+    transcribeVoice: options.transcribe,
     log: () => {},
     now: () => now,
     randomCode: () => 'ABCD2345',
@@ -89,9 +100,19 @@ function setup(options: { persisted?: PersistedTelegram; token?: string; network
       text,
     },
   })
+  const voiceMessage = (userId: number, fileSize?: number): TelegramUpdate => ({
+    update_id: nextUpdateId++,
+    message: {
+      message_id: nextUpdateId,
+      from: { id: userId, first_name: `User${userId}` },
+      chat: { id: userId * 10, type: 'private' },
+      voice: { file_id: 'v1', duration: 4, mime_type: 'audio/ogg', file_size: fileSize },
+    },
+  })
   return {
     connector,
     api,
+    voiceMessage,
     sent,
     incoming,
     statuses,
@@ -291,7 +312,7 @@ describe('messages from the linked account', () => {
     await t.connector.handleUpdate(t.message(5, '/nope'))
     expect(t.incoming).toEqual([])
     expect(t.sent.map((s) => s.text)).toEqual([
-      'Only text messages are supported for now.',
+      'Only text and voice messages are supported for now.',
       expect.stringContaining('linked to the Rebox chat "Work"'),
       expect.stringContaining('Rebox window: open'),
       'Unknown command. /help',
@@ -440,5 +461,74 @@ describe('polling', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(t.statuses.some((s) => s.error?.includes('Another program'))).toBe(true)
     t.connector.stop()
+  })
+})
+
+describe('voice messages', () => {
+  async function pairedWith(transcribe?: (audio: Buffer) => Promise<VoiceTranscript>) {
+    const t = setup({ transcribe })
+    await t.connector.connect({ token: 'T', sessionId: 'chat-1', sessionName: 'Work' })
+    t.connector.windowReady()
+    await t.connector.handleUpdate(t.message(5, 'ABCD2345'))
+    t.sent.length = 0
+    return t
+  }
+
+  it('recognizes the words, shows them back and handles them as a text message', async () => {
+    const transcribe = vi.fn(async () => ({ ok: true as const, text: ' what is the weather ' }))
+    const t = await pairedWith(transcribe)
+    await t.connector.handleUpdate(t.voiceMessage(5))
+    expect(t.api.getFile).toHaveBeenCalledWith('v1')
+    expect(transcribe).toHaveBeenCalledWith(Buffer.from('ogg-bytes'))
+    expect(t.sent.map((s) => s.text)).toEqual(['🎤 what is the weather'])
+    expect(t.incoming).toHaveLength(1)
+    expect(t.incoming[0]).toMatchObject({ sessionId: 'chat-1', text: 'what is the weather' })
+    expect(t.actions).toContain(50)
+    t.connector.stop()
+  })
+
+  it('tells what went wrong and sends nothing to the chat', async () => {
+    const failing = await pairedWith(async () => ({ ok: false, error: 'Voice messages need the speech model.' }))
+    await failing.connector.handleUpdate(failing.voiceMessage(5))
+    expect(failing.sent.map((s) => s.text)).toEqual(['Voice messages need the speech model.'])
+    expect(failing.incoming).toEqual([])
+    failing.connector.stop()
+
+    const silent = await pairedWith(async () => ({ ok: true, text: '  ' }))
+    await silent.connector.handleUpdate(silent.voiceMessage(5))
+    expect(silent.sent[0].text).toContain('could not make out any speech')
+    expect(silent.incoming).toEqual([])
+    silent.connector.stop()
+
+    const crashing = await pairedWith(async () => {
+      throw new Error('boom')
+    })
+    await crashing.connector.handleUpdate(crashing.voiceMessage(5))
+    expect(crashing.sent[0].text).toBe('Could not recognize the voice message.')
+    crashing.connector.stop()
+  })
+
+  it('says so when the file cannot be downloaded or is too large', async () => {
+    const t = await pairedWith(async () => ({ ok: true, text: 'x' }))
+    ;(t.api.downloadFile as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('network'))
+    await t.connector.handleUpdate(t.voiceMessage(5))
+    expect(t.sent[0].text).toContain('Could not download')
+    await t.connector.handleUpdate(t.voiceMessage(5, 30 * 1024 * 1024))
+    expect(t.sent[1].text).toContain('too large')
+    expect(t.incoming).toEqual([])
+    t.connector.stop()
+  })
+
+  it('keeps the old answer where there is no recognizer, and ignores a stranger', async () => {
+    const t = await pairedWith(undefined)
+    await t.connector.handleUpdate(t.voiceMessage(5))
+    expect(t.sent[0].text).toBe('Only text messages are supported for now.')
+    t.connector.stop()
+    const transcribe = vi.fn(async () => ({ ok: true as const, text: 'hi' }))
+    const u = await pairedWith(transcribe)
+    await u.connector.handleUpdate(u.voiceMessage(6))
+    expect(transcribe).not.toHaveBeenCalled()
+    expect(u.sent).toEqual([])
+    u.connector.stop()
   })
 })

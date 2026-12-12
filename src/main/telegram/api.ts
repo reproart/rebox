@@ -26,8 +26,26 @@ export interface TelegramMessage {
   from?: TelegramUser
   chat: { id: number; type: string }
   text?: string
+  /** a voice message: Ogg/Opus */
+  voice?: { file_id: string; duration?: number; mime_type?: string; file_size?: number }
   date?: number
 }
+
+export interface TelegramFile {
+  file_id: string
+  file_size?: number
+  /** where the file can be downloaded from */
+  file_path?: string
+}
+
+/** The Bot API lets a bot download files up to this size */
+export const TELEGRAM_DOWNLOAD_MAX_BYTES = 20 * 1024 * 1024
+
+export type DownloadLike = (url: string) => Promise<{
+  ok: boolean
+  status: number
+  arrayBuffer(): Promise<ArrayBuffer>
+}>
 
 export interface TelegramUpdate {
   update_id: number
@@ -47,7 +65,8 @@ export class TelegramApi {
   constructor(
     private token: string,
     private base = process.env.REBOX_TELEGRAM_API || 'https://api.telegram.org',
-    private fetchImpl: FetchLike = fetch as unknown as FetchLike
+    private fetchImpl: FetchLike = fetch as unknown as FetchLike,
+    private downloadImpl: DownloadLike = fetch as unknown as DownloadLike
   ) {}
 
   async call<T>(method: string, params: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
@@ -118,6 +137,24 @@ export class TelegramApi {
       ...(parseMode ? { parse_mode: parseMode } : {}),
       link_preview_options: { is_disabled: true },
     })
+  }
+
+  getFile(fileId: string) {
+    return this.call<TelegramFile>('getFile', { file_id: fileId })
+  }
+
+  /** The bytes of a file that getFile named. Throws when it cannot be had. */
+  async downloadFile(filePath: string): Promise<Buffer> {
+    let res: Awaited<ReturnType<DownloadLike>>
+    try {
+      res = await this.downloadImpl(`${this.base}/file/bot${this.token}/${filePath}`)
+    } catch (err) {
+      throw new TelegramApiError(`Network error: ${err instanceof Error ? err.message : String(err)}`, 0)
+    }
+    if (!res.ok) throw new TelegramApiError(`Telegram answered with HTTP ${res.status} for the file`, res.status)
+    const bytes = Buffer.from(await res.arrayBuffer())
+    if (bytes.length > TELEGRAM_DOWNLOAD_MAX_BYTES) throw new TelegramApiError('The file is too large', 0)
+    return bytes
   }
 
   sendChatAction(chatId: number, action = 'typing') {

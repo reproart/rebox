@@ -1,8 +1,10 @@
 import { app, type BrowserWindow, ipcMain, safeStorage } from 'electron'
 import type { TelegramReply } from '../../shared/telegram'
 import { getSettings, store } from '../store-node'
+import { isInstalled, transcribe } from '../voice'
 import { getLogger } from '../util'
 import { TelegramApi } from './api'
+import { decodeOggOpus } from './voice-message'
 import { type Deps, type PersistedTelegram, randomPairingCode, TelegramConnector } from './connector'
 
 const log = getLogger('telegram')
@@ -67,6 +69,26 @@ export function initTelegram(getWindow: () => BrowserWindow | null) {
     },
     onStatus: (status) => send('telegram:status-changed', status),
     networkAllowed: () => getSettings().backgroundNetwork !== false,
+    transcribeVoice: async (audio) => {
+      // the same model and language as the voice input of the window (Settings → Voice input)
+      const voice = getSettings().voice
+      const model = voice?.model ?? 'base'
+      if (!(await isInstalled(model))) {
+        return {
+          ok: false,
+          error: 'Voice messages need the speech model. Install it in Rebox: Settings → Voice input.',
+        }
+      }
+      let samples: Float32Array
+      try {
+        samples = await decodeOggOpus(new Uint8Array(audio))
+      } catch (err) {
+        log.warn('telegram: a voice message could not be decoded', err)
+        return { ok: false, error: 'Could not read this voice message.' }
+      }
+      const result = await transcribe(samples, model, voice?.language ?? '')
+      return result.ok ? { ok: true, text: result.text } : { ok: false, error: result.error }
+    },
     log: (message, err) => log.warn(message, err),
     now: () => Date.now(),
     randomCode: randomPairingCode,

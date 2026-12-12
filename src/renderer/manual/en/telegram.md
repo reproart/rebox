@@ -6,7 +6,7 @@ Link a **Telegram bot** to one Rebox chat and you can talk to that chat from you
 
 - Rebox polls Telegram from your computer; no server and no open port are needed. The price is that **Rebox must be running** on the computer. While its window is closed, messages wait (up to an hour) and the bot says so once.
 - Only **you** are answered. The bot is linked to your Telegram account by a one-time code; everyone else gets no reply at all.
-- Text only for now. Photos, files and voice messages get a short refusal.
+- Text and **voice messages**. Photos and files get a short refusal. A voice message is recognized on your computer by the speech model of **Settings → Voice input** (the same model and language; install it there once). The bot sends the words back (*🎤 …*) so you see what was heard, and then the text is handled as if you had typed it. A recording longer than 10 minutes or bigger than 20 MB is refused; nothing leaves the computer except the download from Telegram.
 - One answer at a time: a message that arrives while the chat is busy (also with something you typed on the computer) waits its turn.
 
 ## Set it up
