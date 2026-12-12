@@ -92,6 +92,8 @@ describe('answer notes', () => {
 
   it('tells the model to say aloud what it will need from a long read', () => {
     expect(EPHEMERAL_TOOL_RESULTS_NOTE).toContain('think aloud')
+    // reading it again costs time: that is the reason to write the facts down
+    expect(EPHEMERAL_TOOL_RESULTS_NOTE).toContain('read_tool_result brings it back, but that costs time')
   })
 
   it('puts what was found for a message into the block, before the notes on how to answer', () => {

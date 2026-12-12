@@ -25,7 +25,7 @@ export const TAIL_SEPARATOR = '\n\n---\n\n'
  * itself stays, so it is told to say aloud, while it reads, what it will need: this is its memory of a long text.
  */
 export const EPHEMERAL_TOOL_RESULTS_NOTE = `## Reading long material
-A large tool result is full only in the turn that produced it; later it is a short note. Your own words stay, so think aloud as you read:
+A large tool result is full only in the turn that produced it; later it is a short note (read_tool_result brings it back, but that costs time). Your own words stay, so think aloud as you read:
 - after each part, write what you may need later: key facts, figures, names, short exact quotes, and where they are (page, section, offset);
 - before the next part, say what is still missing;
 - end with what matters for the user's likely next questions.
