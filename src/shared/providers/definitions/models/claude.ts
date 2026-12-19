@@ -26,6 +26,10 @@ interface Options {
 export default class Claude extends AbstractAISDKModel {
   public name = 'Claude'
 
+  isSupportToolResultMedia() {
+    return true
+  }
+
   protected getThinkingFamily(): ThinkingFamily {
     return { kind: 'anthropic' }
   }

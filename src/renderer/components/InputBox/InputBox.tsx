@@ -36,6 +36,7 @@ import {
   IconCirclePlus,
   IconFolder,
   IconHammer,
+  IconShieldOff,
   IconLink,
   IconMessageChatbot,
   IconPhoto,
@@ -390,6 +391,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
     const { session: currentSession } = useSession(sessionId || null)
     // the provider's prompt cache over the answers of this chat (when it says), and a fall of it
+    const autoApproveAll = useSettingsStore((s) => s.mcp.autoApproveAll === true)
     const cacheStats = useMemo(
       () => ({ recent: recentCache(currentSession?.messages ?? []), drop: cacheDrop(currentSession?.messages ?? []) }),
       [currentSession?.messages]
@@ -1859,6 +1861,13 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       </UnstyledButton>
                     )}
                   </MCPMenu>
+                )}
+                {featureFlags.mcp && autoApproveAll && (
+                  <Tooltip label={t('Tools of your MCP servers run without asking (Settings → MCP)')} withArrow>
+                    <span className="flex items-center text-orange-500" data-testid="auto-approve-hint">
+                      <IconShieldOff size={toolbarIconSize - 2} strokeWidth={1.5} />
+                    </span>
+                  </Tooltip>
                 )}
 
                 {featureFlags.knowledgeBase && !isSmallScreen && (

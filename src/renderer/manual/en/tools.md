@@ -24,11 +24,14 @@ Without the Files server the model also has **calculate**: exact arithmetic, per
 
 ## Asking before it acts
 
-Rebox asks before running an MCP tool: **Deny**, **Allow once** or **Always allow**. Tools the server marks as read-only (reading, searching) run without asking. In **Settings → MCP → Tool Permissions** you can:
+Rebox asks before running an MCP tool: **Deny**, **Allow once**, **Always allow** (this tool) or, for a server you added yourself, **Allow all tools of this server**. Tools the server marks as read-only (reading, searching) run without asking. In **Settings → MCP → Tool Permissions** you can:
 
 - see and **Revoke** the tools you allowed for good;
 - turn *Run read-only tools without asking* off;
+- **Run tools without asking**: a switch for each of **your own** MCP servers (the same as *Allow all tools of this server* in the dialog) and one for **all of them**. The second is for when the questions would be too many to use the app at all: it is off by default, shows a red warning (any tool of your servers then runs the moment the model asks, one that deletes data too) and puts a **shield mark in the toolbar** of every chat while it is on. The built-in servers never take part: file changes, Shell commands, tasks and the notes folder keep their own questions;
 - set **Max tool steps per reply** (30 by default). When the limit is reached the reply stops with a note: answer "continue" to let the model go on.
+
+**Pictures and sounds in a tool's result.** A server may attach a picture (a plan, a screenshot, a chart) to every answer. A model that is sent it as text pays for the whole base64: 75 to 130 thousand tokens a picture, again at every step of the reply. So Rebox **never sends such a part as text**: the model reads a short note (*[image: image/png, 98 KB — shown to the user in the tool card…]*), and the picture is **kept apart from the chat** and drawn in the tool's card. Where the provider takes pictures in a tool's result (Anthropic, Google Gemini, OpenAI Responses) and the model sees pictures, the newest result goes as the real picture (a thousand tokens or two); earlier ones are notes again. Sounds and other files are notes.
 
 Two servers decide on their own: every **change to a file** and every **Shell command** asks you in a separate system window, whatever you allowed before.
 

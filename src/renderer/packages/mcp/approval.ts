@@ -17,13 +17,22 @@ export interface ToolApprovalRequest {
 }
 
 /** What the approval dialog resolves with */
-export type ToolApprovalChoice = 'allow-once' | 'allow-always' | 'deny'
+export type ToolApprovalChoice = 'allow-once' | 'allow-always' | 'allow-server' | 'deny'
 
 export type ToolApprovalDecision = 'allow' | 'deny'
 
 type ApprovalPolicy = {
   allowedTools?: Record<string, string[]>
   autoApproveReadOnly?: boolean
+  /** the user's own servers (the built-in ones are not in this list) */
+  servers?: { id: string }[]
+  trustedServers?: string[]
+  autoApproveAll?: boolean
+}
+
+/** A server the user added themselves: only those can be trusted as a whole */
+export function isCustomServer(policy: Pick<ApprovalPolicy, 'servers'>, serverId: string): boolean {
+  return !!policy.servers?.some((s) => s.id === serverId)
 }
 
 /** Decides without asking when possible; returns null when the user has to be asked. */
@@ -35,6 +44,13 @@ export function getPolicyDecision(
     return 'allow'
   }
   if (request.readOnly && policy.autoApproveReadOnly !== false) {
+    return 'allow'
+  }
+  // the user's own servers: trusted one by one, or all at once (the built-in servers ask in their own way)
+  if (
+    isCustomServer(policy, request.serverId) &&
+    (policy.autoApproveAll || policy.trustedServers?.includes(request.serverId))
+  ) {
     return 'allow'
   }
   return null
@@ -98,6 +114,21 @@ export function allowToolAlways(serverId: string, toolName: string) {
   })
 }
 
+/** "Allow all tools of this server": from now on none of them asks */
+export function trustServer(serverId: string) {
+  settingsStore.getState().setSettings((draft) => {
+    if (!isCustomServer(draft.mcp, serverId)) return
+    const list = draft.mcp.trustedServers ?? []
+    if (!list.includes(serverId)) draft.mcp.trustedServers = [...list, serverId]
+  })
+}
+
+export function untrustServer(serverId: string) {
+  settingsStore.getState().setSettings((draft) => {
+    draft.mcp.trustedServers = (draft.mcp.trustedServers ?? []).filter((id) => id !== serverId)
+  })
+}
+
 export function revokeAllowedTool(serverId: string, toolName: string) {
   settingsStore.getState().setSettings((draft) => {
     const list = draft.mcp.allowedTools?.[serverId]
@@ -137,6 +168,8 @@ function askUser(request: ToolApprovalRequest): Promise<ToolApprovalChoice> {
         toolTitle: request.toolTitle,
         args: request.args,
         noAlways: request.noAlways,
+        // one answer for every tool of the server: only for the user's own servers
+        canTrustServer: !request.noAlways && isCustomServer(settingsStore.getState().mcp, request.serverId),
       }) as Promise<ToolApprovalChoice | undefined>
       const choice = await Promise.race([shown, aborted])
       return choice ?? 'deny'
@@ -156,6 +189,9 @@ export async function requestToolApproval(request: ToolApprovalRequest): Promise
   const choice = await askUser(request)
   if (choice === 'allow-always' && !request.noAlways) {
     allowToolAlways(request.serverId, request.toolName)
+  }
+  if (choice === 'allow-server' && !request.noAlways) {
+    trustServer(request.serverId)
   }
   return choice === 'deny' ? 'deny' : 'allow'
 }

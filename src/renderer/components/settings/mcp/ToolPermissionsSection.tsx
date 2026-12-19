@@ -1,8 +1,8 @@
-import { Flex, NumberInput, Pill, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Flex, NumberInput, Pill, Stack, Switch, Text } from '@mantine/core'
 import { DEFAULT_MAX_TOOL_STEPS } from '@shared/types'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { revokeAllowedTool } from '@/packages/mcp/approval'
+import { revokeAllowedTool, trustServer, untrustServer } from '@/packages/mcp/approval'
 import { BUILTIN_MCP_SERVERS } from '@/packages/mcp/builtin'
 import { useMcpSettings, useSettingsStore } from '@/stores/settingsStore'
 
@@ -38,6 +38,58 @@ export const ToolPermissionsSection: FC = () => {
         label={t('Run read-only tools without asking')}
         description={t('Applies to tools the server marks as read-only.')}
       />
+
+      {/* the user's own servers: no questions at all, for one of them or for every one */}
+      <Stack gap={8}>
+        <Text size="sm" fw={500}>
+          {t('Run tools without asking')}
+        </Text>
+        <Text size="xs" c="chatbox-tertiary">
+          {t(
+            'For your own servers only. The built-in Files, Shell and Core servers keep their own confirmations whatever you choose here.'
+          )}
+        </Text>
+        {mcp.servers.length === 0 ? (
+          <Text size="xs" c="chatbox-tertiary">
+            {t('You have no MCP servers of your own yet.')}
+          </Text>
+        ) : (
+          mcp.servers.map((server) => (
+            <Switch
+              key={server.id}
+              size="sm"
+              data-testid={`trust-${server.id}`}
+              label={server.name}
+              disabled={mcp.autoApproveAll === true}
+              checked={mcp.autoApproveAll === true || (mcp.trustedServers ?? []).includes(server.id)}
+              onChange={(e) => (e.currentTarget.checked ? trustServer(server.id) : untrustServer(server.id))}
+            />
+          ))
+        )}
+        <Switch
+          size="sm"
+          mt={4}
+          color="red"
+          data-testid="auto-approve-all"
+          checked={mcp.autoApproveAll === true}
+          onChange={(e) => {
+            const checked = e.currentTarget.checked
+            setSettings((draft) => {
+              draft.mcp.autoApproveAll = checked
+            })
+          }}
+          label={t('Run the tools of all my servers without asking')}
+        />
+        {mcp.autoApproveAll === true && (
+          <Alert color="red" variant="light" p="xs">
+            <Text size="xs">
+              {t(
+                'Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.'
+              )}
+            </Text>
+          </Alert>
+        )}
+      </Stack>
 
       <NumberInput
         maw={320}

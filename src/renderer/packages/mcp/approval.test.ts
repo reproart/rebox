@@ -6,7 +6,13 @@ vi.mock('@ebay/nice-modal-react', () => ({
   default: { show: (...a: unknown[]) => show(...a), hide: (...a: unknown[]) => hide(...a) },
 }))
 
-type McpState = { allowedTools?: Record<string, string[]>; autoApproveReadOnly?: boolean }
+type McpState = {
+  allowedTools?: Record<string, string[]>
+  autoApproveReadOnly?: boolean
+  servers?: { id: string }[]
+  trustedServers?: string[]
+  autoApproveAll?: boolean
+}
 const state: { mcp: McpState } = { mcp: {} }
 vi.mock('@/stores/settingsStore', () => ({
   settingsStore: {
@@ -17,9 +23,15 @@ vi.mock('@/stores/settingsStore', () => ({
   },
 }))
 
-const { formatToolArgs, getPolicyDecision, requestToolApproval, revokeAllowedTool, toolDeniedResult } = await import(
-  './approval'
-)
+const {
+  formatToolArgs,
+  getPolicyDecision,
+  requestToolApproval,
+  revokeAllowedTool,
+  toolDeniedResult,
+  trustServer,
+  untrustServer,
+} = await import('./approval')
 
 const base = { serverId: 's1', serverName: 'files', toolName: 'write_file', args: { path: '/tmp/a' }, readOnly: false }
 
@@ -29,6 +41,25 @@ describe('getPolicyDecision', () => {
     expect(getPolicyDecision({}, { ...base, readOnly: true })).toBe('allow')
     expect(getPolicyDecision({ autoApproveReadOnly: false }, { ...base, readOnly: true })).toBeNull()
     expect(getPolicyDecision({ allowedTools: { other: ['write_file'] } }, base)).toBeNull()
+  })
+})
+
+describe('trusted servers', () => {
+  const own = { servers: [{ id: 's1' }] }
+
+  it('a trusted server of your own runs all its tools without asking, the others still ask', () => {
+    expect(getPolicyDecision({ ...own, trustedServers: ['s1'] }, base)).toBe('allow')
+    expect(getPolicyDecision({ ...own, trustedServers: ['s1'] }, { ...base, serverId: 's2' })).toBeNull()
+    expect(getPolicyDecision({ ...own, trustedServers: ['s2'] }, base)).toBeNull()
+  })
+
+  it('"all servers" covers every server of your own, and no built-in one', () => {
+    expect(getPolicyDecision({ ...own, autoApproveAll: true }, base)).toBe('allow')
+    expect(getPolicyDecision({ ...own, autoApproveAll: true }, { ...base, serverId: 'files' })).toBeNull()
+    expect(
+      getPolicyDecision({ ...own, autoApproveAll: true, trustedServers: ['files'] }, { ...base, serverId: 'files' })
+    ).toBeNull()
+    expect(getPolicyDecision({ autoApproveAll: true }, base)).toBeNull() // no server of that id among yours
   })
 })
 
@@ -67,6 +98,26 @@ describe('requestToolApproval', () => {
     expect(show).toHaveBeenCalledTimes(1)
     revokeAllowedTool('s1', 'write_file')
     expect(state.mcp.allowedTools).toEqual({})
+  })
+
+  it('"allow all tools of this server" trusts the server, offered only for your own servers', async () => {
+    state.mcp = { servers: [{ id: 's1' }] }
+    show.mockResolvedValueOnce('allow-server')
+    await expect(requestToolApproval(base)).resolves.toBe('allow')
+    expect(show).toHaveBeenCalledWith('mcp-tool-approval', expect.objectContaining({ canTrustServer: true }))
+    expect(state.mcp.trustedServers).toEqual(['s1'])
+    // another tool of the same server does not ask any more
+    await expect(requestToolApproval({ ...base, toolName: 'delete_file' })).resolves.toBe('allow')
+    expect(show).toHaveBeenCalledTimes(1)
+    untrustServer('s1')
+    expect(state.mcp.trustedServers).toEqual([])
+    // a built-in server is not offered it, and the choice does nothing there
+    show.mockResolvedValueOnce('allow-server')
+    await expect(requestToolApproval({ ...base, serverId: 'files' })).resolves.toBe('allow')
+    expect(show).toHaveBeenLastCalledWith('mcp-tool-approval', expect.objectContaining({ canTrustServer: false }))
+    expect(state.mcp.trustedServers).toEqual([])
+    trustServer('files')
+    expect(state.mcp.trustedServers).toEqual([])
   })
 
   it('a request without "always allow" asks every time, whatever was allowed before, and remembers nothing', async () => {

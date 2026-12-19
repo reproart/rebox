@@ -1668,5 +1668,12 @@
   "{{cached}} of {{input}} input tokens came from the provider's prompt cache": "{{cached}} из {{input}} входных токенов взяты из кэша промпта провайдера",
   "Prompt cache": "Кэш промпта",
   "The share of the input that the provider took from its cache, over the last {{count}} answers": "Доля входных токенов, которые провайдер взял из кэша, по последним ответам ({{count}})",
-  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "Последний ответ попал в кэш только на {{after}}% (раньше: {{before}}%). Вероятно, изменились модель, инструменты или настройки, из-за чего провайдер читает весь запрос заново."
+  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "Последний ответ попал в кэш только на {{after}}% (раньше: {{before}}%). Вероятно, изменились модель, инструменты или настройки, из-за чего провайдер читает весь запрос заново.",
+  "Allow all tools of this server": "Разрешить все инструменты этого сервера",
+  "Run tools without asking": "Запускать инструменты без вопроса",
+  "For your own servers only. The built-in Files, Shell and Core servers keep their own confirmations whatever you choose here.": "Только для ваших собственных серверов. У встроенных Files, Shell и Core остаются их собственные подтверждения, что бы вы здесь ни выбрали.",
+  "You have no MCP servers of your own yet.": "У вас пока нет собственных MCP-серверов.",
+  "Run the tools of all my servers without asking": "Запускать инструменты всех моих серверов без вопроса",
+  "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.": "Любой инструмент ваших серверов теперь запускается в тот момент, как его попросит модель, в том числе тот, что меняет или удаляет данные. Пока это включено, в панели каждого чата стоит отметка.",
+  "Tools of your MCP servers run without asking (Settings → MCP)": "Инструменты ваших MCP-серверов запускаются без вопроса (Настройки → MCP)"
 }

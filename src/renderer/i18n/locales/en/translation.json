@@ -1668,5 +1668,12 @@
   "{{cached}} of {{input}} input tokens came from the provider's prompt cache": "{{cached}} of {{input}} input tokens came from the provider's prompt cache",
   "Prompt cache": "Prompt cache",
   "The share of the input that the provider took from its cache, over the last {{count}} answers": "The share of the input that the provider took from its cache, over the last {{count}} answers",
-  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again."
+  "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.": "The last answer hit the cache only {{after}}% (before: {{before}}%). Likely a change of the model, the tools or the settings, which makes the provider read the whole request again.",
+  "Allow all tools of this server": "Allow all tools of this server",
+  "Run tools without asking": "Run tools without asking",
+  "For your own servers only. The built-in Files, Shell and Core servers keep their own confirmations whatever you choose here.": "For your own servers only. The built-in Files, Shell and Core servers keep their own confirmations whatever you choose here.",
+  "You have no MCP servers of your own yet.": "You have no MCP servers of your own yet.",
+  "Run the tools of all my servers without asking": "Run the tools of all my servers without asking",
+  "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.": "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.",
+  "Tools of your MCP servers run without asking (Settings → MCP)": "Tools of your MCP servers run without asking (Settings → MCP)"
 }

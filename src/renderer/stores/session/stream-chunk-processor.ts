@@ -1,5 +1,6 @@
 import { BaseError } from '@shared/models/errors'
 import type { ModelStreamPart } from '@shared/models/types'
+import { stashMedia } from '@shared/tool-media'
 import type {
   Message,
   MessageContentParts,
@@ -95,7 +96,9 @@ export async function processStreamChunk(
       if (existing) {
         // preliminary results (a tool's progress, e.g. the agent's steps) keep the call running
         if (!('preliminary' in chunk && chunk.preliminary)) existing.state = 'result'
-        existing.result = 'result' in chunk ? chunk.result : chunk.output
+        const raw = 'result' in chunk ? chunk.result : chunk.output
+        // a picture or sound in an MCP result is kept in the blob storage, not as base64 in the chat (shared/tool-media.ts)
+        existing.result = await stashMedia(raw, (mediaType, base64) => callbacks.onFileReceived(mediaType, base64))
       }
       break
     }

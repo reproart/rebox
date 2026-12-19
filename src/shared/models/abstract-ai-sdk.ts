@@ -164,6 +164,10 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
   public isSupportVision() {
     return this.options.model.capabilities?.includes('vision') || false
   }
+  /** Whether a picture in a tool's result goes to the provider as a picture; false: it goes as a note (shared/tool-media.ts) */
+  public isSupportToolResultMedia() {
+    return false
+  }
   public isSupportReasoning() {
     return this.options.model.capabilities?.includes('reasoning') || false
   }

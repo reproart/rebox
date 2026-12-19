@@ -25,6 +25,10 @@ interface Options {
 export default class CustomGemini extends AbstractAISDKModel {
   public name = 'Custom Gemini'
 
+  isSupportToolResultMedia() {
+    return true
+  }
+
   protected getThinkingFamily(): ThinkingFamily {
     return { kind: 'google', modelId: this.options.model.modelId }
   }

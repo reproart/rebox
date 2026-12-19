@@ -68,6 +68,8 @@ export interface BuildToolsOptions {
   tasks?: TasksAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
+  /** How a picture or sound in the result of an MCP tool reaches the model: as itself or as a note (see shared/tool-media.ts); default: a note */
+  toolMedia?: 'media' | 'note'
   /**
    * Only tools their servers declare read-only (no Shell, no file changes). Used for messages that
    * come from Telegram, which nobody watches at the computer.
@@ -118,6 +120,7 @@ export async function buildToolsForSession(
     history,
     chatMemory = 'chat',
     mcpServers,
+    toolMedia,
     skills,
     skillsSource,
     notes,
@@ -227,7 +230,7 @@ export async function buildToolsForSession(
   }
 
   let tools: ToolSet = {
-    ...mcpController.getAvailableTools(mcpServers),
+    ...mcpController.getAvailableTools(mcpServers, { media: toolMedia }),
   }
   if (readOnlyTools) {
     const allowed = mcpController.getReadOnlyToolNames(mcpServers)

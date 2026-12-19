@@ -1,6 +1,7 @@
 import { ActionIcon, Box, Code, Group, Paper, Stack, Text } from '@mantine/core'
 import type { FilesUndoInfo } from '@shared/mcp-files'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
+import { mediaParts, resultText } from '@shared/tool-media'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageReasoningPart, MessageToolCallPart } from '@shared/types'
 import { useParams } from '@tanstack/react-router'
@@ -23,6 +24,7 @@ import type { SearchResultItem } from '@/packages/web-search'
 import { AgentTaskUI, ExpertUI, SecondPassUI } from './AgentToolCallUI'
 import { QuietRow } from './QuietRow'
 import { RevertFileChange } from './RevertFileChange'
+import { ImageInStorage } from '@/components/Image'
 
 // ─── Tool Error Result ──────────────────────────────────────────────
 
@@ -228,6 +230,28 @@ const ParseLinkUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
 
 // ─── General Tool Call ──────────────────────────────────────────────
 
+/** The result of a tool: its text as JSON, and the pictures of an MCP result drawn from the storage (see shared/tool-media.ts) */
+const ToolResultBody: FC<{ result: unknown }> = ({ result }) => {
+  const media = mediaParts(result)
+  if (media.length === 0) return <Code block>{JSON.stringify(result, null, 2)}</Code>
+  const pictures = media.filter((m) => m.kind === 'image' && m.storageKey)
+  return (
+    <Stack gap="xs">
+      {/* the text of the result, with a note where each picture or sound stands */}
+      <Code block>{resultText(result)}</Code>
+      {pictures.map((m) => (
+        // a frame of its own height: the picture fits in it whole, whatever its size
+        <div key={m.storageKey} data-testid="tool-result-image" style={{ height: 260, maxWidth: '100%' }}>
+          <ImageInStorage
+            storageKey={m.storageKey as string}
+            className="h-full w-full rounded object-contain object-left"
+          />
+        </div>
+      ))}
+    </Stack>
+  )
+}
+
 const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   const { t } = useTranslation()
   const isError = part.state === 'error'
@@ -263,7 +287,7 @@ const GeneralToolCallUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
               <Text size="xs" c="chatbox-tertiary" fw={500} mb={2}>
                 {t('Result')}
               </Text>
-              <Code block>{JSON.stringify(stripToolResultUi(part.result), null, 2)}</Code>
+              <ToolResultBody result={stripToolResultUi(part.result)} />
             </Box>
           )
         )}

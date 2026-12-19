@@ -241,6 +241,8 @@ export async function orchestrateGeneration(
     })
     promptMsgs = updatedMsgs
 
+    // a picture in a tool's result goes as a picture only where the provider takes it and the model sees it
+    const toolMedia: 'media' | 'note' = model.isSupportVision() && model.isSupportToolResultMedia?.() ? 'media' : 'note'
     const { tools, instructions, agentTools, agentInstructions } = await buildToolsForSession(model, {
       webBrowsing,
       knowledgeBases,
@@ -259,6 +261,7 @@ export async function orchestrateGeneration(
       // a copilot's profile may set both for its chats
       chatMemory: settings.chatMemory ?? globalSettings.chatMemory ?? 'chat',
       mcpServers: settings.mcpServers,
+      toolMedia,
       // the copilot's skills: the chat's own, and those of a copilot called for this message
       skills: mergeSkills(session.skills, copilotCall?.skills),
       // the user's notes, when they allowed the model to search them
@@ -371,6 +374,7 @@ export async function orchestrateGeneration(
     const coreMessages = await convertToModelMessages(injectedMessages, {
       revertedToolCalls: await findRevertedToolCalls(injectedMessages),
       modelSupportVision: model.isSupportVision(),
+      toolMedia,
       preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
       toolResults,
     })
@@ -474,6 +478,7 @@ export async function orchestrateGeneration(
       }
       const continuation = await convertToModelMessages([partial, nudge], {
         modelSupportVision: model.isSupportVision(),
+        toolMedia,
         preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
       })
       processorState = {
@@ -544,6 +549,7 @@ export async function orchestrateGeneration(
         }
         const continuation = await convertToModelMessages([partial, review], {
           modelSupportVision: model.isSupportVision(),
+          toolMedia,
           preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
         })
         await consume(

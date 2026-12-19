@@ -14,6 +14,8 @@ export interface ModelInterface {
   name: string
   modelId: string
   isSupportVision(): boolean
+  /** the provider takes a picture inside a tool's result (Anthropic, Gemini, OpenAI Responses); the others get a note */
+  isSupportToolResultMedia?(): boolean
   isSupportToolUse(scope?: ToolUseScope): boolean
   isSupportSystemMessage(): boolean
   chat: (messages: ModelMessage[], options: CallChatCompletionOptions) => Promise<StreamTextResult>

@@ -1,6 +1,7 @@
 import { experimental_createMCPClient as createMCPClient } from '@ai-sdk/mcp'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { FILES_UNDO_META_KEY } from '@shared/mcp-files'
+import { hasMedia, mediaModelOutputSync } from '@shared/tool-media'
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { ToolSet } from 'ai'
 import Emittery from 'emittery'
@@ -215,15 +216,25 @@ export const mcpController = {
   },
 
   /** `onlyServers`: the servers (by id) a chat is limited to (a copilot's profile); a server that is off stays off */
-  getAvailableTools(onlyServers?: string[]): ToolSet {
+  getAvailableTools(onlyServers?: string[], options?: { media?: 'media' | 'note' }): ToolSet {
+    const media = options?.media ?? 'note'
     const toolSet: ToolSet = {}
     for (const { instance, config } of this.servers.values()) {
       if (onlyServers && !onlyServers.includes(config.id)) continue
       const mcpTools = instance.getAvailableTools()
       for (const [toolName, tool] of Object.entries(mcpTools)) {
         const rawExecute = tool.execute?.bind(tool)
+        const original = tool.toModelOutput
         toolSet[normalizeToolName(config.name, toolName)] = {
           ...tool,
+          // a picture or a sound in the result is never sent as base64 text: a note, or (where the provider takes
+          // pictures in a tool result and the model sees them) the picture itself
+          toModelOutput: (opts: { toolCallId: string; input: unknown; output: unknown }) =>
+            hasMedia(opts.output)
+              ? mediaModelOutputSync(opts.output, media)
+              : original
+                ? original(opts as never)
+                : { type: 'json' as const, value: opts.output as never },
           execute: async (args, options) => {
             // Rebox: the Shell server asks before every run in a native dialog of the main process
             if (config.id === SHELL_SERVER_ID) {

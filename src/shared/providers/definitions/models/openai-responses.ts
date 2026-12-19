@@ -32,6 +32,10 @@ type FetchFunction = typeof globalThis.fetch
 export default class OpenAIResponses extends AbstractAISDKModel {
   public name = 'OpenAI Responses'
 
+  isSupportToolResultMedia() {
+    return true
+  }
+
   protected getThinkingFamily(): ThinkingFamily {
     return { kind: 'openai' }
   }

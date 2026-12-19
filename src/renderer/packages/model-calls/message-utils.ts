@@ -1,6 +1,7 @@
 import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import { isSecondPassPart } from '@shared/second-pass'
+import { hasMedia, type MediaModelOutput, mediaModelOutput, resultWithNotes } from '@shared/tool-media'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
@@ -198,7 +199,12 @@ async function emitAssistantMessages(
   contentParts: MessageContentParts,
   dependencies: ModelDependencies,
   output: ModelMessage[],
-  options?: { preserveReasoning?: boolean; omitLargeToolResults?: boolean; revertedToolCalls?: Set<string> }
+  options?: {
+    preserveReasoning?: boolean
+    omitLargeToolResults?: boolean
+    revertedToolCalls?: Set<string>
+    toolMedia?: 'media' | 'note'
+  }
 ): Promise<void> {
   const toolCallIndices = contentParts
     .map((c, i) => (c.type === 'tool-call' && c.state !== 'call' ? i : -1))
@@ -222,7 +228,9 @@ async function emitAssistantMessages(
 
     const tc = contentParts[tcIdx] as MessageToolCallPart
     const result = stripToolResultUi(tc.result)
-    const resultChars = serializedLength(result)
+    // a picture or a sound in the result is judged, and sent, as a note (or, newest results only, as the picture)
+    const media = tc.state !== 'error' && hasMedia(result)
+    const resultChars = serializedLength(media ? resultWithNotes(result) : result)
     // an agent's report and an expert's answer are already condensed: they stay in later turns
     const omit =
       options?.omitLargeToolResults &&
@@ -231,13 +239,25 @@ async function emitAssistantMessages(
     let toolOutput:
       | { type: 'text'; value: string }
       | { type: 'error-text'; value: string }
-      | { type: 'json'; value: JSONValue } = omit
+      | { type: 'json'; value: JSONValue }
+      | MediaModelOutput = omit
       ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars, tc.toolCallId) }
       : tc.state === 'error'
         ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
-        : { type: 'json' as const, value: (result ?? null) as JSONValue }
+        : media
+          ? await mediaModelOutput(
+              result,
+              options?.toolMedia === 'media' && !options.omitLargeToolResults ? 'media' : 'note',
+              async (key) => (await resolveImageData(key, dependencies))?.base64Data ?? null
+            )
+          : { type: 'json' as const, value: (result ?? null) as JSONValue }
     if (options?.revertedToolCalls?.has(tc.toolCallId)) {
-      const before = toolOutput.type === 'json' ? JSON.stringify(toolOutput.value) : toolOutput.value
+      const before =
+        toolOutput.type === 'json'
+          ? JSON.stringify(toolOutput.value)
+          : toolOutput.type === 'content'
+            ? toolOutput.value.map((p) => (p.type === 'text' ? p.text : '[image]')).join('\n')
+            : toolOutput.value
       toolOutput = { type: 'text', value: `${before}\n\n${REVERTED_NOTE}` }
     }
     output.push({
@@ -277,6 +297,8 @@ export async function convertToModelMessages(
     toolResults?: 'all' | 'current-turn'
     /** Tool calls whose file change the user reverted afterwards (see findRevertedToolCalls) */
     revertedToolCalls?: Set<string>
+    /** A picture in a saved tool result goes as a picture ('media', the newest results only) or as a note (default) */
+    toolMedia?: 'media' | 'note'
   }
 ): Promise<ModelMessage[]> {
   const dependencies = await createModelDependencies()
@@ -319,6 +341,7 @@ export async function convertToModelMessages(
             preserveReasoning: options?.preserveReasoning,
             omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
             revertedToolCalls: options?.revertedToolCalls,
+            toolMedia: options?.toolMedia,
           }
         )
         break

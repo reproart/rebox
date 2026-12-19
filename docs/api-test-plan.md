@@ -298,3 +298,7 @@ Findings: 1) C1 …
 ```
 
 Skipped tests (the ones that need a hand change or an endpoint that does not exist) are listed as `SKIP` with the reason, never as `PASS`.
+
+## MCP pictures (manual check, not in the suites)
+
+`test/api-plan/image-mcp-server.cjs` is a tiny MCP server (stdio, no dependencies) whose tools `get_image`, `get_two` and `get_audio` return a text and one picture (160 KB as base64), two pictures, or a sound. Add it as a custom server (`node <path>`; its command must be trusted, see `mcp-trust.json`), enable it in a chat and ask the fake model for `[[tool:mcp__imgtest__get_image:{}]]`. With `FAKE_OPENAI_LOG` set, the requests after the call must stay a few KB (a note instead of the base64: no blob over 10 000 characters in any request), the tool's card must show the picture, and the saved chat must hold a blob key, not the base64.

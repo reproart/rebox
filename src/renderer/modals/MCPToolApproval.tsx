@@ -41,10 +41,12 @@ interface MCPToolApprovalProps {
   toolTitle?: string
   args: unknown
   noAlways?: boolean
+  /** the server is the user's own: one answer can cover all its tools */
+  canTrustServer?: boolean
 }
 
 const MCPToolApproval = NiceModal.create(
-  ({ serverId, serverName, toolName, toolTitle, args, noAlways }: MCPToolApprovalProps) => {
+  ({ serverId, serverName, toolName, toolTitle, args, noAlways, canTrustServer }: MCPToolApprovalProps) => {
     const modal = useModal()
     const { t } = useTranslation()
 
@@ -107,6 +109,11 @@ const MCPToolApproval = NiceModal.create(
           <Button variant="subtle" color="chatbox-gray" onClick={() => choose('deny')}>
             {t('Deny')}
           </Button>
+          {!noAlways && canTrustServer && (
+            <Button variant="subtle" onClick={() => choose('allow-server')} data-testid="allow-server">
+              {t('Allow all tools of this server')}
+            </Button>
+          )}
           {!noAlways && (
             <Button variant="light" onClick={() => choose('allow-always')}>
               {t('Always allow')}
