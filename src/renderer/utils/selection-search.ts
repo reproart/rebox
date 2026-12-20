@@ -67,3 +67,52 @@ export function sourceExcerpt(source: { title: string; url: string; content: str
   if (source.truncated) lines.push('> …')
   return `${linkMarkdown(source.title, source.url).trimEnd()}\n\n${lines.join('\n')}\n\n`
 }
+
+const LINK_ITEM = /^\s*[-*]\s*\[[^\]]*\]\([^)]*\)\s*$/
+/** The characters of a text outside its links, images and the marks of Markdown */
+function proseChars(markdown: string): number {
+  return markdown.replace(/!?\[[^\]]*\]\([^)]*\)/g, '').replace(/[-*#>|\s]/g, '').length
+}
+
+/** A block of three lines or more that are all links: a menu */
+function isMenuBlock(block: string): boolean {
+  const lines = block.split('\n').filter((l) => l.trim())
+  return lines.length >= 3 && lines.every((l) => LINK_ITEM.test(l))
+}
+
+/** A short line with no end to it, such as "Company Information": the name of a menu */
+function isMenuLabel(block: string): boolean {
+  const line = block.trim()
+  return !line.includes('\n') && line.split(/\s+/).length <= 5 && !/[.!?:;,]$/.test(line) && !/^#{1,6}\s/.test(line)
+}
+
+/**
+ * The text of a page for the input box without the menus of the site (lists of links, with their names), which a
+ * reader of the page does not see as its text. When nothing but menus is on the page the text is returned as it is:
+ * see `isOnlyMenus`.
+ */
+export function withoutMenus(markdown: string): string {
+  const blocks = markdown.replace(/\r\n?/g, '\n').split(/\n{2,}/)
+  const drop = new Set<number>()
+  blocks.forEach((block, i) => {
+    if (!isMenuBlock(block)) return
+    drop.add(i)
+    if (i > 0 && isMenuLabel(blocks[i - 1])) drop.add(i - 1)
+    // the last short line of a page after its menus ("Follow NVIDIA"), the name of a menu that was cut off
+    if (i + 1 === blocks.length - 1 && isMenuLabel(blocks[i + 1])) drop.add(i + 1)
+  })
+  const kept = blocks.filter((_, i) => !drop.has(i)).join('\n\n')
+  return proseChars(kept) >= MIN_PROSE ? kept.trim() : markdown
+}
+
+const MIN_PROSE = 80
+/** The page has no text of its own: after its menus are taken away nothing readable is left, and what it holds is short names */
+export function isOnlyMenus(markdown: string): boolean {
+  if (proseChars(withoutMenus(markdown)) >= MIN_PROSE) return false
+  const items = markdown.split('\n').filter((l) => LINK_ITEM.test(l))
+  // a short page with no menu is a short page, not a page without text
+  if (items.length < 3) return proseChars(markdown) === 0
+  // headlines of a listing are long, the names of a menu are short
+  const average = items.reduce((n, l) => n + (l.match(/\[([^\]]*)\]/)?.[1].length ?? 0), 0) / items.length
+  return average < 28
+}

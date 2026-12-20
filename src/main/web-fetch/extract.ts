@@ -292,5 +292,29 @@ function extract(source: string, baseUrl: string, images: boolean): ExtractedPag
     )
     if (bodyMd.length > articleMd.length * (articleMd.length < 400 ? 1 : 2)) markdown = bodyMd
   }
+  markdown = withDescription(markdown, metaDescription(document))
   return { title: article?.title?.trim() || docTitle, markdown }
+}
+
+/** What the page says about itself in its head (`description`, or `og:description`) */
+function metaDescription(document: {
+  querySelector: (s: string) => { getAttribute(n: string): string | null } | null
+}) {
+  const pick = (selector: string) =>
+    document.querySelector(selector)?.getAttribute('content')?.replace(/\s+/g, ' ').trim()
+  return pick('meta[name="description"]') || pick('meta[property="og:description"]') || ''
+}
+
+/** The text of a page outside its links, images and the marks of Markdown: what is left when the menus are not counted */
+export function proseLength(markdown: string): number {
+  return markdown.replace(/!?\[[^\]]*\]\([^)]*\)/g, '').replace(/[-*#>|\s]/g, '').length
+}
+
+/** A page whose text is not in its HTML (it is drawn by scripts, or is a video) often has the one thing it says in its head */
+const LITTLE_PROSE = 600
+function withDescription(markdown: string, description: string): string {
+  if (!description || proseLength(markdown) >= LITTLE_PROSE) return markdown
+  const start = description.slice(0, 40).toLowerCase()
+  if (markdown.toLowerCase().includes(start)) return markdown
+  return `${description}\n\n${markdown}`.trim()
 }

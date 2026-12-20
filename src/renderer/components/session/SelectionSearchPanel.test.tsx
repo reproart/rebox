@@ -88,6 +88,36 @@ describe('SelectionSearchPanel', () => {
     )
   })
 
+  it('"Add text" takes the search snippet when only the menus of the site could be read', async () => {
+    read.mockResolvedValue({
+      title: 'Modbus',
+      content:
+        '- [About Us](https://x.y/a)\n- [Investors](https://x.y/b)\n- [Careers](https://x.y/c)\n- [Blog](https://x.y/d)',
+      truncated: false,
+    })
+    open()
+    await screen.findAllByTestId('selection-search-hit')
+    fireEvent.click(screen.getAllByText('Add text')[0])
+    await waitFor(() => expect(uiStore.getState().quote).not.toBe(''))
+    expect(uiStore.getState().quote).toBe(
+      '[Modbus](https://en.wikipedia.org/wiki/Modbus)\n\n> Modbus is a protocol\n\n'
+    )
+  })
+
+  it('"Add text" leaves the menus of the site out of a page that has text', async () => {
+    read.mockResolvedValue({
+      title: 'Modbus',
+      content: `${'The page tells about the protocol in a few real sentences. '.repeat(3)}\n\n- [About Us](https://x.y/a)\n- [Investors](https://x.y/b)\n- [Careers](https://x.y/c)`,
+      truncated: false,
+    })
+    open()
+    await screen.findAllByTestId('selection-search-hit')
+    fireEvent.click(screen.getAllByText('Add text')[0])
+    await waitFor(() => expect(uiStore.getState().quote).not.toBe(''))
+    expect(uiStore.getState().quote).toContain('real sentences')
+    expect(uiStore.getState().quote).not.toContain('About Us')
+  })
+
   it('says why when the search fails, and opens the same search in the browser', async () => {
     search.mockRejectedValue(new Error('Web search failed: no key'))
     open('a b')

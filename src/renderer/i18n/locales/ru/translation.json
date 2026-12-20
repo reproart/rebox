@@ -893,6 +893,7 @@
   "Add link": "Добавить ссылку",
   "Add text": "Добавить текст",
   "Add a link or the text of a page to your message. The model reads links itself only when web search is on in this chat.": "Добавьте в сообщение ссылку или текст страницы. Сама модель читает ссылки, только если в этом чате включён веб-поиск.",
+  "The text of the page could not be read: the search snippet is added.": "Текст страницы прочитать не удалось: добавлена выдержка из результата поиска.",
   "Stop generating": "Остановить генерацию",
   "Stream output": "Потоковый вывод",
   "Submit": "Отправить",

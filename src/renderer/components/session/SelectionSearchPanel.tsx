@@ -8,7 +8,15 @@ import { webSearchExecutor } from '@/packages/web-search'
 import platform from '@/platform'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
-import { browserSearchUrl, domainOf, linkMarkdown, realLink, sourceExcerpt } from '@/utils/selection-search'
+import {
+  browserSearchUrl,
+  domainOf,
+  isOnlyMenus,
+  linkMarkdown,
+  realLink,
+  sourceExcerpt,
+  withoutMenus,
+} from '@/utils/selection-search'
 
 type Hit = { title: string; link: string; snippet: string }
 
@@ -78,11 +86,20 @@ export const SelectionSearchPanel: FC = () => {
         | { title?: string; content: string; truncated?: boolean }
         | undefined
       if (!page?.content?.trim()) throw new Error(t('The page has no text to read.') ?? '')
+      if (isOnlyMenus(page.content)) {
+        // the page's text is drawn by scripts or is a video: only the menus of the site came: the snippet of the search
+        // result says more than they do
+        setQuote(
+          sourceExcerpt({ title: page.title || hit.title, url: hit.link, content: hit.snippet, truncated: false })
+        )
+        toastActions.add(t('The text of the page could not be read: the search snippet is added.'), 4000)
+        return
+      }
       setQuote(
         sourceExcerpt({
           title: page.title || hit.title,
           url: hit.link,
-          content: page.content,
+          content: withoutMenus(page.content),
           truncated: !!page.truncated,
         })
       )
