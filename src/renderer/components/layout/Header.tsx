@@ -3,6 +3,7 @@ import type { Session } from '@shared/types'
 import { IconLayoutSidebarLeftExpand, IconMenu2 } from '@tabler/icons-react'
 import clsx from 'clsx'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { scheduleGenerateNameAndThreadName, scheduleGenerateThreadName } from '@/stores/sessionActions'
@@ -18,6 +19,7 @@ export default function Header(props: { session: Session }) {
   const showSidebar = useUIStore((s) => s.showSidebar)
   const setShowSidebar = useUIStore((s) => s.setShowSidebar)
 
+  const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
 
@@ -73,7 +75,20 @@ export default function Header(props: { session: Session }) {
           className="min-w-0"
           {...(isSmallScreen ? { justify: 'center', pl: 28, pr: 8 } : {})}
         >
-          <Text fw={500} size="15px" lineClamp={1}>
+          {/* On a desktop a double click on the title shows or hides the sidebar. The text is not a part of the
+              window's drag area (a double click there would maximise the window instead); the rest of the bar is. */}
+          <Text
+            fw={500}
+            size="15px"
+            lineClamp={1}
+            {...(isSmallScreen
+              ? {}
+              : {
+                  className: 'controls select-none',
+                  title: t('Double click: show or hide the sidebar'),
+                  onDoubleClick: () => setShowSidebar(!showSidebar),
+                })}
+          >
             {currentSession?.name ? displayName(currentSession.name) : currentSession?.name}
           </Text>
           {threadBadge && (

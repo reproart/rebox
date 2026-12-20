@@ -1385,6 +1385,7 @@
   "A recording stops by itself after {{minutes}} minutes and is recognized as usual.": "A recording stops by itself after {{minutes}} minutes and is recognized as usual.",
   "Opening the microphone…": "Opening the microphone…",
   "Opening the chat…": "Opening the chat…",
+  "Double click: show or hide the sidebar": "Double click: show or hide the sidebar",
   "Save as Markdown": "Save as Markdown",
   "the macOS Keychain": "the macOS Keychain",
   "your Windows account (DPAPI)": "your Windows account (DPAPI)",
