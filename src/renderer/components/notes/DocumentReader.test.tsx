@@ -29,7 +29,11 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as never
 
+// jsdom does not measure text
+Range.prototype.getBoundingClientRect ??= () => new DOMRect(0, 0, 0, 0)
+
 const { DocumentReader } = await import('./DocumentReader')
+const { uiStore } = await import('@/stores/uiStore')
 
 afterEach(cleanup)
 
@@ -81,5 +85,61 @@ describe('DocumentReader', () => {
   it('says it is reading while the text comes', () => {
     show({ text: null })
     expect(screen.getByText('Reading the note…')).toBeTruthy()
+  })
+
+  it('the contents list the headings, and are closed to begin with', () => {
+    const c = show({ text: '# One\n\ntext\n\n## Two\n\n```\n# not\n```' })
+    expect(screen.queryByTestId('document-reader-contents')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Contents'))
+    const nav = screen.getByTestId('document-reader-contents')
+    expect(nav.textContent).toContain('One')
+    expect(nav.textContent).toContain('Two')
+    expect(nav.textContent).not.toContain('not')
+    // Esc closes the contents first, the reader only the second time
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByTestId('document-reader-contents')).toBeNull()
+    expect(c.close).toHaveBeenCalledTimes(0)
+  })
+
+  it('the contents are not offered for a text without headings', () => {
+    show({ text: 'plain' })
+    expect((screen.getByLabelText('Contents') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Ctrl+F opens the search, which counts the places, and Esc closes it before the reader', () => {
+    const c = show({ text: 'Modbus here, modbus there' })
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true, metaKey: true })
+    const field = () => screen.getByTestId('document-reader-search').querySelector('input') as HTMLInputElement
+    const input = field()
+    fireEvent.change(input, { target: { value: 'MODBUS' } })
+    expect(screen.getByTestId('document-reader-count').textContent).toBe('1 / 2')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByTestId('document-reader-count').textContent).toBe('2 / 2')
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+    expect(screen.getByTestId('document-reader-count').textContent).toBe('1 / 2')
+    fireEvent.change(input, { target: { value: 'zzz' } })
+    expect(screen.getByTestId('document-reader-count').textContent).toBe('No matches')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByTestId('document-reader-search')).toBeNull()
+    expect(c.close).not.toHaveBeenCalled()
+    // the arrows move the cursor in the field, they do not turn the document
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true, metaKey: true })
+    fireEvent.keyDown(field(), { key: 'ArrowRight' })
+    expect(c.next).not.toHaveBeenCalled()
+  })
+
+  it('the buttons of the size change the type, in steps, and it is kept', () => {
+    uiStore.setState({ readerFontSize: 17 })
+    show()
+    const box = screen.getByTestId('document-reader-text')
+    expect(box.style.fontSize).toBe('17px')
+    fireEvent.click(screen.getByLabelText(/Larger text/))
+    expect(uiStore.getState().readerFontSize).toBe(18)
+    expect(screen.getByTestId('document-reader-text').style.fontSize).toBe('18px')
+    fireEvent.click(screen.getByLabelText(/Smaller text/))
+    fireEvent.click(screen.getByLabelText(/Smaller text/))
+    expect(uiStore.getState().readerFontSize).toBe(16)
+    fireEvent.keyDown(window, { key: '0', ctrlKey: true, metaKey: true })
+    expect(uiStore.getState().readerFontSize).toBe(17)
   })
 })

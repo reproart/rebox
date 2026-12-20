@@ -1,25 +1,56 @@
-import { ActionIcon, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Text, TextInput, Tooltip } from '@mantine/core'
 import { withoutTrailingTagLine } from '@shared/tags'
-import { IconArrowLeft, IconArrowRight, IconMinimize } from '@tabler/icons-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconChevronDown,
+  IconChevronUp,
+  IconList,
+  IconMinimize,
+  IconSearch,
+  IconTextDecrease,
+  IconTextIncrease,
+  IconX,
+} from '@tabler/icons-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { getOS } from '@/packages/navigator'
+import { useUIStore } from '@/stores/uiStore'
 import { NoteText } from './NoteText'
+import { collectMatches, documentHeadings, READER_FONT_DEFAULT, stepFontSize } from './reader-tools'
 
 /** "Ctrl+Shift+R", or "⌘⇧R" on a Mac: the keys that start and end the reading mode */
 export function readerShortcutLabel(): string {
   return getOS() === 'Mac' ? '⌘⇧R' : 'Ctrl+Shift+R'
 }
 
+type HighlightApi = { set: (name: string, h: unknown) => void; delete: (name: string) => void }
+const highlights = (): HighlightApi | undefined =>
+  typeof CSS !== 'undefined' ? (CSS as unknown as { highlights?: HighlightApi }).highlights : undefined
+
+function paint(all: Range[], current: Range | undefined) {
+  const api = highlights()
+  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
+  if (!api || !Highlight) return
+  if (all.length === 0) {
+    api.delete('reader-search')
+    api.delete('reader-search-current')
+    return
+  }
+  api.set('reader-search', new Highlight(...all))
+  if (current) api.set('reader-search-current', new Highlight(current))
+}
+
 /**
  * The reading mode of a document: the window holds nothing but its text, in a column of a comfortable width and a
  * larger type, like a book reader. A slim bar stays on top for the window's own buttons (on Windows and Linux they are
- * drawn by the page) and the way out. Esc and the shortcut end it; ← and → turn to the document before and after.
- * Drawn above the page (the page under it is not changed), so the place in the text is not lost.
+ * drawn by the page), the way out, the contents, the size of type and the search. Esc and the shortcut end it; ← and →
+ * turn to the document before and after. Drawn above the page (the page under it is not changed), so the place in the
+ * text is not lost.
  */
 export function DocumentReader(props: {
   /** the file's name and its text (null while it is read) */
@@ -37,37 +68,184 @@ export function DocumentReader(props: {
 }) {
   const { t } = useTranslation()
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
+  const fontSize = useUIStore((s) => s.readerFontSize) || READER_FONT_DEFAULT
+  const setFontSize = useUIStore((s) => s.setReaderFontSize)
   const scroller = useRef<HTMLDivElement>(null)
+  const textBox = useRef<HTMLDivElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const [tocOpen, setTocOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState<Range[]>([])
+  const [current, setCurrent] = useState(0)
+  const [activeHeading, setActiveHeading] = useState(0)
+
+  const body = props.text === null ? null : withoutTrailingTagLine(props.text)
+  const headings = useMemo(() => (body === null ? [] : documentHeadings(body)), [body])
+
   const at = () => {
     const el = scroller.current
     if (!el || el.scrollHeight <= el.clientHeight) return 0
     return el.scrollTop / (el.scrollHeight - el.clientHeight)
   }
+  const goTo = (fraction: number) => {
+    const el = scroller.current
+    if (el) el.scrollTop = fraction * Math.max(0, el.scrollHeight - el.clientHeight)
+  }
 
   // the first document starts where the page was; the next ones at the top. The text is read after the first frame, so
-  // the place is set again when it arrives (once)
+  // the place is set when it arrives (once)
   const placed = useRef<string | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: placed once per document and text
   useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el || props.text === null) return
-    const key = `${props.id}`
-    if (placed.current === key) return
-    placed.current = key
-    el.scrollTop = props.startAt * Math.max(0, el.scrollHeight - el.clientHeight)
+    if (props.text === null || placed.current === props.id) return
+    placed.current = props.id
+    goTo(props.startAt)
   }, [props.id, props.text === null])
+
+  // a change of the type keeps the place in the text (the text grows or shrinks around it)
+  const keepAt = useRef<number | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the size changed
+  useLayoutEffect(() => {
+    if (keepAt.current === null) return
+    goTo(keepAt.current)
+    keepAt.current = null
+  }, [fontSize])
+  const changeFont = (size: number) => {
+    if (size === fontSize) return
+    keepAt.current = at()
+    setFontSize(size)
+  }
+
+  // the headings as they are drawn, in order: the contents lead to them
+  const drawnHeadings = () =>
+    Array.from(textBox.current?.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6') ?? []) as HTMLElement[]
+  const drawnFor = (i: number): HTMLElement | undefined => {
+    const drawn = drawnHeadings()
+    if (drawn.length === headings.length) return drawn[i]
+    const want = headings[i]?.text.toLocaleLowerCase()
+    return drawn.find((el) => (el.textContent ?? '').trim().toLocaleLowerCase() === want) ?? drawn[i]
+  }
+  const scrollToElement = (el: HTMLElement, offset: number) => {
+    const box = scroller.current
+    if (!box) return
+    box.scrollTo({
+      top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - offset,
+      behavior: 'smooth',
+    })
+  }
+
+  // which part of the contents the reader is in
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the scroll while the contents are open
+  useEffect(() => {
+    const box = scroller.current
+    if (!tocOpen || !box) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const top = box.getBoundingClientRect().top + 60
+      const drawn = drawnHeadings()
+      let found = 0
+      for (let i = 0; i < drawn.length; i++) {
+        if (drawn[i].getBoundingClientRect().top <= top) found = i
+        else break
+      }
+      // at the very end the last heading is the one, though it may never come up to the top
+      const scrollable = box.scrollHeight > box.clientHeight + 4
+      if (scrollable && box.scrollTop + box.clientHeight >= box.scrollHeight - 2) found = drawn.length - 1
+      setActiveHeading(Math.max(0, found))
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    box.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      box.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [tocOpen, body, fontSize])
+
+  // the search: the places of the words are found in the drawn text again when the word, the text or the type changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    const found = searchOpen && textBox.current ? collectMatches(textBox.current, query) : []
+    setMatches(found)
+    setCurrent(0)
+  }, [searchOpen, query, body, fontSize])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `current` moves the mark
+  useEffect(() => {
+    paint(matches, matches[current])
+    const range = matches[current]
+    const box = scroller.current
+    if (range && box) {
+      const rect = range.getBoundingClientRect()
+      const view = box.getBoundingClientRect()
+      if (rect.top < view.top + 40 || rect.bottom > view.bottom - 40) {
+        box.scrollTop += rect.top - view.top - view.height / 3
+      }
+    }
+  }, [matches, current])
+  useEffect(() => () => paint([], undefined), [])
+
+  const stepMatch = (d: 1 | -1) => {
+    if (matches.length === 0) return
+    setCurrent((c) => (c + d + matches.length) % matches.length)
+  }
+  const closeSearch = () => {
+    setSearchOpen(false)
+    setQuery('')
+  }
+  const openSearch = () => {
+    setSearchOpen(true)
+    setTimeout(() => {
+      searchInput.current?.focus()
+      searchInput.current?.select()
+    }, 0)
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the handlers are the latest ones each time
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = getOS() === 'Mac' ? e.metaKey : e.ctrlKey
-      if (e.key === 'Escape' || (mod && e.shiftKey && e.code === 'KeyR')) {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+      if (mod && e.shiftKey && e.code === 'KeyR') {
         e.preventDefault()
         e.stopPropagation()
         props.onClose(at())
         return
       }
-      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        // the search first, then the contents, then the reader itself
+        if (searchOpen) closeSearch()
+        else if (tocOpen) setTocOpen(false)
+        else props.onClose(at())
+        return
+      }
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        e.stopPropagation()
+        openSearch()
+        return
+      }
+      if (mod && !e.altKey && (e.key === '+' || e.key === '=')) {
+        e.preventDefault()
+        changeFont(stepFontSize(fontSize, 1))
+        return
+      }
+      if (mod && !e.altKey && e.key === '-') {
+        e.preventDefault()
+        changeFont(stepFontSize(fontSize, -1))
+        return
+      }
+      if (mod && !e.altKey && e.key === '0') {
+        e.preventDefault()
+        changeFont(READER_FONT_DEFAULT)
+        return
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (e.key === 'ArrowLeft' && props.hasPrev) {
         e.preventDefault()
         props.onPrev()
@@ -80,14 +258,21 @@ export function DocumentReader(props: {
     return () => window.removeEventListener('keydown', onKey, true)
   })
 
-  const step = (label: string, icon: typeof IconArrowLeft, enabled: boolean, onClick: () => void) => (
+  const tool = (
+    label: string,
+    icon: typeof IconArrowLeft,
+    onClick: () => void,
+    opts?: { enabled?: boolean; on?: boolean }
+  ) => (
     <Tooltip label={label} withArrow openDelay={400}>
       <ActionIcon
-        variant="subtle"
-        color="chatbox-tertiary"
+        className="controls"
+        variant={opts?.on ? 'light' : 'subtle'}
+        color={opts?.on ? undefined : 'chatbox-tertiary'}
         size="md"
         aria-label={label}
-        disabled={!enabled}
+        aria-pressed={opts?.on}
+        disabled={opts?.enabled === false}
         onClick={onClick}
       >
         <ScalableIcon icon={icon} size={16} />
@@ -103,41 +288,134 @@ export function DocumentReader(props: {
     >
       <div className="title-bar app-titlebar flex flex-none items-center gap-1 px-4">
         <div className={needRoomForMacWindowControls ? 'w-16 flex-none' : 'hidden'} />
-        <div className="controls flex flex-none items-center">
-          {step(t('Previous document'), IconArrowLeft, props.hasPrev, props.onPrev)}
-          {step(t('Next document'), IconArrowRight, props.hasNext, props.onNext)}
+        <div className="flex flex-none items-center">
+          {tool(t('Contents'), IconList, () => setTocOpen(!tocOpen), { enabled: headings.length > 0, on: tocOpen })}
+          {tool(t('Previous document'), IconArrowLeft, props.onPrev, { enabled: props.hasPrev })}
+          {tool(t('Next document'), IconArrowRight, props.onNext, { enabled: props.hasNext })}
         </div>
         <Text size="sm" c="chatbox-tertiary" truncate flex={1} ta="center" px="md">
           {props.name}
         </Text>
-        <Tooltip label={`${t('Leave the reading mode')} · Esc`} withArrow openDelay={400}>
-          <ActionIcon
-            className="controls"
-            variant="subtle"
-            color="chatbox-tertiary"
-            size="md"
-            aria-label={t('Leave the reading mode')}
-            data-testid="document-reader-exit"
-            onClick={() => props.onClose(at())}
-          >
-            <ScalableIcon icon={IconMinimize} size={16} />
-          </ActionIcon>
-        </Tooltip>
+        <div className="flex flex-none items-center">
+          {tool(`${t('Smaller text')} · ${fontSize}`, IconTextDecrease, () => changeFont(stepFontSize(fontSize, -1)))}
+          {tool(`${t('Larger text')} · ${fontSize}`, IconTextIncrease, () => changeFont(stepFontSize(fontSize, 1)))}
+          {tool(t('Search in the document'), IconSearch, () => (searchOpen ? closeSearch() : openSearch()), {
+            on: searchOpen,
+          })}
+          <Tooltip label={`${t('Leave the reading mode')} · Esc`} withArrow openDelay={400}>
+            <ActionIcon
+              className="controls"
+              variant="subtle"
+              color="chatbox-tertiary"
+              size="md"
+              aria-label={t('Leave the reading mode')}
+              data-testid="document-reader-exit"
+              onClick={() => props.onClose(at())}
+            >
+              <ScalableIcon icon={IconMinimize} size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </div>
         <WindowControls className="-mr-4 ml-2" />
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" data-testid="document-reader-scroll">
-        <div
-          className="mx-auto px-6 pb-24 pt-6"
-          style={{ maxWidth: '46rem', fontSize: '17px', lineHeight: 1.75 }}
-          data-testid="document-reader-text"
-        >
-          {props.text === null ? (
-            <Text size="sm" c="chatbox-tertiary">
-              {t('Reading the note…')}
+
+      <div className="relative min-h-0 flex-1">
+        {tocOpen && (
+          <nav
+            className="absolute bottom-0 left-0 top-0 z-10 w-72 max-w-[80%] overflow-y-auto border-0 border-r border-solid border-chatbox-border-primary bg-chatbox-background-primary py-2"
+            data-testid="document-reader-contents"
+            aria-label={t('Contents') ?? 'Contents'}
+          >
+            {headings.map((h, i) => (
+              <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: the same heading can repeat
+                key={i}
+                type="button"
+                data-active={i === activeHeading ? 'true' : undefined}
+                title={h.text}
+                className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeHeading ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
+                style={{ paddingLeft: 16 + (h.level - 1) * 14 }}
+                onClick={() => {
+                  const el = drawnFor(i)
+                  if (el) scrollToElement(el, 16)
+                  setActiveHeading(i)
+                }}
+              >
+                {h.text}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {searchOpen && (
+          <div
+            className="absolute right-6 top-2 z-20 flex items-center gap-1 rounded-md border border-solid border-chatbox-border-primary bg-chatbox-background-primary p-1 shadow-md"
+            data-testid="document-reader-search"
+          >
+            <TextInput
+              ref={searchInput}
+              size="xs"
+              w={190}
+              value={query}
+              placeholder={t('Search in the document') ?? ''}
+              aria-label={t('Search in the document') ?? 'Search'}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  stepMatch(e.shiftKey ? -1 : 1)
+                }
+              }}
+            />
+            <Text size="xs" c="chatbox-tertiary" miw={52} ta="center" data-testid="document-reader-count">
+              {query.trim() === '' ? '' : matches.length === 0 ? t('No matches') : `${current + 1} / ${matches.length}`}
             </Text>
-          ) : (
-            <NoteText id={`reader-${props.id}`} text={withoutTrailingTagLine(props.text)} />
-          )}
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              color="chatbox-tertiary"
+              aria-label={t('Previous match') ?? ''}
+              onClick={() => stepMatch(-1)}
+            >
+              <ScalableIcon icon={IconChevronUp} size={14} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              color="chatbox-tertiary"
+              aria-label={t('Next match') ?? ''}
+              onClick={() => stepMatch(1)}
+            >
+              <ScalableIcon icon={IconChevronDown} size={14} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              size="sm"
+              color="chatbox-tertiary"
+              aria-label={t('Close') ?? ''}
+              onClick={closeSearch}
+            >
+              <ScalableIcon icon={IconX} size={14} />
+            </ActionIcon>
+          </div>
+        )}
+
+        <div ref={scroller} className="h-full overflow-y-auto" data-testid="document-reader-scroll">
+          {/* the width is in em: a larger type keeps the same number of letters in a line */}
+          <div
+            ref={textBox}
+            className="mx-auto px-6 pb-24 pt-6"
+            style={{ maxWidth: '43.5em', fontSize: `${fontSize}px`, lineHeight: 1.75 }}
+            data-testid="document-reader-text"
+          >
+            {body === null ? (
+              <Text size="sm" c="chatbox-tertiary">
+                {t('Reading the note…')}
+              </Text>
+            ) : (
+              <NoteText id={`reader-${props.id}`} text={body} />
+            )}
+          </div>
         </div>
       </div>
     </div>,

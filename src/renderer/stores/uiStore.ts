@@ -59,6 +59,8 @@ export const uiStore = createStore(
           onSave?: () => void
         } | null,
         widthFull: false, // Stored UI preference
+        // Rebox: the size of type in the reading mode of a document, px (see components/notes/DocumentReader.tsx)
+        readerFontSize: 17,
         // Rebox: the preview of a note in the editor follows the text as it is scrolled (and the other way round)
         noteScrollSync: true,
         showCopilotsInNewSession: false,
@@ -83,6 +85,8 @@ export const uiStore = createStore(
         setQuote: (quote: string) => {
           set(quote ? { quote, inputCollapsed: false } : { quote })
         },
+
+        setReaderFontSize: (readerFontSize: number) => set({ readerFontSize }),
 
         setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),
 
@@ -252,6 +256,7 @@ export const uiStore = createStore(
       version: 0,
       partialize: (state) => ({
         widthFull: state.widthFull,
+        readerFontSize: state.readerFontSize,
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,
