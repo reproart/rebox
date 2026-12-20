@@ -90,6 +90,7 @@ import * as chatStore from '@/stores/chatStore'
 import { useSession, useSessionSettings } from '@/stores/chatStore'
 import { useFileParseProgressStore } from '@/stores/fileParseProgress'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
+import { defaultWebBrowsing } from '@/stores/session/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { delay } from '@/utils'
 import { featureFlags } from '@/utils/feature-flags'
@@ -97,7 +98,6 @@ import { trackEvent } from '@/utils/track'
 import {
   type KnowledgeBase,
   type Message,
-  ModelProviderEnum,
   type SessionAttachment,
   type SessionAttachmentIndexingStage,
   type SessionType,
@@ -277,6 +277,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
     // Session-level web browsing mode
     const sessionWebBrowsingMap = useUIStore((s) => s.sessionWebBrowsingMap)
+    const newChatsWebSearch = useSettingsStore((state) => state.newChatsWebSearch)
     const setSessionWebBrowsing = useUIStore((s) => s.setSessionWebBrowsing)
     const updateCurrentWebBrowsingDisplay = useUIStore((s) => s.updateCurrentWebBrowsingDisplay)
     // Get session-specific value, or use default based on provider (ChatboxAI defaults to true)
@@ -285,9 +286,9 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       if (sessionValue !== undefined) {
         return sessionValue
       }
-      // Default: true for ChatboxAI, false for others
-      return model?.provider === ModelProviderEnum.ChatboxAI
-    }, [sessionWebBrowsingMap, currentSessionId, model?.provider])
+      // the setting for new chats, else true for ChatboxAI and false for others (what a message is sent with)
+      return defaultWebBrowsing(newChatsWebSearch, model?.provider)
+    }, [sessionWebBrowsingMap, currentSessionId, model?.provider, newChatsWebSearch])
 
     // this is used for keyboard shortcut. if we don't provide this, kbd wont know what to set when it's a new session(it doesnt have provider info)
     useEffect(() => {

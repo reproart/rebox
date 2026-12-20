@@ -17,8 +17,14 @@ export function getSessionWebBrowsing(sessionId: string, provider: string | unde
   if (sessionValue !== undefined) {
     return sessionValue
   }
-  // Default: what the user chose for new chats, else true for ChatboxAI and false for others
-  const chosen = settingsStore.getState().getSettings().newChatsWebSearch
+  return defaultWebBrowsing(settingsStore.getState().getSettings().newChatsWebSearch, provider)
+}
+
+/**
+ * Web search of a chat nobody switched yet: what the user chose for new chats (Settings → Chat), else true for
+ * ChatboxAI and false for others. The input box shows the same answer as the one a message is sent with.
+ */
+export function defaultWebBrowsing(chosen: boolean | undefined, provider: string | undefined): boolean {
   if (chosen !== undefined) return chosen
   return provider === ModelProviderEnum.ChatboxAI
 }
