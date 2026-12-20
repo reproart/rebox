@@ -10,7 +10,7 @@ On a clean install Rebox opens a short **welcome setup**. Every step can be skip
 2. **Your keys**: DeepSeek and OpenRouter. Each key is checked with a request that costs nothing, so a wrong key is told at once. With a DeepSeek key Rebox sets the fast model (`deepseek-flash`) as the default and for naming chats, DeepSeek as the web search, and web search on in new chats, but only where you have not chosen anything yet; the last screen lists what it set.
 3. **Choose a model** (with an OpenRouter key): the newest models of the well-known vendors, from OpenRouter's live list with the price per million tokens, and a search over all models.
 4. **Check that it works**: a short test message in a chat of its own, with the reason if it fails.
-5. **Offline resources**: the voice model, the offline search model for knowledge bases and the offline-library engine, all selected, with the sizes. The downloads go on in the background after you move on.
+5. **Offline resources**: the voice model, the offline search model for knowledge bases and the offline-library engine, all selected, with the sizes. **Nothing is downloaded until you press the main button, *Download selected*** (the downloads then go on in the background after you move on); if you press *Next* with something chosen and not downloaded, a window asks whether to download it first.
 6. **A few choices**: a folder the model may work with, web search in new chats, and the background network requests.
 7. **What else is here**: links to Telegram, tasks, notes and the local API.
 

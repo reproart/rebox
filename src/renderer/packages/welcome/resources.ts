@@ -27,7 +27,8 @@ export const RESOURCES: ResourceInfo[] = [
 
 export interface ResourceState {
   id: ResourceId
-  state: 'not-installed' | 'downloading' | 'installed' | 'error' | 'unsupported'
+  /** `converting`: the model of the offline search is downloaded and is being made ready (it is not installed yet) */
+  state: 'not-installed' | 'downloading' | 'converting' | 'installed' | 'error' | 'unsupported'
   received?: number
   total?: number
   error?: string
@@ -53,6 +54,21 @@ export async function readResourceState(id: ResourceId): Promise<ResourceState> 
   } catch (err) {
     return { id, state: 'error', error: err instanceof Error ? err.message : String(err) }
   }
+}
+
+/** Something is being downloaded or made ready: the page keeps looking until it is done */
+export const isBusy = (r: Pick<ResourceState, 'state'>) => r.state === 'downloading' || r.state === 'converting'
+
+/** What was chosen and is still to be downloaded: not installed, not on its way, and possible here */
+export function pendingResources(
+  states: ResourceState[],
+  wanted: Record<ResourceId, boolean>
+): (ResourceInfo & { state: ResourceState['state'] })[] {
+  return RESOURCES.flatMap((r) => {
+    const s = states.find((x) => x.id === r.id)
+    if (!wanted[r.id] || !s || s.state === 'installed' || s.state === 'unsupported' || isBusy(s)) return []
+    return [{ ...r, state: s.state }]
+  })
 }
 
 export async function readResourceStates(): Promise<ResourceState[]> {

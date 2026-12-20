@@ -7,6 +7,7 @@ import {
   Collapse,
   Flex,
   Loader,
+  Modal,
   Paper,
   PasswordInput,
   Progress,
@@ -38,6 +39,8 @@ import { applyWelcomePatch, currentWelcomeView } from '@/packages/welcome/apply'
 import { checkKey, fetchOpenRouterModels, type KeyCheck } from '@/packages/welcome/keys'
 import {
   cancelResource,
+  isBusy,
+  pendingResources,
   RESOURCES,
   type ResourceId,
   type ResourceState,
@@ -82,6 +85,8 @@ function WelcomePage() {
   const [wanted, setWanted] = useState<Record<ResourceId, boolean>>({ voice: true, embeddings: true, kiwix: true })
   const [resources, setResources] = useState<ResourceState[]>([])
   const [started, setStarted] = useState(false)
+  /** "Next" was pressed with chosen resources that are not downloaded: asks what to do */
+  const [askDownload, setAskDownload] = useState(false)
 
   const hasDefaultModel = !!settings.defaultChatModel
   const openrouterOk = keys.openrouter.state === 'ok'
@@ -174,7 +179,8 @@ function WelcomePage() {
     if (stepId !== 'resources') return
     void refreshResources()
   }, [stepId, refreshResources])
-  const downloading = resources.some((r) => r.state === 'downloading')
+  // a model that is downloaded and being made ready is still on its way: the page keeps looking until it is installed
+  const downloading = resources.some(isBusy)
   const timer = useRef<ReturnType<typeof setInterval>>()
   useEffect(() => {
     if (stepId !== 'resources' || !downloading) return
@@ -194,13 +200,7 @@ function WelcomePage() {
     }
     for (const r of RESOURCES) {
       const state = resources.find((x) => x.id === r.id)
-      if (
-        wanted[r.id] &&
-        state &&
-        state.state !== 'installed' &&
-        state.state !== 'downloading' &&
-        state.state !== 'unsupported'
-      ) {
+      if (wanted[r.id] && state && state.state !== 'installed' && !isBusy(state) && state.state !== 'unsupported') {
         await startResource(r.id).catch(() => undefined)
       }
     }
@@ -212,6 +212,9 @@ function WelcomePage() {
     const s = resources.find((x) => x.id === r.id)
     return wanted[r.id] && s && s.state !== 'installed' && s.state !== 'unsupported'
   }).reduce((n, r) => n + r.mb, 0)
+  /** chosen and still to be downloaded: nothing starts by itself when the user presses Next */
+  const pending = pendingResources(resources, wanted)
+  const pendingMb = pending.reduce((n, r) => n + r.mb, 0)
 
   const label = (r: ResourceId) =>
     ({
@@ -443,7 +446,7 @@ function WelcomePage() {
         <Stack gap="sm">
           <Text size="sm" c="chatbox-tertiary">
             {t(
-              'Everything is selected. The downloads go on in the background when you move on, and can be repeated in the settings.'
+              'Choose what to download, then press "Download selected": nothing is downloaded until you do. Once started, the downloads go on in the background when you move on, and can be repeated in the settings.'
             )}
           </Text>
           {RESOURCES.map((r) => {
@@ -456,7 +459,7 @@ function WelcomePage() {
                   <Checkbox
                     mt={2}
                     checked={wanted[r.id] && s?.state !== 'installed'}
-                    disabled={s?.state === 'installed' || s?.state === 'downloading'}
+                    disabled={s?.state === 'installed' || (s ? isBusy(s) : false)}
                     onChange={(e) => setWanted((w) => ({ ...w, [r.id]: e.currentTarget.checked }))}
                   />
                   <div className="flex-1">
@@ -485,6 +488,12 @@ function WelcomePage() {
                         </Anchor>
                       </Flex>
                     )}
+                    {s?.state === 'converting' && (
+                      <Flex gap="xs" align="center" mt={4}>
+                        <Loader size={12} />
+                        <Text size="xs">{t('Downloaded; getting the model ready…')}</Text>
+                      </Flex>
+                    )}
                     {s?.state === 'error' && (
                       <Text size="xs" c="red" mt={4}>
                         {s.error || t('The download failed.')}
@@ -496,7 +505,12 @@ function WelcomePage() {
             )
           })}
           <Flex gap="xs" align="center">
-            <Button variant="light" disabled={totalMb === 0 || downloading} onClick={() => void startDownloads()}>
+            {/* the button that does the work stands out while there is something to download: Next does not do it */}
+            <Button
+              variant={pending.length > 0 ? 'filled' : 'light'}
+              disabled={totalMb === 0 || downloading}
+              onClick={() => void startDownloads()}
+            >
               {started && downloading ? t('Downloading…') : t('Download selected ({{mb}} MB)', { mb: totalMb })}
             </Button>
             {totalMb > 100 && (
@@ -643,12 +657,63 @@ function WelcomePage() {
                 <Button variant="subtle" onClick={next}>
                   {t('Skip')}
                 </Button>
-                <Button onClick={stepId === 'model' ? useModel : next}>{t('Next')}</Button>
+                <Button
+                  // on the downloads step, with something chosen and not started, "Download selected" is the main button
+                  variant={stepId === 'resources' && pending.length > 0 ? 'light' : 'filled'}
+                  onClick={
+                    stepId === 'model'
+                      ? useModel
+                      : stepId === 'resources' && pending.length > 0
+                        ? () => setAskDownload(true)
+                        : next
+                  }
+                >
+                  {t('Next')}
+                </Button>
               </Flex>
             </Flex>
           )}
         </Stack>
       </div>
+      <Modal
+        opened={askDownload}
+        onClose={() => setAskDownload(false)}
+        title={t('Download the chosen resources?')}
+        centered
+        size="sm"
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            {t(
+              'You chose {{mb}} MB of offline resources, but nothing is downloaded yet: "Next" does not start the download.',
+              { mb: pendingMb }
+            )}
+          </Text>
+          <Text size="xs" c="chatbox-tertiary">
+            {pending.map((r) => `${label(r.id)} (${r.mb} MB)`).join(', ')}
+          </Text>
+          <Flex gap="xs" justify="flex-end" wrap="wrap">
+            <Button
+              variant="subtle"
+              onClick={() => {
+                setAskDownload(false)
+                next()
+              }}
+            >
+              {t('Continue without downloading')}
+            </Button>
+            <Button
+              data-autofocus
+              onClick={() => {
+                setAskDownload(false)
+                void startDownloads().then(() => next())
+              }}
+            >
+              {t('Download and continue')}
+            </Button>
+          </Flex>
+        </Stack>
+      </Modal>
     </div>
   )
 }

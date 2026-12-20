@@ -1186,7 +1186,6 @@
   "Default model: {{model}} ({{provider}}).": "Модель по умолчанию: {{model}} ({{provider}}).",
   "Download selected ({{mb}} MB)": "Скачать выбранное ({{mb}} МБ)",
   "Downloading…": "Скачивается…",
-  "Everything is selected. The downloads go on in the background when you move on, and can be repeated in the settings.": "Выбрано всё. Загрузки идут в фоне, когда вы идёте дальше, и их можно повторить в настройках.",
   "Get a key": "Получить ключ",
   "It can read and search the files in it, and edit them if you allow it, always asking you first. You can add or change folders any time from the folder button at the bottom of the sidebar.": "Она может читать и искать файлы в ней и править их, если вы разрешите, каждый раз спрашивая вас. Папки можно добавить или сменить в любой момент кнопкой с папкой внизу боковой панели.",
   "Keys stay on this computer and go only to the provider you chose.": "Ключи остаются на этом компьютере и уходят только выбранному вами провайдеру.",
@@ -1675,5 +1674,11 @@
   "You have no MCP servers of your own yet.": "У вас пока нет собственных MCP-серверов.",
   "Run the tools of all my servers without asking": "Запускать инструменты всех моих серверов без вопроса",
   "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.": "Любой инструмент ваших серверов теперь запускается в тот момент, как его попросит модель, в том числе тот, что меняет или удаляет данные. Пока это включено, в панели каждого чата стоит отметка.",
-  "Tools of your MCP servers run without asking (Settings → MCP)": "Инструменты ваших MCP-серверов запускаются без вопроса (Настройки → MCP)"
+  "Tools of your MCP servers run without asking (Settings → MCP)": "Инструменты ваших MCP-серверов запускаются без вопроса (Настройки → MCP)",
+  "Choose what to download, then press \"Download selected\": nothing is downloaded until you do. Once started, the downloads go on in the background when you move on, and can be repeated in the settings.": "Выберите, что скачать, и нажмите «Скачать выбранное»: пока вы этого не сделаете, ничего не скачивается. Начатые загрузки идут в фоне, когда вы переходите дальше, и их можно повторить в настройках.",
+  "Downloaded; getting the model ready…": "Скачано; модель готовится…",
+  "Download the chosen resources?": "Скачать выбранные ресурсы?",
+  "You chose {{mb}} MB of offline resources, but nothing is downloaded yet: \"Next\" does not start the download.": "Вы выбрали {{mb}} МБ офлайн-ресурсов, но пока ничего не скачано: кнопка «Далее» загрузку не запускает.",
+  "Continue without downloading": "Продолжить без скачивания",
+  "Download and continue": "Скачать и продолжить"
 }

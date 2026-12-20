@@ -1186,7 +1186,6 @@
   "Default model: {{model}} ({{provider}}).": "Default model: {{model}} ({{provider}}).",
   "Download selected ({{mb}} MB)": "Download selected ({{mb}} MB)",
   "Downloading…": "Downloading…",
-  "Everything is selected. The downloads go on in the background when you move on, and can be repeated in the settings.": "Everything is selected. The downloads go on in the background when you move on, and can be repeated in the settings.",
   "Get a key": "Get a key",
   "It can read and search the files in it, and edit them if you allow it, always asking you first. You can add or change folders any time from the folder button at the bottom of the sidebar.": "It can read and search the files in it, and edit them if you allow it, always asking you first. You can add or change folders any time from the folder button at the bottom of the sidebar.",
   "Keys stay on this computer and go only to the provider you chose.": "Keys stay on this computer and go only to the provider you chose.",
@@ -1675,5 +1674,11 @@
   "You have no MCP servers of your own yet.": "You have no MCP servers of your own yet.",
   "Run the tools of all my servers without asking": "Run the tools of all my servers without asking",
   "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.": "Any tool of your servers now runs the moment the model asks, including ones that change or delete data. A hint is shown in the toolbar of every chat while this is on.",
-  "Tools of your MCP servers run without asking (Settings → MCP)": "Tools of your MCP servers run without asking (Settings → MCP)"
+  "Tools of your MCP servers run without asking (Settings → MCP)": "Tools of your MCP servers run without asking (Settings → MCP)",
+  "Choose what to download, then press \"Download selected\": nothing is downloaded until you do. Once started, the downloads go on in the background when you move on, and can be repeated in the settings.": "Choose what to download, then press \"Download selected\": nothing is downloaded until you do. Once started, the downloads go on in the background when you move on, and can be repeated in the settings.",
+  "Downloaded; getting the model ready…": "Downloaded; getting the model ready…",
+  "Download the chosen resources?": "Download the chosen resources?",
+  "You chose {{mb}} MB of offline resources, but nothing is downloaded yet: \"Next\" does not start the download.": "You chose {{mb}} MB of offline resources, but nothing is downloaded yet: \"Next\" does not start the download.",
+  "Continue without downloading": "Continue without downloading",
+  "Download and continue": "Download and continue"
 }
