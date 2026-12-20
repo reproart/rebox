@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerFileName, answerLatinBase, embedLibraryPictures, markdownFileContent } from './answer-file'
+import { answerFileName, answerLatinBase, embedLibraryPictures, markdownFileContent, tidyToolGaps } from './answer-file'
 
 describe('answerFileName', () => {
   it('takes the first heading, wherever it is', () => {
@@ -86,5 +86,22 @@ describe('answerLatinBase', () => {
     expect(answerLatinBase('# 北京和上海', now)).toBe('answer-20261221-1405')
     expect(answerLatinBase('', now)).toBe('answer')
     expect(answerLatinBase('# Con', now)).toBe('answer-20261221-1405')
+  })
+})
+
+describe('tidyToolGaps', () => {
+  it('turns the gaps that tool calls leave into one blank line, and trims the ends', () => {
+    expect(tidyToolGaps('\n\nSearching.\n\n\n\n\nFound it.\n \n\t\nDone.\n\n\n')).toBe(
+      'Searching.\n\nFound it.\n\nDone.'
+    )
+    expect(tidyToolGaps('a\n\nb\nc')).toBe('a\n\nb\nc')
+    expect(tidyToolGaps('a\r\n\r\n\r\n\r\nb')).toBe('a\n\nb')
+  })
+
+  it('leaves code blocks as they are', () => {
+    const code = '```py\nx = 1\n\n\n\ny = 2\n```'
+    expect(tidyToolGaps(`before\n\n\n\n${code}\n\n\n\nafter`)).toBe(`before\n\n${code}\n\nafter`)
+    const tilde = '~~~~\n```\n\n\n~~~\n\n\n~~~~'
+    expect(tidyToolGaps(`${tilde}\n\n\nend`)).toBe(`${tilde}\n\nend`)
   })
 })

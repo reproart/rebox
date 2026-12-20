@@ -45,6 +45,7 @@ import {
   embedLibraryPictures,
   markdownFileContent,
   type PictureData,
+  tidyToolGaps,
 } from '@/utils/answer-file'
 import platform from '@/platform'
 import { cacheShare } from '@shared/cache-stats'
@@ -165,7 +166,7 @@ const _Message: FC<Props> = (props) => {
   // system's save dialog asks where
   const folderForMarkdown = platform.type === 'desktop' && !!notesFolderSetting?.trim()
   const onSaveMarkdown = useCallback(async () => {
-    const text = getMessageText(msg, false, false)
+    const text = tidyToolGaps(getMessageText(msg, false, false))
     // pictures of an offline library go into the file as data: outside the app their address means nothing
     const content =
       platform.type === 'desktop'
@@ -194,7 +195,7 @@ const _Message: FC<Props> = (props) => {
   // the whole message as a note (a selected passage is saved from the button next to Reply)
   const onSaveNote = useCallback(async () => {
     const chat = await getSession(sessionId).catch(() => null)
-    const saved = await saveNoteToCurrentSource(getMessageText(msg, false, false), {
+    const saved = await saveNoteToCurrentSource(tidyToolGaps(getMessageText(msg, false, false)), {
       sessionId,
       sessionName: chat?.name ?? '',
       messageId: msg.id,

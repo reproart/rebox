@@ -46,6 +46,34 @@ export function answerLatinBase(text: string, now = new Date()): string {
   return base
 }
 
+/**
+ * An answer that called tools has gaps in its text: every tool call between two pieces of text leaves its empty line(s),
+ * and the pieces themselves end and begin with line breaks. Runs of blank lines become one blank line, and blank lines
+ * at the start and the end go. Code blocks are left as they are: blank lines there are the code's own.
+ */
+export function tidyToolGaps(text: string): string {
+  const out: string[] = []
+  let fence = ''
+  let blank = false
+  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    if (fence) {
+      out.push(line)
+      const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1]
+      if (close && close[0] === fence[0] && close.length >= fence.length) fence = ''
+      continue
+    }
+    if (line.trim() === '') {
+      blank = true
+      continue
+    }
+    if (blank && out.length > 0) out.push('')
+    blank = false
+    out.push(line)
+    fence = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1] ?? ''
+  }
+  return out.join('\n')
+}
+
 /** The text as a file's content: ends with one newline */
 export function markdownFileContent(text: string): string {
   return `${text.replace(/\s+$/, '')}\n`
