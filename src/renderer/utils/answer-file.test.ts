@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerFileName, embedLibraryPictures, markdownFileContent } from './answer-file'
+import { answerFileName, answerLatinBase, embedLibraryPictures, markdownFileContent } from './answer-file'
 
 describe('answerFileName', () => {
   it('takes the first heading, wherever it is', () => {
@@ -71,5 +71,20 @@ describe('pictures of a library in a saved answer', () => {
 
   it('leaves a text without such pictures as it is', async () => {
     expect(await embedLibraryPictures('plain ![w](https://x.y/z.png)', read)).toBe('plain ![w](https://x.y/z.png)')
+  })
+})
+
+describe('answerLatinBase', () => {
+  const now = new Date(2026, 11, 21, 14, 5)
+
+  it('writes the title of the answer in Latin letters', () => {
+    expect(answerLatinBase('Вот план.\n\n## Передача проекта\n\nтекст', now)).toBe('peredacha-proekta')
+    expect(answerLatinBase('# How to cook **borscht**', now)).toBe('how-to-cook-borscht')
+  })
+
+  it('falls back to the date when nothing of the title can be written in Latin, or Windows keeps the name', () => {
+    expect(answerLatinBase('# 北京和上海', now)).toBe('answer-20261221-1405')
+    expect(answerLatinBase('', now)).toBe('answer')
+    expect(answerLatinBase('# Con', now)).toBe('answer-20261221-1405')
   })
 })

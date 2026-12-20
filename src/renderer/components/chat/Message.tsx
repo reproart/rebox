@@ -39,10 +39,16 @@ import { cn } from '@/lib/utils'
 import { navigateToSettings } from '@/modals/Settings'
 import { copyToClipboard } from '@/packages/navigator'
 import { countWord } from '@/packages/word-count'
-import { answerFileName, embedLibraryPictures, markdownFileContent, type PictureData } from '@/utils/answer-file'
+import {
+  answerFileName,
+  answerLatinBase,
+  embedLibraryPictures,
+  markdownFileContent,
+  type PictureData,
+} from '@/utils/answer-file'
 import platform from '@/platform'
 import { cacheShare } from '@shared/cache-stats'
-import { saveNoteToCurrentSource } from '@/packages/notes-folder'
+import { hasNotesFolder, saveFileToNotesFolder, saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { getSession } from '@/stores/chatStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -105,6 +111,7 @@ const _Message: FC<Props> = (props) => {
     autoCollapseCodeBlock,
     showAvatar,
     messageLayout,
+    notesFolder: notesFolderSetting,
   } = useSettingsStore((state) => state)
 
   const isBubbleLayout = messageLayout === 'bubble'
@@ -154,7 +161,9 @@ const _Message: FC<Props> = (props) => {
     toastActions.add(t('copied to clipboard'), 2000)
   }, [msg, t])
 
-  // the answer as a Markdown file (the system's save dialog asks where)
+  // the answer as a Markdown file: with a notes folder chosen it goes there at once under a Latin name, else the
+  // system's save dialog asks where
+  const folderForMarkdown = platform.type === 'desktop' && !!notesFolderSetting?.trim()
   const onSaveMarkdown = useCallback(async () => {
     const text = getMessageText(msg, false, false)
     // pictures of an offline library go into the file as data: outside the app their address means nothing
@@ -165,8 +174,22 @@ const _Message: FC<Props> = (props) => {
             (src) => window.electronAPI.invoke('image:data', src) as Promise<PictureData>
           )
         : text
-    void platform.exporter.exportTextFile(answerFileName(text), markdownFileContent(content))
-  }, [msg])
+    const file = markdownFileContent(content)
+    if (hasNotesFolder()) {
+      try {
+        const id = await saveFileToNotesFolder(file, answerLatinBase(text))
+        toastActions.add(t('Saved to the notes folder: {{name}}', { name: id }), 3000)
+        return
+      } catch (err) {
+        // the folder is gone or cannot be written to: the dialog still lets the answer be saved somewhere
+        toastActions.add(
+          t('The notes folder is not available: {{error}}', { error: String((err as Error)?.message ?? err) }),
+          4000
+        )
+      }
+    }
+    void platform.exporter.exportTextFile(answerFileName(text), file)
+  }, [msg, t])
 
   // the whole message as a note (a selected passage is saved from the button next to Reply)
   const onSaveNote = useCallback(async () => {
@@ -180,6 +203,7 @@ const _Message: FC<Props> = (props) => {
   }, [msg, sessionId, t])
   // the whole message can be saved once it has its text: the button is next to Copy
   const canSaveNote = !msg.generating && getMessageText(msg, false, false).trim() !== ''
+  const canSaveMarkdown = canSaveNote && msg.role === 'assistant'
 
   // 复制特定 reasoning 内容
   const onCopyReasoningContent =
@@ -409,6 +433,11 @@ const _Message: FC<Props> = (props) => {
               icon: IconNotes,
               onClick: onSaveNote,
             },
+            canSaveMarkdown && {
+              text: folderForMarkdown ? t('Save as Markdown to the notes folder') : t('Save as Markdown'),
+              icon: IconMarkdown,
+              onClick: onSaveMarkdown,
+            },
             !msg.generating &&
               props.sessionType === 'picture' &&
               msg.role === 'assistant' && {
@@ -417,15 +446,6 @@ const _Message: FC<Props> = (props) => {
                 onClick: onGenerateMore,
               },
           ].filter((i) => !!i)
-        : []),
-      ...(msg.role === 'assistant' && !msg.generating && getMessageText(msg, false, false).trim() !== ''
-        ? [
-            {
-              text: t('Save as Markdown'),
-              icon: IconMarkdown,
-              onClick: onSaveMarkdown,
-            },
-          ]
         : []),
       {
         text: t('Quote'),
@@ -469,6 +489,8 @@ const _Message: FC<Props> = (props) => {
       msg.role,
       msg,
       onSaveMarkdown,
+      canSaveMarkdown,
+      folderForMarkdown,
       onReport,
       quoteMsg,
       onDelMsg,
@@ -702,6 +724,13 @@ const _Message: FC<Props> = (props) => {
           <MessageActionIcon icon={IconCopy} tooltip={t('Copy')} onClick={onCopyMsg} />
         )}
         {canSaveNote && <MessageActionIcon icon={IconNotes} tooltip={t('Save to notes')} onClick={onSaveNote} />}
+        {canSaveMarkdown && (
+          <MessageActionIcon
+            icon={IconMarkdown}
+            tooltip={folderForMarkdown ? t('Save as Markdown to the notes folder') : t('Save as Markdown')}
+            onClick={onSaveMarkdown}
+          />
+        )}
         {!msg.generating && props.sessionType === 'picture' && msg.role === 'assistant' && (
           <MessageActionIcon icon={IconPhotoPlus} tooltip={t('Generate More Images Below')} onClick={onGenerateMore} />
         )}

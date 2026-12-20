@@ -133,6 +133,16 @@ describe('create', () => {
     expect(await readFile(path.join(dir, b), 'utf8')).toBe('Борщ рецепт\nещё один\n')
   })
 
+  it('uses a name it is given, with a dash and a number when that name is taken', async () => {
+    expect(await folder.create('# План\n\nтекст', '', 'plan')).toBe('plan.md')
+    expect(await folder.create('# План 2\n\nещё', '', 'plan')).toBe('plan-2.md')
+    expect(await folder.create('# План 3', '', 'plan')).toBe('plan-3.md')
+    expect(await readFile(path.join(dir, 'plan.md'), 'utf8')).toBe('# План\n\nтекст\n')
+    // a name that is not safe is cleaned, an empty one falls back to the first line
+    expect(await folder.create('x', '', '../evil')).toBe('evil.md')
+    expect(await folder.create('Сам текст', '', '  ')).toBe('Сам текст.md')
+  })
+
   it('writes inside a given sub-folder, and refuses to leave the folder', async () => {
     await mkdir(path.join(dir, 'Work'))
     expect(await folder.create('Plan', 'Work')).toBe('Work/Plan.md')

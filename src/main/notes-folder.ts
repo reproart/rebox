@@ -199,16 +199,22 @@ export class NotesFolder {
     return { ok: true, mtimeMs: (await stat(abs)).mtimeMs }
   }
 
-  /** A new note named after its first line; an existing name gets a number. Returns the id. */
-  async create(text: string, folder = ''): Promise<string> {
+  /**
+   * A new note named after its first line, or after `fileBase` when given (the caller's own name, such as a Latin one
+   * for a saved answer); an existing name gets a number. Returns the id.
+   */
+  async create(text: string, folder = '', fileBase = ''): Promise<string> {
     const root = await this.realRoot()
     const dir = folder ? path.dirname(await this.resolve(`${folder}/x${NOTES_FOLDER_NEW_EXTENSION}`, false)) : root
     await mkdir(dir, { recursive: false }).catch((e) => {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
     })
-    const base = fileNameFor(text)
+    const given = safeTitle(fileBase, 120).replace(/[. ]+$/, '')
+    const base = given || fileNameFor(text)
+    // a given name keeps to the dash of its own style ("plan-2"), a name made of a first line takes " 2"
+    const joint = given ? '-' : ' '
     for (let n = 1; n < 1000; n++) {
-      const name = `${base}${n > 1 ? ` ${n}` : ''}${NOTES_FOLDER_NEW_EXTENSION}`
+      const name = `${base}${n > 1 ? `${joint}${n}` : ''}${NOTES_FOLDER_NEW_EXTENSION}`
       const abs = path.join(dir, name)
       try {
         // `wx`: never over an existing file, also when another device made it a moment ago

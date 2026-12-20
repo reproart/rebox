@@ -1,3 +1,5 @@
+import { datedFileBase, latinFileBase } from '@shared/latin-name'
+
 /**
  * A file name for an answer saved as Markdown: its first heading, or else its first line, cleaned of
  * Markdown and of what a file name may not hold, at most 60 characters, and ".md".
@@ -32,6 +34,16 @@ export function answerFileName(text: string): string {
   if (!name) name = 'answer'
   if (RESERVED.test(name)) name = `_${name}`
   return `${name}.md`
+}
+
+/**
+ * The name of an answer saved with no questions asked, without the extension: its title in Latin letters
+ * ("plan-remonta"), or "answer-<date>-<time>" when the title has nothing to write in Latin.
+ */
+export function answerLatinBase(text: string, now = new Date()): string {
+  const base = latinFileBase(answerFileName(text).replace(/\.md$/, ''))
+  if (!base || RESERVED.test(base)) return datedFileBase('answer', now)
+  return base
 }
 
 /** The text as a file's content: ends with one newline */

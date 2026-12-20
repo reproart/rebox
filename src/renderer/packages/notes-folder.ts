@@ -20,7 +20,7 @@ export const notesFolder = {
   read: (id: string) => call<{ text: string; mtimeMs: number }>('notes-folder:read', id),
   write: (id: string, text: string, expectedMtimeMs?: number) =>
     call<FolderNoteWrite>('notes-folder:write', id, text, expectedMtimeMs),
-  create: (text: string, folder = '') => call<string>('notes-folder:create', text, folder),
+  create: (text: string, folder = '', fileBase = '') => call<string>('notes-folder:create', text, folder, fileBase),
   remove: (id: string) => call<void>('notes-folder:remove', id),
   open: (id: string) => call<void>('notes-folder:open', id),
   reveal: (id: string) => call<void>('notes-folder:reveal', id),
@@ -33,6 +33,16 @@ export function folderIsActive(): boolean {
     !!settingsStore.getState().notesFolder?.trim() &&
     uiStore.getState().notesSource === 'folder'
   )
+}
+
+/** A notes folder is chosen (and this is the desktop app, where it works) */
+export function hasNotesFolder(): boolean {
+  return platform.type === 'desktop' && !!settingsStore.getState().notesFolder?.trim()
+}
+
+/** Saves a file into the notes folder under `fileBase` (a taken name gets "-2", "-3"…). Returns the file's id. */
+export function saveFileToNotesFolder(content: string, fileBase: string): Promise<string> {
+  return notesFolder.create(content, '', fileBase)
 }
 
 /**

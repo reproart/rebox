@@ -679,7 +679,7 @@ function ContextManagementSection() {
         label={t('Let the model search my notes')}
         checked={settings.notesForModel === true}
         description={t(
-          'The model gets tools to search and read the notes you saved, when you refer to them. What it reads is sent to the model provider like any message. Off by default.'
+          'The model gets tools to search and read your notes, both the ones saved in the app and the ones in the notes folder, when you refer to them. With a notes folder it can also create and edit notes there, asking you each time. What it reads is sent to the model provider like any message. Off by default.'
         )}
         onChange={(e) => setSettings({ notesForModel: e.currentTarget.checked })}
       />

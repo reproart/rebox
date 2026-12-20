@@ -109,9 +109,9 @@ export function registerNotesFolderHandlers() {
     if (typeof text !== 'string') throw new Error('No text')
     return need().write(id, text, typeof expected === 'number' ? expected : undefined)
   })
-  ipcMain.handle('notes-folder:create', (_e, text: unknown, folder: unknown) => {
+  ipcMain.handle('notes-folder:create', (_e, text: unknown, folder: unknown, name: unknown) => {
     if (typeof text !== 'string' || !text.trim()) throw new Error('No text')
-    return need().create(text, typeof folder === 'string' ? folder : '')
+    return need().create(text, typeof folder === 'string' ? folder : '', typeof name === 'string' ? name : '')
   })
   ipcMain.handle('notes-folder:remove', (_e, id: unknown) => need().remove(id, (abs) => shell.trashItem(abs)))
   ipcMain.handle('notes-folder:open', async (_e, id: unknown) => openNote(await need().resolve(id)))
