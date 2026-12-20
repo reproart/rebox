@@ -1,4 +1,4 @@
-import type { LanguageModelV3 } from '@ai-sdk/provider'
+import type { LanguageModelV3, LanguageModelV3Middleware } from '@ai-sdk/provider'
 import {
   APICallError,
   type EmbeddingModel,
@@ -225,18 +225,35 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       settings.providerOptions,
       thinkingProviderOptions(options.thinkingLevel, family)
     )
-    return { ...settings, providerOptions: this.withLearnedEffort(providerOptions) }
+    // the efforts the server refused earlier are replaced at every request (see learnedEffortMiddleware), not here
+    return { ...settings, providerOptions }
   }
 
   private effortKey() {
     return `${this.name}|${this.options.model?.modelId ?? ''}`
   }
 
-  /** Applies an effort value this server rejected earlier → the one it accepted (see effortAfterRejection) */
+  /**
+   * Applies an effort value this server rejected earlier → the one it accepted (see effortAfterRejection).
+   * It is done on every request of a reply, each step included: a reply that calls a tool has two or more, and the
+   * second one must not go out with the effort that was refused in the first.
+   */
   private withLearnedEffort(providerOptions: CallSettings['providerOptions']): CallSettings['providerOptions'] {
     const learned = learnedEfforts.get(this.effortKey())
     if (!providerOptions || !learned) return providerOptions
     return replaceEffort(providerOptions, (effort) => (effort in learned ? learned[effort] : effort))
+  }
+
+  private learnedEffortMiddleware(): LanguageModelV3Middleware {
+    return {
+      specificationVersion: 'v3',
+      transformParams: async ({ params }) => {
+        const providerOptions = this.withLearnedEffort(params.providerOptions as CallSettings['providerOptions'])
+        return providerOptions === params.providerOptions
+          ? params
+          : { ...params, providerOptions: providerOptions as never }
+      },
+    }
   }
 
   /**
@@ -244,23 +261,28 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
    * or without the parameter. The substitution is remembered for this model.
    */
   private effortRejectionRetry(callSettings: CallSettings, baseModel: LanguageModelV3) {
-    let tried = false
+    // the efforts that were refused in this reply: each is answered once, so that a server that refuses them all does not loop
+    const tried = new Set<string>()
     return (context: RetryContext<LanguageModelV3>) => {
-      if (tried || !isErrorAttempt(context.current) || !callSettings.providerOptions) return undefined
+      if (!isErrorAttempt(context.current) || !callSettings.providerOptions) return undefined
       const { error } = context.current
       const body = (error as { responseBody?: string }).responseBody ?? ''
       const text = `${error instanceof Error ? error.message : String(error)} ${body}`
-      let requested: string | undefined
+      let asked: string | undefined
       replaceEffort(callSettings.providerOptions, (effort) => {
-        requested ??= effort
+        asked ??= effort
         return effort
       })
-      if (!requested) return undefined
-      const substitute = effortAfterRejection(text, requested)
+      if (!asked) return undefined
+      // what really went out: the effort that was asked for, or the one this server accepted instead earlier
+      const learned = learnedEfforts.get(this.effortKey()) ?? {}
+      const sent = asked in learned ? learned[asked] : asked
+      if (sent === null || tried.has(sent)) return undefined
+      const substitute = effortAfterRejection(text, sent)
       if (substitute === undefined) return undefined
-      tried = true
+      tried.add(sent)
       const key = this.effortKey()
-      learnedEfforts.set(key, { ...(learnedEfforts.get(key) ?? {}), [requested]: substitute })
+      learnedEfforts.set(key, { ...learned, [asked]: substitute })
       return {
         model: baseModel,
         // attempts with this model, the failed one included
@@ -306,7 +328,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     messages: ModelMessage[],
     options: ChatStreamOptions
   ): AsyncGenerator<ModelStreamPart<T>> {
-    let baseModel = this.getChatModel(options)
+    let baseModel = wrapLanguageModel({ model: this.getChatModel(options), middleware: this.learnedEffortMiddleware() })
     const callSettings = this.resolveCallSettings(options)
 
     if (this.options.stream === false) {
@@ -844,7 +866,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     coreMessages: ModelMessage[],
     options: CallChatCompletionOptions<T>
   ): Promise<StreamTextResult> {
-    let baseModel = this.getChatModel(options)
+    let baseModel = wrapLanguageModel({ model: this.getChatModel(options), middleware: this.learnedEffortMiddleware() })
     const callSettings = this.resolveCallSettings(options)
 
     if (this.options.stream === false) {

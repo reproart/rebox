@@ -67,7 +67,23 @@ http
         return res.end('{}')
       }
       const messages = json.messages || []
-      fs.appendFileSync(logFile, `${JSON.stringify({ at: Date.now(), tools: (json.tools || []).map((t) => t.function && t.function.name), messages })}\n`)
+      if (process.env.FAKE_DUMP_BODY) fs.writeFileSync(process.env.FAKE_DUMP_BODY, JSON.stringify({ ...json, messages: undefined, tools: json.tools ? `(${json.tools.length} tools)` : undefined }, null, 1))
+      // FAKE_REJECT_EFFORT=high: a server that does not take that reasoning effort (vLLM's words)
+      if (process.env.FAKE_REJECT_EFFORT && json.reasoning_effort === process.env.FAKE_REJECT_EFFORT) {
+        fs.appendFileSync(logFile, `${JSON.stringify({ at: Date.now(), effort: json.reasoning_effort, rejected: true, tools: [], messages: [] })}\n`)
+        res.writeHead(400, { 'content-type': 'application/json' })
+        return res.end(
+          JSON.stringify({
+            error: {
+              message: `Unexpected reasoning effort ${json.reasoning_effort}. Supported types are xhigh (default), medium, and low.`,
+              type: 'BadRequestError',
+              param: null,
+              code: 400,
+            },
+          })
+        )
+      }
+      fs.appendFileSync(logFile, `${JSON.stringify({ at: Date.now(), effort: json.reasoning_effort, tools: (json.tools || []).map((t) => t.function && t.function.name), messages })}\n`)
 
       const last = messages[messages.length - 1] || {}
       const words = userWords(messages)
