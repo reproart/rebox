@@ -22,6 +22,8 @@ export const uiStore = createStore(
         messageScrollingAtTop: false,
         messageScrollingAtBottom: false,
         showSidebar: platform.type !== 'mobile',
+        // Rebox: "reading mode" — the input box of a chat is folded away; never saved, a new run starts with it open
+        inputCollapsed: false,
         // Rebox: the tags the chat list is filtered by (see shared/tags.ts); every chosen tag narrows the list
         tagFilter: [] as string[],
         // Rebox: which notes the notes page shows when a notes folder is chosen: the app's own, or the folder's
@@ -77,9 +79,12 @@ export const uiStore = createStore(
           }))
         },
 
+        // a quoted passage goes into the input box, so the box must be there
         setQuote: (quote: string) => {
-          set({ quote })
+          set(quote ? { quote, inputCollapsed: false } : { quote })
         },
+
+        setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),
 
         setShowSidebar: (showSidebar: boolean) => {
           set({ showSidebar })

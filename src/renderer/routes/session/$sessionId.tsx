@@ -11,6 +11,7 @@ import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { WelcomeCard } from '@/components/common/WelcomeCard'
 import InputBox from '@/components/InputBox/InputBox'
+import { InputBoxFold } from '@/components/InputBox/InputBoxFold'
 import Header from '@/components/layout/Header'
 import Page from '@/components/layout/Page'
 import { ArtifactPanel } from '@/components/session/ArtifactPanel'
@@ -26,7 +27,7 @@ import * as scrollActions from '@/stores/scrollActions'
 import { modifyMessage, removeCurrentThread, startNewThread, submitNewUserMessage } from '@/stores/sessionActions'
 import { getAllMessageList } from '@/stores/sessionHelpers'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useUIStore } from '@/stores/uiStore'
+import { uiStore, useUIStore } from '@/stores/uiStore'
 import { getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
 
 export const Route = createFileRoute('/session/$sessionId')({
@@ -65,6 +66,17 @@ function RouteComponent() {
 
   // the spinner on this chat's row (set when it was clicked in the list) goes once the chat is drawn
   useOpeningSessionDone(currentSessionId, !!currentSession && currentSession.id === currentSessionId)
+
+  // the reading mode (the input box folded away, see InputBoxFold) belongs to the chat being read: another chat, or
+  // leaving the chats, brings the box back
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's id is the trigger
+  useEffect(() => {
+    const ui = uiStore.getState()
+    if (ui.inputCollapsed) ui.setInputCollapsed(false)
+    return () => {
+      uiStore.getState().setInputCollapsed(false)
+    }
+  }, [currentSessionId])
 
   const goHome = useCallback(() => {
     navigate({ to: '/', replace: true })
@@ -242,24 +254,26 @@ function RouteComponent() {
             )}
 
             {/* <ScrollButtons /> */}
-            <ErrorBoundary name="session-inputbox">
-              <InputBox
-                key={`input-box${currentSession.id}`}
-                sessionId={currentSession.id}
-                sessionType={currentSession.type}
-                model={model}
-                onStartNewThread={onStartNewThread}
-                onRollbackThread={onRollbackThread}
-                onSelectModel={onSelectModel}
-                thinkingLevel={currentSession.settings?.thinkingLevel ?? defaultThinkingLevel}
-                onThinkingLevelChange={onThinkingLevelChange}
-                onClickSessionSettings={onClickSessionSettings}
-                generating={!!lastGeneratingMessage}
-                onSubmit={onSubmit}
-                onStopGenerating={onStopGenerating}
-                starter={currentSession.starter}
-              />
-            </ErrorBoundary>
+            <InputBoxFold generating={!!lastGeneratingMessage} onStop={() => void onStopGenerating()}>
+              <ErrorBoundary name="session-inputbox">
+                <InputBox
+                  key={`input-box${currentSession.id}`}
+                  sessionId={currentSession.id}
+                  sessionType={currentSession.type}
+                  model={model}
+                  onStartNewThread={onStartNewThread}
+                  onRollbackThread={onRollbackThread}
+                  onSelectModel={onSelectModel}
+                  thinkingLevel={currentSession.settings?.thinkingLevel ?? defaultThinkingLevel}
+                  onThinkingLevelChange={onThinkingLevelChange}
+                  onClickSessionSettings={onClickSessionSettings}
+                  generating={!!lastGeneratingMessage}
+                  onSubmit={onSubmit}
+                  onStopGenerating={onStopGenerating}
+                  starter={currentSession.starter}
+                />
+              </ErrorBoundary>
+            </InputBoxFold>
           </Box>
         </div>
         {showArtifacts && artifacts && <ArtifactPanel sessionId={currentSession.id} artifacts={artifacts} />}

@@ -10,6 +10,13 @@ import { switchToIndex, switchToNext } from '../stores/sessionActions'
 import * as dom from './dom'
 import { useIsSmallScreen } from './useScreenChange'
 
+/** The key goes to something that takes text (a field, an editor) or to a window on top of the page */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName)) return true
+  return !!target.closest('[role="dialog"], [role="menu"], [role="listbox"]')
+}
+
 export default function useShortcut() {
   const isSmallScreen = useIsSmallScreen()
 
@@ -39,12 +46,39 @@ export default function useShortcut() {
 
     const ctrlKey = getOS() === 'Mac' ? e.metaKey : e.ctrlKey
 
+    // the reading mode: Ctrl/Cmd+Shift+R folds the input box away and brings it back (see InputBoxFold). Only in a
+    // chat (the box is folded there only)
+    if (e.code === 'KeyR' && ctrlKey && shift && !e.altKey) {
+      if (document.querySelector('[data-testid="input-box-holder"]')) {
+        e.preventDefault()
+        if (uiStore.getState().inputCollapsed) dom.revealMessageInput()
+        else uiStore.getState().setInputCollapsed(true)
+      }
+      return
+    }
+    // a key typed while the box is folded brings it back and goes into it: nobody loses the first letter
+    if (
+      uiStore.getState().inputCollapsed &&
+      e.key.length === 1 &&
+      e.key !== ' ' && // the space scrolls the page, as in any reader
+      !ctrlKey &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !isTypingTarget(e.target)
+    ) {
+      e.preventDefault()
+      const key = e.key
+      dom.revealMessageInput(() => document.execCommand('insertText', false, key))
+      return
+    }
+
     if (e.key === 'i' && ctrlKey) {
-      dom.focusMessageInput()
+      dom.revealMessageInput()
       return
     }
     if (e.key === 'e' && ctrlKey) {
-      dom.focusMessageInput()
+      dom.revealMessageInput()
       // Toggle session-level web browsing mode using cached display value
       const sessionId = getDefaultStore().get(currentSessionIdAtom) || 'new'
       uiStore.getState().toggleSessionWebBrowsing(sessionId)

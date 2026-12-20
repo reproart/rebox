@@ -868,6 +868,8 @@
   "Status": "Статус",
   "Stay": "Остаться",
   "Still indexing": "Идёт индексация",
+  "Hide the input box (reading mode)": "Скрыть поле ввода (режим чтения)",
+  "Show the input box": "Показать поле ввода",
   "Stop generating": "Остановить генерацию",
   "Stream output": "Потоковый вывод",
   "Submit": "Отправить",
