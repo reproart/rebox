@@ -6,6 +6,7 @@ import {
   IconCopy,
   IconExternalLink,
   IconFolderSearch,
+  IconMaximize,
   IconMessagePlus,
   IconPencil,
   IconPencilCog,
@@ -13,11 +14,12 @@ import {
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
-import { useState } from 'react'
+import { type Ref, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
 import { useUIStore } from '@/stores/uiStore'
+import { readerShortcutLabel } from './DocumentReader'
 import { NoteText } from './NoteText'
 import { TagSuggestions } from './TagSuggestions'
 
@@ -47,6 +49,10 @@ export function FolderNotePane(props: {
   /** the whole text; null while it is being read */
   text: string | null
   ai?: NoteAiApi
+  /** the scrolled element of the text, so that the reading mode can start where the page is, and give the place back */
+  viewportRef?: Ref<HTMLDivElement>
+  /** the reading mode (see DocumentReader) */
+  onRead: () => void
   onClose: () => void
   onOpen: () => void
   onReveal: () => void
@@ -102,7 +108,17 @@ export function FolderNotePane(props: {
             }}
           />
         ) : (
-          <Text fw={600} size="sm" flex={1} miw={120} truncate title={note.id}>
+          // a double click on the name opens the reading mode, as one on a chat's title shows the sidebar
+          <Text
+            fw={600}
+            size="sm"
+            flex={1}
+            miw={120}
+            truncate
+            title={note.id}
+            className="select-none"
+            onDoubleClick={props.onRead}
+          >
             {note.name}
           </Text>
         )}
@@ -132,6 +148,11 @@ export function FolderNotePane(props: {
         >
           {t('Reveal')}
         </Button>
+        <PaneIcon
+          icon={IconMaximize}
+          label={`${t('Reading mode')} · ${readerShortcutLabel()}`}
+          onClick={props.onRead}
+        />
         <PaneIcon icon={IconX} label={t('Close')} onClick={props.onClose} />
       </Flex>
       <Flex align="center" gap={2} px="md" pb={6} wrap="wrap" className="flex-shrink-0">
@@ -167,7 +188,7 @@ export function FolderNotePane(props: {
           </>
         )}
       </Flex>
-      <ScrollArea className="min-h-0 flex-1" type="auto">
+      <ScrollArea className="min-h-0 flex-1" type="auto" viewportRef={props.viewportRef}>
         <div className="px-4 pb-6">
           {note.tags.length > 0 && (
             <Flex gap={8} wrap="wrap" mb="xs">

@@ -9,12 +9,13 @@ import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import Page from '@/components/layout/Page'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
-import { copyToClipboard } from '@/packages/navigator'
+import { copyToClipboard, getOS } from '@/packages/navigator'
 import { notesFolder } from '@/packages/notes-folder'
 import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
+import { DocumentReader } from './DocumentReader'
 import { FolderNotePane } from './FolderNotePane'
 import { NoteEditor } from './NoteEditor'
 import { NotesControls, NotesTitle, useChosenTagList } from './NotesChrome'
@@ -52,6 +53,9 @@ export function FolderNotes() {
   /** the note the editor is open on: 'new', or a note read in full (with the time it had when it was read) */
   const [editing, setEditing] = useState<'new' | { id: string; text: string; mtimeMs: number } | null>(null)
   const requestRef = useRef(0)
+  /** the reading mode (see DocumentReader) is on, and how far down the text it starts (0–1) */
+  const [reading, setReading] = useState<{ startAt: number } | null>(null)
+  const paneViewport = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 200)
@@ -162,6 +166,45 @@ export function FolderNotes() {
     } catch (e) {
       report(e)
     }
+  }
+
+  const paneAt = () => {
+    const el = paneViewport.current
+    if (!el || el.scrollHeight <= el.clientHeight) return 0
+    return el.scrollTop / (el.scrollHeight - el.clientHeight)
+  }
+  const startReading = () => {
+    if (selected) setReading({ startAt: paneAt() })
+  }
+  const stopReading = (at: number) => {
+    setReading(null)
+    // the page under the reader is put at the same place of the text, once it is drawn again
+    requestAnimationFrame(() => {
+      const el = paneViewport.current
+      if (el) el.scrollTop = at * Math.max(0, el.scrollHeight - el.clientHeight)
+    })
+  }
+  // the reading mode of the open document: Ctrl/Cmd+Shift+R (the reader itself ends it with the same keys)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the handler is the latest one each time
+  useEffect(() => {
+    if (reading || !selected || editing) return
+    const onKey = (e: KeyboardEvent) => {
+      const mod = getOS() === 'Mac' ? e.metaKey : e.ctrlKey
+      if (mod && e.shiftKey && !e.altKey && e.code === 'KeyR') {
+        e.preventDefault()
+        startReading()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  // the document before and after the open one, in the order of the list
+  const openIndex = selected ? data.notes.findIndex((n) => n.id === selected.id) : -1
+  const stepTo = (d: -1 | 1) => {
+    const next = data.notes[openIndex + d]
+    if (!next) return
+    setSelected(next)
+    setReading({ startAt: 0 })
   }
 
   const title = <NotesTitle onNew={() => setEditing('new')} />
@@ -339,6 +382,8 @@ export function FolderNotes() {
                 note={selected}
                 text={openText}
                 ai={ai.modelName ? ai : undefined}
+                viewportRef={paneViewport}
+                onRead={startReading}
                 onClose={() => setSelected(null)}
                 onOpen={() => void notesFolder.open(selected.id).catch(report)}
                 onReveal={() => void notesFolder.reveal(selected.id).catch(report)}
@@ -395,6 +440,19 @@ export function FolderNotes() {
           </div>
         )}
       </div>
+      {reading && selected && (
+        <DocumentReader
+          id={selected.id}
+          name={selected.name}
+          text={openText}
+          startAt={reading.startAt}
+          hasPrev={openIndex > 0}
+          hasNext={openIndex >= 0 && openIndex < data.notes.length - 1}
+          onPrev={() => stepTo(-1)}
+          onNext={() => stepTo(1)}
+          onClose={stopReading}
+        />
+      )}
     </Page>
   )
 }
