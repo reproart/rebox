@@ -342,9 +342,16 @@ export const BlockCodeCollapsedStateProvider: React.FC<BlockCodeCollapsedStatePr
 // Custom hook
 export const useBlockCodeCollapsedState = (messageId: string) => {
   const context = useContext(BlockCodeCollapsedStateContext)
+  // Markdown can be drawn outside a chat (the artifact panel, an agent's answer, the manual): a block of code there
+  // keeps its own state, which is gone with it, instead of the page failing for want of a provider
+  const [ownCollapsed, setOwnCollapsed] = useState(false)
 
   if (context === undefined) {
-    throw new Error('useBlockCodeCollapsedState must be used within a BlockCodeCollapsedStateProvider')
+    return {
+      collapsed: ownCollapsed,
+      toggleCollapsed: () => setOwnCollapsed((c) => !c),
+      setCollapsed: setOwnCollapsed,
+    }
   }
 
   if (!messageId) {
