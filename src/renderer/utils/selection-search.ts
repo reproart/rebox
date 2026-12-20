@@ -1,0 +1,69 @@
+/** Helpers of "Search" next to a selection in a message (see components/session/SelectionSearchPanel.tsx) */
+
+const MAX_QUERY = 128
+
+/** A selected passage as a search query: one line, single spaces, not longer than a search will take (cut at a word) */
+export function cleanSearchQuery(selected: string): string {
+  const one = selected.replace(/\s+/g, ' ').trim()
+  if (one.length <= MAX_QUERY) return one
+  const cut = one.slice(0, MAX_QUERY)
+  const space = cut.lastIndexOf(' ')
+  return (space > MAX_QUERY * 0.6 ? cut.slice(0, space) : cut).trim()
+}
+
+/**
+ * Bing gives its results as its own redirects (`bing.com/ck/a?…&u=a1aHR0…`), which hide the site and the real address.
+ * The address is in `u`: "a1" and then the link in base64. Any other link is returned as it is.
+ */
+export function realLink(link: string): string {
+  try {
+    const url = new URL(link)
+    if (/(^|\.)bing\.com$/.test(url.hostname) && url.pathname.startsWith('/ck/')) {
+      const u = url.searchParams.get('u')
+      if (u?.startsWith('a1')) {
+        const b64 = u.slice(2).replace(/-/g, '+').replace(/_/g, '/')
+        const decoded = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))
+        if (/^https?:\/\//.test(decoded)) return decoded
+      }
+    }
+  } catch {
+    // not a link, or not one that can be read: as it is
+  }
+  return link
+}
+
+/** The same search in the browser's own search page */
+export function browserSearchUrl(query: string): string {
+  return `https://duckduckgo.com/?q=${encodeURIComponent(query)}`
+}
+
+/** "docs.example.com" of a link; the link itself when it is not one */
+export function domainOf(link: string): string {
+  try {
+    return new URL(link).hostname.replace(/^www\./, '')
+  } catch {
+    return link
+  }
+}
+
+/** A link for the input box, as Markdown. The name goes between brackets, so brackets in it are taken out */
+export function linkMarkdown(title: string, url: string): string {
+  const name = title.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim() || domainOf(url)
+  return `[${name}](${url})\n\n`
+}
+
+/**
+ * A page's text for the input box: the source on the first line, then the excerpt as a quote (every line behind "> "),
+ * and "…" when the page goes on. An empty line after it, for the question under it.
+ */
+export function sourceExcerpt(source: { title: string; url: string; content: string; truncated: boolean }): string {
+  const lines = source.content
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .split('\n')
+    .map((line) => (line ? `> ${line}` : '>'))
+  if (source.truncated) lines.push('> …')
+  return `${linkMarkdown(source.title, source.url).trimEnd()}\n\n${lines.join('\n')}\n\n`
+}

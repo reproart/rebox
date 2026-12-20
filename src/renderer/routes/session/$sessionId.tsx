@@ -15,8 +15,10 @@ import { InputBoxFold } from '@/components/InputBox/InputBoxFold'
 import Header from '@/components/layout/Header'
 import Page from '@/components/layout/Page'
 import { ArtifactPanel } from '@/components/session/ArtifactPanel'
+import { SelectionSearchPanel } from '@/components/session/SelectionSearchPanel'
 import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import { useProviders } from '@/hooks/useProviders'
+import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
 import * as remote from '@/packages/remote'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
@@ -59,6 +61,7 @@ function RouteComponent() {
     [currentMessageList]
   )
 
+  const isSmallScreen = useIsSmallScreen()
   const messageListRef = useRef<MessageListRef>(null)
   const panel = useArtifactPanel()
   const artifacts = currentSession?.artifacts
@@ -66,6 +69,12 @@ function RouteComponent() {
 
   // the spinner on this chat's row (set when it was clicked in the list) goes once the chat is drawn
   useOpeningSessionDone(currentSessionId, !!currentSession && currentSession.id === currentSessionId)
+
+  // the search panel beside a selection belongs to the chat it was opened in
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's id is the trigger
+  useEffect(() => {
+    uiStore.getState().closeSelectionSearch()
+  }, [currentSessionId])
 
   // the reading mode (the input box folded away, see InputBoxFold) belongs to the chat being read: another chat, or
   // leaving the chats, brings the box back
@@ -277,6 +286,7 @@ function RouteComponent() {
           </Box>
         </div>
         {showArtifacts && artifacts && <ArtifactPanel sessionId={currentSession.id} artifacts={artifacts} />}
+        {!isSmallScreen && <SelectionSearchPanel />}
       </div>
       <ThreadHistoryDrawer session={currentSession} />
     </div>

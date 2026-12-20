@@ -24,6 +24,8 @@ export const uiStore = createStore(
         showSidebar: platform.type !== 'mobile',
         // Rebox: "reading mode" — the input box of a chat is folded away; never saved, a new run starts with it open
         inputCollapsed: false,
+        // Rebox: the panel of "Search" next to a selection in a message (see components/session/SelectionSearchPanel.tsx)
+        selectionSearch: null as { query: string; nonce: number } | null,
         // Rebox: the tags the chat list is filtered by (see shared/tags.ts); every chosen tag narrows the list
         tagFilter: [] as string[],
         // Rebox: which notes the notes page shows when a notes folder is chosen: the app's own, or the folder's
@@ -59,8 +61,11 @@ export const uiStore = createStore(
           onSave?: () => void
         } | null,
         widthFull: false, // Stored UI preference
-        // Rebox: the size of type in the reading mode of a document, px (see components/notes/DocumentReader.tsx)
-        readerFontSize: 17,
+        // Rebox: the size of type in the reading mode of a document, px; null (to begin with) is the automatic one, which
+        // follows the width of the window, until the size buttons are used (see components/notes/DocumentReader.tsx)
+        readerFontSize: null as number | null,
+        // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
+        readerWidthFull: false,
         // Rebox: the preview of a note in the editor follows the text as it is scrolled (and the other way round)
         noteScrollSync: true,
         showCopilotsInNewSession: false,
@@ -86,7 +91,11 @@ export const uiStore = createStore(
           set(quote ? { quote, inputCollapsed: false } : { quote })
         },
 
-        setReaderFontSize: (readerFontSize: number) => set({ readerFontSize }),
+        setReaderFontSize: (readerFontSize: number | null) => set({ readerFontSize }),
+        setReaderWidthFull: (readerWidthFull: boolean) => set({ readerWidthFull }),
+
+        openSelectionSearch: (query: string) => set({ selectionSearch: { query, nonce: Date.now() } }),
+        closeSelectionSearch: () => set({ selectionSearch: null }),
 
         setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),
 
@@ -253,10 +262,18 @@ export const uiStore = createStore(
     ),
     {
       name: 'ui-store',
-      version: 0,
+      // 1: the size of type of the reading mode began as a fixed 17 (v0.1.125) and is "automatic" (null) now; those who
+      // never chose a size have the 17 saved all the same
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as { readerFontSize?: number | null }
+        if (version < 1 && state?.readerFontSize === 17) state.readerFontSize = null
+        return state as never
+      },
       partialize: (state) => ({
         widthFull: state.widthFull,
         readerFontSize: state.readerFontSize,
+        readerWidthFull: state.readerWidthFull,
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,

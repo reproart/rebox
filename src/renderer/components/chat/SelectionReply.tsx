@@ -1,9 +1,10 @@
-import { IconArrowBackUp, IconNotes } from '@tabler/icons-react'
+import { IconArrowBackUp, IconNotes, IconSearch } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { domToMarkdown } from '@/utils/dom-to-markdown'
+import { cleanSearchQuery } from '@/utils/selection-search'
 import { getSession } from '@/stores/chatStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
@@ -24,7 +25,7 @@ export function formatSelectionQuote(selected: string): string {
 
 const MESSAGE_BODY = '.msg-content'
 const PILL_HEIGHT = 36
-const PILL_WIDTH = 150
+const PILL_WIDTH = 240
 const GAP = 6
 
 /** The element of a message body a selection node is in */
@@ -65,6 +66,7 @@ export function readMessageSelection(selection: Selection | null) {
 export const SelectionReply: FC = () => {
   const { t } = useTranslation()
   const setQuote = useUIStore((state) => state.setQuote)
+  const openSelectionSearch = useUIStore((state) => state.openSelectionSearch)
   const [pill, setPill] = useState<{
     text: string
     /** the selection as Markdown, for a note */
@@ -111,6 +113,14 @@ export const SelectionReply: FC = () => {
     setPill(null)
   }, [pill, setQuote])
 
+  // the selected words are looked up in a panel beside the chat (see SelectionSearchPanel)
+  const search = useCallback(() => {
+    if (!pill) return
+    openSelectionSearch(cleanSearchQuery(pill.text))
+    window.getSelection()?.removeAllRanges()
+    setPill(null)
+  }, [pill, openSelectionSearch])
+
   const saveToNotes = useCallback(async () => {
     if (!pill) return
     const chat = pill.sessionId ? await getSession(pill.sessionId).catch(() => null) : null
@@ -149,6 +159,16 @@ export const SelectionReply: FC = () => {
       >
         {t('Note')}
         <IconNotes size={16} />
+      </button>
+      <span className="self-stretch w-px bg-chatbox-border-primary" />
+      <button
+        type="button"
+        onClick={search}
+        className={buttonClass}
+        aria-label={t('Search the web for this') ?? undefined}
+      >
+        {t('Search')}
+        <IconSearch size={16} />
       </button>
     </div>,
     document.body

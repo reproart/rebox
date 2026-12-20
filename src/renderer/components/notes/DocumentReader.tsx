@@ -1,4 +1,4 @@
-import { ActionIcon, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Text, TextInput, Tooltip } from '@mantine/core'
 import { withoutTrailingTagLine } from '@shared/tags'
 import {
   IconArrowLeft,
@@ -10,6 +10,8 @@ import {
   IconSearch,
   IconTextDecrease,
   IconTextIncrease,
+  IconViewportNarrow,
+  IconViewportWide,
   IconX,
 } from '@tabler/icons-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,7 +23,13 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { getOS } from '@/packages/navigator'
 import { useUIStore } from '@/stores/uiStore'
 import { NoteText } from './NoteText'
-import { collectMatches, documentHeadings, READER_FONT_DEFAULT, stepFontSize } from './reader-tools'
+import {
+  collectMatches,
+  documentHeadings,
+  READER_FONT_AUTO_CSS,
+  READER_FONT_DEFAULT,
+  stepFontSize,
+} from './reader-tools'
 
 /** "Ctrl+Shift+R", or "⌘⇧R" on a Mac: the keys that start and end the reading mode */
 export function readerShortcutLabel(): string {
@@ -68,8 +76,11 @@ export function DocumentReader(props: {
 }) {
   const { t } = useTranslation()
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
-  const fontSize = useUIStore((s) => s.readerFontSize) || READER_FONT_DEFAULT
+  // null: the automatic size, which follows the window, until a size button is used
+  const fontSize = useUIStore((s) => s.readerFontSize)
   const setFontSize = useUIStore((s) => s.setReaderFontSize)
+  const widthFull = useUIStore((s) => s.readerWidthFull)
+  const setWidthFull = useUIStore((s) => s.setReaderWidthFull)
   const scroller = useRef<HTMLDivElement>(null)
   const textBox = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -103,18 +114,27 @@ export function DocumentReader(props: {
     goTo(props.startAt)
   }, [props.id, props.text === null])
 
-  // a change of the type keeps the place in the text (the text grows or shrinks around it)
+  // a change of the type or of the width keeps the place in the text (the text grows or shrinks around it)
   const keepAt = useRef<number | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the size changed
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the size or the width changed
   useLayoutEffect(() => {
     if (keepAt.current === null) return
     goTo(keepAt.current)
     keepAt.current = null
-  }, [fontSize])
-  const changeFont = (size: number) => {
+  }, [fontSize, widthFull])
+  const changeFont = (size: number | null) => {
     if (size === fontSize) return
     keepAt.current = at()
     setFontSize(size)
+  }
+  // a step from the automatic size starts at the size that is on the screen now
+  const stepFont = (dir: -1 | 1) => {
+    const drawn = textBox.current ? Number.parseFloat(getComputedStyle(textBox.current).fontSize) : Number.NaN
+    changeFont(stepFontSize(fontSize ?? (Number.isFinite(drawn) ? drawn : READER_FONT_DEFAULT), dir))
+  }
+  const toggleWidth = () => {
+    keepAt.current = at()
+    setWidthFull(!widthFull)
   }
 
   // the headings as they are drawn, in order: the contents lead to them
@@ -232,17 +252,17 @@ export function DocumentReader(props: {
       }
       if (mod && !e.altKey && (e.key === '+' || e.key === '=')) {
         e.preventDefault()
-        changeFont(stepFontSize(fontSize, 1))
+        stepFont(1)
         return
       }
       if (mod && !e.altKey && e.key === '-') {
         e.preventDefault()
-        changeFont(stepFontSize(fontSize, -1))
+        stepFont(-1)
         return
       }
       if (mod && !e.altKey && e.key === '0') {
         e.preventDefault()
-        changeFont(READER_FONT_DEFAULT)
+        changeFont(null)
         return
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
@@ -297,8 +317,30 @@ export function DocumentReader(props: {
           {props.name}
         </Text>
         <div className="flex flex-none items-center">
-          {tool(`${t('Smaller text')} · ${fontSize}`, IconTextDecrease, () => changeFont(stepFontSize(fontSize, -1)))}
-          {tool(`${t('Larger text')} · ${fontSize}`, IconTextIncrease, () => changeFont(stepFontSize(fontSize, 1)))}
+          {tool(`${t('Smaller text')} · ${fontSize ?? t('Auto')}`, IconTextDecrease, () => stepFont(-1))}
+          {tool(`${t('Larger text')} · ${fontSize ?? t('Auto')}`, IconTextIncrease, () => stepFont(1))}
+          {fontSize !== null && (
+            <Tooltip
+              label={`${t('Size of the text follows the window')} · ${getOS() === 'Mac' ? '⌘0' : 'Ctrl+0'}`}
+              withArrow
+            >
+              <Button
+                className="controls"
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                data-testid="document-reader-auto"
+                onClick={() => changeFont(null)}
+              >
+                {t('Auto')}
+              </Button>
+            </Tooltip>
+          )}
+          {tool(
+            widthFull ? t('Column of a comfortable width') : t('Full width of the window'),
+            widthFull ? IconViewportNarrow : IconViewportWide,
+            toggleWidth
+          )}
           {tool(t('Search in the document'), IconSearch, () => (searchOpen ? closeSearch() : openSearch()), {
             on: searchOpen,
           })}
@@ -404,8 +446,13 @@ export function DocumentReader(props: {
           {/* the width is in em: a larger type keeps the same number of letters in a line */}
           <div
             ref={textBox}
-            className="mx-auto px-6 pb-24 pt-6"
-            style={{ maxWidth: '43.5em', fontSize: `${fontSize}px`, lineHeight: 1.75 }}
+            className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}
+            style={{
+              maxWidth: widthFull ? 'none' : '43.5em',
+              fontSize: fontSize === null ? READER_FONT_AUTO_CSS : `${fontSize}px`,
+              lineHeight: 1.75,
+            }}
+            data-width={widthFull ? 'full' : 'column'}
             data-testid="document-reader-text"
           >
             {body === null ? (

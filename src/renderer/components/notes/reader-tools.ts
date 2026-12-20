@@ -68,3 +68,6 @@ export function stepFontSize(current: number, dir: -1 | 1): number {
   }
   return sizes[Math.min(sizes.length - 1, Math.max(0, nearest + dir))]
 }
+
+/** The automatic size of type: follows the width of the window, between 14 and 26 px (17 at 1400 px) */
+export const READER_FONT_AUTO_CSS = 'clamp(14px, 1.2vw, 26px)'
