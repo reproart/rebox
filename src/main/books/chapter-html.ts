@@ -95,10 +95,14 @@ const escAttr = (s: string) => esc(s).replace(/"/g, '&quot;')
 
 export interface RenderedChapter {
   html: string
+  /** the chapter of a book that is not an EPUB (a PDF): Markdown, drawn by the page; `html` is empty then */
+  markdown?: string
   title: string
 }
 
 export async function renderChapter(book: Book, index: number): Promise<RenderedChapter> {
+  if (book.markdown)
+    return { html: '', markdown: book.markdown[index] ?? '', title: book.info.chapters[index]?.title ?? '' }
   const item = book.spine[index]
   const source = await chapterHtml(book, index)
   const { document } = parseHTML(source)

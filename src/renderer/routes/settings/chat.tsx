@@ -763,7 +763,7 @@ function BooksFolderSetting() {
       </Flex>
       <Text size="xs" c="chatbox-tertiary">
         {t(
-          'The EPUB books of this folder (and of its folders) are listed on the Books page with their covers. Rebox only reads them. The files stay yours.'
+          'The EPUB and PDF books of this folder (and of its folders) are listed on the Books page. Rebox only reads them. The files stay yours.'
         )}
       </Text>
     </Stack>

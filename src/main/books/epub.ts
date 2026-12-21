@@ -49,6 +49,8 @@ export interface Book {
   spine: ManifestItem[]
   /** the text of each chapter, made when first needed */
   texts: (string | undefined)[]
+  /** a book that is not an EPUB (a PDF) has its chapters as Markdown, ready: they are shown as they are */
+  markdown?: string[]
 }
 
 const xml = (text: string) => new DOMParser().parseFromString(text, 'text/xml') as unknown as Document

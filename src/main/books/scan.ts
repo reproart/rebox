@@ -11,7 +11,7 @@ export interface BookFile {
   mtimeMs: number
 }
 
-const EXTENSIONS = new Set(['.epub'])
+const EXTENSIONS = new Set(['.epub', '.pdf'])
 const MAX_FILES = 3000
 const MAX_DEPTH = 5
 /** folders that hold no books of the reader's */

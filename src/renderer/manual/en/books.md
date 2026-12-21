@@ -1,10 +1,10 @@
 # Books
 
-Rebox reads **EPUB** books in the reading mode, the same one that is used for the documents of the notes folder (see [Chats and context](#chats)): nothing but the text on the window.
+Rebox reads **EPUB** books and **PDF** files in the reading mode, the same one that is used for the documents of the notes folder (see [Chats and context](#chats)): nothing but the text on the window.
 
 ## Open a book
 
-- **Books** is pinned in the sidebar (under **Tasks**, desktop app). Press **Open a book…** and choose an `.epub` file. The books you opened stay in the list, newest first, with the cover and how far you have read; **Remove from the list** (the bin on a card) forgets the book in the list and does not touch the file.
+- **Books** is pinned in the sidebar (under **Tasks**, desktop app). Press **Open a book…** and choose an `.epub` or `.pdf` file. The books you opened stay in the list, newest first, with the cover and how far you have read; **Remove from the list** (the bin on a card) forgets the book in the list and does not touch the file.
 - A book opens **where you stopped**: the place (the chapter and how far down it) is remembered for each book, also between runs. This differs from the reading mode of documents, which is not remembered: a book is long.
 - **A books folder** (Settings → Chat → *Books folder*): the EPUB books of a folder and of the folders in it are listed on the Books page, under **In the folder**, with their covers (read from each book's package file as the card comes into view; the book itself is not read), a filter by name and a refresh button. The books you read go to **Continue reading** above, with their progress. Rebox only reads the folder.
 - A book with a protection (DRM, such as Kindle or Adobe books) cannot be read, and Rebox says so.
@@ -36,6 +36,10 @@ Select words in the text: a small bar appears with **Highlight**, **Ask** and **
 - **`read_book`**: a chapter in full, in parts of about 6000 characters (the model continues by itself).
 
 The model is told to answer from what it finds, name the chapter, quote briefly, and say so when the book has nothing on the question. What it reads is sent to the model provider like any message. The book is tied to the chat when the chat starts (so the set of tools does not change in the middle of a talk); the file must stay where it was, and the chat says so when it is gone. Telegram, tasks and the API may read the book too: it only reads.
+
+## PDF
+
+A PDF is read as **text**, not as pictures of its pages: Rebox takes the text out of the file (headings, paragraphs and tables kept as far as the layout allows) and cuts it into chapters at its headings, or into groups of ten pages when it has none; a quiet *— 12 —* line marks where each page begins, and the model's search and reading give the page marks too, so it can say what page something is on. Everything else works as for an EPUB: contents, search, size and width, highlights and bookmarks, the model's tools. What a text view cannot show: the page layout, figures, formulas set as pictures. A **scanned PDF** (pages that are only images) and a PDF with a **password** cannot be read here, and Rebox says so (a scan can be attached to a chat, where an OCR model recognizes its pages). A big PDF takes a few seconds to open.
 
 ## What is shown
 

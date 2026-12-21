@@ -144,7 +144,7 @@ function BooksPage() {
       <div className="mx-auto w-full max-w-5xl p-md" style={{ padding: 'var(--mantine-spacing-md)' }}>
         <Flex justify="space-between" align="center" gap="xs" mb="md">
           <Text size="xs" c="chatbox-tertiary">
-            {t('EPUB books, read here in the reading mode; the place is remembered for each.')}
+            {t('EPUB and PDF books, read here in the reading mode; the place is remembered for each.')}
           </Text>
           <Button
             size="xs"
@@ -163,7 +163,7 @@ function BooksPage() {
         )}
         {recent.length === 0 && !folder ? (
           <Text size="sm" c="chatbox-tertiary" ta="center" py={48} data-testid="books-empty">
-            {t('No books yet. Press "Open a book…" and choose an EPUB file.')}
+            {t('No books yet. Press "Open a book…" and choose an EPUB or PDF file.')}
           </Text>
         ) : (
           <div
@@ -221,7 +221,7 @@ function BooksPage() {
               </Text>
             ) : folderFiles && folderFiles.length === 0 ? (
               <Text size="sm" c="chatbox-tertiary" ta="center" py="xl">
-                {t('No EPUB books in this folder.')}
+                {t('No EPUB or PDF books in this folder.')}
               </Text>
             ) : (
               <div

@@ -17,7 +17,7 @@ afterEach(async () => {
 })
 
 describe('scanBooks', () => {
-  it('lists the EPUB files of a folder and of its folders, by name, without hidden ones or other files', async () => {
+  it('lists the EPUB and PDF files of a folder and of its folders, by name, without hidden ones or other files', async () => {
     await mkdir(path.join(dir, 'Fiction'))
     await mkdir(path.join(dir, '.hidden'))
     await mkdir(path.join(dir, 'node_modules'))
@@ -25,6 +25,7 @@ describe('scanBooks', () => {
     await writeFile(path.join(dir, 'Fiction', 'a-book.EPUB'), 'x')
     await writeFile(path.join(dir, 'notes.txt'), 'x')
     await writeFile(path.join(dir, 'paper.pdf'), 'x')
+    await writeFile(path.join(dir, 'doc.docx'), 'x')
     await writeFile(path.join(dir, '.hidden', 'secret.epub'), 'x')
     await writeFile(path.join(dir, 'node_modules', 'dep.epub'), 'x')
     await writeFile(path.join(dir, '~lock.epub'), 'x')
@@ -33,6 +34,7 @@ describe('scanBooks', () => {
     expect(files.map((f) => [f.name, f.folder])).toEqual([
       ['a-book', 'Fiction'],
       ['b-book', ''],
+      ['paper', ''],
     ])
     expect(files[0].path).toBe(path.join(dir, 'Fiction', 'a-book.EPUB'))
     expect(files[0].size).toBe(1)

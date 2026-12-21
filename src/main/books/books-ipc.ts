@@ -5,6 +5,7 @@ import { dialog, ipcMain, nativeImage } from 'electron'
 import { renderChapter, searchBook } from './chapter-html'
 import { getLocalModel, isLocalEmbeddingInstalled } from '../local-embeddings'
 import { type Book, type BookInfo, openEpub, readEpubMeta } from './epub'
+import { openPdfBook } from './pdf-book'
 import { scanBooks } from './scan'
 import { openZipPath } from './zip-reader'
 import { type Encoder, readChapter, searchPassages } from './search-index'
@@ -55,7 +56,8 @@ export interface OpenedBook {
 
 /** Opens a book file; a book that is already open is not read again */
 export async function openBookFile(file: string): Promise<OpenedBook> {
-  if (path.extname(file).toLowerCase() !== '.epub') throw new Error('Only EPUB books can be opened')
+  const ext = path.extname(file).toLowerCase()
+  if (ext !== '.epub' && ext !== '.pdf') throw new Error('Only EPUB and PDF books can be opened')
   const st = await stat(file)
   if (!st.isFile()) throw new Error('This is not a file')
   if (st.size > MAX_BOOK_BYTES) throw new Error('The book is larger than 200 MB')
@@ -65,7 +67,7 @@ export async function openBookFile(file: string): Promise<OpenedBook> {
     known.usedAt = Date.now()
     return { id, path: file, info: known.book.info }
   }
-  const book = await openEpub(await readFile(file))
+  const book = ext === '.pdf' ? await openPdfBook(file, path.basename(file, ext)) : await openEpub(await readFile(file))
   if (!book.info.drm) remember(id, book)
   return { id, path: file, info: book.info }
 }
@@ -80,7 +82,10 @@ const metas = new Map<string, BookMeta>()
 
 /** The details of a book for a list: read from its package file, the cover made small; remembered while the app runs */
 export async function bookMeta(file: string): Promise<BookMeta> {
-  if (path.extname(file).toLowerCase() !== '.epub') throw new Error('Only EPUB books can be opened')
+  const ext = path.extname(file).toLowerCase()
+  // a PDF is not opened for its details: reading it takes the whole file; its name is its title in the list
+  if (ext === '.pdf') return { title: '', author: '', cover: '' }
+  if (ext !== '.epub') throw new Error('Only EPUB and PDF books can be opened')
   const st = await stat(file)
   const key = `${file}|${st.size}|${st.mtimeMs}`
   const known = metas.get(key)
@@ -124,7 +129,7 @@ export function registerBookHandlers() {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       title: 'Open a book',
-      filters: [{ name: 'EPUB', extensions: ['epub'] }],
+      filters: [{ name: 'EPUB, PDF', extensions: ['epub', 'pdf'] }],
     })
     return result.canceled || result.filePaths.length === 0
       ? { canceled: true }

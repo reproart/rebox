@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { anchorOf, isInside, rangeFor } from '@/components/books/anchors'
 import { BookSelectionPill } from '@/components/books/BookSelectionPill'
+import { NoteText } from '@/components/notes/NoteText'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
 import { paint } from '@/components/notes/DocumentReader'
@@ -75,7 +76,10 @@ export function BookReader(props: {
   const chapters = book.info.chapters
 
   const [place, setPlace] = useState<BookPlace>(start)
-  const [html, setHtml] = useState<string | null>(null)
+  /** the chapter that is open: HTML of an EPUB (made safe in the main process), or the Markdown of a PDF */
+  const [content, setContent] = useState<{ html: string; markdown?: string } | null>(null)
+  // what the effects below watch for a new chapter or a changed text
+  const html = content === null ? null : (content.markdown ?? content.html)
   const [error, setError] = useState<string | null>(null)
   // the highlights and bookmarks of this book
   const marks = useUIStore((s) => s.bookMarks[book.path])
@@ -103,17 +107,18 @@ export function BookReader(props: {
   const textBox = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const pending = useRef<BookPlace | null>(start)
-  const cache = useRef(new Map<number, string>())
+  const cache = useRef(new Map<number, { html: string; markdown?: string }>())
 
   const loadChapter = useCallback(
     async (index: number) => {
       const hit = cache.current.get(index)
       if (hit !== undefined) return hit
       const res = await books.chapter(book.id, index)
-      cache.current.set(index, res.html)
+      const made = { html: res.html, ...(res.markdown !== undefined ? { markdown: res.markdown } : {}) }
+      cache.current.set(index, made)
       // a few chapters are kept, the others are read again when needed
       while (cache.current.size > 4) cache.current.delete(cache.current.keys().next().value as number)
-      return res.html
+      return made
     },
     [book.id]
   )
@@ -123,10 +128,10 @@ export function BookReader(props: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a chapter is read when it changes
   useEffect(() => {
     let alive = true
-    setHtml(null)
+    setContent(null)
     setError(null)
     loadChapter(index)
-      .then((h) => alive && setHtml(h))
+      .then((c) => alive && setContent(c))
       .catch((e) => alive && setError(e instanceof Error ? e.message : String(e)))
     if (index + 1 < chapters.length) void loadChapter(index + 1).catch(() => undefined)
     return () => {
@@ -144,8 +149,13 @@ export function BookReader(props: {
     if (el) el.scrollTop = fraction * Math.max(0, el.scrollHeight - el.clientHeight)
   }
   const scrollToFrag = (frag: string): boolean => {
-    // the ids that are kept are letters, digits and `_:.-`, so no quote can break the selector
-    const el = textBox.current?.querySelector<HTMLElement>(`[id="bk-${frag.replace(/["\\]/g, '')}"]`)
+    // a place of a PDF is a heading: found by its words; a place of an EPUB is an id (the ones that are kept are letters,
+    // digits and `_:.-`, so no quote can break the selector)
+    const el = frag.startsWith('h:')
+      ? Array.from(textBox.current?.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6') ?? []).find(
+          (h) => (h.textContent ?? '').replace(/\s+/g, ' ').trim() === frag.slice(2)
+        )
+      : textBox.current?.querySelector<HTMLElement>(`[id="bk-${frag.replace(/["\\]/g, '')}"]`)
     const box = scroller.current
     if (!el || !box) return false
     box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16
@@ -797,16 +807,26 @@ export function BookReader(props: {
               </Text>
             ) : (
               <>
-                {/* the chapter is made safe in the main process (see main/books/chapter-html.ts) */}
-                {/* biome-ignore lint/a11y/useKeyWithClickEvents: links are real anchors; a click is delegated */}
-                <div
-                  ref={textBox}
-                  className="book-text msg-content"
-                  data-testid="book-text"
-                  onClick={onTextClick}
-                  // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitised by the main process
-                  dangerouslySetInnerHTML={{ __html: html }}
-                />
+                {content?.markdown !== undefined ? (
+                  // a PDF: its Markdown, drawn like any text of the app
+                  // biome-ignore lint/a11y/useKeyWithClickEvents: a click is delegated
+                  <div ref={textBox} className="book-text msg-content" data-testid="book-text" onClick={onTextClick}>
+                    <NoteText id={`book-${book.id}-${index}`} text={pdfText(content.markdown)} />
+                  </div>
+                ) : (
+                  <>
+                    {/* the chapter is made safe in the main process (see main/books/chapter-html.ts) */}
+                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: links are real anchors; a click is delegated */}
+                    <div
+                      ref={textBox}
+                      className="book-text msg-content"
+                      data-testid="book-text"
+                      onClick={onTextClick}
+                      // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitised by the main process
+                      dangerouslySetInnerHTML={{ __html: content?.html ?? '' }}
+                    />
+                  </>
+                )}
                 <div className="mt-12 flex items-center justify-between gap-2">
                   <Button
                     variant="subtle"
@@ -848,4 +868,9 @@ function paintHighlights(ranges: Range[]) {
   if (!api || !Highlight) return
   if (ranges.length === 0) api.delete('book-highlight')
   else api.set('book-highlight', new Highlight(...ranges))
+}
+
+/** The page marks of a PDF's Markdown (`[page 3]`) as quiet lines between the pages */
+function pdfText(markdown: string): string {
+  return markdown.replace(/^\[page (\d+)\]$/gm, '*— $1 —*')
 }

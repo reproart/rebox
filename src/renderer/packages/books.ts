@@ -15,7 +15,8 @@ const call = <T>(channel: string, ...args: unknown[]) => window.electronAPI.invo
 export const books = {
   choose: () => call<{ canceled: true } | { canceled: false; path: string }>('books:choose'),
   open: (path: string) => call<OpenedBook>('books:open', path),
-  chapter: (id: string, index: number) => call<{ html: string; title: string }>('books:chapter', id, index),
+  chapter: (id: string, index: number) =>
+    call<{ html: string; markdown?: string; title: string }>('books:chapter', id, index),
   search: (id: string, query: string) => call<BookHit[]>('books:search', id, query),
   /** the best parts of the book for a question (for the model) */
   find: (id: string, query: string, limit?: number) =>
