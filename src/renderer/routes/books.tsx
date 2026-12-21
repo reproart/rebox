@@ -73,7 +73,8 @@ function BooksPage() {
   // ...or kept as a note
   const keepNote = async (markdown: string, citation: string) => {
     try {
-      if (await saveNoteToCurrentSource(bookNote(markdown, citation))) toastActions.add(t('Saved to notes'), 2000)
+      if (await saveNoteToCurrentSource(citation ? bookNote(markdown, citation) : markdown))
+        toastActions.add(t('Saved to notes'), 2000)
     } catch (e) {
       toastActions.add(e instanceof Error ? e.message : String(e), 4000)
     }
@@ -149,6 +150,7 @@ function BooksPage() {
           onAsk={() => ask(reading.book.path, reading.book.info.title, reading.book.info.author)}
           onAskAbout={askAbout}
           onNote={(markdown, citation) => void keepNote(markdown, citation)}
+          onSaveText={(text) => void keepNote(text, '')}
         />
       )}
     </Page>

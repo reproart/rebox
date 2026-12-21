@@ -78,3 +78,30 @@ export function bookNote(markdown: string, citation: string): string {
     .map((line) => (line ? `> ${line}` : '>'))
   return `${lines.join('\n')}\n\n— ${citation}`
 }
+
+/**
+ * The highlights of a book as one note: the title, then the passages in the order of the chapters, each as a quote with
+ * the chapter it is in
+ */
+export function highlightsNote(
+  book: { title: string; author: string },
+  chapters: { title: string }[],
+  highlights: { chapter: number; text: string }[]
+): string {
+  const head = `# ${book.title.trim() || 'Book'}${book.author.trim() ? ` — ${book.author.trim()}` : ''}`
+  const byChapter = new Map<number, string[]>()
+  for (const h of [...highlights].sort((a, b) => a.chapter - b.chapter)) {
+    const quote = h.text
+      .replace(/\r\n?/g, '\n')
+      .trim()
+      .split('\n')
+      .map((line) => (line ? `> ${line}` : '>'))
+      .join('\n')
+    byChapter.set(h.chapter, [...(byChapter.get(h.chapter) ?? []), quote])
+  }
+  const parts = [head]
+  for (const [chapter, quotes] of byChapter) {
+    parts.push(`## ${chapters[chapter]?.title?.trim() || `Chapter ${chapter + 1}`}`, ...quotes)
+  }
+  return parts.join('\n\n')
+}

@@ -1,4 +1,4 @@
-import { IconMessageCirclePlus, IconNotes } from '@tabler/icons-react'
+import { IconHighlight, IconMessageCirclePlus, IconNotes } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +12,8 @@ const PILL_HEIGHT = 36
  * has the class of a message body, so the selection is read as in a chat (see SelectionReply).
  */
 export function BookSelectionPill(props: {
+  /** marks the selected words as a highlight of the book */
+  onHighlight?: () => void
   onAsk: (selection: { text: string }) => void
   onNote: (selection: { text: string; markdown: string }) => void
 }) {
@@ -66,6 +68,23 @@ export function BookSelectionPill(props: {
       style={{ position: 'fixed', top: pill.top, left: pill.left, height: PILL_HEIGHT, zIndex: 1100 }}
       data-testid="book-selection-pill"
     >
+      {props.onHighlight && (
+        <>
+          <button
+            type="button"
+            className={buttonClass}
+            data-testid="book-selection-highlight"
+            onClick={() => {
+              props.onHighlight?.()
+              done()
+            }}
+          >
+            {t('Highlight')}
+            <IconHighlight size={16} />
+          </button>
+          <span className="self-stretch w-px bg-chatbox-border-primary" />
+        </>
+      )}
       <button
         type="button"
         className={buttonClass}

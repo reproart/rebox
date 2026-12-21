@@ -23,6 +23,33 @@ export interface RecentBook {
   openedAt: number
 }
 
+/** Words of a book marked by the reader: kept as the words and their surroundings (see components/books/anchors.ts) */
+export interface BookHighlight {
+  id: string
+  chapter: number
+  text: string
+  prefix: string
+  suffix: string
+  createdAt: number
+}
+
+/** A place of a book kept for coming back to: the chapter, how far down it, and the words that stand there */
+export interface BookBookmark {
+  id: string
+  chapter: number
+  at: number
+  label: string
+  createdAt: number
+}
+
+export interface BookMarks {
+  highlights: BookHighlight[]
+  bookmarks: BookBookmark[]
+}
+
+/** The most highlights and bookmarks kept for one book */
+export const BOOK_MARKS_MAX = 500
+
 // UI store for managing UI-related state
 // 不能使用immer middleware，会导致RefObject出问题
 export const uiStore = createStore(
@@ -84,6 +111,8 @@ export const uiStore = createStore(
         // Rebox: the books opened before (see components/books and routes/books.tsx), the newest first, with the place
         // reached in each; saved between runs, unlike the reading mode itself
         recentBooks: [] as RecentBook[],
+        // Rebox: the highlights and bookmarks of each book, by the path of its file
+        bookMarks: {} as Record<string, BookMarks>,
         // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
         readerWidthFull: false,
         // Rebox: the preview of a note in the editor follows the text as it is scrolled (and the other way round)
@@ -117,6 +146,48 @@ export const uiStore = createStore(
           set((state) => ({
             recentBooks: [book, ...state.recentBooks.filter((b) => b.path !== book.path)].slice(0, 30),
           })),
+        addBookHighlight: (path: string, highlight: BookHighlight) =>
+          set((state) => {
+            const marks = state.bookMarks[path] ?? { highlights: [], bookmarks: [] }
+            return {
+              bookMarks: {
+                ...state.bookMarks,
+                [path]: { ...marks, highlights: [...marks.highlights, highlight].slice(-BOOK_MARKS_MAX) },
+              },
+            }
+          }),
+        removeBookHighlight: (path: string, id: string) =>
+          set((state) => {
+            const marks = state.bookMarks[path]
+            if (!marks) return {}
+            return {
+              bookMarks: {
+                ...state.bookMarks,
+                [path]: { ...marks, highlights: marks.highlights.filter((h) => h.id !== id) },
+              },
+            }
+          }),
+        addBookBookmark: (path: string, bookmark: BookBookmark) =>
+          set((state) => {
+            const marks = state.bookMarks[path] ?? { highlights: [], bookmarks: [] }
+            return {
+              bookMarks: {
+                ...state.bookMarks,
+                [path]: { ...marks, bookmarks: [...marks.bookmarks, bookmark].slice(-BOOK_MARKS_MAX) },
+              },
+            }
+          }),
+        removeBookBookmark: (path: string, id: string) =>
+          set((state) => {
+            const marks = state.bookMarks[path]
+            if (!marks) return {}
+            return {
+              bookMarks: {
+                ...state.bookMarks,
+                [path]: { ...marks, bookmarks: marks.bookmarks.filter((b) => b.id !== id) },
+              },
+            }
+          }),
         forgetBook: (path: string) =>
           set((state) => ({ recentBooks: state.recentBooks.filter((b) => b.path !== path) })),
         setReaderWidthFull: (readerWidthFull: boolean) => set({ readerWidthFull }),
@@ -302,6 +373,7 @@ export const uiStore = createStore(
         readerFontSize: state.readerFontSize,
         readerWidthFull: state.readerWidthFull,
         recentBooks: state.recentBooks,
+        bookMarks: state.bookMarks,
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,

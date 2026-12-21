@@ -333,3 +333,9 @@ html[data-theme="light"] {
 .book-text sub {
   font-size: 0.75em;
 }
+
+/* The words a reader marked in a book (components/books/BookReader.tsx) */
+::highlight(book-highlight) {
+  background-color: rgba(255, 196, 0, 0.38);
+  color: inherit;
+}

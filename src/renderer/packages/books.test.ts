@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { uiStore } from '@/stores/uiStore'
-import { bookCitation, bookNote, bookProgress, bookQuote } from './books'
+import { bookCitation, bookNote, bookProgress, bookQuote, highlightsNote } from './books'
 
 describe('bookProgress', () => {
   const chapters = [{ chars: 100 }, { chars: 300 }, { chars: 100 }]
@@ -69,6 +69,23 @@ describe('a passage of a book as a quote or a note', () => {
   it('keeps a passage as a note: the quote, then the source', () => {
     expect(bookNote('A *wise* line.\nAnother.', citation)).toBe(
       '> A *wise* line.\n> Another.\n\n— Alice, L. Carroll, chapter 5: Advice from a Caterpillar'
+    )
+  })
+})
+
+describe('highlightsNote', () => {
+  it('makes one note of the highlights: the book, then the quotes under the chapters they are in, in order', () => {
+    const text = highlightsNote(
+      { title: 'Alice', author: 'L. Carroll' },
+      [{ title: 'One' }, { title: 'Two' }],
+      [
+        { chapter: 1, text: 'Second chapter words' },
+        { chapter: 0, text: 'First words\nin two lines' },
+        { chapter: 1, text: 'More from two' },
+      ]
+    )
+    expect(text).toBe(
+      '# Alice — L. Carroll\n\n## One\n\n> First words\n> in two lines\n\n## Two\n\n> Second chapter words\n\n> More from two'
     )
   })
 })

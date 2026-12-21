@@ -16,9 +16,12 @@ Rebox reads **EPUB** books in the reading mode, the same one that is used for th
 - **Search in the book** (`Ctrl/Cmd+F`): looks through all the chapters; the list shows where each word is, with the words around it; a click goes there and marks the word, `Enter` / `Shift+Enter` move between the marks of the chapter.
 - Links inside the book (notes, references, the contents of a page) lead to their places; a link to a site opens in the browser. `Esc` closes the search, then the contents, then the reader.
 
-## A passage of a book: ask about it, or keep it
+## A passage of a book: highlight it, ask about it, or keep it
 
-Select words in the text: a small bar appears with **Ask** and **Note**.
+Select words in the text: a small bar appears with **Highlight**, **Ask** and **Note**.
+
+- **Highlight** marks the words in yellow; they are marked again whenever the chapter is opened, also after a restart, and in any size of type. Click a highlight to take it off.
+- **Bookmarks:** the bookmark button in the bar (or `Ctrl/Cmd+D`) keeps the place where you are, with the words that stand there. The **bookmarks and highlights** panel (the bookmark icon at the left) lists them all by chapter; a click goes there, the cross takes one off, and **Keep the highlights as a note** makes one note of all the highlights, as quotes under their chapters. They are kept for each book by the path of its file (up to 500 for a book), on this computer, and the book file itself is never changed.
 
 - **Ask** opens a new chat about the book with the passage already quoted in the input and its source under it (*— Title, author, chapter 5: its title*); type the question under it.
 - **Note** keeps the passage as a note, quoted, with the same source line. It goes where **Save to notes** goes (the app's notes, or the notes folder when the Notes page shows it).

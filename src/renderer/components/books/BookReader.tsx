@@ -5,6 +5,9 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconList,
+  IconBookmark,
+  IconBookmarkPlus,
+  IconHighlight,
   IconMessageCirclePlus,
   IconMinimize,
   IconSearch,
@@ -17,6 +20,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { anchorOf, isInside, rangeFor } from '@/components/books/anchors'
 import { BookSelectionPill } from '@/components/books/BookSelectionPill'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
@@ -28,11 +32,11 @@ import {
   stepFontSize,
 } from '@/components/notes/reader-tools'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
-import { type BookHit, books, bookCitation, bookProgress, type OpenedBook } from '@/packages/books'
+import { type BookHit, books, bookCitation, bookProgress, highlightsNote, type OpenedBook } from '@/packages/books'
 import { getOS } from '@/packages/navigator'
 import platform from '@/platform'
 import * as toastActions from '@/stores/toastActions'
-import { useUIStore } from '@/stores/uiStore'
+import { type BookBookmark, type BookHighlight, useUIStore } from '@/stores/uiStore'
 
 /** The place a book is read from: a chapter, how far down it (0–1), or a named place in it */
 export interface BookPlace {
@@ -58,6 +62,8 @@ export function BookReader(props: {
   onAskAbout?: (passage: string, citation: string) => void
   /** keeps a passage selected in the text as a note */
   onNote?: (markdown: string, citation: string) => void
+  /** keeps a text as a note as it is (the highlights of the book) */
+  onSaveText?: (text: string) => void
 }) {
   const { book, start } = props
   const { t } = useTranslation()
@@ -71,7 +77,20 @@ export function BookReader(props: {
   const [place, setPlace] = useState<BookPlace>(start)
   const [html, setHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // the highlights and bookmarks of this book
+  const marks = useUIStore((s) => s.bookMarks[book.path])
+  const addHighlight = useUIStore((s) => s.addBookHighlight)
+  const removeHighlight = useUIStore((s) => s.removeBookHighlight)
+  const addBookmark = useUIStore((s) => s.addBookBookmark)
+  const removeBookmark = useUIStore((s) => s.removeBookBookmark)
   const [tocOpen, setTocOpen] = useState(false)
+  const [tocTab, setTocTab] = useState<'contents' | 'marks'>('contents')
+  /** the highlight that was clicked, and where, to offer to take it off */
+  const [hlMenu, setHlMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  /** the ranges of the highlights of the chapter that is open (found again each time it is drawn) */
+  const hlRanges = useRef<{ id: string; range: Range }[]>([])
+  /** a highlight to go to once its chapter is drawn */
+  const wantHighlight = useRef<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<BookHit[] | null>(null)
@@ -169,6 +188,32 @@ export function BookReader(props: {
     []
   )
 
+  /** goes to a bookmark: its chapter, and how far down it */
+  const goToBookmark = (b: BookBookmark) => {
+    if (b.chapter === index) {
+      goToFraction(b.at)
+      return
+    }
+    pending.current = { chapter: b.chapter, at: b.at }
+    setPlace({ chapter: b.chapter, at: b.at })
+  }
+  /** goes to a highlight: its chapter, and the words in it */
+  const goToHighlight = (h: BookHighlight) => {
+    wantHighlight.current = h.id
+    if (h.chapter === index) {
+      const target = hlRanges.current.find((f) => f.id === h.id)
+      const box = scroller.current
+      if (target && box) {
+        wantHighlight.current = null
+        const rect = target.range.getBoundingClientRect()
+        box.scrollTop += rect.top - box.getBoundingClientRect().top - box.clientHeight / 3
+      }
+      return
+    }
+    pending.current = { chapter: h.chapter, at: 0 }
+    setPlace({ chapter: h.chapter, at: 0 })
+  }
+
   /** the place of the search hit that was chosen, in its chapter: that one is marked once the chapter is drawn */
   const wantMatch = useRef<number | null>(null)
   const open = (chapter: number, frag?: string, nth?: number) => {
@@ -187,8 +232,77 @@ export function BookReader(props: {
     setPlace({ chapter, at: 0, ...(frag ? { frag } : {}) })
   }
 
+  // ---- highlights: found again in each chapter as it is drawn, and painted by the browser
+  const highlights = marks?.highlights
+  // biome-ignore lint/correctness/useExhaustiveDependencies: painted again when the chapter, the type or the highlights change
+  useEffect(() => {
+    const root = textBox.current
+    const found: { id: string; range: Range }[] = []
+    if (root && html !== null) {
+      for (const h of highlights ?? []) {
+        if (h.chapter !== index) continue
+        const range = rangeFor(root, h)
+        if (range) found.push({ id: h.id, range })
+      }
+    }
+    hlRanges.current = found
+    paintHighlights(found.map((f) => f.range))
+    // a highlight that was chosen in the list: the text goes to it
+    const want = wantHighlight.current
+    const box = scroller.current
+    const target = want ? found.find((f) => f.id === want) : undefined
+    if (target && box) {
+      wantHighlight.current = null
+      const rect = target.range.getBoundingClientRect()
+      const view = box.getBoundingClientRect()
+      box.scrollTop += rect.top - view.top - view.height / 3
+    }
+  }, [html, index, highlights, fontSize, widthFull])
+  useEffect(() => () => paintHighlights([]), [])
+
+  /** marks the words that are selected, as a highlight of this book */
+  const highlightSelection = () => {
+    const root = textBox.current
+    const selection = window.getSelection()
+    if (!root || !selection || selection.rangeCount === 0) return
+    const anchor = anchorOf(root, selection.getRangeAt(0))
+    if (!anchor) return
+    addHighlight(book.path, { id: crypto.randomUUID(), chapter: index, createdAt: Date.now(), ...anchor })
+  }
+
+  /** a bookmark at the place where the reader is: with the words that stand there, to tell it by */
+  const bookmarkHere = () => {
+    const root = textBox.current
+    const box = scroller.current
+    const here = at()
+    if (marks?.bookmarks.some((b) => b.chapter === index && Math.abs(b.at - here) < 0.004)) {
+      toastActions.add(t('There is a bookmark here already.'), 2000)
+      return
+    }
+    let label = ''
+    if (root && box) {
+      const top = box.getBoundingClientRect().top + 24
+      const first = Array.from(root.querySelectorAll<HTMLElement>('p, li, h1, h2, h3, h4, blockquote')).find(
+        (el) => el.getBoundingClientRect().bottom > top && (el.textContent ?? '').trim()
+      )
+      label = (first?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    }
+    addBookmark(book.path, { id: crypto.randomUUID(), chapter: index, at: here, label, createdAt: Date.now() })
+    toastActions.add(t('Bookmark added'), 1500)
+  }
+
   // links of the book lead to its places, links of the web to the browser
   const onTextClick = (e: React.MouseEvent) => {
+    // a click on a highlight (and not the end of a selection) offers to take it off
+    if (window.getSelection()?.isCollapsed !== false && hlRanges.current.length > 0) {
+      const caret = document.caretRangeFromPoint?.(e.clientX, e.clientY)
+      const hit = caret && hlRanges.current.find((h) => isInside(h.range, caret.startContainer, caret.startOffset))
+      if (hit && !(e.target as HTMLElement).closest('a')) {
+        setHlMenu({ id: hit.id, x: e.clientX, y: e.clientY })
+        return
+      }
+    }
+    setHlMenu(null)
     const a = (e.target as HTMLElement).closest('a')
     if (!a) return
     e.preventDefault()
@@ -282,9 +396,16 @@ export function BookReader(props: {
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
-        if (searchOpen) closeSearch()
+        if (hlMenu) setHlMenu(null)
+        else if (searchOpen) closeSearch()
         else if (tocOpen) setTocOpen(false)
         else props.onClose()
+        return
+      }
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault()
+        e.stopPropagation()
+        bookmarkHere()
         return
       }
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
@@ -362,7 +483,24 @@ export function BookReader(props: {
       <div className="title-bar app-titlebar flex flex-none items-center gap-1 px-4">
         <div className={needRoomForMacWindowControls ? 'w-16 flex-none' : 'hidden'} />
         <div className="flex flex-none items-center">
-          {tool(t('Contents'), IconList, () => setTocOpen(!tocOpen), { on: tocOpen })}
+          {tool(
+            t('Contents'),
+            IconList,
+            () => {
+              setTocTab('contents')
+              setTocOpen(!tocOpen || tocTab !== 'contents')
+            },
+            { on: tocOpen && tocTab === 'contents' }
+          )}
+          {tool(
+            t('Bookmarks and highlights'),
+            IconBookmark,
+            () => {
+              setTocTab('marks')
+              setTocOpen(!tocOpen || tocTab !== 'marks')
+            },
+            { on: tocOpen && tocTab === 'marks' }
+          )}
           {tool(t('Previous chapter'), IconArrowLeft, () => open(index - 1), { enabled: index > 0 })}
           {tool(t('Next chapter'), IconArrowRight, () => open(index + 1), { enabled: index + 1 < chapters.length })}
         </div>
@@ -400,6 +538,7 @@ export function BookReader(props: {
             widthFull ? IconViewportNarrow : IconViewportWide,
             toggleWidth
           )}
+          {tool(t('Add a bookmark here'), IconBookmarkPlus, bookmarkHere)}
           {props.onAsk && tool(t('Ask about this book'), IconMessageCirclePlus, props.onAsk)}
           {tool(t('Search in the book'), IconSearch, () => (searchOpen ? closeSearch() : openSearch()), {
             on: searchOpen,
@@ -426,22 +565,107 @@ export function BookReader(props: {
           <nav
             className="absolute bottom-0 left-0 top-0 z-10 w-80 max-w-[80%] overflow-y-auto border-0 border-r border-solid border-chatbox-border-primary bg-chatbox-background-primary py-2"
             data-testid="book-contents"
-            aria-label={t('Contents') ?? 'Contents'}
+            aria-label={tocTab === 'marks' ? (t('Bookmarks and highlights') ?? '') : (t('Contents') ?? 'Contents')}
           >
-            {book.info.toc.map((entry, i) => (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same title can repeat
-                key={i}
-                type="button"
-                data-active={i === activeToc ? 'true' : undefined}
-                title={entry.title}
-                className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeToc ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
-                style={{ paddingLeft: 16 + (entry.level - 1) * 14 }}
-                onClick={() => open(entry.chapter, entry.frag)}
-              >
-                {entry.title}
-              </button>
-            ))}
+            {tocTab === 'contents' &&
+              book.info.toc.map((entry, i) => (
+                <button
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the same title can repeat
+                  key={i}
+                  type="button"
+                  data-active={i === activeToc ? 'true' : undefined}
+                  title={entry.title}
+                  className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeToc ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
+                  style={{ paddingLeft: 16 + (entry.level - 1) * 14 }}
+                  onClick={() => open(entry.chapter, entry.frag)}
+                >
+                  {entry.title}
+                </button>
+              ))}
+            {tocTab === 'marks' && (
+              <div data-testid="book-marks">
+                {!marks || (marks.bookmarks.length === 0 && marks.highlights.length === 0) ? (
+                  <Text size="xs" c="chatbox-tertiary" px="md" py="sm">
+                    {t(
+                      'No bookmarks or highlights yet. Select words to highlight them; the bookmark button keeps a place.'
+                    )}
+                  </Text>
+                ) : (
+                  <>
+                    {[...marks.bookmarks]
+                      .sort((a, b) => a.chapter - b.chapter || a.at - b.at)
+                      .map((b) => (
+                        <div key={b.id} className="group flex items-start gap-1 pr-2" data-testid="book-bookmark">
+                          <button
+                            type="button"
+                            className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
+                            onClick={() => goToBookmark(b)}
+                          >
+                            <Text size="xs" c="chatbox-tertiary" truncate>
+                              <IconBookmark size={11} style={{ verticalAlign: '-1px' }} />{' '}
+                              {chapters[b.chapter]?.title || `${b.chapter + 1}`} · {Math.round(b.at * 100)}%
+                            </Text>
+                            <Text size="xs" lineClamp={2}>
+                              {b.label || '…'}
+                            </Text>
+                          </button>
+                          <ActionIcon
+                            variant="subtle"
+                            size="xs"
+                            mt={6}
+                            color="chatbox-tertiary"
+                            aria-label={t('Remove') ?? ''}
+                            onClick={() => removeBookmark(book.path, b.id)}
+                          >
+                            <ScalableIcon icon={IconX} size={12} />
+                          </ActionIcon>
+                        </div>
+                      ))}
+                    {[...marks.highlights]
+                      .sort((a, b) => a.chapter - b.chapter)
+                      .map((h) => (
+                        <div key={h.id} className="group flex items-start gap-1 pr-2" data-testid="book-highlight-item">
+                          <button
+                            type="button"
+                            className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
+                            onClick={() => goToHighlight(h)}
+                          >
+                            <Text size="xs" c="chatbox-tertiary" truncate>
+                              <IconHighlight size={11} style={{ verticalAlign: '-1px' }} />{' '}
+                              {chapters[h.chapter]?.title || `${h.chapter + 1}`}
+                            </Text>
+                            <Text size="xs" lineClamp={3}>
+                              {h.text}
+                            </Text>
+                          </button>
+                          <ActionIcon
+                            variant="subtle"
+                            size="xs"
+                            mt={6}
+                            color="chatbox-tertiary"
+                            aria-label={t('Remove') ?? ''}
+                            onClick={() => removeHighlight(book.path, h.id)}
+                          >
+                            <ScalableIcon icon={IconX} size={12} />
+                          </ActionIcon>
+                        </div>
+                      ))}
+                    {props.onSaveText && marks.highlights.length > 0 && (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        mx="md"
+                        my="xs"
+                        data-testid="book-highlights-note"
+                        onClick={() => props.onSaveText?.(highlightsNote(book.info, chapters, marks.highlights))}
+                      >
+                        {t('Keep the highlights as a note')}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </nav>
         )}
 
@@ -529,9 +753,29 @@ export function BookReader(props: {
 
         {(props.onAskAbout || props.onNote) && (
           <BookSelectionPill
+            onHighlight={highlightSelection}
             onAsk={(sel) => props.onAskAbout?.(sel.text, bookCitation(book.info, index + 1, chapterTitle))}
             onNote={(sel) => props.onNote?.(sel.markdown, bookCitation(book.info, index + 1, chapterTitle))}
           />
+        )}
+        {hlMenu && (
+          <div
+            className="fixed z-[1100] rounded-md border border-solid border-chatbox-border-primary bg-chatbox-background-primary p-1 shadow-md"
+            style={{ left: Math.min(hlMenu.x, window.innerWidth - 180), top: hlMenu.y + 12 }}
+            data-testid="book-highlight-menu"
+          >
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              color="red"
+              onClick={() => {
+                removeHighlight(book.path, hlMenu.id)
+                setHlMenu(null)
+              }}
+            >
+              {t('Remove highlight')}
+            </Button>
+          </div>
         )}
         <div ref={scroller} className="h-full overflow-y-auto" data-testid="book-scroll">
           <div
@@ -594,4 +838,14 @@ export function BookReader(props: {
     </div>,
     document.body
   )
+}
+
+/** The browser paints the highlights of the chapter (the CSS highlight "book-highlight": see index.css) */
+function paintHighlights(ranges: Range[]) {
+  const api = (CSS as unknown as { highlights?: { set: (n: string, h: unknown) => void; delete: (n: string) => void } })
+    .highlights
+  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
+  if (!api || !Highlight) return
+  if (ranges.length === 0) api.delete('book-highlight')
+  else api.set('book-highlight', new Highlight(...ranges))
 }
