@@ -1,5 +1,6 @@
 import { type Note, searchNotesForModel } from '@shared/notes'
 import type { FolderNoteSearch, FolderNoteWrite } from '@shared/notes-folder'
+import { buildPassages, type HighlightAnchor, markdownToPlain } from '@shared/highlight-context'
 import { tool } from 'ai'
 import { z } from 'zod'
 
@@ -14,6 +15,7 @@ export const SEARCH_NOTES_TOOL = 'search_notes'
 export const READ_NOTE_TOOL = 'read_note'
 export const CREATE_NOTE_TOOL = 'create_note'
 export const EDIT_NOTE_TOOL = 'edit_note'
+export const NOTE_HIGHLIGHTS_TOOL = 'get_note_highlights'
 /** the id of a note that is a file of the notes folder: `file:` and the path inside the folder */
 export const FOLDER_NOTE_PREFIX = 'file:'
 /** a note read for the model is cut here */
@@ -30,6 +32,11 @@ export interface FolderNotesAccess {
   write: (path: string, text: string, expectedMtimeMs: number) => Promise<FolderNoteWrite>
   /** asks the user (a dialog with the whole text); true when they agree */
   confirm: (change: { action: 'create' | 'edit'; file: string; text: string }, signal?: AbortSignal) => Promise<boolean>
+  /** the reader's highlights of the documents (when the reader lets the model see them): which documents have some, and the highlights of one */
+  highlights?: {
+    list: () => { path: string; count: number }[]
+    get: (path: string) => HighlightAnchor[]
+  }
   /** false for a message that nobody watches (Telegram, a task, the API): the model only reads then */
   canWrite: boolean
   /** the folder's name, for the model */
@@ -44,11 +51,13 @@ The user also keeps notes as files in a folder ("${name}", for example an iA Wri
     : ''
 } Say which file you read${canWrite ? ' or wrote' : ''}.`
 
+const HIGHLIGHTS_INSTRUCTION = ` The user also highlights words in the files of the notes folder while reading them: ${NOTE_HIGHLIGHTS_TOOL} lists the files that have highlights, and for one file gives the highlights with the text around them and the notes the user wrote on them. They show what matters to this reader: use them to understand a question about a document and to see the whole picture, not to retell them all.`
+
 export function getNotesToolSet(getNotes: () => Promise<Note[]> | Note[], folder?: FolderNotesAccess) {
   const description = `
 
 ## The user's notes
-The user keeps notes: passages of conversations and answers that they chose to save. When they refer to what they saved ("my notes", "I noted that", "the one I saved about …") or ask you to recall something they kept, look it up with ${SEARCH_NOTES_TOOL} (keywords, or a tag written like #work) and read a whole note with ${READ_NOTE_TOOL}. A note is something the user wanted to keep, but it is a quote of an earlier answer and may be out of date. Do not search the notes for questions that do not point to them.${folder ? FOLDER_INSTRUCTION(folder.folderName, folder.canWrite) : ''}`
+The user keeps notes: passages of conversations and answers that they chose to save. When they refer to what they saved ("my notes", "I noted that", "the one I saved about …") or ask you to recall something they kept, look it up with ${SEARCH_NOTES_TOOL} (keywords, or a tag written like #work) and read a whole note with ${READ_NOTE_TOOL}. A note is something the user wanted to keep, but it is a quote of an earlier answer and may be out of date. Do not search the notes for questions that do not point to them.${folder ? FOLDER_INSTRUCTION(folder.folderName, folder.canWrite) : ''}${folder?.highlights ? HIGHLIGHTS_INSTRUCTION : ''}`
 
   return {
     description,
@@ -132,6 +141,55 @@ The user keeps notes: passages of conversations and answers that they chose to s
           return `Note of ${new Date(note.createdAt).toISOString().slice(0, 10)}${from}:\n\n${note.text}`
         },
       }),
+      ...(folder?.highlights
+        ? {
+            [NOTE_HIGHLIGHTS_TOOL]: tool({
+              description:
+                "The words the user highlighted in the files of the notes folder. Without an id: the files that have highlights (id and how many). With an id (file:…): that file's highlights, each with the text around it (the highlighted words are between [[ and ]]; near ones come as one passage) and the user's own notes on them.",
+              inputSchema: z.object({
+                id: z
+                  .string()
+                  .optional()
+                  .describe('The note id (starting with file:); empty lists the files that have highlights'),
+                context_chars: z
+                  .number()
+                  .int()
+                  .min(100)
+                  .max(2000)
+                  .optional()
+                  .describe('How much text to give before and after each highlight, default 600'),
+              }),
+              execute: async ({ id, context_chars }: { id?: string; context_chars?: number }) => {
+                const access = folder.highlights
+                if (!access) return { error: 'The user does not let you see their highlights.' }
+                if (!id) {
+                  const files = access.list()
+                  return files.length
+                    ? { files: files.map((f) => ({ id: `${FOLDER_NOTE_PREFIX}${f.path}`, highlights: f.count })) }
+                    : { files: [], note: 'The user has not highlighted anything in the notes folder.' }
+                }
+                if (!id.startsWith(FOLDER_NOTE_PREFIX))
+                  return { error: 'Only the files of the notes folder have highlights.' }
+                const path = id.slice(FOLDER_NOTE_PREFIX.length)
+                const anchors = access.get(path)
+                if (anchors.length === 0)
+                  return { id, highlights: [], note: 'The user has not highlighted anything in this file.' }
+                try {
+                  const { text } = await folder.read(path)
+                  const { passages, lost } = buildPassages(markdownToPlain(text), anchors, context_chars ?? 600)
+                  return {
+                    id,
+                    totalHighlights: anchors.length,
+                    passages: passages.map((p) => ({ text: p.text, ...(p.notes.length ? { notes: p.notes } : {}) })),
+                    ...(lost ? { notFoundAnymore: lost } : {}),
+                  }
+                } catch (e) {
+                  return { error: e instanceof Error ? e.message : String(e) }
+                }
+              },
+            }),
+          }
+        : {}),
       ...(folder?.canWrite
         ? {
             [CREATE_NOTE_TOOL]: tool({

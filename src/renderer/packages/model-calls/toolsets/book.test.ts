@@ -1,17 +1,21 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const open = vi.fn()
 const find = vi.fn()
 const text = vi.fn()
+const highlights = vi.fn()
 vi.mock('@/packages/books', () => ({
   books: {
     open: (...a: unknown[]) => open(...a),
     find: (...a: unknown[]) => find(...a),
     text: (...a: unknown[]) => text(...a),
+    highlights: (...a: unknown[]) => highlights(...a),
   },
 }))
 
 const { getBookToolSet } = await import('./book')
+const { uiStore } = await import('@/stores/uiStore')
 
 const attached = { path: '/b/alice.epub', title: 'Alice', author: 'L. Carroll' }
 const info = {
@@ -30,8 +34,16 @@ const info = {
     { index: 1, title: 'Two', chars: 200 },
   ],
 }
-const run = (name: 'book_contents' | 'search_book' | 'read_book', input: unknown) => {
-  const tool = getBookToolSet(attached).tools[name] as unknown as {
+const run = (
+  name: 'book_contents' | 'search_book' | 'read_book' | 'book_highlights',
+  input: unknown,
+  highlightsOn = true
+) => {
+  const set = getBookToolSet(
+    attached,
+    highlightsOn ? { highlights: () => uiStore.getState().bookMarks[attached.path] } : {}
+  ).tools as Record<string, unknown>
+  const tool = set[name] as unknown as {
     execute: (i: unknown, o: unknown) => Promise<unknown>
   }
   return tool.execute(input, {})
@@ -101,5 +113,87 @@ describe('the tools of an attached book', () => {
   it('say what is wrong when the file is gone', async () => {
     open.mockRejectedValue(new Error("Error invoking remote method 'books:open': Error: ENOENT: no such file"))
     await expect(run('book_contents', {})).rejects.toThrow(/not found any more.*alice\.epub/)
+  })
+
+  describe('book_highlights', () => {
+    const mark = (id: string, chapter: number, note?: string) => ({
+      id,
+      chapter,
+      text: `words ${id}`,
+      prefix: 'before ',
+      suffix: ' after',
+      note,
+      createdAt: 1,
+    })
+    beforeEach(() => {
+      highlights.mockReset()
+      uiStore.setState({
+        bookMarks: {
+          [attached.path]: {
+            highlights: [mark('a', 1, 'why?'), mark('b', 0)],
+            bookmarks: [{ id: 'k', chapter: 1, at: 0.5, label: 'the bookmark words', createdAt: 1 }],
+          },
+        },
+      })
+    })
+
+    it('is a tool only when the reader let the model see the highlights, and the description says what it is for', () => {
+      expect(Object.keys(getBookToolSet(attached).tools)).toEqual(['book_contents', 'search_book', 'read_book'])
+      const on = getBookToolSet(attached, { highlights: () => undefined })
+      expect(Object.keys(on.tools)).toContain('book_highlights')
+      expect(on.description).toMatch(/book_highlights/)
+      expect(getBookToolSet(attached).description).not.toMatch(/book_highlights/)
+    })
+
+    it('gives the highlights with their surroundings and notes by chapter from 1, and the bookmarks', async () => {
+      highlights.mockResolvedValue([
+        {
+          chapter: 0,
+          chapterTitle: 'One',
+          passages: [{ text: 'before [[words b]] after', notes: [], count: 1 }],
+          lost: 0,
+        },
+        {
+          chapter: 1,
+          chapterTitle: 'Two',
+          passages: [{ text: 'before [[words a]] after', notes: [{ text: 'words a', note: 'why?' }], count: 1 }],
+          lost: 1,
+        },
+      ])
+      const res = (await run('book_highlights', { context_chars: 300 })) as Record<string, unknown>
+      // asked of the main process with the anchors of both, and the size of the surroundings
+      expect(highlights).toHaveBeenCalledWith(
+        'id1',
+        expect.arrayContaining([
+          expect.objectContaining({ chapter: 1, note: 'why?' }),
+          expect.objectContaining({ chapter: 0 }),
+        ]),
+        300
+      )
+      expect(res.totalHighlights).toBe(2)
+      expect(res.highlights).toEqual([
+        { chapter: 1, chapterTitle: 'One', passages: [{ text: 'before [[words b]] after' }] },
+        {
+          chapter: 2,
+          chapterTitle: 'Two',
+          passages: [{ text: 'before [[words a]] after', notes: [{ text: 'words a', note: 'why?' }] }],
+          notFoundAnymore: 1,
+        },
+      ])
+      expect(res.bookmarks).toEqual([
+        { chapter: 2, chapterTitle: 'Two', percentOfChapter: 50, words: 'the bookmark words' },
+      ])
+    })
+
+    it('can be asked for one chapter, and says so when there is nothing to give', async () => {
+      highlights.mockResolvedValue([])
+      await run('book_highlights', { chapter: 2 })
+      expect(highlights.mock.calls[0][1]).toEqual([expect.objectContaining({ chapter: 1 })])
+      uiStore.setState({ bookMarks: {} })
+      expect(await run('book_highlights', {})).toEqual({
+        highlights: [],
+        note: 'The user has not highlighted anything in this book.',
+      })
+    })
   })
 })

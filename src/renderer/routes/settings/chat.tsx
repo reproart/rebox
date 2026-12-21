@@ -685,6 +685,16 @@ function ContextManagementSection() {
         onChange={(e) => setSettings({ notesForModel: e.currentTarget.checked })}
       />
 
+      {/* what the reader highlighted in books and documents: may the model see it */}
+      <Switch
+        label={t('Let the model see my highlights')}
+        checked={settings.highlightsForModel === true}
+        description={t(
+          'In a chat about a book, the model gets a tool to read the words you highlighted with the text around them and your notes on them (and the same for documents of the notes folder, when it may search them). What it reads is sent to the model provider like any message. Off by default.'
+        )}
+        onChange={(e) => setSettings({ highlightsForModel: e.currentTarget.checked })}
+      />
+
       {/* A folder of .md/.txt files (an iA Writer library...) as a second source on the Notes page */}
       {platform.type === 'desktop' && <NotesFolderSetting />}
       {platform.type === 'desktop' && <BooksFolderSetting />}

@@ -13,6 +13,7 @@ const HELPER_TOOLS = new Set([
   'read_note',
   'create_note',
   'edit_note',
+  'get_note_highlights',
   'read_other_chat',
   'ask_expert',
   'delegate_task',

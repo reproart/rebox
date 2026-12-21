@@ -481,6 +481,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   // stays where it was put by hand ('manual')
   // Rebox: the model may search the user's saved notes (off by default: what it reads goes to the provider)
   notesForModel: z.boolean().optional().catch(undefined),
+  // Rebox: the model may see the reader's highlights, with the text around them, in books and documents (off by default)
+  highlightsForModel: z.boolean().optional().catch(undefined),
   // Rebox: a folder of .md/.txt files (an iA Writer library...) shown as a second source on the Notes page
   notesFolder: z.string().optional().catch(undefined),
   // Rebox: a folder of EPUB books, listed on the Books page

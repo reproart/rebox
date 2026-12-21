@@ -28,6 +28,8 @@ export function getToolName(toolName: string): string {
     book_contents: t('Book contents'),
     search_book: t('Search book'),
     read_book: t('Read book'),
+    book_highlights: t('Book highlights'),
+    get_note_highlights: t('Note highlights'),
   }
 
   return toolNames[toolName] || toolName

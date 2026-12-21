@@ -5,6 +5,7 @@ import { requestToolApproval } from '@/packages/mcp/approval'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 import { uiStore } from '@/stores/uiStore'
+import { documentMarksKey } from '@shared/highlight-context'
 import { saveNote } from '@/hooks/useNotes'
 
 const call = <T>(channel: string, ...args: unknown[]) => window.electronAPI.invoke(channel, ...args) as Promise<T>
@@ -88,6 +89,20 @@ export function folderNotesAccess(canWrite = true): FolderNotesAccess | undefine
       }
       return notesFolder.search(query, tag ? [tag] : [], limit)
     },
+    // the reader's highlights, when they let the model see them (Settings → Chat)
+    ...(settingsStore.getState().highlightsForModel === true
+      ? {
+          highlights: {
+            list: () => {
+              const prefix = documentMarksKey(folder, '')
+              return Object.entries(uiStore.getState().bookMarks)
+                .filter(([key, marks]) => key.startsWith(prefix) && marks.highlights.length > 0)
+                .map(([key, marks]) => ({ path: key.slice(prefix.length), count: marks.highlights.length }))
+            },
+            get: (path: string) => uiStore.getState().bookMarks[documentMarksKey(folder, path)]?.highlights ?? [],
+          },
+        }
+      : {}),
     read: (path) => notesFolder.read(path),
     create: (text) => notesFolder.create(text.replace(/\r\n?/g, '\n').trim()),
     write: (path, text, expected) => notesFolder.write(path, text, expected),

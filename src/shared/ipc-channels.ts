@@ -168,6 +168,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'books:search',
   'books:find',
   'books:text',
+  'books:highlights',
   'books:close',
   'web-fetch',
   'web-fetch:cancel',

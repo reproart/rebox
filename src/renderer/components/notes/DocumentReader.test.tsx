@@ -8,6 +8,7 @@ vi.mock('@/components/Markdown', () => ({
   default: ({ children }: { children: string }) => <p>{children}</p>,
   BlockCodeCollapsedStateProvider: ({ children }: { children: unknown }) => <>{children}</>,
 }))
+vi.mock('@/components/chat/SelectionReply', () => ({ readMessageSelection: () => null }))
 vi.mock('@/components/layout/WindowControls', () => ({ default: () => null }))
 vi.mock('@/hooks/useNeedRoomForWinControls', () => ({
   default: () => ({ needRoomForMacWindowControls: false }),

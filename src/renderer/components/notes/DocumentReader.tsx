@@ -5,6 +5,7 @@ import {
   IconArrowRight,
   IconChevronDown,
   IconChevronUp,
+  IconHighlight,
   IconList,
   IconMinimize,
   IconSearch,
@@ -22,6 +23,8 @@ import WindowControls from '@/components/layout/WindowControls'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { getOS } from '@/packages/navigator'
 import { useUIStore } from '@/stores/uiStore'
+import { BookSelectionPill } from '@/components/books/BookSelectionPill'
+import { useReaderHighlights } from '@/components/books/useReaderHighlights'
 import { NoteText } from './NoteText'
 import {
   collectMatches,
@@ -73,6 +76,8 @@ export function DocumentReader(props: {
   onNext: () => void
   /** `at` is how far down the text the reader was (0–1), so the page under it can be put in the same place */
   onClose: (at: number) => void
+  /** where the highlights of this document are kept (see shared/highlight-context.ts); without it there are none */
+  marksKey?: string
 }) {
   const { t } = useTranslation()
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
@@ -85,6 +90,7 @@ export function DocumentReader(props: {
   const textBox = useRef<HTMLDivElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [tocOpen, setTocOpen] = useState(false)
+  const [tocTab, setTocTab] = useState<'contents' | 'highlights'>('contents')
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Range[]>([])
@@ -93,6 +99,25 @@ export function DocumentReader(props: {
 
   const body = props.text === null ? null : withoutTrailingTagLine(props.text)
   const headings = useMemo(() => (body === null ? [] : documentHeadings(body)), [body])
+
+  // ---- the highlights of this document: the same as in a book (see BookReader.tsx)
+  const marksKey = props.marksKey
+  const marks = useUIStore((s) => (marksKey ? s.bookMarks[marksKey] : undefined))
+  const addHighlight = useUIStore((s) => s.addBookHighlight)
+  const removeHighlight = useUIStore((s) => s.removeBookHighlight)
+  const setHighlightNote = useUIStore((s) => s.setBookHighlightNote)
+  const highlights = useMemo(() => marks?.highlights ?? [], [marks?.highlights])
+  const hl = useReaderHighlights({
+    root: textBox,
+    scroller,
+    highlights,
+    redrawKey: `${body}|${fontSize}|${widthFull}`,
+    onAdd: (anchor) => {
+      if (marksKey) addHighlight(marksKey, { id: crypto.randomUUID(), chapter: 0, createdAt: Date.now(), ...anchor })
+    },
+    onRemove: (id) => marksKey && removeHighlight(marksKey, id),
+    onNote: (id, note) => marksKey && setHighlightNote(marksKey, id, note),
+  })
 
   const at = () => {
     const el = scroller.current
@@ -239,7 +264,8 @@ export function DocumentReader(props: {
         e.preventDefault()
         e.stopPropagation()
         // the search first, then the contents, then the reader itself
-        if (searchOpen) closeSearch()
+        if (hl.menuOpen) hl.closeMenu()
+        else if (searchOpen) closeSearch()
         else if (tocOpen) setTocOpen(false)
         else props.onClose(at())
         return
@@ -309,7 +335,25 @@ export function DocumentReader(props: {
       <div className="title-bar app-titlebar flex flex-none items-center gap-1 px-4">
         <div className={needRoomForMacWindowControls ? 'w-16 flex-none' : 'hidden'} />
         <div className="flex flex-none items-center">
-          {tool(t('Contents'), IconList, () => setTocOpen(!tocOpen), { enabled: headings.length > 0, on: tocOpen })}
+          {tool(
+            t('Contents'),
+            IconList,
+            () => {
+              setTocTab('contents')
+              setTocOpen(!tocOpen || tocTab !== 'contents')
+            },
+            { enabled: headings.length > 0, on: tocOpen && tocTab === 'contents' }
+          )}
+          {marksKey &&
+            tool(
+              t('Highlights'),
+              IconHighlight,
+              () => {
+                setTocTab('highlights')
+                setTocOpen(!tocOpen || tocTab !== 'highlights')
+              },
+              { on: tocOpen && tocTab === 'highlights' }
+            )}
           {tool(t('Previous document'), IconArrowLeft, props.onPrev, { enabled: props.hasPrev })}
           {tool(t('Next document'), IconArrowRight, props.onNext, { enabled: props.hasNext })}
         </div>
@@ -362,30 +406,71 @@ export function DocumentReader(props: {
       </div>
 
       <div className="relative min-h-0 flex-1">
+        {marksKey && <BookSelectionPill onHighlight={hl.highlightSelection} />}
+        {marksKey && hl.menu}
         {tocOpen && (
           <nav
             className="absolute bottom-0 left-0 top-0 z-10 w-72 max-w-[80%] overflow-y-auto border-0 border-r border-solid border-chatbox-border-primary bg-chatbox-background-primary py-2"
             data-testid="document-reader-contents"
             aria-label={t('Contents') ?? 'Contents'}
           >
-            {headings.map((h, i) => (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same heading can repeat
-                key={i}
-                type="button"
-                data-active={i === activeHeading ? 'true' : undefined}
-                title={h.text}
-                className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeHeading ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
-                style={{ paddingLeft: 16 + (h.level - 1) * 14 }}
-                onClick={() => {
-                  const el = drawnFor(i)
-                  if (el) scrollToElement(el, 16)
-                  setActiveHeading(i)
-                }}
-              >
-                {h.text}
-              </button>
-            ))}
+            {tocTab === 'contents' &&
+              headings.map((h, i) => (
+                <button
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the same heading can repeat
+                  key={i}
+                  type="button"
+                  data-active={i === activeHeading ? 'true' : undefined}
+                  title={h.text}
+                  className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeHeading ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
+                  style={{ paddingLeft: 16 + (h.level - 1) * 14 }}
+                  onClick={() => {
+                    const el = drawnFor(i)
+                    if (el) scrollToElement(el, 16)
+                    setActiveHeading(i)
+                  }}
+                >
+                  {h.text}
+                </button>
+              ))}
+            {tocTab === 'highlights' && (
+              <div data-testid="document-reader-highlights">
+                {highlights.length === 0 ? (
+                  <Text size="xs" c="chatbox-tertiary" px="md" py="sm">
+                    {t('No highlights yet. Select words to highlight them.')}
+                  </Text>
+                ) : (
+                  highlights.map((h) => (
+                    <div key={h.id} className="group flex items-start gap-1 pr-2" data-testid="document-highlight-item">
+                      <button
+                        type="button"
+                        className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
+                        onClick={() => hl.focus(h.id)}
+                      >
+                        <Text size="xs" lineClamp={3}>
+                          {h.text}
+                        </Text>
+                        {h.note && (
+                          <Text size="xs" c="chatbox-tertiary" fs="italic" lineClamp={3}>
+                            {h.note}
+                          </Text>
+                        )}
+                      </button>
+                      <ActionIcon
+                        variant="subtle"
+                        size="xs"
+                        mt={6}
+                        color="chatbox-tertiary"
+                        aria-label={t('Remove') ?? ''}
+                        onClick={() => marksKey && removeHighlight(marksKey, h.id)}
+                      >
+                        <ScalableIcon icon={IconX} size={12} />
+                      </ActionIcon>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </nav>
         )}
 
@@ -454,6 +539,7 @@ export function DocumentReader(props: {
             }}
             data-width={widthFull ? 'full' : 'column'}
             data-testid="document-reader-text"
+            onClick={marksKey ? (e) => void hl.onClick(e) : undefined}
           >
             {body === null ? (
               <Text size="sm" c="chatbox-tertiary">

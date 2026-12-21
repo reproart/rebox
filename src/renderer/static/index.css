@@ -339,3 +339,9 @@ html[data-theme="light"] {
   background-color: rgba(255, 196, 0, 0.38);
   color: inherit;
 }
+
+/* A highlight that has a note of the reader's own: underlined as well */
+::highlight(book-highlight-note) {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

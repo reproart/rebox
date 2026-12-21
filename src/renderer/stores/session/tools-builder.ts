@@ -172,7 +172,15 @@ export async function buildToolsForSession(
       : null
 
   const toolsOk = model.isSupportToolUse()
-  const bookToolSet = toolsOk && book ? getBookToolSet(book) : null
+  const bookToolSet =
+    toolsOk && book
+      ? getBookToolSet(book, {
+          // the reader's highlights, only when they let the model see them (the store is loaded when it is asked)
+          ...(settingsStore.getState().highlightsForModel === true
+            ? { highlights: async () => (await import('@/stores/uiStore')).uiStore.getState().bookMarks[book.path] }
+            : {}),
+        })
+      : null
   const hiddenHistory =
     history && toolsOk
       ? history.contextMessages

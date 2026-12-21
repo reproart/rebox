@@ -14,8 +14,8 @@ const PILL_HEIGHT = 36
 export function BookSelectionPill(props: {
   /** marks the selected words as a highlight of the book */
   onHighlight?: () => void
-  onAsk: (selection: { text: string }) => void
-  onNote: (selection: { text: string; markdown: string }) => void
+  onAsk?: (selection: { text: string }) => void
+  onNote?: (selection: { text: string; markdown: string }) => void
 }) {
   const { t } = useTranslation()
   const [pill, setPill] = useState<{ text: string; markdown: string; top: number; left: number } | null>(null)
@@ -57,6 +57,7 @@ export function BookSelectionPill(props: {
     window.getSelection()?.removeAllRanges()
     setPill(null)
   }
+  const divider = <span className="self-stretch w-px bg-chatbox-border-primary" />
   const buttonClass =
     'flex items-center gap-1.5 bg-transparent border-0 px-3 text-sm text-chatbox-secondary hover:bg-chatbox-background-secondary cursor-pointer h-full'
   return createPortal(
@@ -69,47 +70,53 @@ export function BookSelectionPill(props: {
       data-testid="book-selection-pill"
     >
       {props.onHighlight && (
+        <button
+          type="button"
+          className={buttonClass}
+          data-testid="book-selection-highlight"
+          onClick={() => {
+            props.onHighlight?.()
+            done()
+          }}
+        >
+          {t('Highlight')}
+          <IconHighlight size={16} />
+        </button>
+      )}
+      {props.onAsk && (
         <>
+          {props.onHighlight && divider}
           <button
             type="button"
             className={buttonClass}
-            data-testid="book-selection-highlight"
+            data-testid="book-selection-ask"
             onClick={() => {
-              props.onHighlight?.()
+              props.onAsk?.({ text: pill.text })
               done()
             }}
           >
-            {t('Highlight')}
-            <IconHighlight size={16} />
+            {t('Ask')}
+            <IconMessageCirclePlus size={16} />
           </button>
-          <span className="self-stretch w-px bg-chatbox-border-primary" />
         </>
       )}
-      <button
-        type="button"
-        className={buttonClass}
-        data-testid="book-selection-ask"
-        onClick={() => {
-          props.onAsk({ text: pill.text })
-          done()
-        }}
-      >
-        {t('Ask')}
-        <IconMessageCirclePlus size={16} />
-      </button>
-      <span className="self-stretch w-px bg-chatbox-border-primary" />
-      <button
-        type="button"
-        className={buttonClass}
-        data-testid="book-selection-note"
-        onClick={() => {
-          props.onNote({ text: pill.text, markdown: pill.markdown })
-          done()
-        }}
-      >
-        {t('Note')}
-        <IconNotes size={16} />
-      </button>
+      {props.onNote && (
+        <>
+          {(props.onHighlight || props.onAsk) && divider}
+          <button
+            type="button"
+            className={buttonClass}
+            data-testid="book-selection-note"
+            onClick={() => {
+              props.onNote?.({ text: pill.text, markdown: pill.markdown })
+              done()
+            }}
+          >
+            {t('Note')}
+            <IconNotes size={16} />
+          </button>
+        </>
+      )}
     </div>,
     document.body
   )

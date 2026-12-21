@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { dialog, ipcMain, nativeImage } from 'electron'
+import { buildPassages, type HighlightAnchor, type HighlightPassage } from '../../shared/highlight-context'
 import { renderChapter, searchBook } from './chapter-html'
 import { getLocalModel, isLocalEmbeddingInstalled } from '../local-embeddings'
-import { type Book, type BookInfo, openEpub, readEpubMeta } from './epub'
+import { type Book, type BookInfo, chapterText, openEpub, readEpubMeta } from './epub'
 import { openPdfBook } from './pdf-book'
 import { scanBooks } from './scan'
 import { openZipPath } from './zip-reader'
@@ -46,6 +47,14 @@ async function encoder(): Promise<Encoder | null> {
   } catch {
     return null
   }
+}
+
+export interface BookHighlightPassages {
+  chapter: number
+  chapterTitle: string
+  passages: HighlightPassage[]
+  /** highlights whose words are no longer in the chapter */
+  lost: number
 }
 
 export interface OpenedBook {
@@ -168,6 +177,35 @@ export function registerBookHandlers() {
       typeof limit === 'number' ? Math.min(20_000, Math.max(500, Math.trunc(limit))) : 6000
     )
   })
+  // for the model: the reader's highlights of a book, each with the text around it (chapters in order)
+  ipcMain.handle(
+    'books:highlights',
+    async (_e, id: unknown, items: unknown, context: unknown): Promise<BookHighlightPassages[]> => {
+      const book = get(id)
+      const chars = typeof context === 'number' ? Math.min(2000, Math.max(100, Math.trunc(context))) : 600
+      const byChapter = new Map<number, HighlightAnchor[]>()
+      for (const raw of Array.isArray(items) ? items : []) {
+        const h = raw as { chapter?: unknown; text?: unknown; prefix?: unknown; suffix?: unknown; note?: unknown }
+        if (typeof h.chapter !== 'number' || typeof h.text !== 'string') continue
+        byChapter.set(h.chapter, [
+          ...(byChapter.get(h.chapter) ?? []),
+          {
+            text: h.text,
+            prefix: typeof h.prefix === 'string' ? h.prefix : '',
+            suffix: typeof h.suffix === 'string' ? h.suffix : '',
+            ...(typeof h.note === 'string' && h.note ? { note: h.note } : {}),
+          },
+        ])
+      }
+      const out: BookHighlightPassages[] = []
+      for (const chapter of [...byChapter.keys()].sort((a, b) => a - b)) {
+        if (chapter < 0 || chapter >= book.spine.length) continue
+        const { passages, lost } = buildPassages(await chapterText(book, chapter), byChapter.get(chapter) ?? [], chars)
+        out.push({ chapter, chapterTitle: book.info.chapters[chapter]?.title ?? '', passages, lost })
+      }
+      return out
+    }
+  )
   ipcMain.handle('books:close', (_e, id: unknown) => {
     if (typeof id === 'string') open.delete(id)
   })

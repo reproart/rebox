@@ -174,4 +174,52 @@ describe('the notes folder', () => {
     )
     expect((await run(changed.tools.edit_note, { id: 'file:a.md', text: 'x' })).error).toMatch(/changed meanwhile/)
   })
+
+  describe('the highlights of the documents', () => {
+    const anchors = [
+      { text: 'budget', prefix: 'the ', suffix: ' is', note: 'check this' },
+      { text: 'missing words', prefix: '', suffix: '' },
+    ]
+    const withHighlights = () =>
+      folder({
+        read: async () => ({ text: 'Notes on **the budget** is a long story about money.', mtimeMs: 1 }),
+        highlights: {
+          list: () => [{ path: 'Work/plan.md', count: 2 }],
+          get: (path) => (path === 'Work/plan.md' ? anchors : []),
+        },
+      })
+
+    it('are a tool only when the reader let the model see them, and the instruction says what it is for', () => {
+      expect(Object.keys(getNotesToolSet(() => notes, folder()).tools)).not.toContain('get_note_highlights')
+      const set = getNotesToolSet(() => notes, withHighlights())
+      expect(Object.keys(set.tools)).toContain('get_note_highlights')
+      expect(set.description).toMatch(/get_note_highlights/)
+    })
+
+    it('list the files that have some, and give those of one file with the text around them and the notes', async () => {
+      const set = getNotesToolSet(() => notes, withHighlights())
+      expect(await run(set.tools.get_note_highlights, {})).toEqual({
+        files: [{ id: 'file:Work/plan.md', highlights: 2 }],
+      })
+      const res = await run(set.tools.get_note_highlights, { id: 'file:Work/plan.md', context_chars: 100 })
+      expect(res.totalHighlights).toBe(2)
+      expect(res.passages).toEqual([
+        {
+          text: expect.stringContaining('Notes on the [[budget]] is a long story'),
+          notes: [{ text: 'budget', note: 'check this' }],
+        },
+      ])
+      expect(res.notFoundAnymore).toBe(1)
+    })
+
+    it('say so when there is nothing, and refuse what is not a file of the folder', async () => {
+      const set = getNotesToolSet(() => notes, withHighlights())
+      expect((await run(set.tools.get_note_highlights, { id: 'file:other.md' })).note).toMatch(
+        /not highlighted anything/
+      )
+      expect((await run(set.tools.get_note_highlights, { id: 'abc' })).error).toMatch(/Only the files/)
+      const none = getNotesToolSet(() => notes, folder({ highlights: { list: () => [], get: () => [] } }))
+      expect((await run(none.tools.get_note_highlights, {})).note).toMatch(/not highlighted anything/)
+    })
+  })
 })

@@ -1,4 +1,5 @@
 import { ActionIcon, Flex, Loader, ScrollArea, Text, Tooltip } from '@mantine/core'
+import { documentMarksKey } from '@shared/highlight-context'
 import { appendTags } from '@shared/note-ai'
 import type { FolderNote, FolderNoteFound, FolderNoteList } from '@shared/notes-folder'
 import { IconFileText, IconRefresh, IconSparkles } from '@tabler/icons-react'
@@ -451,6 +452,7 @@ export function FolderNotes() {
           onPrev={() => stepTo(-1)}
           onNext={() => stepTo(1)}
           onClose={stopReading}
+          marksKey={folder ? documentMarksKey(folder, selected.id) : undefined}
         />
       )}
     </Page>

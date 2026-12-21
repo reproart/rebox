@@ -17,11 +17,11 @@ import {
   IconViewportWide,
   IconX,
 } from '@tabler/icons-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { anchorOf, isInside, rangeFor } from '@/components/books/anchors'
 import { BookSelectionPill } from '@/components/books/BookSelectionPill'
+import { useReaderHighlights } from '@/components/books/useReaderHighlights'
 import { NoteText } from '@/components/notes/NoteText'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
@@ -85,16 +85,11 @@ export function BookReader(props: {
   const marks = useUIStore((s) => s.bookMarks[book.path])
   const addHighlight = useUIStore((s) => s.addBookHighlight)
   const removeHighlight = useUIStore((s) => s.removeBookHighlight)
+  const setHighlightNote = useUIStore((s) => s.setBookHighlightNote)
   const addBookmark = useUIStore((s) => s.addBookBookmark)
   const removeBookmark = useUIStore((s) => s.removeBookBookmark)
   const [tocOpen, setTocOpen] = useState(false)
   const [tocTab, setTocTab] = useState<'contents' | 'marks'>('contents')
-  /** the highlight that was clicked, and where, to offer to take it off */
-  const [hlMenu, setHlMenu] = useState<{ id: string; x: number; y: number } | null>(null)
-  /** the ranges of the highlights of the chapter that is open (found again each time it is drawn) */
-  const hlRanges = useRef<{ id: string; range: Range }[]>([])
-  /** a highlight to go to once its chapter is drawn */
-  const wantHighlight = useRef<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<BookHit[] | null>(null)
@@ -209,19 +204,12 @@ export function BookReader(props: {
   }
   /** goes to a highlight: its chapter, and the words in it */
   const goToHighlight = (h: BookHighlight) => {
-    wantHighlight.current = h.id
-    if (h.chapter === index) {
-      const target = hlRanges.current.find((f) => f.id === h.id)
-      const box = scroller.current
-      if (target && box) {
-        wantHighlight.current = null
-        const rect = target.range.getBoundingClientRect()
-        box.scrollTop += rect.top - box.getBoundingClientRect().top - box.clientHeight / 3
-      }
-      return
+    if (h.chapter !== index) {
+      pending.current = { chapter: h.chapter, at: 0 }
+      setPlace({ chapter: h.chapter, at: 0 })
     }
-    pending.current = { chapter: h.chapter, at: 0 }
-    setPlace({ chapter: h.chapter, at: 0 })
+    // now when the chapter is open, else once it is drawn
+    hl.focus(h.id)
   }
 
   /** the place of the search hit that was chosen, in its chapter: that one is marked once the chapter is drawn */
@@ -242,43 +230,21 @@ export function BookReader(props: {
     setPlace({ chapter, at: 0, ...(frag ? { frag } : {}) })
   }
 
-  // ---- highlights: found again in each chapter as it is drawn, and painted by the browser
-  const highlights = marks?.highlights
-  // biome-ignore lint/correctness/useExhaustiveDependencies: painted again when the chapter, the type or the highlights change
-  useEffect(() => {
-    const root = textBox.current
-    const found: { id: string; range: Range }[] = []
-    if (root && html !== null) {
-      for (const h of highlights ?? []) {
-        if (h.chapter !== index) continue
-        const range = rangeFor(root, h)
-        if (range) found.push({ id: h.id, range })
-      }
-    }
-    hlRanges.current = found
-    paintHighlights(found.map((f) => f.range))
-    // a highlight that was chosen in the list: the text goes to it
-    const want = wantHighlight.current
-    const box = scroller.current
-    const target = want ? found.find((f) => f.id === want) : undefined
-    if (target && box) {
-      wantHighlight.current = null
-      const rect = target.range.getBoundingClientRect()
-      const view = box.getBoundingClientRect()
-      box.scrollTop += rect.top - view.top - view.height / 3
-    }
-  }, [html, index, highlights, fontSize, widthFull])
-  useEffect(() => () => paintHighlights([]), [])
-
-  /** marks the words that are selected, as a highlight of this book */
-  const highlightSelection = () => {
-    const root = textBox.current
-    const selection = window.getSelection()
-    if (!root || !selection || selection.rangeCount === 0) return
-    const anchor = anchorOf(root, selection.getRangeAt(0))
-    if (!anchor) return
-    addHighlight(book.path, { id: crypto.randomUUID(), chapter: index, createdAt: Date.now(), ...anchor })
-  }
+  // ---- highlights: found again in each chapter as it is drawn, painted by the browser, given notes by a click
+  const chapterHighlights = useMemo(
+    () => (marks?.highlights ?? []).filter((h) => h.chapter === index),
+    [marks?.highlights, index]
+  )
+  const hl = useReaderHighlights({
+    root: textBox,
+    scroller,
+    highlights: chapterHighlights,
+    redrawKey: `${html}|${fontSize}|${widthFull}`,
+    onAdd: (anchor) =>
+      addHighlight(book.path, { id: crypto.randomUUID(), chapter: index, createdAt: Date.now(), ...anchor }),
+    onRemove: (id) => removeHighlight(book.path, id),
+    onNote: (id, note) => setHighlightNote(book.path, id, note),
+  })
 
   /** a bookmark at the place where the reader is: with the words that stand there, to tell it by */
   const bookmarkHere = () => {
@@ -303,16 +269,8 @@ export function BookReader(props: {
 
   // links of the book lead to its places, links of the web to the browser
   const onTextClick = (e: React.MouseEvent) => {
-    // a click on a highlight (and not the end of a selection) offers to take it off
-    if (window.getSelection()?.isCollapsed !== false && hlRanges.current.length > 0) {
-      const caret = document.caretRangeFromPoint?.(e.clientX, e.clientY)
-      const hit = caret && hlRanges.current.find((h) => isInside(h.range, caret.startContainer, caret.startOffset))
-      if (hit && !(e.target as HTMLElement).closest('a')) {
-        setHlMenu({ id: hit.id, x: e.clientX, y: e.clientY })
-        return
-      }
-    }
-    setHlMenu(null)
+    // a click on a highlight (and not the end of a selection) opens its menu
+    if (hl.onClick(e)) return
     const a = (e.target as HTMLElement).closest('a')
     if (!a) return
     e.preventDefault()
@@ -406,7 +364,7 @@ export function BookReader(props: {
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
-        if (hlMenu) setHlMenu(null)
+        if (hl.menuOpen) hl.closeMenu()
         else if (searchOpen) closeSearch()
         else if (tocOpen) setTocOpen(false)
         else props.onClose()
@@ -647,6 +605,17 @@ export function BookReader(props: {
                             <Text size="xs" lineClamp={3}>
                               {h.text}
                             </Text>
+                            {h.note && (
+                              <Text
+                                size="xs"
+                                c="chatbox-tertiary"
+                                fs="italic"
+                                lineClamp={3}
+                                data-testid="book-highlight-note-text"
+                              >
+                                {h.note}
+                              </Text>
+                            )}
                           </button>
                           <ActionIcon
                             variant="subtle"
@@ -763,30 +732,12 @@ export function BookReader(props: {
 
         {(props.onAskAbout || props.onNote) && (
           <BookSelectionPill
-            onHighlight={highlightSelection}
+            onHighlight={hl.highlightSelection}
             onAsk={(sel) => props.onAskAbout?.(sel.text, bookCitation(book.info, index + 1, chapterTitle))}
             onNote={(sel) => props.onNote?.(sel.markdown, bookCitation(book.info, index + 1, chapterTitle))}
           />
         )}
-        {hlMenu && (
-          <div
-            className="fixed z-[1100] rounded-md border border-solid border-chatbox-border-primary bg-chatbox-background-primary p-1 shadow-md"
-            style={{ left: Math.min(hlMenu.x, window.innerWidth - 180), top: hlMenu.y + 12 }}
-            data-testid="book-highlight-menu"
-          >
-            <Button
-              size="compact-xs"
-              variant="subtle"
-              color="red"
-              onClick={() => {
-                removeHighlight(book.path, hlMenu.id)
-                setHlMenu(null)
-              }}
-            >
-              {t('Remove highlight')}
-            </Button>
-          </div>
-        )}
+        {hl.menu}
         <div ref={scroller} className="h-full overflow-y-auto" data-testid="book-scroll">
           <div
             className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}
@@ -858,16 +809,6 @@ export function BookReader(props: {
     </div>,
     document.body
   )
-}
-
-/** The browser paints the highlights of the chapter (the CSS highlight "book-highlight": see index.css) */
-function paintHighlights(ranges: Range[]) {
-  const api = (CSS as unknown as { highlights?: { set: (n: string, h: unknown) => void; delete: (n: string) => void } })
-    .highlights
-  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
-  if (!api || !Highlight) return
-  if (ranges.length === 0) api.delete('book-highlight')
-  else api.set('book-highlight', new Highlight(...ranges))
 }
 
 /** The page marks of a PDF's Markdown (`[page 3]`) as quiet lines between the pages */

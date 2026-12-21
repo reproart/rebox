@@ -48,6 +48,20 @@ export const books = {
     }>('books:scan', folder),
   /** the title, the author and a small cover of a book file, for a list */
   meta: (path: string) => call<{ title: string; author: string; cover: string }>('books:meta', path),
+  /** the reader's highlights, each with the text around it (for the model) */
+  highlights: (
+    id: string,
+    items: { chapter: number; text: string; prefix: string; suffix: string; note?: string }[],
+    context?: number
+  ) =>
+    call<
+      {
+        chapter: number
+        chapterTitle: string
+        passages: { text: string; notes: { text: string; note: string }[]; count: number }[]
+        lost: number
+      }[]
+    >('books:highlights', id, items, context),
   close: (id: string) => call<void>('books:close', id),
 }
 
@@ -96,7 +110,7 @@ export function bookNote(markdown: string, citation: string): string {
 export function highlightsNote(
   book: { title: string; author: string },
   chapters: { title: string }[],
-  highlights: { chapter: number; text: string }[]
+  highlights: { chapter: number; text: string; note?: string }[]
 ): string {
   const head = `# ${book.title.trim() || 'Book'}${book.author.trim() ? ` — ${book.author.trim()}` : ''}`
   const byChapter = new Map<number, string[]>()
@@ -107,7 +121,10 @@ export function highlightsNote(
       .split('\n')
       .map((line) => (line ? `> ${line}` : '>'))
       .join('\n')
-    byChapter.set(h.chapter, [...(byChapter.get(h.chapter) ?? []), quote])
+    byChapter.set(h.chapter, [
+      ...(byChapter.get(h.chapter) ?? []),
+      h.note?.trim() ? `${quote}\n\n*${h.note.trim()}*` : quote,
+    ])
   }
   const parts = [head]
   for (const [chapter, quotes] of byChapter) {

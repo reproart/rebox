@@ -30,6 +30,8 @@ export interface BookHighlight {
   text: string
   prefix: string
   suffix: string
+  /** the reader's own note on it (the model sees it, when the reader lets it see highlights) */
+  note?: string
   createdAt: number
 }
 
@@ -164,6 +166,20 @@ export const uiStore = createStore(
               bookMarks: {
                 ...state.bookMarks,
                 [path]: { ...marks, highlights: marks.highlights.filter((h) => h.id !== id) },
+              },
+            }
+          }),
+        setBookHighlightNote: (path: string, id: string, note: string) =>
+          set((state) => {
+            const marks = state.bookMarks[path]
+            if (!marks) return {}
+            return {
+              bookMarks: {
+                ...state.bookMarks,
+                [path]: {
+                  ...marks,
+                  highlights: marks.highlights.map((h) => (h.id === id ? { ...h, note: note || undefined } : h)),
+                },
               },
             }
           }),
