@@ -1,6 +1,6 @@
-import { ActionIcon, Badge, Flex, Text } from '@mantine/core'
+import { ActionIcon, Badge, Flex, Text, Tooltip } from '@mantine/core'
 import type { Session } from '@shared/types'
-import { IconLayoutSidebarLeftExpand, IconMenu2 } from '@tabler/icons-react'
+import { IconBook2, IconLayoutSidebarLeftExpand, IconMenu2 } from '@tabler/icons-react'
 import clsx from 'clsx'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -105,6 +105,28 @@ export default function Header(props: { session: Session }) {
             </Badge>
           )}
         </Flex>
+
+        {currentSession.book && (
+          <Tooltip
+            label={`${t('A book is attached: the model can look in it.')} ${currentSession.book.path}`}
+            withArrow
+            openDelay={400}
+          >
+            <Badge
+              size="xs"
+              variant="light"
+              color="gray"
+              mr={8}
+              maw={200}
+              className="flex-shrink-0"
+              leftSection={<IconBook2 size={11} />}
+              classNames={{ label: 'truncate' }}
+              data-testid="chat-book-badge"
+            >
+              {currentSession.book.title}
+            </Badge>
+          </Tooltip>
+        )}
 
         <Toolbar sessionId={currentSession.id} artifactCount={currentSession.artifacts?.length ?? 0} />
 

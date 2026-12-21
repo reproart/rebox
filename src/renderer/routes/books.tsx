@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flex, Progress, Text, Tooltip } from '@mantine/core'
-import { IconBook2, IconTrash } from '@tabler/icons-react'
-import { createFileRoute } from '@tanstack/react-router'
+import { IconBook2, IconMessageCirclePlus, IconTrash } from '@tabler/icons-react'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookPlace, BookReader } from '@/components/books/BookReader'
@@ -20,6 +20,8 @@ function BooksPage() {
   const recent = useUIStore((s) => s.recentBooks)
   const remember = useUIStore((s) => s.rememberBook)
   const forget = useUIStore((s) => s.forgetBook)
+  const navigate = useNavigate()
+  const setNewSessionState = useUIStore((s) => s.setNewSessionState)
   const [reading, setReading] = useState<{ book: OpenedBook; start: BookPlace } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -54,6 +56,12 @@ function BooksPage() {
     } finally {
       setBusy(null)
     }
+  }
+  // a new chat that is about the book: the model gets tools to look in it (see toolsets/book.ts)
+  const ask = (path: string, title: string, author: string) => {
+    setNewSessionState((prev) => ({ ...prev, book: { path, title, author } }))
+    setReading(null)
+    void navigate({ to: '/' })
   }
   const choose = async () => {
     const res = await books.choose()
@@ -110,6 +118,7 @@ function BooksPage() {
                 book={b}
                 busy={busy === b.path}
                 onOpen={() => void openPath(b.path)}
+                onAsk={() => ask(b.path, b.title, b.author)}
                 onForget={() => forget(b.path)}
               />
             ))}
@@ -117,13 +126,25 @@ function BooksPage() {
         )}
       </div>
       {reading && (
-        <BookReader book={reading.book} start={reading.start} onPlace={onPlace} onClose={() => setReading(null)} />
+        <BookReader
+          book={reading.book}
+          start={reading.start}
+          onPlace={onPlace}
+          onClose={() => setReading(null)}
+          onAsk={() => ask(reading.book.path, reading.book.info.title, reading.book.info.author)}
+        />
       )}
     </Page>
   )
 }
 
-function BookCard(props: { book: RecentBook; busy: boolean; onOpen: () => void; onForget: () => void }) {
+function BookCard(props: {
+  book: RecentBook
+  busy: boolean
+  onOpen: () => void
+  onAsk: () => void
+  onForget: () => void
+}) {
   const { t } = useTranslation()
   const { book } = props
   return (
@@ -165,6 +186,16 @@ function BookCard(props: { book: RecentBook; busy: boolean; onOpen: () => void; 
       <Text size="xs" c="chatbox-tertiary">
         {book.progress > 0 ? `${Math.round(book.progress * 100)}%` : t('Not started')}
       </Text>
+      <Button
+        size="compact-xs"
+        variant="subtle"
+        color="gray"
+        leftSection={<ScalableIcon icon={IconMessageCirclePlus} size={13} />}
+        onClick={props.onAsk}
+        data-testid="book-ask"
+      >
+        {t('Ask about this book')}
+      </Button>
       <Tooltip label={t('Remove from the list')} withArrow openDelay={400}>
         <ActionIcon
           className="absolute right-1 top-1 opacity-0 transition-opacity group-hover:opacity-100"

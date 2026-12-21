@@ -17,6 +17,27 @@ export const books = {
   open: (path: string) => call<OpenedBook>('books:open', path),
   chapter: (id: string, index: number) => call<{ html: string; title: string }>('books:chapter', id, index),
   search: (id: string, query: string) => call<BookHit[]>('books:search', id, query),
+  /** the best parts of the book for a question (for the model) */
+  find: (id: string, query: string, limit?: number) =>
+    call<{
+      passages: {
+        chapter: number
+        chapterTitle: string
+        text: string
+        relevance: number | null
+        matchedBy: 'meaning' | 'words'
+      }[]
+      mode: 'meaning' | 'words'
+    }>('books:find', id, query, limit),
+  /** a part of a chapter's text (for the model) */
+  text: (id: string, chapter: number, offset?: number, limit?: number) =>
+    call<{ title: string; text: string; offset: number; total: number; nextOffset?: number }>(
+      'books:text',
+      id,
+      chapter,
+      offset,
+      limit
+    ),
   close: (id: string) => call<void>('books:close', id),
 }
 

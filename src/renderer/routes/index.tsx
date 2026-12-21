@@ -4,7 +4,7 @@ import type { ThinkingLevel } from '@shared/models/thinking'
 import { cleanSkills, type Skill } from '@shared/skills'
 import { cleanStarter, fillTemplate } from '@shared/starter'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
-import { IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
+import { IconBook2, IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
@@ -207,6 +207,8 @@ function Index() {
         skills: session.skills,
         starter: session.starter,
         settings: session.settings,
+        // a book the chat is about ("Ask about this book")
+        ...(newSessionState.book ? { book: newSessionState.book } : {}),
       })
 
       if (session.copilotId) {
@@ -223,6 +225,7 @@ function Index() {
         // Clear newSessionState after transfer
         setNewSessionState({})
       }
+      if (newSessionState.book) setNewSessionState((prev) => ({ ...prev, book: undefined }))
 
       // Transfer web browsing setting from "new" session to the actual session
       const newSessionWebBrowsing = sessionWebBrowsingMap['new']
@@ -360,6 +363,32 @@ function Index() {
         )}
 
         <Stack gap="sm">
+          {newSessionState.book && (
+            <Box px="md">
+              <Flex
+                align="center"
+                gap={6}
+                className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}
+                data-testid="new-chat-book"
+              >
+                <ScalableIcon icon={IconBook2} size={16} className="text-chatbox-tint-secondary" />
+                <Text size="sm" c="chatbox-secondary" className="min-w-0" truncate title={newSessionState.book.path}>
+                  {t('A chat about the book "{{title}}": the model can look in it.', {
+                    title: newSessionState.book.title,
+                  })}
+                </Text>
+                <ActionIcon
+                  size={22}
+                  variant="subtle"
+                  c="chatbox-tertiary"
+                  aria-label={t('Detach the book') ?? ''}
+                  onClick={() => setNewSessionState((prev) => ({ ...prev, book: undefined }))}
+                >
+                  <ScalableIcon icon={IconX} size={14} />
+                </ActionIcon>
+              </Flex>
+            </Box>
+          )}
           {session.copilotId ? (
             <Box px="md">
               <Stack gap="sm" className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}>

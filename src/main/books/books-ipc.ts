@@ -3,7 +3,9 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { dialog, ipcMain } from 'electron'
 import { renderChapter, searchBook } from './chapter-html'
+import { getLocalModel, isLocalEmbeddingInstalled } from '../local-embeddings'
 import { type Book, type BookInfo, openEpub } from './epub'
+import { type Encoder, readChapter, searchPassages } from './search-index'
 
 /** The biggest book file that is opened */
 const MAX_BOOK_BYTES = 200 * 1024 * 1024
@@ -30,6 +32,17 @@ function get(id: unknown): Book {
   if (!entry) throw new Error('The book is not open. Open it again.')
   entry.usedAt = Date.now()
   return entry.book
+}
+
+/** The embedding model, or null when it is not installed (the search then compares words only) */
+async function encoder(): Promise<Encoder | null> {
+  if (!(await isLocalEmbeddingInstalled())) return null
+  try {
+    const model = await getLocalModel()
+    return (text) => model.encode(text)
+  } catch {
+    return null
+  }
 }
 
 export interface OpenedBook {
@@ -79,6 +92,26 @@ export function registerBookHandlers() {
   ipcMain.handle('books:search', (_e, id: unknown, query: unknown) =>
     searchBook(get(id), typeof query === 'string' ? query.slice(0, 200) : '')
   )
+  // for the model: the best parts of the book for a question, and a chapter to read
+  ipcMain.handle('books:find', async (_e, id: unknown, query: unknown, limit: unknown) =>
+    searchPassages(
+      get(id),
+      typeof query === 'string' ? query.slice(0, 500) : '',
+      typeof limit === 'number' ? Math.min(12, Math.max(1, Math.trunc(limit))) : 6,
+      await encoder()
+    )
+  )
+  ipcMain.handle('books:text', (_e, id: unknown, chapter: unknown, offset: unknown, limit: unknown) => {
+    const book = get(id)
+    const n = typeof chapter === 'number' ? Math.trunc(chapter) : -1
+    if (n < 0 || n >= book.spine.length) throw new Error('No such chapter')
+    return readChapter(
+      book,
+      n,
+      typeof offset === 'number' ? offset : 0,
+      typeof limit === 'number' ? Math.min(20_000, Math.max(500, Math.trunc(limit))) : 6000
+    )
+  })
   ipcMain.handle('books:close', (_e, id: unknown) => {
     if (typeof id === 'string') open.delete(id)
   })

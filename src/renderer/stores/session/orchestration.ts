@@ -247,6 +247,7 @@ export async function orchestrateGeneration(
       webBrowsing,
       knowledgeBases,
       zimBooks,
+      book: session.book,
       messages: promptMsgs,
       history: {
         // the numbers the model sees (#1, #2…) are those of the chapter: the carried exchanges are not part of it

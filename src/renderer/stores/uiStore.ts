@@ -66,6 +66,8 @@ export const uiStore = createStore(
           knowledgeBases?: Pick<KnowledgeBase, 'id' | 'name'>[]
           zimBooks?: SessionZimBook[]
           webBrowsing?: boolean
+          /** a book (EPUB) the new chat is about (see toolsets/book.ts) */
+          book?: { path: string; title: string; author: string }
         },
         pictureShow: null as {
           picture: MessagePicture

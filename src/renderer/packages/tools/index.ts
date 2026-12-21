@@ -25,6 +25,9 @@ export function getToolName(toolName: string): string {
     doc_map_read: t('Read document map'),
     doc_map_list: t('List document maps'),
     doc_map_write: t('Write document map'),
+    book_contents: t('Book contents'),
+    search_book: t('Search book'),
+    read_book: t('Read book'),
   }
 
   return toolNames[toolName] || toolName

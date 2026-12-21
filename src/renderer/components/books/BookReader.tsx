@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconList,
+  IconMessageCirclePlus,
   IconMinimize,
   IconSearch,
   IconTextDecrease,
@@ -50,6 +51,8 @@ export function BookReader(props: {
   /** the place reached, to remember it */
   onPlace: (place: BookPlace, progress: number) => void
   onClose: () => void
+  /** starts a chat about this book */
+  onAsk?: () => void
 }) {
   const { book, start } = props
   const { t } = useTranslation()
@@ -392,6 +395,7 @@ export function BookReader(props: {
             widthFull ? IconViewportNarrow : IconViewportWide,
             toggleWidth
           )}
+          {props.onAsk && tool(t('Ask about this book'), IconMessageCirclePlus, props.onAsk)}
           {tool(t('Search in the book'), IconSearch, () => (searchOpen ? closeSearch() : openSearch()), {
             on: searchOpen,
           })}

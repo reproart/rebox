@@ -17,6 +17,7 @@ import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
+import { type AttachedBook, getBookToolSet } from '@/packages/model-calls/toolsets/book'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
@@ -33,6 +34,8 @@ export interface BuildToolsOptions {
   knowledgeBases?: SessionKnowledgeBase[]
   /** ZIM books selected for the session (offline Wikipedia, MedlinePlus…) */
   zimBooks?: SessionZimBook[]
+  /** an EPUB book attached to the chat: the model gets tools to look in it */
+  book?: AttachedBook
   messages: Message[]
   /**
    * The whole conversation (not only what is in the context) and its compaction points: when part
@@ -116,6 +119,7 @@ export async function buildToolsForSession(
     webBrowsing,
     knowledgeBases,
     zimBooks,
+    book,
     messages,
     history,
     chatMemory = 'chat',
@@ -168,6 +172,7 @@ export async function buildToolsForSession(
       : null
 
   const toolsOk = model.isSupportToolUse()
+  const bookToolSet = toolsOk && book ? getBookToolSet(book) : null
   const hiddenHistory =
     history && toolsOk
       ? history.contextMessages
@@ -212,6 +217,9 @@ export async function buildToolsForSession(
   }
   if (sessionAttachmentRagToolSet) {
     instructions += sessionAttachmentRagToolSet.description
+  }
+  if (bookToolSet) {
+    instructions += bookToolSet.description
   }
   if (needFileToolSet) {
     instructions += fileToolSet.description
@@ -272,6 +280,10 @@ export async function buildToolsForSession(
 
   if (sessionAttachmentRagToolSet) {
     tools = { ...tools, ...sessionAttachmentRagToolSet.tools }
+  }
+
+  if (bookToolSet) {
+    tools = { ...tools, ...bookToolSet.tools }
   }
 
   if (needFileToolSet) {

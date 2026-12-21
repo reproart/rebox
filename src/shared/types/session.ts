@@ -383,6 +383,8 @@ export const SessionSchema = z.object({
   starred: z.boolean().optional(),
   // Rebox: the chat holds messages that came from or went to Telegram: it has the tag #telegram (see shared/telegram-tag.ts)
   hasTelegram: z.boolean().optional(),
+  // Rebox: a book (EPUB) attached to the chat: the model gets tools to look in it (see toolsets/book.ts)
+  book: z.object({ path: z.string(), title: z.string(), author: z.string() }).optional(),
   hidden: z.boolean().optional(), // Hidden from session list (e.g., migrated picture sessions)
   // Rebox: documents the model made for the chat (Core server), shown in the panel next to it
   artifacts: z.array(ArtifactSchema).optional().catch(undefined),
