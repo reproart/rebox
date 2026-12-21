@@ -17,6 +17,24 @@ export async function openZipBuffer(buffer: Buffer): Promise<ZipFiles> {
       err || !z ? reject(err ?? new Error('Not a zip file')) : resolve(z)
     )
   })
+  return filesOf(zip)
+}
+
+/**
+ * A zip on the disk, read where it is: only the list of files is read at once, and a file when it is asked for. Used when
+ * a few details of many books are wanted (the list of a folder): the whole book is not read. Close it when done.
+ */
+export async function openZipPath(file: string): Promise<ZipFiles & { close(): void }> {
+  const zip = await new Promise<yauzl.ZipFile>((resolve, reject) => {
+    yauzl.open(file, { lazyEntries: true, validateEntrySizes: true, autoClose: false }, (err, z) =>
+      err || !z ? reject(err ?? new Error('Not a zip file')) : resolve(z)
+    )
+  })
+  const files = await filesOf(zip)
+  return { ...files, close: () => zip.close() }
+}
+
+async function filesOf(zip: yauzl.ZipFile): Promise<ZipFiles> {
   const entries = new Map<string, yauzl.Entry>()
   let total = 0
   await new Promise<void>((resolve, reject) => {

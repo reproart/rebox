@@ -276,3 +276,42 @@ export async function chapterText(book: Book, index: number): Promise<string> {
   book.texts[index] = text
   return text
 }
+
+export interface EpubMeta {
+  title: string
+  author: string
+  /** the cover's bytes and type, or null when the book has none */
+  cover: { bytes: Buffer; type: string } | null
+}
+
+/** The title, the author and the cover of an EPUB, read from its package file only (the chapters are not read) */
+export async function readEpubMeta(files: ZipFiles): Promise<EpubMeta> {
+  const containerBytes = await files.read('META-INF/container.xml')
+  if (!containerBytes) throw new Error('This is not an EPUB (no META-INF/container.xml)')
+  const rootPath = norm(attr(all(xml(containerBytes.toString('utf8')), 'rootfile')[0], 'full-path'))
+  const opfBytes = rootPath ? await files.read(rootPath) : null
+  if (!opfBytes) throw new Error('The book has no package file')
+  const opf = xml(opfBytes.toString('utf8'))
+  const items = byLocalName(opf, 'item').map((item) => ({
+    id: attr(item, 'id'),
+    href: resolve(rootPath, attr(item, 'href')),
+    type: attr(item, 'media-type'),
+    properties: attr(item, 'properties'),
+  }))
+  const meta = (name: string) => textOf(byLocalName(opf, name)[0])
+  let cover = items.find((m) => /\bcover-image\b/.test(m.properties))
+  if (!cover) {
+    const id = attr(
+      byLocalName(opf, 'meta').find((m) => attr(m, 'name') === 'cover'),
+      'content'
+    )
+    cover = items.find((m) => m.id === id)
+  }
+  if (!cover) cover = items.find((m) => /^image\//.test(m.type) && /cover/i.test(m.id + m.href))
+  let image: EpubMeta['cover'] = null
+  if (cover && /^image\/(jpeg|png|gif|webp)$/i.test(cover.type)) {
+    const bytes = await files.read(cover.href)
+    if (bytes) image = { bytes, type: cover.type }
+  }
+  return { title: meta('title'), author: meta('creator'), cover: image }
+}

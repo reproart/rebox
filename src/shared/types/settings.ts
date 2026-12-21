@@ -483,6 +483,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   notesForModel: z.boolean().optional().catch(undefined),
   // Rebox: a folder of .md/.txt files (an iA Writer library...) shown as a second source on the Notes page
   notesFolder: z.string().optional().catch(undefined),
+  // Rebox: a folder of EPUB books, listed on the Books page
+  booksFolder: z.string().optional().catch(undefined),
   // Rebox: the user's own commands for the model in the note editor (see shared/note-ai.ts)
   noteAiPresets: z
     .array(z.object({ id: z.string(), name: z.string(), instruction: z.string() }))

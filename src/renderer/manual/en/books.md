@@ -6,6 +6,7 @@ Rebox reads **EPUB** books in the reading mode, the same one that is used for th
 
 - **Books** is pinned in the sidebar (under **Tasks**, desktop app). Press **Open a book…** and choose an `.epub` file. The books you opened stay in the list, newest first, with the cover and how far you have read; **Remove from the list** (the bin on a card) forgets the book in the list and does not touch the file.
 - A book opens **where you stopped**: the place (the chapter and how far down it) is remembered for each book, also between runs. This differs from the reading mode of documents, which is not remembered: a book is long.
+- **A books folder** (Settings → Chat → *Books folder*): the EPUB books of a folder and of the folders in it are listed on the Books page, under **In the folder**, with their covers (read from each book's package file as the card comes into view; the book itself is not read), a filter by name and a refresh button. The books you read go to **Continue reading** above, with their progress. Rebox only reads the folder.
 - A book with a protection (DRM, such as Kindle or Adobe books) cannot be read, and Rebox says so.
 
 ## In the reader

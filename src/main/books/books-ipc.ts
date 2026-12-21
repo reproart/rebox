@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { dialog, ipcMain } from 'electron'
+import { dialog, ipcMain, nativeImage } from 'electron'
 import { renderChapter, searchBook } from './chapter-html'
 import { getLocalModel, isLocalEmbeddingInstalled } from '../local-embeddings'
-import { type Book, type BookInfo, openEpub } from './epub'
+import { type Book, type BookInfo, openEpub, readEpubMeta } from './epub'
+import { scanBooks } from './scan'
+import { openZipPath } from './zip-reader'
 import { type Encoder, readChapter, searchPassages } from './search-index'
 
 /** The biggest book file that is opened */
@@ -68,7 +70,56 @@ export async function openBookFile(file: string): Promise<OpenedBook> {
   return { id, path: file, info: book.info }
 }
 
+export interface BookMeta {
+  title: string
+  author: string
+  /** a small cover (a data address), or '' */
+  cover: string
+}
+const metas = new Map<string, BookMeta>()
+
+/** The details of a book for a list: read from its package file, the cover made small; remembered while the app runs */
+export async function bookMeta(file: string): Promise<BookMeta> {
+  if (path.extname(file).toLowerCase() !== '.epub') throw new Error('Only EPUB books can be opened')
+  const st = await stat(file)
+  const key = `${file}|${st.size}|${st.mtimeMs}`
+  const known = metas.get(key)
+  if (known) return known
+  const zip = await openZipPath(file)
+  try {
+    const meta = await readEpubMeta(zip)
+    let cover = ''
+    if (meta.cover) {
+      const image = nativeImage.createFromBuffer(meta.cover.bytes)
+      if (!image.isEmpty()) {
+        const small = image.getSize().height > 240 ? image.resize({ height: 240 }) : image
+        cover = `data:image/jpeg;base64,${small.toJPEG(72).toString('base64')}`
+      }
+    }
+    const made = { title: meta.title, author: meta.author, cover }
+    metas.set(key, made)
+    if (metas.size > 3000) metas.delete(metas.keys().next().value as string)
+    return made
+  } finally {
+    zip.close()
+  }
+}
+
 export function registerBookHandlers() {
+  ipcMain.handle('books:choose-folder', async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openDirectory'], title: 'Books folder' })
+    return result.canceled || result.filePaths.length === 0
+      ? { canceled: true }
+      : { canceled: false, path: result.filePaths[0] }
+  })
+  ipcMain.handle('books:scan', (_e, folder: unknown) => {
+    if (typeof folder !== 'string' || !folder) throw new Error('No folder')
+    return scanBooks(folder)
+  })
+  ipcMain.handle('books:meta', (_e, file: unknown) => {
+    if (typeof file !== 'string' || !file) throw new Error('No file')
+    return bookMeta(file)
+  })
   ipcMain.handle('books:choose', async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],

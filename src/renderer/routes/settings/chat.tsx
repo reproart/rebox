@@ -24,6 +24,7 @@ import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import SliderWithInput from '@/components/common/SliderWithInput'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
+import { books } from '@/packages/books'
 import { notesFolder } from '@/packages/notes-folder'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -686,6 +687,7 @@ function ContextManagementSection() {
 
       {/* A folder of .md/.txt files (an iA Writer library...) as a second source on the Notes page */}
       {platform.type === 'desktop' && <NotesFolderSetting />}
+      {platform.type === 'desktop' && <BooksFolderSetting />}
     </Stack>
   )
 }
@@ -723,6 +725,45 @@ function NotesFolderSetting() {
       <Text size="xs" c="chatbox-tertiary">
         {t(
           'A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.'
+        )}
+      </Text>
+    </Stack>
+  )
+}
+
+/** The books folder: chosen here, its EPUB books are listed on the Books page (off until a folder is chosen) */
+function BooksFolderSetting() {
+  const { t } = useTranslation()
+  const folder = useSettingsStore((s) => s.booksFolder)
+  const setSettings = useSettingsStore((s) => s.setSettings)
+  return (
+    <Stack gap={6}>
+      <Text size="sm">{t('Books folder')}</Text>
+      <Flex align="center" gap="xs" wrap="wrap">
+        {folder && (
+          <Text size="xs" truncate="start" maw={420} title={folder}>
+            <bdi>{folder}</bdi>
+          </Text>
+        )}
+        <Button
+          size="xs"
+          variant="light"
+          onClick={async () => {
+            const res = await books.chooseFolder()
+            if (!res.canceled) setSettings({ booksFolder: res.path })
+          }}
+        >
+          {folder ? t('Change folder') : t('Choose a folder')}
+        </Button>
+        {folder && (
+          <Button size="xs" variant="subtle" color="gray" onClick={() => setSettings({ booksFolder: undefined })}>
+            {t('Stop using it')}
+          </Button>
+        )}
+      </Flex>
+      <Text size="xs" c="chatbox-tertiary">
+        {t(
+          'The EPUB books of this folder (and of its folders) are listed on the Books page with their covers. Rebox only reads them. The files stay yours.'
         )}
       </Text>
     </Stack>

@@ -1,14 +1,16 @@
-import { ActionIcon, Button, Flex, Progress, Text, Tooltip } from '@mantine/core'
-import { IconBook2, IconMessageCirclePlus, IconTrash } from '@tabler/icons-react'
+import { ActionIcon, Button, Flex, Loader, Progress, Text, TextInput, Tooltip } from '@mantine/core'
+import { IconBook2, IconMessageCirclePlus, IconRefresh, IconTrash } from '@tabler/icons-react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookPlace, BookReader } from '@/components/books/BookReader'
 import Page from '@/components/layout/Page'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import { type BookMetaInfo, clearBookMeta, loadBookMeta } from '@/packages/books-meta'
 import { books, bookNote, bookProgress, bookQuote, type OpenedBook } from '@/packages/books'
 import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import platform from '@/platform'
+import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { type RecentBook, uiStore, useUIStore } from '@/stores/uiStore'
 
@@ -25,6 +27,42 @@ function BooksPage() {
   const setNewSessionState = useUIStore((s) => s.setNewSessionState)
   const [reading, setReading] = useState<{ book: OpenedBook; start: BookPlace } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // the books folder of the settings: its books, listed here
+  const folder = useSettingsStore((s) => s.booksFolder)?.trim() || ''
+  const [folderFiles, setFolderFiles] = useState<{ path: string; name: string; folder: string }[] | null>(null)
+  const [folderError, setFolderError] = useState<string | null>(null)
+  const [folderTruncated, setFolderTruncated] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [filter, setFilter] = useState('')
+  const scan = useCallback(async () => {
+    if (!folder) {
+      setFolderFiles(null)
+      return
+    }
+    setScanning(true)
+    setFolderError(null)
+    try {
+      const res = await books.scan(folder)
+      setFolderFiles(res.files)
+      setFolderTruncated(res.truncated)
+    } catch (e) {
+      setFolderFiles([])
+      setFolderError(
+        e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
+      )
+    } finally {
+      setScanning(false)
+    }
+  }, [folder])
+  useEffect(() => {
+    void scan()
+  }, [scan])
+  const shownFiles = useMemo(() => {
+    const q = filter.trim().toLowerCase()
+    return (folderFiles ?? []).filter(
+      (f) => !q || f.name.toLowerCase().includes(q) || f.folder.toLowerCase().includes(q)
+    )
+  }, [folderFiles, filter])
 
   const openPath = async (path: string) => {
     setBusy(path)
@@ -118,7 +156,12 @@ function BooksPage() {
           </Button>
         </Flex>
 
-        {recent.length === 0 ? (
+        {folder && recent.length > 0 && (
+          <Text size="sm" fw={600} mb="xs">
+            {t('Continue reading')}
+          </Text>
+        )}
+        {recent.length === 0 && !folder ? (
           <Text size="sm" c="chatbox-tertiary" ta="center" py={48} data-testid="books-empty">
             {t('No books yet. Press "Open a book…" and choose an EPUB file.')}
           </Text>
@@ -138,6 +181,70 @@ function BooksPage() {
                 onForget={() => forget(b.path)}
               />
             ))}
+          </div>
+        )}
+
+        {folder && (
+          <div className="mt-8" data-testid="books-folder">
+            <Flex align="center" gap="xs" mb="xs" wrap="wrap">
+              <Text size="sm" fw={600} className="min-w-0" truncate title={folder}>
+                {t('In the folder')} <bdi>{folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}</bdi>
+                {folderFiles ? ` (${folderFiles.length}${folderTruncated ? '+' : ''})` : ''}
+              </Text>
+              <TextInput
+                size="xs"
+                ml="auto"
+                w={200}
+                value={filter}
+                placeholder={t('Filter by name') ?? ''}
+                aria-label={t('Filter by name') ?? 'Filter'}
+                onChange={(e) => setFilter(e.currentTarget.value)}
+              />
+              <Tooltip label={t('Refresh')} withArrow openDelay={400}>
+                <ActionIcon
+                  variant="subtle"
+                  color="chatbox-tertiary"
+                  size="md"
+                  aria-label={t('Refresh') ?? ''}
+                  onClick={() => {
+                    clearBookMeta()
+                    void scan()
+                  }}
+                >
+                  {scanning ? <Loader size={14} /> : <ScalableIcon icon={IconRefresh} size={16} />}
+                </ActionIcon>
+              </Tooltip>
+            </Flex>
+            {folderError ? (
+              <Text size="sm" c="red" data-testid="books-folder-error">
+                {folderError}
+              </Text>
+            ) : folderFiles && folderFiles.length === 0 ? (
+              <Text size="sm" c="chatbox-tertiary" ta="center" py="xl">
+                {t('No EPUB books in this folder.')}
+              </Text>
+            ) : (
+              <div
+                className="grid gap-4"
+                style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}
+                data-testid="books-folder-grid"
+              >
+                {shownFiles.map((f) => (
+                  <FolderBookCard
+                    key={f.path}
+                    file={f}
+                    progress={recent.find((b) => b.path === f.path)?.progress ?? 0}
+                    busy={busy === f.path}
+                    onOpen={() => void openPath(f.path)}
+                  />
+                ))}
+              </div>
+            )}
+            {folderTruncated && (
+              <Text size="xs" c="chatbox-tertiary" ta="center" py="sm">
+                {t('The folder is large: only the first books are listed.')}
+              </Text>
+            )}
           </div>
         )}
       </div>
@@ -227,6 +334,82 @@ function BookCard(props: {
           <ScalableIcon icon={IconTrash} size={13} />
         </ActionIcon>
       </Tooltip>
+    </div>
+  )
+}
+
+/** A book of the books folder: its details are read when the card comes into view */
+function FolderBookCard(props: {
+  file: { path: string; name: string; folder: string }
+  progress: number
+  busy: boolean
+  onOpen: () => void
+}) {
+  const { t } = useTranslation()
+  const { file } = props
+  const ref = useRef<HTMLDivElement>(null)
+  const [meta, setMeta] = useState<BookMetaInfo | null>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let alive = true
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      observer.disconnect()
+      void loadBookMeta(file.path).then((m) => alive && setMeta(m))
+    })
+    observer.observe(el)
+    return () => {
+      alive = false
+      observer.disconnect()
+    }
+  }, [file.path])
+
+  const title = meta?.title || file.name
+  return (
+    <div ref={ref} className="flex flex-col gap-1" data-testid="folder-book-card">
+      <button
+        type="button"
+        className="cursor-pointer border-0 bg-transparent p-0 text-left"
+        onClick={props.onOpen}
+        disabled={props.busy}
+        aria-label={title}
+      >
+        {meta?.cover ? (
+          <img
+            src={meta.cover}
+            alt=""
+            className="w-full rounded-md border border-solid border-chatbox-border-primary object-cover"
+            style={{ aspectRatio: '2 / 3' }}
+          />
+        ) : (
+          <Flex
+            align="center"
+            justify="center"
+            className="w-full rounded-md border border-solid border-chatbox-border-primary bg-chatbox-background-secondary"
+            style={{ aspectRatio: '2 / 3' }}
+          >
+            <ScalableIcon icon={IconBook2} size={36} className="text-chatbox-tertiary" />
+          </Flex>
+        )}
+        <Text size="sm" fw={500} lineClamp={2} mt={6}>
+          {title}
+        </Text>
+        {(meta?.author || file.folder) && (
+          <Text size="xs" c="chatbox-tertiary" truncate>
+            {meta?.author || file.folder}
+          </Text>
+        )}
+      </button>
+      {props.progress > 0 && (
+        <>
+          <Progress value={Math.round(props.progress * 100)} size={3} aria-label={t('Progress') ?? ''} />
+          <Text size="xs" c="chatbox-tertiary">
+            {Math.round(props.progress * 100)}%
+          </Text>
+        </>
+      )}
     </div>
   )
 }

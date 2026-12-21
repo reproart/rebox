@@ -38,6 +38,15 @@ export const books = {
       offset,
       limit
     ),
+  chooseFolder: () => call<{ canceled: true } | { canceled: false; path: string }>('books:choose-folder'),
+  /** the books of a folder (with those of its folders) */
+  scan: (folder: string) =>
+    call<{
+      files: { path: string; name: string; folder: string; size: number; mtimeMs: number }[]
+      truncated: boolean
+    }>('books:scan', folder),
+  /** the title, the author and a small cover of a book file, for a list */
+  meta: (path: string) => call<{ title: string; author: string; cover: string }>('books:meta', path),
   close: (id: string) => call<void>('books:close', id),
 }
 
