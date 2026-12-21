@@ -16,6 +16,13 @@ Rebox reads **EPUB** books in the reading mode, the same one that is used for th
 - **Search in the book** (`Ctrl/Cmd+F`): looks through all the chapters; the list shows where each word is, with the words around it; a click goes there and marks the word, `Enter` / `Shift+Enter` move between the marks of the chapter.
 - Links inside the book (notes, references, the contents of a page) lead to their places; a link to a site opens in the browser. `Esc` closes the search, then the contents, then the reader.
 
+## A passage of a book: ask about it, or keep it
+
+Select words in the text: a small bar appears with **Ask** and **Note**.
+
+- **Ask** opens a new chat about the book with the passage already quoted in the input and its source under it (*— Title, author, chapter 5: its title*); type the question under it.
+- **Note** keeps the passage as a note, quoted, with the same source line. It goes where **Save to notes** goes (the app's notes, or the notes folder when the Notes page shows it).
+
 ## Ask the model about a book
 
 **Ask about this book** (on a book's card, and in the reader's bar) opens a new chat that is about the book: a line above the input says so, and a book badge stays in the chat's header. The book's text is **not** put into the chat. The model gets three tools to look in it, so that a long book costs only what it reads:

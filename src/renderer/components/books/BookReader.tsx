@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { BookSelectionPill } from '@/components/books/BookSelectionPill'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
 import { paint } from '@/components/notes/DocumentReader'
@@ -27,7 +28,7 @@ import {
   stepFontSize,
 } from '@/components/notes/reader-tools'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
-import { type BookHit, books, bookProgress, type OpenedBook } from '@/packages/books'
+import { type BookHit, books, bookCitation, bookProgress, type OpenedBook } from '@/packages/books'
 import { getOS } from '@/packages/navigator'
 import platform from '@/platform'
 import * as toastActions from '@/stores/toastActions'
@@ -53,6 +54,10 @@ export function BookReader(props: {
   onClose: () => void
   /** starts a chat about this book */
   onAsk?: () => void
+  /** asks about a passage selected in the text: the passage and where it is from */
+  onAskAbout?: (passage: string, citation: string) => void
+  /** keeps a passage selected in the text as a note */
+  onNote?: (markdown: string, citation: string) => void
 }) {
   const { book, start } = props
   const { t } = useTranslation()
@@ -522,6 +527,12 @@ export function BookReader(props: {
           </div>
         )}
 
+        {(props.onAskAbout || props.onNote) && (
+          <BookSelectionPill
+            onAsk={(sel) => props.onAskAbout?.(sel.text, bookCitation(book.info, index + 1, chapterTitle))}
+            onNote={(sel) => props.onNote?.(sel.markdown, bookCitation(book.info, index + 1, chapterTitle))}
+          />
+        )}
         <div ref={scroller} className="h-full overflow-y-auto" data-testid="book-scroll">
           <div
             className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}

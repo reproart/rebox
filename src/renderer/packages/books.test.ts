@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { uiStore } from '@/stores/uiStore'
-import { bookProgress } from './books'
+import { bookCitation, bookNote, bookProgress, bookQuote } from './books'
 
 describe('bookProgress', () => {
   const chapters = [{ chars: 100 }, { chars: 300 }, { chars: 100 }]
@@ -48,5 +48,27 @@ describe('the list of books', () => {
     expect(uiStore.getState().recentBooks[0].path).toBe('b34')
     uiStore.getState().forgetBook('b34')
     expect(uiStore.getState().recentBooks.some((b) => b.path === 'b34')).toBe(false)
+  })
+})
+
+describe('a passage of a book as a quote or a note', () => {
+  const citation = bookCitation({ title: 'Alice', author: 'L. Carroll' }, 5, 'Advice from a Caterpillar')
+
+  it('says where the passage is from', () => {
+    expect(citation).toBe('Alice, L. Carroll, chapter 5: Advice from a Caterpillar')
+    expect(bookCitation({ title: 'Alice', author: '' }, 2, '')).toBe('Alice, chapter 2')
+    expect(bookCitation({ title: ' ', author: '' }, 1, 'One')).toBe('Book, chapter 1: One')
+  })
+
+  it('puts a passage in the input box as a quote, the source under it, and room for the question', () => {
+    expect(bookQuote('Who are you?\n\n\n\nSaid the Caterpillar.   ', citation)).toBe(
+      '> Who are you?\n>\n> Said the Caterpillar.\n>\n> — Alice, L. Carroll, chapter 5: Advice from a Caterpillar\n\n'
+    )
+  })
+
+  it('keeps a passage as a note: the quote, then the source', () => {
+    expect(bookNote('A *wise* line.\nAnother.', citation)).toBe(
+      '> A *wise* line.\n> Another.\n\n— Alice, L. Carroll, chapter 5: Advice from a Caterpillar'
+    )
   })
 })

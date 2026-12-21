@@ -48,3 +48,33 @@ export function bookProgress(chapters: { chars: number }[], chapter: number, at:
   const before = chapters.slice(0, chapter).reduce((n, c) => n + c.chars, 0)
   return Math.min(1, (before + (chapters[chapter]?.chars ?? 0) * Math.min(1, Math.max(0, at))) / total)
 }
+
+/** Where a passage is from, as a line to put under it: «Title», author, chapter N: its title */
+export function bookCitation(book: { title: string; author: string }, chapter: number, chapterTitle: string): string {
+  const title = book.title.trim() || 'Book'
+  const by = book.author.trim() ? `, ${book.author.trim()}` : ''
+  const where = chapterTitle.trim() ? `chapter ${chapter}: ${chapterTitle.trim()}` : `chapter ${chapter}`
+  return `${title}${by}, ${where}`
+}
+
+/** A passage as a quote for the input box (every line behind "> "), the source under it, and a line for the question */
+export function bookQuote(passage: string, citation: string): string {
+  const lines = passage
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .split('\n')
+    .map((line) => (line ? `> ${line}` : '>'))
+  return `${lines.join('\n')}\n>\n> — ${citation}\n\n`
+}
+
+/** A passage kept as a note: the quote, and its source under it */
+export function bookNote(markdown: string, citation: string): string {
+  const lines = markdown
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .split('\n')
+    .map((line) => (line ? `> ${line}` : '>'))
+  return `${lines.join('\n')}\n\n— ${citation}`
+}

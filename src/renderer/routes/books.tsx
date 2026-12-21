@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { BookPlace, BookReader } from '@/components/books/BookReader'
 import Page from '@/components/layout/Page'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
-import { books, bookProgress, type OpenedBook } from '@/packages/books'
+import { books, bookNote, bookProgress, bookQuote, type OpenedBook } from '@/packages/books'
+import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import platform from '@/platform'
 import * as toastActions from '@/stores/toastActions'
 import { type RecentBook, uiStore, useUIStore } from '@/stores/uiStore'
@@ -62,6 +63,20 @@ function BooksPage() {
     setNewSessionState((prev) => ({ ...prev, book: { path, title, author } }))
     setReading(null)
     void navigate({ to: '/' })
+  }
+  // a passage selected in the book: asked about in a new chat about the book (quoted in the input, with its source)...
+  const askAbout = (passage: string, citation: string) => {
+    if (!reading) return
+    uiStore.getState().setQuote(bookQuote(passage, citation))
+    ask(reading.book.path, reading.book.info.title, reading.book.info.author)
+  }
+  // ...or kept as a note
+  const keepNote = async (markdown: string, citation: string) => {
+    try {
+      if (await saveNoteToCurrentSource(bookNote(markdown, citation))) toastActions.add(t('Saved to notes'), 2000)
+    } catch (e) {
+      toastActions.add(e instanceof Error ? e.message : String(e), 4000)
+    }
   }
   const choose = async () => {
     const res = await books.choose()
@@ -132,6 +147,8 @@ function BooksPage() {
           onPlace={onPlace}
           onClose={() => setReading(null)}
           onAsk={() => ask(reading.book.path, reading.book.info.title, reading.book.info.author)}
+          onAskAbout={askAbout}
+          onNote={(markdown, citation) => void keepNote(markdown, citation)}
         />
       )}
     </Page>
