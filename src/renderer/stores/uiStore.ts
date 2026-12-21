@@ -204,6 +204,8 @@ export const uiStore = createStore(
               },
             }
           }),
+        setBookCover: (path: string, cover: string) =>
+          set((state) => ({ recentBooks: state.recentBooks.map((b) => (b.path === path ? { ...b, cover } : b)) })),
         forgetBook: (path: string) =>
           set((state) => ({ recentBooks: state.recentBooks.filter((b) => b.path !== path) })),
         setReaderWidthFull: (readerWidthFull: boolean) => set({ readerWidthFull }),

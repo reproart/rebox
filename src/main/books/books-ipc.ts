@@ -77,8 +77,18 @@ export async function openBookFile(file: string): Promise<OpenedBook> {
     return { id, path: file, info: known.book.info }
   }
   const book = ext === '.pdf' ? await openPdfBook(file, path.basename(file, ext)) : await openEpub(await readFile(file))
+  // the cover goes to the list as a small picture, whatever the size it has in the file
+  if (book.coverBytes) book.info.cover = coverThumbnail(book.coverBytes.bytes)
   if (!book.info.drm) remember(id, book)
   return { id, path: file, info: book.info }
+}
+
+/** A cover made small for a list: 240 px high, a JPEG; '' when the picture cannot be read */
+export function coverThumbnail(bytes: Buffer): string {
+  const image = nativeImage.createFromBuffer(bytes)
+  if (image.isEmpty()) return ''
+  const small = image.getSize().height > 240 ? image.resize({ height: 240 }) : image
+  return `data:image/jpeg;base64,${small.toJPEG(72).toString('base64')}`
 }
 
 export interface BookMeta {
@@ -102,14 +112,7 @@ export async function bookMeta(file: string): Promise<BookMeta> {
   const zip = await openZipPath(file)
   try {
     const meta = await readEpubMeta(zip)
-    let cover = ''
-    if (meta.cover) {
-      const image = nativeImage.createFromBuffer(meta.cover.bytes)
-      if (!image.isEmpty()) {
-        const small = image.getSize().height > 240 ? image.resize({ height: 240 }) : image
-        cover = `data:image/jpeg;base64,${small.toJPEG(72).toString('base64')}`
-      }
-    }
+    const cover = meta.cover ? coverThumbnail(meta.cover.bytes) : ''
     const made = { title: meta.title, author: meta.author, cover }
     metas.set(key, made)
     if (metas.size > 3000) metas.delete(metas.keys().next().value as string)

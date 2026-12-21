@@ -102,6 +102,13 @@ describe('DocumentReader', () => {
     expect(c.close).toHaveBeenCalledTimes(0)
   })
 
+  it('the contents shut once a heading is chosen', () => {
+    show({ text: '# One\n\ntext\n\n## Two\n\nmore' })
+    fireEvent.click(screen.getByLabelText('Contents'))
+    fireEvent.click(screen.getByText('Two', { selector: 'button' }))
+    expect(screen.queryByTestId('document-reader-contents')).toBeNull()
+  })
+
   it('the contents are not offered for a text without headings', () => {
     show({ text: 'plain' })
     expect((screen.getByLabelText('Contents') as HTMLButtonElement).disabled).toBe(true)

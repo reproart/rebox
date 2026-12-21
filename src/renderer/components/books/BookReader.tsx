@@ -545,7 +545,10 @@ export function BookReader(props: {
                   title={entry.title}
                   className={`block w-full cursor-pointer truncate border-0 bg-transparent py-1 pr-3 text-left text-[13px] hover:bg-chatbox-background-secondary ${i === activeToc ? 'font-semibold text-[var(--chatbox-tint-brand)]' : 'text-chatbox-primary'}`}
                   style={{ paddingLeft: 16 + (entry.level - 1) * 14 }}
-                  onClick={() => open(entry.chapter, entry.frag)}
+                  onClick={() => {
+                    open(entry.chapter, entry.frag)
+                    setTocOpen(false)
+                  }}
                 >
                   {entry.title}
                 </button>
@@ -567,7 +570,10 @@ export function BookReader(props: {
                           <button
                             type="button"
                             className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
-                            onClick={() => goToBookmark(b)}
+                            onClick={() => {
+                              goToBookmark(b)
+                              setTocOpen(false)
+                            }}
                           >
                             <Text size="xs" c="chatbox-tertiary" truncate>
                               <IconBookmark size={11} style={{ verticalAlign: '-1px' }} />{' '}
@@ -596,7 +602,10 @@ export function BookReader(props: {
                           <button
                             type="button"
                             className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
-                            onClick={() => goToHighlight(h)}
+                            onClick={() => {
+                              goToHighlight(h)
+                              setTocOpen(false)
+                            }}
                           >
                             <Text size="xs" c="chatbox-tertiary" truncate>
                               <IconHighlight size={11} style={{ verticalAlign: '-1px' }} />{' '}

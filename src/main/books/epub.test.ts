@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { renderChapter, searchBook } from './chapter-html'
 import { openEpub } from './epub'
-import { epub2, epub3, makeZip } from './test-epub'
+import { epub2, epub3, makeZip, PIXEL } from './test-epub'
 
 describe('openEpub', () => {
   it('reads the details, the chapters and the nested contents of an EPUB 3 book', async () => {
-    const { info } = await openEpub(epub3())
+    const book = await openEpub(epub3())
+    const { info } = book
     expect(info).toMatchObject({ title: 'The Test Book', author: 'A. Writer', language: 'en', drm: false })
     expect(info.chapters.map((c) => c.title)).toEqual(['Chapter One', 'Chapter Two'])
     expect(info.chapters[0].chars).toBeGreaterThan(50)
@@ -15,18 +16,22 @@ describe('openEpub', () => {
       { level: 2, title: 'A part of one', chapter: 0, frag: 'part' },
       { level: 1, title: 'Chapter Two', chapter: 1 },
     ])
-    expect(info.cover.startsWith('data:image/png;base64,')).toBe(true)
+    // the cover is kept as it is in the file (made small where the book is opened), whatever its size
+    expect(Buffer.compare(book.coverBytes?.bytes as never, PIXEL as never)).toBe(0)
+    expect(book.coverBytes?.type).toBe('image/png')
+    expect(info.cover).toBe('')
   })
 
   it('reads the contents of an EPUB 2 book from its NCX file', async () => {
-    const { info } = await openEpub(epub2())
+    const old = await openEpub(epub2())
+    const { info } = old
     expect(info.title).toBe('Old Book')
     expect(info.toc).toEqual([
       { level: 1, title: 'First', chapter: 0 },
       { level: 2, title: 'Nested', chapter: 0, frag: 's' },
       { level: 1, title: 'Second', chapter: 1 },
     ])
-    expect(info.cover).toBe('')
+    expect(old.coverBytes).toBeNull()
   })
 
   it('makes the chapters the contents when the book has none', async () => {

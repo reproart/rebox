@@ -24,7 +24,7 @@ export interface BookInfo {
   title: string
   author: string
   language: string
-  /** the cover as a data address, small; empty when the book has none */
+  /** the cover as a small data address (made where the book is opened); empty when the book has none */
   cover: string
   toc: BookTocEntry[]
   chapters: BookChapterInfo[]
@@ -49,6 +49,8 @@ export interface Book {
   spine: ManifestItem[]
   /** the text of each chapter, made when first needed */
   texts: (string | undefined)[]
+  /** the cover as it is in the file, or null: `info.cover` is made of it where the book is opened */
+  coverBytes?: { bytes: Buffer; type: string } | null
   /** a book that is not an EPUB (a PDF) has its chapters as Markdown, ready: they are shown as they are */
   markdown?: string[]
 }
@@ -167,7 +169,7 @@ export async function openEpub(buffer: Buffer): Promise<Book> {
       .map((c) => ({ level: 1, title: c.title || `${c.index + 1}`, chapter: c.index }))
       .filter((_, i) => book.info.chapters.length > 1 || i === 0)
   }
-  book.info.cover = await coverOf(book, opf)
+  book.coverBytes = await coverOf(book, opf)
   return book
 }
 
@@ -231,7 +233,8 @@ async function readToc(
   return out
 }
 
-async function coverOf(book: Book, opf: Document): Promise<string> {
+/** The cover picture of an EPUB as it is in the file (any size: it is made small where it is shown, see books-ipc.ts) */
+async function coverOf(book: Book, opf: Document): Promise<{ bytes: Buffer; type: string } | null> {
   const items = [...book.manifest.values()]
   let cover = items.find((m) => /\bcover-image\b/.test(m.properties))
   if (!cover) {
@@ -242,11 +245,9 @@ async function coverOf(book: Book, opf: Document): Promise<string> {
     cover = id ? book.manifest.get(id) : undefined
   }
   if (!cover) cover = items.find((m) => /^image\//.test(m.type) && /cover/i.test(m.id + m.href))
-  if (!cover || !/^image\/(jpeg|png|gif|webp)$/i.test(cover.type)) return ''
+  if (!cover || !/^image\/(jpeg|png|gif|webp)$/i.test(cover.type)) return null
   const bytes = await book.files.read(cover.href)
-  // a cover that is a huge picture is not kept in the list: it would weigh more than it shows
-  if (!bytes || bytes.length > 400_000) return ''
-  return `data:${cover.type};base64,${bytes.toString('base64')}`
+  return bytes ? { bytes, type: cover.type } : null
 }
 
 export async function chapterHtml(book: Book, index: number): Promise<string> {

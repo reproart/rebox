@@ -273,6 +273,18 @@ function BookCard(props: {
 }) {
   const { t } = useTranslation()
   const { book } = props
+  const setBookCover = useUIStore((s) => s.setBookCover)
+  // a book read before its cover was kept small (or whose cover was too big to keep): the cover is asked for and kept
+  useEffect(() => {
+    if (book.cover) return
+    let alive = true
+    void loadBookMeta(book.path).then((m) => {
+      if (alive && m?.cover) setBookCover(book.path, m.cover)
+    })
+    return () => {
+      alive = false
+    }
+  }, [book.path, book.cover, setBookCover])
   return (
     <div className="group relative flex flex-col gap-1" data-testid="book-card">
       <button

@@ -428,6 +428,8 @@ export function DocumentReader(props: {
                     const el = drawnFor(i)
                     if (el) scrollToElement(el, 16)
                     setActiveHeading(i)
+                    // the list is shut once a place is chosen: the text is what the reader came for
+                    setTocOpen(false)
                   }}
                 >
                   {h.text}
@@ -445,7 +447,10 @@ export function DocumentReader(props: {
                       <button
                         type="button"
                         className="block min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-4 py-1.5 text-left hover:bg-chatbox-background-secondary"
-                        onClick={() => hl.focus(h.id)}
+                        onClick={() => {
+                          hl.focus(h.id)
+                          setTocOpen(false)
+                        }}
                       >
                         <Text size="xs" lineClamp={3}>
                           {h.text}
