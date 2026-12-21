@@ -25,6 +25,7 @@ import { getOS } from '@/packages/navigator'
 import { useUIStore } from '@/stores/uiStore'
 import { BookSelectionPill } from '@/components/books/BookSelectionPill'
 import { useReaderHighlights } from '@/components/books/useReaderHighlights'
+import { PAGE_FIELD, PageButtons, useReaderPaging } from '@/components/books/useReaderPaging'
 import { NoteText } from './NoteText'
 import {
   collectMatches,
@@ -118,6 +119,17 @@ export function DocumentReader(props: {
     onRemove: (id) => marksKey && removeHighlight(marksKey, id),
     onNote: (id, note) => marksKey && setHighlightNote(marksKey, id, note),
   })
+
+  // ---- pages: a click on the empty field, Page Down and Page Up (a document has no chapters: nothing past its ends)
+  const paging = useReaderPaging({
+    scroller,
+    text: textBox,
+    blocked: tocOpen || searchOpen || hl.menuOpen,
+  })
+  // the keys of the page work from the start: the text area has the focus
+  useEffect(() => {
+    scroller.current?.focus({ preventScroll: true })
+  }, [])
 
   const at = () => {
     const el = scroller.current
@@ -532,10 +544,19 @@ export function DocumentReader(props: {
           </div>
         )}
 
-        <div ref={scroller} className="h-full overflow-y-auto" data-testid="document-reader-scroll">
+        {paging.enabled && <PageButtons onTurn={paging.turn} />}
+        <div
+          ref={scroller}
+          tabIndex={-1}
+          className="h-full overflow-y-auto outline-none"
+          data-testid="document-reader-scroll"
+          {...{ [PAGE_FIELD]: '' }}
+          onClick={paging.onClick}
+        >
           {/* the width is in em: a larger type keeps the same number of letters in a line */}
           <div
             ref={textBox}
+            {...{ [PAGE_FIELD]: '' }}
             className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}
             style={{
               maxWidth: widthFull ? 'none' : '43.5em',

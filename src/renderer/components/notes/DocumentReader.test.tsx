@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MantineProvider } from '@mantine/core'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -35,6 +35,7 @@ Range.prototype.getBoundingClientRect ??= () => new DOMRect(0, 0, 0, 0)
 
 const { DocumentReader } = await import('./DocumentReader')
 const { uiStore } = await import('@/stores/uiStore')
+const { settingsStore } = await import('@/stores/settingsStore')
 
 afterEach(cleanup)
 
@@ -166,5 +167,54 @@ describe('DocumentReader', () => {
     expect(screen.getByTestId('document-reader-text').style.maxWidth).toBe('none')
     fireEvent.click(screen.getByLabelText('Column of a comfortable width'))
     expect(uiStore.getState().readerWidthFull).toBe(false)
+  })
+
+  describe('turning the page with a click on the empty field', () => {
+    afterEach(() => settingsStore.setState({ readerClickPaging: undefined }))
+    const field = () => screen.getByTestId('document-reader-scroll')
+    const metrics = (el: HTMLElement) => {
+      Object.defineProperty(el, 'clientHeight', { value: 1000, configurable: true })
+      Object.defineProperty(el, 'scrollHeight', { value: 5000, configurable: true })
+      const calls: { top: number }[] = []
+      el.scrollTo = ((o: { top: number }) => calls.push(o)) as never
+      return calls
+    }
+
+    it('turns forward from the right of the text and back from the left, by most of the window', () => {
+      settingsStore.setState({ readerClickPaging: undefined })
+      show()
+      const calls = metrics(field())
+      const box = screen.getByTestId('document-reader-text')
+      box.getBoundingClientRect = () => new DOMRect(300, 0, 600, 100)
+      fireEvent.click(field(), { clientX: 1000, detail: 1 })
+      expect(calls).toEqual([{ top: 900, behavior: 'smooth' }])
+      field().scrollTop = 1800
+      fireEvent.click(field(), { clientX: 100, detail: 1 })
+      expect(calls[1]).toEqual({ top: 900, behavior: 'smooth' })
+    })
+
+    it('does not turn it for a click on the text, a double click, or a selection, or when it is off', async () => {
+      show()
+      const calls = metrics(field())
+      fireEvent.click(screen.getByText('Body of the document'), { clientX: 1000, detail: 1 })
+      expect(calls, 'text click').toEqual([])
+      fireEvent.click(field(), { clientX: 1000, detail: 2 })
+      expect(calls, 'double click').toEqual([])
+      // the settings store tells its subscribers a moment later
+      await act(async () => {
+        settingsStore.setState({ readerClickPaging: false })
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      fireEvent.click(field(), { clientX: 1000, detail: 1 })
+      expect(calls, 'switched off').toEqual([])
+      expect(screen.queryByTestId('reader-page-buttons')).toBeNull()
+    })
+
+    it('has two buttons for the page too, which turn it', () => {
+      show()
+      const calls = metrics(field())
+      fireEvent.click(screen.getByTestId('reader-page-down'))
+      expect(calls).toEqual([{ top: 900, behavior: 'smooth' }])
+    })
   })
 })

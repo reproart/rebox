@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { BookSelectionPill } from '@/components/books/BookSelectionPill'
 import { useReaderHighlights } from '@/components/books/useReaderHighlights'
+import { PAGE_FIELD, PageButtons, useReaderPaging } from '@/components/books/useReaderPaging'
 import { NoteText } from '@/components/notes/NoteText'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
@@ -355,6 +356,24 @@ export function BookReader(props: {
       searchInput.current?.select()
     }, 0)
   }
+
+  // ---- pages: a click on the empty field, Page Down and Page Up; past the end of a chapter the next one begins
+  const paging = useReaderPaging({
+    scroller,
+    text: textBox,
+    blocked: tocOpen || searchOpen || hl.menuOpen,
+    onEnd: () => open(index + 1),
+    onStart: () => {
+      // back from the top of a chapter: the end of the one before
+      if (index <= 0) return
+      pending.current = { chapter: index - 1, at: 1 }
+      setPlace({ chapter: index - 1, at: 1 })
+    },
+  })
+  // the keys of the page work from the start: the text area has the focus
+  useEffect(() => {
+    scroller.current?.focus({ preventScroll: true })
+  }, [])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the handlers are the latest ones each time
   useEffect(() => {
@@ -747,8 +766,17 @@ export function BookReader(props: {
           />
         )}
         {hl.menu}
-        <div ref={scroller} className="h-full overflow-y-auto" data-testid="book-scroll">
+        {paging.enabled && <PageButtons onTurn={paging.turn} />}
+        <div
+          ref={scroller}
+          tabIndex={-1}
+          className="h-full overflow-y-auto outline-none"
+          data-testid="book-scroll"
+          {...{ [PAGE_FIELD]: '' }}
+          onClick={paging.onClick}
+        >
           <div
+            {...{ [PAGE_FIELD]: '' }}
             className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}
             style={{
               maxWidth: widthFull ? 'none' : '43.5em',
