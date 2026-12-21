@@ -13,7 +13,7 @@ const PARTITION = 'rebox-web-fetch'
 const MAX_HTML_CHARS = 5 * 1024 * 1024
 const MAX_PARALLEL = 2
 const SETTLE_POLL_MS = 400
-const SETTLE_MAX_POLLS = 15
+const SETTLE_MAX_POLLS = 22
 // An anti-bot interstitial often solves itself in a few seconds and then reloads the real page
 const CHALLENGE_WAIT_MS = 12_000
 
@@ -69,9 +69,21 @@ function configureSession() {
   ses.on('will-download', (event) => event.preventDefault())
   ses.webRequest.onBeforeRequest(async (details, callback) => {
     const policy = policies.get(details.webContentsId ?? -1)
-    callback({ cancel: !policy || !(await policy.allows(details.url, details.resourceType ?? '')) })
+    const allowed = !!policy && (await policy.allows(details.url, details.resourceType ?? ''))
+    // the requests the page has asked for and not yet got an answer to: the page is not done while there are some
+    if (allowed && COUNTED.has(details.resourceType ?? '')) pending.set(details.id, details.webContentsId ?? -1)
+    callback({ cancel: !allowed })
   })
+  const done = (details: { id: number }) => void pending.delete(details.id)
+  ses.webRequest.onCompleted(done)
+  ses.webRequest.onErrorOccurred(done)
 }
+
+/** what holds the page back: its scripts and data, not pictures, fonts, beacons or sockets that may never end */
+const COUNTED = new Set(['mainFrame', 'subFrame', 'script', 'stylesheet', 'xhr'])
+/** requests of the hidden windows that are on their way: request id → the window */
+const pending = new Map<number, number>()
+const busy = (wcId: number) => [...pending.values()].filter((id) => id === wcId).length
 
 // A script-built page may call alert(), confirm() or prompt(); in a hidden window that freezes it.
 // This preload runs before any page script and turns them into no-ops.
@@ -137,13 +149,16 @@ export async function renderPage(url: string, options: RenderOptions = {}): Prom
         // ERR_ABORTED is a redirect or a script replacing the navigation; the page may still be there
         if (!/ERR_ABORTED/.test(String((err as Error)?.message))) throw err
       }
+      // done when the text has stopped growing AND the page has no requests on their way (a page that loads its text
+      // from an API after it is drawn: its first text is only the frame); a request that never answers is waited for
+      // only as long as the polls last
       const settle = async () => {
         let previous = -1
         let stable = 0
         for (let i = 0; i < SETTLE_MAX_POLLS && stable < 2; i++) {
           await sleep(SETTLE_POLL_MS)
           const length: number = await wc.executeJavaScript('document.body ? document.body.innerText.length : 0')
-          stable = length === previous && length > 0 ? stable + 1 : 0
+          stable = length === previous && length > 0 && busy(wcId) === 0 ? stable + 1 : 0
           previous = length
         }
       }
@@ -165,6 +180,7 @@ export async function renderPage(url: string, options: RenderOptions = {}): Prom
       clearTimeout(timer)
       if (onAbort) signal?.removeEventListener('abort', onAbort)
       policies.delete(wcId)
+      for (const [id, owner] of pending) if (owner === wcId) pending.delete(id)
     }
   } finally {
     if (win && !win.isDestroyed()) win.destroy()

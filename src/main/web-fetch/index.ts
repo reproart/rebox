@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { isChallengePage, withoutChallengeParams } from './challenge'
-import { extractPage } from './extract'
+import { extractPage, isShellLike, proseLength } from './extract'
 import { decodeBody, fetchPage, HttpStatusError } from './fetch-page'
 import type { RenderedPage } from './render-page'
 
@@ -127,9 +127,21 @@ export async function webFetch(url: string, options: WebFetchOptions = {}): Prom
       if (rendered) return rendered
       throw new Error(ANTI_BOT_MESSAGE)
     }
-    if (markdown.length < MIN_STATIC_CHARS && /<script/i.test(text)) {
-      const rendered = await viaBrowser(page.url, options)
-      if (rendered && rendered.content.length > markdown.length) return rendered
+    if (/<script/i.test(text)) {
+      // an empty shell, or one with only the menus of the site around it: the text is drawn by scripts
+      const small = markdown.length < MIN_STATIC_CHARS
+      if (small || isShellLike(markdown)) {
+        const rendered = await viaBrowser(page.url, options).catch((err) => {
+          // a page with nothing at all, or the answer of an anti-bot check, is told as it is; when there is something
+          // to give, a browser that failed leaves it
+          if (!markdown.trim() || (err instanceof Error && err.message === ANTI_BOT_MESSAGE)) throw err
+          return null
+        })
+        const better =
+          rendered &&
+          (small ? rendered.content.length > markdown.length : proseLength(rendered.content) > proseLength(markdown))
+        if (rendered && better) return rendered
+      }
     }
     return { url: page.url, title: title || hostname, content: markdown, sourceTruncated: page.truncated }
   }

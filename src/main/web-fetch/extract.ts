@@ -292,7 +292,7 @@ function extract(source: string, baseUrl: string, images: boolean): ExtractedPag
     )
     if (bodyMd.length > articleMd.length * (articleMd.length < 400 ? 1 : 2)) markdown = bodyMd
   }
-  markdown = withDescription(markdown, metaDescription(document))
+  markdown = withDescription(tidyTranscript(markdown), metaDescription(document))
   return { title: article?.title?.trim() || docTitle, markdown }
 }
 
@@ -317,4 +317,58 @@ function withDescription(markdown: string, description: string): string {
   const start = description.slice(0, 40).toLowerCase()
   if (markdown.toLowerCase().includes(start)) return markdown
   return `${description}\n\n${markdown}`.trim()
+}
+
+const LINK_ONLY_ITEM = /^\s*[-*]\s*\[([^\]]*)\]\([^)]*\)\s*$/
+/**
+ * A page with scarcely any text of its own: an empty shell, or a shell with the menus of the site around it (a page whose
+ * text is drawn by scripts after it loads). A list of long headlines (a front page) is not one: that is the page's text.
+ */
+export function isShellLike(markdown: string): boolean {
+  if (proseLength(markdown) >= 400) return false
+  const labels = markdown
+    .split('\n')
+    .map((line) => LINK_ONLY_ITEM.exec(line)?.[1])
+    .filter((label): label is string => label !== undefined)
+  if (labels.length < 3) return true
+  return labels.reduce((n, label) => n + label.length, 0) / labels.length < 28
+}
+
+const TIME_STAMP = /^\d{1,2}:\d{2}(?::\d{2})?$/
+/**
+ * The transcript of a talk is drawn as a stamp ("00:05") and a few words under it, again and again, so most of its lines
+ * are stamps. The words are joined into paragraphs, each with the stamp it began at: "[00:05] Thank you…".
+ */
+export function tidyTranscript(markdown: string): string {
+  const blocks = markdown.split(/\n{2,}/)
+  const stamps = blocks.filter((b) => TIME_STAMP.test(b.trim())).length
+  if (stamps < 10 || stamps < blocks.length * 0.3) return markdown
+  const out: string[] = []
+  let paragraph = ''
+  let began = ''
+  let stamp = ''
+  const flush = () => {
+    if (paragraph) out.push(began ? `[${began}] ${paragraph}` : paragraph)
+    paragraph = ''
+    began = ''
+  }
+  for (const block of blocks) {
+    const text = block.trim()
+    if (!text) continue
+    if (TIME_STAMP.test(text)) {
+      stamp = text
+      continue
+    }
+    // a heading, a list, a table, a quote or a code block is not the speech
+    if (/^(#{1,6}\s|[-*]\s|\||>|```)/.test(text) || text.includes('\n')) {
+      flush()
+      out.push(text)
+      continue
+    }
+    if (!paragraph) began = stamp
+    paragraph += (paragraph ? ' ' : '') + text
+    if (paragraph.length > 700 && /[.!?]$/.test(text)) flush()
+  }
+  flush()
+  return out.join('\n\n')
 }

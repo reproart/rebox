@@ -81,6 +81,26 @@ beforeAll(async () => {
     } else if (url === '/doc.pdf') {
       res.writeHead(200, { 'Content-Type': 'application/pdf' })
       res.end(Buffer.from('%PDF-fake'))
+    } else if (url === '/menus-shell') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(
+        `<html><head><title>Talk</title><meta name="description" content="Short summary."/></head><body><div id="app"></div><div><h4>Company</h4><ul>${[
+          'About',
+          'Careers',
+          'Blog',
+          'News',
+          'Events',
+        ]
+          .map((n) => `<li><a href="/${n}">${n}</a></li>`)
+          .join('')}</ul></div><script>fetch('/api')</script></body></html>`
+      )
+    } else if (url === '/headlines') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(
+        `<html><head><title>Front</title></head><body><ul>${[1, 2, 3, 4, 5, 6]
+          .map((n) => `<li><a href="/n${n}">A long headline of the news item number ${n} on the front page</a></li>`)
+          .join('')}</ul><script>1</script></body></html>`
+      )
     } else if (url === '/spa') {
       res.writeHead(200, { 'Content-Type': 'text/html' })
       res.end('<html><head><title>App</title></head><body><div id="root"></div><script>1</script></body></html>')
@@ -172,6 +192,47 @@ describe('browser fallback', () => {
   it('renders a page that is an empty shell', async () => {
     const r = await webFetch(`${base}/spa`, { ...opts, renderPage: rendered(body) })
     expect(r.content).toContain('Built by script')
+  })
+
+  it('renders a page that has only the menus of the site around an empty place', async () => {
+    const calls: string[] = []
+    const r = await webFetch(`${base}/menus-shell`, {
+      ...opts,
+      renderPage: async (u) => {
+        calls.push(u)
+        return { url: u, html: body }
+      },
+    })
+    expect(calls).toHaveLength(1)
+    expect(r.content).toContain('Built by script')
+  })
+
+  it('keeps the page with its menus when the browser found no more text', async () => {
+    const r = await webFetch(`${base}/menus-shell`, {
+      ...opts,
+      renderPage: rendered('<html><body><p>x</p></body></html>'),
+    })
+    expect(r.content).toContain('Short summary.')
+    expect(r.content).toContain('Careers')
+  })
+
+  it('keeps the page with its menus when the browser fails, and does not open it for a list of headlines', async () => {
+    const failed = await webFetch(`${base}/menus-shell`, {
+      ...opts,
+      renderPage: async () => {
+        throw new Error('The page did not finish loading in 25 s')
+      },
+    })
+    expect(failed.content).toContain('Careers')
+    let opened = 0
+    await webFetch(`${base}/headlines`, {
+      ...opts,
+      renderPage: async (u) => {
+        opened++
+        return { url: u, html: body }
+      },
+    })
+    expect(opened).toBe(0)
   })
 
   it('keeps the plain result when the rendered page is no better', async () => {

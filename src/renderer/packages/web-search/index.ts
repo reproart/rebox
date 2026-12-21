@@ -1,4 +1,5 @@
 import { cachified } from '@epic-web/cachified'
+import { realLink } from '@shared/search-links'
 import { ModelProviderEnum, type SearchResultItem } from '@shared/types'
 import { truncate } from 'lodash'
 import platform from '@/platform'
@@ -134,7 +135,8 @@ async function _searchRelatedResults(query: string, signal?: AbortSignal) {
   return items.map((item) => ({
     title: item.title,
     snippet: truncate(item.snippet, { length: 150 }),
-    link: item.link,
+    // Bing gives its own redirects: the model gets (and reads) the address of the site itself
+    link: realLink(item.link),
   }))
 }
 

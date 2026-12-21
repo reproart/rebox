@@ -22,7 +22,7 @@ By default the **page is downloaded by Rebox itself**, straight from the site, a
 
 - Only **public sites** are read. Local and private addresses (`localhost`, `192.168.*`) are refused, also after redirects.
 - A page download is limited to 5 MB (a document to 50 MB) and uses the right character set (windows-1251 and others).
-- If a site refuses a plain download (error 403, 429, 503) or the page has no text because JavaScript builds it, Rebox opens it in a **hidden, sandboxed browser window**: no access to your chats or logins, an in-memory session wiped afterwards, local addresses blocked, images and media skipped, closed right after reading. Turn this off with **Open pages that need JavaScript in a hidden browser window**.
+- If a site refuses a plain download (error 403, 429, 503) or the page has no text because JavaScript builds it (also when only the menus of the site are in its HTML, as on a talk page whose transcript loads later), Rebox opens it in a **hidden, sandboxed browser window**: no access to your chats or logins, an in-memory session wiped afterwards, local addresses blocked, images and media skipped, closed right after reading. The window waits until the page's scripts have finished loading its data (up to about 9 seconds). A transcript with a time stamp on every line comes as paragraphs, each marked with its start (`[00:05] …`). Turn this off with **Open pages that need JavaScript in a hidden browser window**.
 - A page behind a captcha is reported, not bypassed.
 
 For Tavily and DeepSeek you can choose **Read webpages → Through the search provider**: the address is then sent to that provider's API. The default, *In this app*, sends it nowhere but to the site.
