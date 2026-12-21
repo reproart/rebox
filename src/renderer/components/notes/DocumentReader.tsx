@@ -40,7 +40,7 @@ type HighlightApi = { set: (name: string, h: unknown) => void; delete: (name: st
 const highlights = (): HighlightApi | undefined =>
   typeof CSS !== 'undefined' ? (CSS as unknown as { highlights?: HighlightApi }).highlights : undefined
 
-function paint(all: Range[], current: Range | undefined) {
+export function paint(all: Range[], current: Range | undefined) {
   const api = highlights()
   const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
   if (!api || !Highlight) return

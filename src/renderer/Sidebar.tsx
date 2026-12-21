@@ -27,6 +27,7 @@ import ThemeSwitchButton from './components/dev/ThemeSwitchButton'
 import SessionList from './components/session/SessionList'
 import { FilesButton } from './components/session/FilesButton'
 import { NotesEntry } from './components/session/NotesEntry'
+import { BooksEntry } from './components/session/BooksEntry'
 import { TasksEntry } from './components/session/TasksEntry'
 import { ActiveTagFilter, TagFilterButton } from './components/session/TagFilter'
 import { FORCE_ENABLE_DEV_PAGES } from './dev/devToolsConfig'
@@ -241,6 +242,7 @@ export default function Sidebar() {
 
         <NotesEntry />
         <TasksEntry />
+        <BooksEntry />
         <ActiveTagFilter />
         <SessionList sessionListViewportRef={sessionListViewportRef} />
 

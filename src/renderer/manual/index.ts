@@ -1,6 +1,7 @@
 import agentEn from './en/agent.md?raw'
 import attachmentsEn from './en/attachments.md?raw'
 import backupEn from './en/backup.md?raw'
+import booksEn from './en/books.md?raw'
 import chatsEn from './en/chats.md?raw'
 import filesEn from './en/files.md?raw'
 import knowledgeEn from './en/knowledge.md?raw'
@@ -18,6 +19,7 @@ import webEn from './en/web.md?raw'
 import agentRu from './ru/agent.md?raw'
 import attachmentsRu from './ru/attachments.md?raw'
 import backupRu from './ru/backup.md?raw'
+import booksRu from './ru/books.md?raw'
 import chatsRu from './ru/chats.md?raw'
 import filesRu from './ru/files.md?raw'
 import knowledgeRu from './ru/knowledge.md?raw'
@@ -75,6 +77,7 @@ export const MANUAL: ManualPage[] = [
     title: { en: 'Local API', ru: 'Локальный API' },
     text: { en: localApiEn, ru: localApiRu },
   },
+  { id: 'books', title: { en: 'Books', ru: 'Книги' }, text: { en: booksEn, ru: booksRu } },
   { id: 'telegram', title: { en: 'Telegram', ru: 'Telegram' }, text: { en: telegramEn, ru: telegramRu } },
   { id: 'voice', title: { en: 'Voice input', ru: 'Голосовой ввод' }, text: { en: voiceEn, ru: voiceRu } },
   {

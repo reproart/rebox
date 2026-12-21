@@ -8,6 +8,21 @@ import { combine, persist } from 'zustand/middleware'
 import platform from '@/platform'
 import { safeStorage } from './safeStorage'
 
+/** A book that was opened: what the list of books shows, and where the reader goes on from */
+export interface RecentBook {
+  path: string
+  title: string
+  author: string
+  /** a small cover as a data address, or '' */
+  cover: string
+  /** the chapter reached, and how far down it (0–1) */
+  chapter: number
+  at: number
+  /** how far in the whole book, 0–1 */
+  progress: number
+  openedAt: number
+}
+
 // UI store for managing UI-related state
 // 不能使用immer middleware，会导致RefObject出问题
 export const uiStore = createStore(
@@ -64,6 +79,9 @@ export const uiStore = createStore(
         // Rebox: the size of type in the reading mode of a document, px; null (to begin with) is the automatic one, which
         // follows the width of the window, until the size buttons are used (see components/notes/DocumentReader.tsx)
         readerFontSize: null as number | null,
+        // Rebox: the books opened before (see components/books and routes/books.tsx), the newest first, with the place
+        // reached in each; saved between runs, unlike the reading mode itself
+        recentBooks: [] as RecentBook[],
         // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
         readerWidthFull: false,
         // Rebox: the preview of a note in the editor follows the text as it is scrolled (and the other way round)
@@ -92,6 +110,13 @@ export const uiStore = createStore(
         },
 
         setReaderFontSize: (readerFontSize: number | null) => set({ readerFontSize }),
+        // the book that was opened or read: first in the list, with its place; at most 30 are kept
+        rememberBook: (book: RecentBook) =>
+          set((state) => ({
+            recentBooks: [book, ...state.recentBooks.filter((b) => b.path !== book.path)].slice(0, 30),
+          })),
+        forgetBook: (path: string) =>
+          set((state) => ({ recentBooks: state.recentBooks.filter((b) => b.path !== path) })),
         setReaderWidthFull: (readerWidthFull: boolean) => set({ readerWidthFull }),
 
         openSelectionSearch: (query: string) => set({ selectionSearch: { query, nonce: Date.now() } }),
@@ -274,6 +299,7 @@ export const uiStore = createStore(
         widthFull: state.widthFull,
         readerFontSize: state.readerFontSize,
         readerWidthFull: state.readerWidthFull,
+        recentBooks: state.recentBooks,
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,

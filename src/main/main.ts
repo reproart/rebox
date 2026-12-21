@@ -55,6 +55,7 @@ import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
 import { registerImageProtocol } from './answer-images-main'
 import { registerAppSchemes, registerArtifactProtocol } from './artifact-protocol'
+import { registerBookHandlers } from './books/books-ipc'
 import { registerNotesFolderHandlers } from './notes-folder-ipc'
 import { registerOpenFolderHandlers } from './open-folder'
 import { registerVoiceHandlers } from './voice'
@@ -997,6 +998,7 @@ registerZimHandlers()
 registerVoiceHandlers()
 registerOpenFolderHandlers()
 registerNotesFolderHandlers()
+registerBookHandlers()
 registerShellAutoRunHandlers()
 registerFilesHandlers()
 registerConfigBackupHandlers()
