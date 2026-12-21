@@ -29,6 +29,8 @@ export interface RunnerDeps {
   telegramState(): Promise<{ answerPrompt: string }>
   /** sends text to the linked Telegram account; false when it cannot be sent */
   notifyTelegram(text: string): Promise<boolean>
+  /** puts the tag #telegram on the chat of a task and on the result that was sent (see packages/telegram/mark.ts) */
+  markTelegram?(sessionId: string, messageId: string): Promise<void>
   formatDate(at: number): string
   timeoutMs?: number
 }
@@ -45,12 +47,15 @@ export function createTaskRunner(deps: RunnerDeps) {
       status: TaskRun['status'],
       text: string,
       sessionId?: string,
-      error?: string
+      error?: string,
+      /** the answer that is sent */
+      messageId?: string
     ): Promise<RunOutcome> => {
       let telegram: TaskRun['telegram']
       if (task.telegram) {
         const sent = await deps.notifyTelegram(`${taskHeader(task, ctx.late)}\n\n${text}`).catch(() => false)
         telegram = sent ? 'sent' : 'not-sent'
+        if (sent && sessionId && messageId) await deps.markTelegram?.(sessionId, messageId).catch(() => undefined)
       }
       return {
         at: startedAt,
@@ -114,9 +119,9 @@ export function createTaskRunner(deps: RunnerDeps) {
       }
       const text = replyText(reply)
       if (reply.status === 'done' && !reply.message.error && !reply.message.errorCode) {
-        return finish('done', text, chat)
+        return finish('done', text, chat, undefined, reply.message.id)
       }
-      return finish('error', text, chat, text.replace(/^⚠️\s*/, '').slice(0, 500))
+      return finish('error', text, chat, text.replace(/^⚠️\s*/, '').slice(0, 500), reply.message.id)
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)
       return finish('error', `⚠️ ${error}`, sessionId, error.slice(0, 500))

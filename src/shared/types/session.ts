@@ -293,6 +293,8 @@ export const MessageSchema = z.object({
   secondPass: z.boolean().optional(),
   // Rebox: on a user message, it came from the linked Telegram account (see shared/telegram.ts); `restricted`: the answer runs without Shell and file changes
   telegram: z.object({ restricted: z.boolean(), prompt: z.string().optional() }).optional(),
+  // Rebox: on an answer (or a task's result), it was sent to the linked Telegram account too (see shared/telegram-tag.ts)
+  sentToTelegram: z.boolean().optional(),
   // Rebox: on a user message, it came through the local API (see shared/local-api.ts); `restricted`: the answer runs without Shell and file changes
   api: z.object({ restricted: z.boolean(), client: z.string().optional() }).optional(),
   // Rebox: on a user message, it was sent by a scheduled task (see shared/tasks.ts); `restricted` as for Telegram
@@ -379,6 +381,8 @@ export const SessionSchema = z.object({
   picUrl: z.string().optional(),
   messages: z.array(MessageSchema),
   starred: z.boolean().optional(),
+  // Rebox: the chat holds messages that came from or went to Telegram: it has the tag #telegram (see shared/telegram-tag.ts)
+  hasTelegram: z.boolean().optional(),
   hidden: z.boolean().optional(), // Hidden from session list (e.g., migrated picture sessions)
   // Rebox: documents the model made for the chat (Core server), shown in the panel next to it
   artifacts: z.array(ArtifactSchema).optional().catch(undefined),
@@ -402,6 +406,7 @@ export const SessionSchema = z.object({
 export const SessionMetaSchema = SessionSchema.pick({
   id: true,
   name: true,
+  hasTelegram: true,
   starred: true,
   hidden: true,
   assistantAvatarKey: true,

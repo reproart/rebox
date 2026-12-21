@@ -1,4 +1,5 @@
 import { isSecondPassPart } from './second-pass'
+import { isTelegramMessage } from './telegram-tag'
 import { stripToolResultUi } from './tool-result-ui'
 import type { CompactionPoint, Message } from './types'
 
@@ -340,6 +341,8 @@ export interface ChatDocument extends SearchDocument {
   n: number
   role: string
   timestamp?: number
+  /** the message came from or went to Telegram (see telegram-tag.ts) */
+  telegram?: boolean
 }
 
 export interface ChatSearchHit {
@@ -370,7 +373,7 @@ export function chatDocuments(chatId: string, chat: string, chapters: ChatChapte
   const docs: ChatDocument[] = []
   for (const part of list) {
     const numbers = numberMessages(part.messages)
-    for (const message of part.messages) {
+    for (const [index, message] of part.messages.entries()) {
       if (!isContent(message)) continue
       const text = clip(historyMessageText(message), CHAT_DOCUMENT_MAX_CHARS)
       if (!text.trim()) continue
@@ -384,6 +387,7 @@ export function chatDocuments(chatId: string, chat: string, chapters: ChatChapte
         n: numbers.get(message.id) as number,
         role: message.role,
         timestamp: message.timestamp,
+        ...(isTelegramMessage(message, part.messages[index - 1]) ? { telegram: true } : {}),
       })
     }
   }
@@ -391,7 +395,28 @@ export function chatDocuments(chatId: string, chat: string, chapters: ChatChapte
 }
 
 /** Keyword search over messages of many chats */
-export function searchChats(docs: ChatDocument[], query: string, limit = 8): ChatSearchHit[] {
+export function searchChats(
+  all: ChatDocument[],
+  query: string,
+  limit = 8,
+  options: { onlyTelegram?: boolean } = {}
+): ChatSearchHit[] {
+  const docs = options.onlyTelegram ? all.filter((d) => d.telegram) : all
+  if (options.onlyTelegram && !query.trim()) {
+    // no words: what went to Telegram most recently
+    const newest = [...docs].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)).slice(0, limit)
+    return newest.map((d) => ({
+      chat: d.chat,
+      chatId: d.chatId,
+      ...(d.chapter !== undefined
+        ? { chapter: d.chapter, ...(d.chapterName ? { chapterName: d.chapterName } : {}) }
+        : {}),
+      n: d.n,
+      role: d.role,
+      ...(d.timestamp ? { date: new Date(d.timestamp).toISOString().slice(0, 10) } : {}),
+      snippet: snippet(d.text, [], ''),
+    }))
+  }
   const { terms, phrase, ranked } = rank(docs, query, limit)
   return ranked.map((i) => ({
     chat: docs[i].chat,

@@ -325,3 +325,32 @@ describe('chapters of a chat', () => {
     expect(chapterCountOf({ messages: first })).toBe(1)
   })
 })
+
+describe('the tag #telegram in the search over chats', () => {
+  const chat = [
+    msg('1', 'user', 'Modbus question typed on the computer', { timestamp: 1_000_000 }),
+    msg('2', 'assistant', 'Modbus answer on the computer', { timestamp: 1_001_000 }),
+    msg('3', 'user', 'Modbus question from the phone', { telegram: { restricted: true }, timestamp: 2_000_000 }),
+    msg('4', 'assistant', 'Modbus answer for the phone', { timestamp: 2_001_000 }),
+    msg('5', 'assistant', 'Daily digest of Modbus news', { sentToTelegram: true, timestamp: 3_000_000 }),
+  ]
+  const docs = chatDocuments('c1', 'Chat', chat)
+
+  it('marks the messages that came from or went to Telegram, the answer to one included', () => {
+    expect(docs.map((d) => !!d.telegram)).toEqual([false, false, true, true, true])
+  })
+
+  it('searches only them when asked, and all of them otherwise', () => {
+    expect(searchChats(docs, 'modbus', 10)).toHaveLength(5)
+    const only = searchChats(docs, 'modbus', 10, { onlyTelegram: true })
+    expect(only.map((h) => h.n).sort()).toEqual([3, 4, 5])
+  })
+
+  it('with no words gives the latest of them, newest first', () => {
+    const latest = searchChats(docs, '', 2, { onlyTelegram: true })
+    expect(latest.map((h) => h.n)).toEqual([5, 4])
+    expect(latest[0].snippet).toContain('Daily digest')
+    // without the tag an empty query finds nothing, as before
+    expect(searchChats(docs, '', 2)).toEqual([])
+  })
+})

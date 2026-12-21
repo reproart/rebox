@@ -134,9 +134,7 @@ export function initTelegram(getWindow: () => BrowserWindow | null) {
     connector.windowReady()
     return connector.status()
   })
-  ipcMain.handle('telegram:reply', async (_e, reply: TelegramReply) => {
-    await connector.reply(reply)
-  })
+  ipcMain.handle('telegram:reply', async (_e, reply: TelegramReply) => connector.reply(reply))
   ipcMain.handle('telegram:notify', async (_e, text: unknown) => {
     if (typeof text !== 'string' || !text.trim()) return false
     return connector.notify(text.slice(0, 20_000))

@@ -452,11 +452,13 @@ export class TelegramConnector {
   // ---------- outgoing ----------
 
   /** An answer (or a failure note) from the chat: to Telegram if it belongs there */
-  async reply(reply: TelegramReply) {
+  /** True when the answer was sent to Telegram (the renderer marks it with the tag #telegram) */
+  async reply(reply: TelegramReply): Promise<boolean> {
     const p = this.persisted
-    if (!this.api || !p.userId || !p.chatId || reply.sessionId !== p.sessionId) return
-    if (reply.origin === 'local' && p.mirrorAll !== true) return
+    if (!this.api || !p.userId || !p.chatId || reply.sessionId !== p.sessionId) return false
+    if (reply.origin === 'local' && p.mirrorAll !== true) return false
     await this.say(p.chatId, reply.text, true)
+    return true
   }
 
   /**

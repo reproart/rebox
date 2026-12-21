@@ -6,6 +6,7 @@ import { onReplyDone } from '@/stores/replyEvents'
 import { makeCopilotCall } from '../copilot-call'
 import { createTaskRunner } from './runner'
 import { createScheduler } from './scheduler'
+import { markTelegram } from '../telegram/mark'
 
 /** Which task is running now (the tasks page shows it); undefined when none */
 const runningStore = createStore<{ taskId: string | null }>(() => ({ taskId: null }))
@@ -57,6 +58,7 @@ async function build(): Promise<Scheduler> {
       return { answerPrompt: status?.answerPrompt ?? '' }
     },
     notifyTelegram: async (text) => (await invoke('telegram:notify', text)) === true,
+    markTelegram: (sessionId, messageId) => markTelegram(sessionId, messageId),
     formatDate: (at) =>
       new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
   })

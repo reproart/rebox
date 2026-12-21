@@ -97,13 +97,23 @@ The user allows you to search their other chats. When they ask "do you remember 
       description:
         "Search the user's other chats (not this one) by keywords. Returns the chat title and id, the chapter (when the chat has several), the message number (#n), the date and a snippet for each hit; then read around a hit with read_other_chat.",
       inputSchema: z.object({
-        query: z.string().describe('Keywords, in the language the conversation used'),
+        query: z
+          .string()
+          .describe('Keywords, in the language the conversation used (may be empty when only_telegram is true)'),
         limit: z.number().int().min(1).max(20).optional().describe('Maximum number of hits, default 8'),
+        only_telegram: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only messages that came from the user's Telegram or were sent to it (the tag #telegram); with an empty query: the latest of them"
+          ),
       }),
-      execute: async ({ query, limit }: { query: string; limit?: number }) => {
+      execute: async ({ query, limit, only_telegram }: { query: string; limit?: number; only_telegram?: boolean }) => {
         // loaded on first use: the index needs the chat storage, which a plain tool list does not
         const { searchOtherChats } = await import('@/packages/chat-memory')
-        const { results, chats } = await searchOtherChats(query, limit ?? 8, currentChatId)
+        const { results, chats } = await searchOtherChats(query, limit ?? 8, currentChatId, {
+          onlyTelegram: only_telegram === true,
+        })
         if (results.length === 0) {
           return {
             results,

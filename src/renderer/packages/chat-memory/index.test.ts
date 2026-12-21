@@ -48,6 +48,26 @@ describe('chat memory index', () => {
     expect((await searchOtherChats('cat hat', 8)).results).toEqual([])
   })
 
+  it('only what came from or went to Telegram, when asked', async () => {
+    sessions.set('bot', {
+      id: 'bot',
+      name: 'Telegram chat',
+      messages: [
+        { ...msg('b0', 'user', 'what is a modbus register'), telegram: { restricted: true } },
+        msg('b1', 'assistant', 'a modbus register holds 16 bits'),
+      ],
+    })
+    metas.push({ id: 'bot', sortOrder: metas.length })
+    addChat('desk', 'Desk', ['modbus on the computer', 'modbus answer on the computer'])
+    const all = await searchOtherChats('modbus', 8)
+    expect(new Set(all.results.map((r) => r.chatId))).toEqual(new Set(['bot', 'desk']))
+    const only = await searchOtherChats('modbus', 8, undefined, { onlyTelegram: true })
+    expect(only.results.map((r) => r.chatId)).toEqual(['bot', 'bot'])
+    // no words: the latest of them
+    const latest = await searchOtherChats('', 8, undefined, { onlyTelegram: true })
+    expect(latest.results).toHaveLength(2)
+  })
+
   it('finds Russian word forms', async () => {
     const { results } = await searchOtherChats('ставку аренды', 8, 'py')
     expect(results[0]).toMatchObject({ chatId: 'rent', n: 1, chat: 'Rent' })

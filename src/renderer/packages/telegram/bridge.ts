@@ -18,6 +18,8 @@ export interface BridgeDeps {
   sessionExists(sessionId: string): Promise<boolean>
   isGenerating(sessionId: string): Promise<boolean>
   submit(sessionId: string, message: Message): Promise<void>
+  /** puts the tag #telegram on the chat, and on the answer when there is one (see mark.ts) */
+  mark?(sessionId: string, messageId?: string): Promise<void>
 }
 
 const clean = (text: string) => text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim()
@@ -37,6 +39,8 @@ export function createTelegramBridge(deps: BridgeDeps) {
   const inFlight = new Map<string, string>()
   let draining = false
   const stops: (() => void)[] = []
+  /** the linked chats already given the tag in this run */
+  const marked = new Set<string>()
 
   const send = (reply: TelegramReply) => deps.invoke('telegram:reply', reply).catch(() => {})
 
@@ -52,6 +56,7 @@ export function createTelegramBridge(deps: BridgeDeps) {
     }
     const message = createMessage('user', incoming.text)
     message.telegram = { restricted: incoming.restricted, prompt: incoming.prompt }
+    void deps.mark?.(sessionId)
     inFlight.set(sessionId, message.id)
     void deps.invoke('telegram:busy', sessionId, true).catch(() => {})
     try {
@@ -96,7 +101,14 @@ export function createTelegramBridge(deps: BridgeDeps) {
     ) {
       return
     }
-    void send({ sessionId: reply.sessionId, origin: fromTelegram ? 'telegram' : 'local', text: replyText(reply) })
+    void send({
+      sessionId: reply.sessionId,
+      origin: fromTelegram ? 'telegram' : 'local',
+      text: replyText(reply),
+    }).then((sent) => {
+      // the answer that went to Telegram carries the tag
+      if (sent === true) void deps.mark?.(reply.sessionId, reply.message.id)
+    })
     if (fromTelegram) void drain()
   }
 
@@ -105,6 +117,11 @@ export function createTelegramBridge(deps: BridgeDeps) {
       stops.push(
         deps.onStatus((s) => {
           status = s
+          // the chat the bot is linked to is the Telegram chat, with the tag #telegram, also before the first message
+          if (s.state === 'connected' && s.sessionId && !marked.has(s.sessionId)) {
+            marked.add(s.sessionId)
+            void deps.mark?.(s.sessionId)
+          }
         }),
         deps.onIncoming((incoming) => {
           queue.push(incoming)

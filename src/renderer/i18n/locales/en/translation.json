@@ -894,6 +894,7 @@
   "Add text": "Add text",
   "Add a link or the text of a page to your message. The model reads links itself only when web search is on in this chat.": "Add a link or the text of a page to your message. The model reads links itself only when web search is on in this chat.",
   "The text of the page could not be read: the search snippet is added.": "The text of the page could not be read: the search snippet is added.",
+  "Sent to Telegram.": "Sent to Telegram.",
   "Stop generating": "Stop generating",
   "Stream output": "Stream output",
   "Submit": "Submit",

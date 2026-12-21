@@ -34,6 +34,15 @@ A bot's name is public, and a message from Telegram is a **remote input** into y
 - With **Send answers to messages typed on the computer to Telegram too** the answers to your computer messages go there as well (off by default). Regenerating an answer on the computer does not send the new one by itself (unless that switch is on).
 - **Second pass** and the other chat settings work as in the chat; the second-pass icon is not used for messages from Telegram.
 
+## The tag #telegram: finding what went there
+
+Everything that came from Telegram or went there has the tag **#telegram**: your messages from the phone, the answers sent to it (to your messages, mirrored ones, the results of scheduled tasks). It is a mark on the message, not a word in its text, so the model never reads it. It shows as a small *#telegram* under the message.
+
+- **Search** (`Ctrl/Cmd+K`): write `#telegram` among the words, `#telegram modbus`, to search only those messages; `#telegram` alone lists them.
+- **Chats:** the chat the bot is linked to, and the chats of tasks that sent results to Telegram, have the tag in the **#** filter of the chat list (the chat's name is not changed).
+- **The model** can search only what went to Telegram ("what did the bot send me about Modbus?"): its tool for other chats takes an *only Telegram* option, and an empty query gives the latest messages. This needs **Memory of earlier conversations → All chats** (Settings → Chat).
+- Chats from before the tag have it on your messages from Telegram and on the answers that follow them; older mirrored answers and task results cannot be recognised.
+
 ## Instructions for the answers
 
 A message from Telegram is read on a phone, and Telegram cannot draw everything a chat on the computer can: **Mermaid diagrams, formulas and wide tables do not render there**. So Rebox adds a short instruction to every message that comes from Telegram, and only to those. **Settings → Telegram → Instructions for answers to Telegram messages** holds it:

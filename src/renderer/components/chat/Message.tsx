@@ -80,6 +80,8 @@ interface Props {
   small?: boolean
   assistantAvatarKey?: string
   sessionPicUrl?: string
+  /** the message has the tag #telegram: it came from Telegram or went there (see shared/telegram-tag.ts) */
+  telegram?: boolean
 }
 
 const _Message: FC<Props> = (props) => {
@@ -285,13 +287,16 @@ const _Message: FC<Props> = (props) => {
     }
   }
 
+  // the tag #telegram: a mark on the message, not a word in its text
   if (msg.role === 'user' && msg.telegram) {
     tips.unshift({
-      label: 'Telegram',
+      label: '#telegram',
       tooltip: (msg.telegram.restricted
         ? t('Sent from Telegram. The answer ran without Shell and without changing files.')
         : t('Sent from Telegram.')) as string,
     })
+  } else if (props.telegram || msg.sentToTelegram) {
+    tips.push({ label: '#telegram', tooltip: t('Sent to Telegram.') as string })
   }
 
   if (msg.role === 'user' && msg.recall && msg.recall.hits.length > 0) {

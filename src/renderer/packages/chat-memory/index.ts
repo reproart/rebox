@@ -93,11 +93,16 @@ export interface ChatMemorySearchResult {
 }
 
 /** Searches the user's chats other than `exceptChatId` */
-export async function searchOtherChats(query: string, limit: number, exceptChatId?: string) {
+export async function searchOtherChats(
+  query: string,
+  limit: number,
+  exceptChatId?: string,
+  options: { onlyTelegram?: boolean } = {}
+) {
   await ensureIndex()
   const docs: ChatDocument[] = []
   for (const [id, entry] of entries) if (id !== exceptChatId) docs.push(...entry.docs)
-  const results = searchChats(docs, query, limit)
+  const results = searchChats(docs, query, limit, options)
   const chats = [...entries.keys()].filter((id) => id !== exceptChatId).length
   return { results, chats }
 }

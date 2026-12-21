@@ -21,7 +21,8 @@ const assistant = (text: string, extra: Partial<Message> = {}): Message => ({
   ...extra,
 })
 
-function setup(options: { exists?: boolean; generating?: boolean; initial?: TelegramStatus } = {}) {
+function setup(options: { exists?: boolean; generating?: boolean; initial?: TelegramStatus; sent?: boolean } = {}) {
+  const marks: [string, string | undefined][] = []
   let incoming: (i: TelegramIncoming) => void = () => {}
   let onStatus: (s: TelegramStatus) => void = () => {}
   let replyDone: (r: ReplyDone) => void = () => {}
@@ -47,6 +48,7 @@ function setup(options: { exists?: boolean; generating?: boolean; initial?: Tele
     },
     invoke: async (channel, ...args) => {
       calls.push({ channel, args })
+      if (channel === 'telegram:reply') return options.sent ?? false
       return channel === 'telegram:ready' ? (options.initial ?? status()) : undefined
     },
     sessionExists: async () => state.exists,
@@ -54,6 +56,9 @@ function setup(options: { exists?: boolean; generating?: boolean; initial?: Tele
     submit: async (sessionId, message) => {
       if (state.failSubmit) throw state.failSubmit
       submitted.push({ sessionId, message })
+    },
+    mark: async (sessionId, messageId) => {
+      marks.push([sessionId, messageId])
     },
   })
   const replies = () =>
@@ -66,6 +71,7 @@ function setup(options: { exists?: boolean; generating?: boolean; initial?: Tele
     onStatus: (s: TelegramStatus) => onStatus(s),
     done: (r: ReplyDone) => replyDone(r),
     submitted,
+    marks,
     replies,
     busy,
     state,
@@ -215,5 +221,51 @@ describe('the bridge', () => {
     t.done({ sessionId: 'chat-1', userMessage: old, message: assistant('again'), status: 'done' })
     await t.settle()
     expect(t.replies()).toEqual([])
+  })
+})
+
+describe('the tag #telegram', () => {
+  it('goes on the chat when a message comes, and on the answer once it was sent', async () => {
+    const t = setup({ sent: true })
+    await t.bridge.start()
+    t.push(incoming('hello'))
+    await t.settle()
+    expect(t.marks).toEqual([['chat-1', undefined]])
+    t.done({
+      sessionId: 'chat-1',
+      userMessage: t.submitted[0].message,
+      message: assistant('Hi!', { id: 'a-sent' }),
+      status: 'done',
+    })
+    await t.settle()
+    expect(t.marks).toContainEqual(['chat-1', 'a-sent'])
+  })
+
+  it('is not put on an answer that did not go to Telegram', async () => {
+    const t = setup({ sent: false })
+    await t.bridge.start()
+    t.push(incoming('hello'))
+    await t.settle()
+    t.done({
+      sessionId: 'chat-1',
+      userMessage: t.submitted[0].message,
+      message: assistant('Hi!', { id: 'a-not' }),
+      status: 'done',
+    })
+    await t.settle()
+    expect(t.marks.some(([, id]) => id === 'a-not')).toBe(false)
+  })
+
+  it('goes on the chat the bot is linked to as soon as it is connected, once', async () => {
+    const t = setup()
+    await t.bridge.start()
+    t.onStatus(status())
+    t.onStatus(status())
+    t.onStatus(status({ sessionId: 'chat-2' }))
+    t.onStatus(status({ state: 'connecting', sessionId: 'chat-3' }))
+    expect(t.marks).toEqual([
+      ['chat-1', undefined],
+      ['chat-2', undefined],
+    ])
   })
 })

@@ -11,6 +11,7 @@ import type {
 } from '@shared/types'
 import type { DocumentParserConfig } from '@shared/types/settings'
 import { getMessageText, migrateMessage } from '@shared/utils/message'
+import { isTelegramMessage, parseTelegramTag } from '@shared/telegram-tag'
 import { pick } from 'lodash'
 import i18n from '@/i18n'
 import { formatChatAsHtml, formatChatAsMarkdown, formatChatAsTxt } from '@/lib/format-chat'
@@ -630,16 +631,32 @@ export function initEmptyPictureSession(): Omit<Session, 'id'> {
 }
 
 export function getSessionMeta(session: SessionMeta) {
-  return pick(session, ['id', 'name', 'starred', 'hidden', 'assistantAvatarKey', 'picUrl', 'backgroundImage', 'type'])
+  return pick(session, [
+    'id',
+    'name',
+    'hasTelegram',
+    'starred',
+    'hidden',
+    'assistantAvatarKey',
+    'picUrl',
+    'backgroundImage',
+    'type',
+  ])
 }
 
-function _searchSessions(regexp: RegExp, s: Session) {
+/**
+ * `regexp` null: any text. `onlyTelegram`: only the messages with the tag #telegram (see shared/telegram-tag.ts), which
+ * the search box takes from "#telegram" among the words.
+ */
+function _searchSessions(regexp: RegExp | null, s: Session, onlyTelegram = false) {
   const session = migrateSession(s)
   const matchedMessages: Message[] = []
+  const matches = (messages: Message[], i: number) =>
+    (!onlyTelegram || isTelegramMessage(messages[i], messages[i - 1])) &&
+    (!regexp || regexp.test(getMessageText(messages[i])))
   for (let i = session.messages.length - 1; i >= 0; i--) {
-    const message = session.messages[i]
-    if (regexp.test(getMessageText(message))) {
-      matchedMessages.push(message)
+    if (matches(session.messages, i)) {
+      matchedMessages.push(session.messages[i])
     }
   }
   // 搜索会话的历史主题
@@ -647,9 +664,8 @@ function _searchSessions(regexp: RegExp, s: Session) {
     for (let i = session.threads.length - 1; i >= 0; i--) {
       const thread = session.threads[i]
       for (let j = thread.messages.length - 1; j >= 0; j--) {
-        const message = thread.messages[j]
-        if (regexp.test(getMessageText(message))) {
-          matchedMessages.push(message)
+        if (matches(thread.messages, j)) {
+          matchedMessages.push(thread.messages[j])
         }
       }
     }
@@ -661,8 +677,10 @@ const SEARCH_PAGE_SIZE = 30
 const SEARCH_RESULT_LIMIT = 50
 
 export async function searchSessions(searchInput: string, sessionId?: string, onResult?: (result: Session[]) => void) {
-  const safeInput = searchInput.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')
-  const regexp = new RegExp(safeInput, 'i')
+  // "#telegram" among the words: only what came from or went to Telegram, and the other words (if any) in it
+  const { text, telegram } = parseTelegramTag(searchInput)
+  const safeInput = text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')
+  const regexp = safeInput ? new RegExp(safeInput, 'i') : null
   let matchedMessageTotal = 0
 
   const emitBatch = (batch: Session[]) => {
@@ -675,7 +693,7 @@ export async function searchSessions(searchInput: string, sessionId?: string, on
   if (sessionId) {
     const session = await storage.getItem<Session | null>(StorageKeyGenerator.session(sessionId), null)
     if (session) {
-      const matchedMessages = _searchSessions(regexp, session)
+      const matchedMessages = _searchSessions(regexp, session, telegram)
       matchedMessageTotal += matchedMessages.length
       emitBatch([{ ...session, messages: matchedMessages }])
     }
@@ -696,7 +714,7 @@ export async function searchSessions(searchInput: string, sessionId?: string, on
     const batch: Session[] = []
     for (const session of sessions) {
       if (!session) continue
-      const messages = _searchSessions(regexp, session)
+      const messages = _searchSessions(regexp, session, telegram)
       if (messages.length === 0) continue
       matchedMessageTotal += messages.length
       batch.push({ ...session, messages })

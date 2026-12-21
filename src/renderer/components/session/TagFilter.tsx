@@ -1,5 +1,6 @@
 import { ActionIcon, Badge, Button, Flex, Popover, Text, Tooltip } from '@mantine/core'
 import { tagCounts } from '@shared/tags'
+import { nameForTags } from '@shared/telegram-tag'
 import { IconHash, IconX } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,7 +21,8 @@ export function TagFilterButton() {
   const { notes } = useNotes()
   // the count is of chats and notes together: the filter narrows both
   const tags = useMemo(
-    () => (all ? tagCounts([...all.filter((s) => !s.hidden).map((s) => s.name), ...notes.map((n) => n.text)]) : []),
+    () =>
+      all ? tagCounts([...all.filter((s) => !s.hidden).map((s) => nameForTags(s)), ...notes.map((n) => n.text)]) : [],
     [all, notes]
   )
 

@@ -28,6 +28,7 @@ function setup(
   const notified: string[] = []
   const created: string[] = []
   const aborted: string[] = []
+  const marked: [string, string][] = []
   const deps: RunnerDeps = {
     now: () => 1000,
     createChat: vi.fn(async (name: string) => {
@@ -56,6 +57,9 @@ function setup(
       notified.push(text)
       return true
     }),
+    markTelegram: vi.fn(async (sessionId: string, messageId: string) => {
+      marked.push([sessionId, messageId])
+    }),
     formatDate: () => 'Dec 12',
     timeoutMs: options.timeoutMs,
   }
@@ -66,7 +70,7 @@ function setup(
     if (result === 'busy') throw new Error('the run did not happen')
     return result
   }
-  return { deps, run, runRaw, submitted, notified, created, aborted, listeners }
+  return { deps, run, runRaw, submitted, notified, created, aborted, listeners, marked }
 }
 
 function for_each(listeners: Set<(r: ReplyDone) => void>, reply: ReplyDone) {
@@ -91,6 +95,20 @@ describe('running a task', () => {
     expect(sent.copilotCall).toBeUndefined()
     expect(t.notified).toEqual(['⏰ Digest\n\nThree headlines'])
     expect(outcome).toEqual({ at: 1000, status: 'done', sessionId: 'chat-1', telegram: 'sent' })
+  })
+
+  it('puts the tag #telegram on the result that was sent, and on nothing when nothing was', async () => {
+    const t = setup({ reply: answer('Three headlines') })
+    await t.run(task(), { late: false })
+    expect(t.marked).toHaveLength(1)
+    expect(t.marked[0][0]).toBe('chat-1')
+    const quiet = setup({ reply: answer('x') })
+    await quiet.run(task({ telegram: false }), { late: false })
+    expect(quiet.marked).toEqual([])
+    const unsent = setup({ reply: answer('x') })
+    ;(unsent.deps.notifyTelegram as ReturnType<typeof vi.fn>).mockResolvedValue(false)
+    await unsent.run(task(), { late: false })
+    expect(unsent.marked).toEqual([])
   })
 
   it('does not touch Telegram when the task does not ask for it', async () => {

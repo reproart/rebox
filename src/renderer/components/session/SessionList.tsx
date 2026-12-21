@@ -26,6 +26,7 @@ import { Virtuoso } from 'react-virtuoso'
 import { useTranslation } from 'react-i18next'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { hasAllTags } from '@shared/tags'
+import { nameForTags } from '@shared/telegram-tag'
 import { useAllSessionMeta, useSessionList } from '@/stores/chatStore'
 import { useUIStore } from '@/stores/uiStore'
 import { type ActivityGroupKey, type ListEntry, withActivityHeaders } from '@/utils/session-groups'
@@ -43,7 +44,7 @@ export default function SessionList(props: Props) {
   const filtering = tagFilter.length > 0
   const allSessions = useAllSessionMeta(filtering)
   const sortedSessions = useMemo(
-    () => (filtering ? (allSessions ?? []).filter((s) => hasAllTags(s.name, tagFilter)) : pagedSessions),
+    () => (filtering ? (allSessions ?? []).filter((s) => hasAllTags(nameForTags(s), tagFilter)) : pagedSessions),
     [filtering, allSessions, tagFilter, pagedSessions]
   )
   const [activeDragId, setActiveDragId] = useState<string | null>(null)

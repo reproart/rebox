@@ -1,4 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
+import { isTelegramMessage } from '@shared/telegram-tag'
 import { knownImageUrls } from '@shared/answer-images'
 import { KnownImagesProvider } from '@/components/AnswerImage'
 import { ActionIcon, Button, Flex, Loader, Stack, Text, Tooltip, Transition } from '@mantine/core'
@@ -375,6 +376,16 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
 
   const platformType = useAtomValue(platformTypeAtom)
 
+  // the answers that follow a message from Telegram have the tag #telegram, also in chats from before it was marked
+  const telegramReplies = useMemo(() => {
+    const ids = new Set<string>()
+    const messages = currentSession.messages ?? []
+    messages.forEach((m, i) => {
+      if (isTelegramMessage(m, messages[i - 1])) ids.add(m.id)
+    })
+    return ids
+  }, [currentSession.messages])
+
   const renderMessageBlock = useCallback(
     (msg: SessionMessage, options: { isFirstItem: boolean; isLastItem: boolean }) => {
       return (
@@ -402,6 +413,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
                 buttonGroup={options.isLastItem && msg.role === 'assistant' ? 'always' : 'auto'}
                 assistantAvatarKey={currentSession.assistantAvatarKey}
                 sessionPicUrl={currentSession.picUrl}
+                telegram={telegramReplies.has(msg.id)}
               />
             )}
           </ErrorBoundary>
@@ -418,7 +430,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
         </Stack>
       )
     },
-    [currentSession, currentThreadHash, latestSummaryMessageId]
+    [currentSession, currentThreadHash, latestSummaryMessageId, telegramReplies]
   )
 
   useImperativeHandle(ref, () => ({

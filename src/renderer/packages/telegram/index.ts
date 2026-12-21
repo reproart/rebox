@@ -1,6 +1,7 @@
 import platform from '@/platform'
 import { onReplyDone } from '@/stores/replyEvents'
 import { createTelegramBridge } from './bridge'
+import { markTelegram } from './mark'
 
 let started = false
 
@@ -22,6 +23,7 @@ export async function initTelegramBridge() {
     sessionExists: async (id) => !!(await getSession(id)),
     isGenerating: async (id) => (await listMessages(id)).some((m) => m.generating),
     submit: (sessionId, message) => submitNewUserMessage(sessionId, { newUserMsg: message, needGenerating: true }),
+    mark: markTelegram,
   })
   await bridge.start()
 }
