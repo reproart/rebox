@@ -168,16 +168,22 @@ export function BookReader(props: {
     goToFraction(wanted?.at ?? 0)
   }, [html])
 
-  // the place is reported while the reader scrolls (and when a chapter opens)
+  // the place is reported while the reader scrolls (and when a chapter opens). The receiver is kept in a ref: it is made
+  // anew on every draw of the page around the reader, and reporting again for that would save the place without end
+  const onPlace = useRef(props.onPlace)
+  onPlace.current = props.onPlace
+  /** how far down the chapter the reader has got: for the percent in the bar */
+  const [reached, setReached] = useState<BookPlace>(start)
   const reported = useRef<ReturnType<typeof setTimeout> | null>(null)
   const report = useCallback(() => {
     if (reported.current) clearTimeout(reported.current)
     reported.current = setTimeout(() => {
       const here = at()
-      props.onPlace({ chapter: index, at: here }, bookProgress(chapters, index, here))
+      setReached({ chapter: index, at: here })
+      onPlace.current({ chapter: index, at: here }, bookProgress(chapters, index, here))
     }, 400)
     // biome-ignore lint/correctness/useExhaustiveDependencies: `at` reads the element
-  }, [index, chapters, props.onPlace])
+  }, [index, chapters])
   useEffect(() => {
     const el = scroller.current
     if (!el) return
@@ -451,7 +457,7 @@ export function BookReader(props: {
     </Tooltip>
   )
 
-  const progress = bookProgress(chapters, index, place.at)
+  const progress = bookProgress(chapters, index, reached.chapter === index ? reached.at : place.at)
   const activeToc = (() => {
     let found = 0
     book.info.toc.forEach((e, i) => {

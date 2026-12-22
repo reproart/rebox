@@ -5,6 +5,7 @@ import type { VirtuosoHandle } from 'react-virtuoso'
 import { v4 as uuidv4 } from 'uuid'
 import { createStore, useStore } from 'zustand'
 import { combine, persist } from 'zustand/middleware'
+import { BOOK_MARKS_MAX, RECENT_BOOKS_MAX } from '@/packages/reading-data'
 import platform from '@/platform'
 import { safeStorage } from './safeStorage'
 
@@ -48,9 +49,6 @@ export interface BookMarks {
   highlights: BookHighlight[]
   bookmarks: BookBookmark[]
 }
-
-/** The most highlights and bookmarks kept for one book */
-export const BOOK_MARKS_MAX = 500
 
 // UI store for managing UI-related state
 // 不能使用immer middleware，会导致RefObject出问题
@@ -113,6 +111,7 @@ export const uiStore = createStore(
         // Rebox: the books opened before (see components/books and routes/books.tsx), the newest first, with the place
         // reached in each; saved between runs, unlike the reading mode itself
         recentBooks: [] as RecentBook[],
+        readingMoved: false,
         // Rebox: the highlights and bookmarks of each book, by the path of its file
         bookMarks: {} as Record<string, BookMarks>,
         // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
@@ -146,7 +145,7 @@ export const uiStore = createStore(
         // the book that was opened or read: first in the list, with its place; at most 30 are kept
         rememberBook: (book: RecentBook) =>
           set((state) => ({
-            recentBooks: [book, ...state.recentBooks.filter((b) => b.path !== book.path)].slice(0, 30),
+            recentBooks: [book, ...state.recentBooks.filter((b) => b.path !== book.path)].slice(0, RECENT_BOOKS_MAX),
           })),
         addBookHighlight: (path: string, highlight: BookHighlight) =>
           set((state) => {
@@ -390,8 +389,9 @@ export const uiStore = createStore(
         widthFull: state.widthFull,
         readerFontSize: state.readerFontSize,
         readerWidthFull: state.readerWidthFull,
-        recentBooks: state.recentBooks,
-        bookMarks: state.bookMarks,
+        // saved in the app's storage (see stores/readingData.ts); kept here only until they have moved there
+        readingMoved: state.readingMoved,
+        ...(state.readingMoved ? {} : { recentBooks: state.recentBooks, bookMarks: state.bookMarks }),
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,

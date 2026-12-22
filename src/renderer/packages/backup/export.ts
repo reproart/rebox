@@ -8,6 +8,7 @@ export enum ExportDataItem {
   Key = 'key',
   Conversations = 'conversations',
   Copilot = 'copilot',
+  Reading = 'reading',
 }
 
 export interface SkippedEntry {
@@ -23,6 +24,8 @@ export interface ExportReport {
   /** the user's notes are in the file */
   notes?: boolean
   tasks?: boolean
+  /** highlights, bookmarks and the books that were opened */
+  reading?: boolean
   /** attachments and pictures in the archive (zip exports only) */
   blobs?: number
   /** everything that was meant to be in the file but is not */
@@ -47,6 +50,7 @@ export function shouldExportKey(key: string, items: ExportDataItem[]): boolean {
   if (key === StorageKey.Notes) return items.includes(ExportDataItem.Conversations)
   // scheduled tasks are set up like a copilot is: they go with the copilots
   if (key === StorageKey.Tasks) return items.includes(ExportDataItem.Copilot)
+  if (key === StorageKey.BookMarks || key === StorageKey.RecentBooks) return items.includes(ExportDataItem.Reading)
   if (key.startsWith('session:')) return items.includes(ExportDataItem.Conversations)
   if (key === StorageKey.ChatSessionSettings || key === StorageKey.PictureSessionSettings) {
     return items.includes(ExportDataItem.Conversations)
@@ -115,6 +119,7 @@ export function createBackupExport(items: ExportDataItem[], sources: ExportSourc
       else if (key === StorageKey.MyCopilots) report.copilots = true
       else if (key === StorageKey.Notes) report.notes = true
       else if (key === StorageKey.Tasks) report.tasks = true
+      else if (key === StorageKey.BookMarks || key === StorageKey.RecentBooks) report.reading = true
       else if (key.startsWith('session:')) report.chats++
       yield `,${JSON.stringify(key)}:${json}`
     }

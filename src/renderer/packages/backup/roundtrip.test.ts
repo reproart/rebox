@@ -209,3 +209,51 @@ describe('export -> import round trip', () => {
     await expect(inspectArchive(out)).rejects.toThrow(/damaged|checksum|crc|invalid/i)
   })
 })
+
+describe('highlights, bookmarks and books', () => {
+  const highlight = (id: string) => ({ id, chapter: 1, text: id, prefix: '', suffix: '', createdAt: 1 })
+  const marks = (id: string) => ({ '/book.epub': { highlights: [highlight(id)], bookmarks: [] } })
+
+  async function restore(items: ExportDataItem[], into: Profile) {
+    const from = new Profile(path.join(root, 'from'))
+    from.kv.set('book-marks', marks('theirs'))
+    from.kv.set('recent-books', [
+      { path: '/book.epub', title: 'B', author: '', cover: '', chapter: 2, at: 0, progress: 0.2, openedAt: 1 },
+    ])
+    let json = ''
+    const { createBackupExport } = await import('./export')
+    const { generate, report } = createBackupExport(items, from.sources())
+    for await (const piece of generate()) json += piece
+    const prepared = await prepareImport(JSON.parse(json), {
+      getAllKeys: async () => [...into.kv.keys()],
+      hasChat: async () => false,
+    }).catch(() => null)
+    const deps = into.deps(null)
+    if (prepared) expect((await applyImport(prepared, deps)).ok).toBe(true)
+    return { report, plan: prepared?.plan, undo: deps.undoSaved, deps }
+  }
+
+  it('are added to the ones of this profile, and the undo takes them out again', async () => {
+    const into = new Profile(path.join(root, 'into'))
+    into.kv.set('book-marks', marks('mine'))
+    const { report, plan, undo, deps } = await restore([ExportDataItem.Reading], into)
+    expect(report.reading).toBe(true)
+    expect(plan?.reading).toBe(true)
+    const ids = () => (into.kv.get('book-marks') as ReturnType<typeof marks>)['/book.epub'].highlights.map((h) => h.id)
+    expect(ids().sort()).toEqual(['mine', 'theirs'])
+    expect(into.kv.get('recent-books')).toHaveLength(1)
+
+    const { parseUndoLog, undoImport } = await import('./import')
+    expect(await undoImport(parseUndoLog(undo)!, deps)).toEqual([])
+    expect(ids()).toEqual(['mine'])
+    expect(into.kv.has('recent-books')).toBe(false)
+  })
+
+  it('are left out when not asked for', async () => {
+    const into = new Profile(path.join(root, 'into'))
+    const { report, plan } = await restore([ExportDataItem.Conversations], into)
+    expect(report.reading).toBeUndefined()
+    expect(plan?.reading).toBeFalsy()
+    expect(into.kv.has('book-marks')).toBe(false)
+  })
+})

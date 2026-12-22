@@ -1,4 +1,5 @@
 import type { SessionMetaRecord } from '@shared/types'
+import { mergeBookMarks, mergeRecentBooks } from '@/packages/reading-data'
 import { StorageKey } from '@/storage/StoreStorage'
 
 /**
@@ -19,6 +20,8 @@ export function isImportableKey(key: string): boolean {
     key === StorageKey.MyCopilots ||
     key === StorageKey.Notes ||
     key === StorageKey.Tasks ||
+    key === StorageKey.BookMarks ||
+    key === StorageKey.RecentBooks ||
     key === StorageKey.ChatSessionSettings ||
     key === StorageKey.PictureSessionSettings ||
     (key.startsWith('session:') && key.length > 'session:'.length)
@@ -30,6 +33,8 @@ export interface ImportPlan {
   copilots: boolean
   notes?: boolean
   tasks?: boolean
+  /** highlights, bookmarks and opened books: added to the ones here, not in their place */
+  reading?: boolean
   chatSettings: boolean
   chats: { newIds: string[]; replacedIds: string[] }
   chatList: SessionMetaRecord[]
@@ -100,6 +105,14 @@ export async function prepareImport(
     } else if (key === StorageKey.Tasks) {
       if (!Array.isArray(value)) throw new ImportError('The scheduled tasks in the file are not valid')
       plan.tasks = true
+    } else if (key === StorageKey.BookMarks || key === StorageKey.RecentBooks) {
+      // an empty profile writes null for a key it has only asked for
+      if (value === null) continue
+      if (key === StorageKey.BookMarks ? !isObject(value) : !Array.isArray(value)) {
+        plan.dropped.push(key)
+        continue
+      }
+      plan.reading = true
     } else if (key === StorageKey.ChatSessionSettings || key === StorageKey.PictureSessionSettings) {
       if (!isObject(value)) {
         plan.dropped.push(key)
@@ -148,6 +161,13 @@ interface UndoLog {
   /** chat list entries the import added */
   createdChats: string[]
   blobs: boolean
+}
+
+/** What is written for a key: highlights and books are added to the ones here, everything else takes their place */
+async function restored(key: string, value: unknown, deps: ImportDeps): Promise<unknown> {
+  if (key === StorageKey.BookMarks) return mergeBookMarks(await deps.getItem(key), value)
+  if (key === StorageKey.RecentBooks) return mergeRecentBooks(await deps.getItem(key), value)
+  return value
 }
 
 /** Settings go last: if anything before failed, they were never touched. */
@@ -212,7 +232,7 @@ export async function applyImport(prepared: PreparedImport, deps: ImportDeps): P
       await deps.importBlobs()
     }
     for (const key of writeOrder([...writes.keys()])) {
-      await deps.setItem(key, writes.get(key))
+      await deps.setItem(key, await restored(key, writes.get(key), deps))
       written++
     }
     for (const record of plan.chatList) {

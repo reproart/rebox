@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { BOOK_MARKS_MAX, uiStore } from '@/stores/uiStore'
+import { uiStore } from '@/stores/uiStore'
+import { BOOK_MARKS_MAX } from './reading-data'
 
 const highlight = (id: string) => ({ id, chapter: 1, text: id, prefix: '', suffix: '', createdAt: 1 })
 const bookmark = (id: string) => ({ id, chapter: 2, at: 0.5, label: id, createdAt: 1 })

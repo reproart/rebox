@@ -330,6 +330,7 @@ const ImportExportDataSection = () => {
     ExportDataItem.Setting,
     ExportDataItem.Conversations,
     ExportDataItem.Copilot,
+    ExportDataItem.Reading,
   ])
 
   const isLoading = isExporting || isImporting
@@ -402,6 +403,7 @@ const ImportExportDataSection = () => {
           { label: t('API KEY & License'), value: ExportDataItem.Key },
           { label: t('Chat History'), value: ExportDataItem.Conversations },
           { label: t('My Copilots'), value: ExportDataItem.Copilot },
+          { label: t('Highlights, bookmarks and books'), value: ExportDataItem.Reading },
         ].map(({ label, value }) => (
           <Checkbox
             key={value}
@@ -462,6 +464,7 @@ const ImportExportDataSection = () => {
                 {t('Chats: {{count}}', { count: exportReport.chats })}
                 {exportReport.settings ? ` · ${t('Settings')}` : ''}
                 {exportReport.copilots ? ` · ${t('My Copilots')}` : ''}
+                {exportReport.reading ? ` · ${t('Highlights, bookmarks and books')}` : ''}
                 {exportReport.blobs ? ` · ${t('Attachments: {{count}}', { count: exportReport.blobs })}` : ''}
               </Text>
               {exportReport.skipped.map((entry) => (

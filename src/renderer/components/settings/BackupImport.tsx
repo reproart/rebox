@@ -244,6 +244,7 @@ const PreviewLines: FC<{ plan: ImportPlan }> = ({ plan }) => {
   const lines: string[] = []
   if (plan.settings) lines.push(t('Settings (replaced)'))
   if (plan.copilots) lines.push(t('My Copilots (replaced)'))
+  if (plan.reading) lines.push(t('Highlights, bookmarks and books (added to yours)'))
   const { newIds, replacedIds } = plan.chats
   if (newIds.length + replacedIds.length > 0) {
     lines.push(
