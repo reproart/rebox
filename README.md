@@ -74,6 +74,10 @@ sudo apt install ./rebox-<version>-amd64.deb
 
 AppImage on Ubuntu 24.04 needs `sudo apt install libfuse2t64`.
 
+macOS 13 (Ventura) or newer is needed (since Rebox 0.1.140; 0.1.139 is the last one for macOS 12).
+On Linux, Rebox runs natively on Wayland where the session is Wayland; `rebox --ozone-platform=x11`
+runs it through X11 as earlier versions did.
+
 macOS builds are only ad-hoc signed (no Apple Developer ID). macOS will say the app "is damaged" or
 "cannot be verified"; after copying it to Applications run `xattr -cr /Applications/Rebox.app`
 (or right-click → Open).

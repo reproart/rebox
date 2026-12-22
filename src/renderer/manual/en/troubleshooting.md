@@ -44,6 +44,10 @@ If the site shows an anti-bot check ("Just a moment…", "Performing security ve
 
 On Ubuntu 24.04: `sudo apt install libfuse2t64`.
 
+## Linux with Wayland: the window or the shortcut behaves differently
+
+Since 0.1.140 Rebox runs natively on Wayland (before, it went through the X11 layer). Text is sharper on scaled screens, but Wayland does not let an app choose where its window opens, and the global show/hide shortcut may not work. To run it through X11 as before, start it with `rebox --ozone-platform=x11`.
+
 ## macOS says the app is damaged or cannot be verified
 
 Builds are not notarized. After copying to Applications run `xattr -cr /Applications/Rebox.app`, or right-click → Open.

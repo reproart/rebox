@@ -437,9 +437,11 @@ async function createWindow() {
     return { action: 'deny' }
   })
 
-  // The microphone (voice input) is for the app's own page only, audio only; other permissions stay as they were
+  // The microphone (voice input) is for the app's own page only, audio only; capturing the screen is for nobody (the app
+  // has no use for it, and from Electron 45 it is asked for apart from `media`); other permissions stay as they were
   const appUrl = () => mainWindow?.webContents.getURL() ?? ''
   mainWindow.webContents.session.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    if (permission === 'display-capture') return callback(false)
     if (permission === 'media') {
       const d = details as { mediaTypes?: string[]; requestingUrl?: string }
       return callback(
@@ -449,6 +451,7 @@ async function createWindow() {
     callback(true)
   })
   mainWindow.webContents.session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
+    if ((permission as string) === 'display-capture') return false
     if (permission === 'media') {
       const d = details as { mediaType?: string; requestingUrl?: string }
       return isAppMicrophoneRequest(
