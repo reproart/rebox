@@ -12,8 +12,8 @@ import { useCopied } from '@/hooks/useCopied'
 import { navigateToSettings } from '@/modals/Settings'
 import { translateTexts } from '@/packages/translation'
 import * as settingActions from '@/stores/settingActions'
-import { useLanguage } from '@/stores/settingsStore'
-import LinkTargetBlank from '../common/Link'
+import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
+import { macMayBlockAddress } from '@/utils/local-network'
 
 const MAX_CHARS = 200
 const MAX_LINES = 3
@@ -141,6 +141,13 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const language = useLanguage()
+  // a provider the user added is known by the name given to it, not by the list of the built-in ones
+  const providerName = useSettingsStore(
+    (state) =>
+      aiProviderNameHash[msg.aiProvider as keyof typeof aiProviderNameHash] ||
+      state.customProviders?.find((p) => p.id === msg.aiProvider)?.name ||
+      'AI Provider'
+  )
   const [translatedText, setTranslatedText] = useState<string | null>(null)
   const [isTranslating, setIsTranslating] = useState(false)
 
@@ -226,9 +233,7 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
         <Trans
           i18nKey={httpStatusI18nKey}
           values={{
-            aiProvider: msg.aiProvider
-              ? aiProviderNameHash[msg.aiProvider as keyof typeof aiProviderNameHash]
-              : 'AI Provider',
+            aiProvider: providerName,
           }}
         />
       )
@@ -254,11 +259,9 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
     } else {
       tips.push(
         <Trans
-          i18nKey="Connection to {{aiProvider}} failed. This typically occurs due to incorrect configuration or {{aiProvider}} account issues. Please <buttonOpenSettings>check your settings</buttonOpenSettings> and verify your {{aiProvider}} account status, or purchase a <LinkToLicensePricing>Chatbox AI License</LinkToLicensePricing> to unlock all advanced models instantly without any configuration."
+          i18nKey="Connection to {{aiProvider}} failed. This usually means a wrong setting or a problem with your account. Please <buttonOpenSettings>check your settings</buttonOpenSettings> and the state of your {{aiProvider}} account."
           values={{
-            aiProvider: msg.aiProvider
-              ? aiProviderNameHash[msg.aiProvider as keyof typeof aiProviderNameHash]
-              : 'AI Provider',
+            aiProvider: providerName,
           }}
           components={{
             buttonOpenSettings: (
@@ -269,13 +272,6 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
                 }}
               />
             ),
-            LinkToLicensePricing: (
-              <LinkTargetBlank
-                className="!font-bold !text-gray-700 hover:!text-blue-600 transition-colors"
-                href={REBOX_HELP_URL}
-              />
-            ),
-            a: <a href={REBOX_HELP_URL} target="_blank" />,
           }}
         />
       )
@@ -293,14 +289,15 @@ export default function MessageErrTips(props: { msg: Message; onRetry?: () => vo
     if (proxy) {
       tips.push(<Trans i18nKey="network proxy error tips" values={{ proxy }} />)
     }
+    if (macMayBlockAddress(msg.errorExtra?.['host'])) {
+      tips.push(<span className="block mt-2">{t('mac local network tips')}</span>)
+    }
   } else if (msg.errorCode === 10003) {
     tips.push(
       <Trans
         i18nKey="ai provider no implemented paint tips"
         values={{
-          aiProvider: msg.aiProvider
-            ? aiProviderNameHash[msg.aiProvider as keyof typeof aiProviderNameHash]
-            : 'AI Provider',
+          aiProvider: providerName,
         }}
         components={[
           <Link

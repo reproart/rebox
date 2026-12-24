@@ -191,3 +191,9 @@ storybook-static
 
 tmp-*.md
 eval/results/
+
+# signing certificates and keys (docs/macos-signing.md): never in the repository
+*.p12
+*.p8
+*.cer
+*.certSigningRequest

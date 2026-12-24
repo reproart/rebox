@@ -61,6 +61,7 @@ import { getModelSettingUtil } from '@/packages/model-setting-utils'
 import platform from '@/platform'
 import { settingsStore, useLanguage, useProviderSettings, useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
+import { macMayBlockAddress } from '@/utils/local-network'
 import { type ModelTestState, testModelCapabilities } from '@/utils/model-tester'
 
 export const Route = createFileRoute('/settings/provider/$providerId')({
@@ -381,7 +382,12 @@ function ProviderSettings({ providerId }: { providerId: string }) {
       if (modelList.length) {
         setFetchedModels(modelList)
       } else {
-        addToast(t('Failed to fetch models'))
+        const host = providerSettings?.apiHost || baseInfo.defaultSettings?.apiHost
+        if (macMayBlockAddress(host)) {
+          addToast(`${t('Failed to fetch models')}. ${t('mac local network tips')}`, 15000)
+        } else {
+          addToast(t('Failed to fetch models'))
+        }
       }
       setFetchingModels(false)
     } catch (error) {

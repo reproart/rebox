@@ -48,6 +48,15 @@ On Ubuntu 24.04: `sudo apt install libfuse2t64`.
 
 Since 0.1.140 Rebox runs natively on Wayland (before, it went through the X11 layer). Text is sharper on scaled screens, but Wayland does not let an app choose where its window opens, and the global show/hide shortcut may not work. To run it through X11 as before, start it with `rebox --ozone-platform=x11`.
 
+## macOS: a server on your network does not answer
+
+The model list does not load, or a message ends with a network error, the server's log shows nothing, and the same server answers from another program or from `curl`. Since macOS 15 an app reaches other machines of your network only if you allow it:
+
+1. Open **System Settings → Privacy & Security → Local Network** and switch Rebox on (if it is on already, switch it off and on), then restart Rebox.
+2. **Rebox is not in the list?** macOS can fail to list an app without an Apple signature. Quit Rebox and start it from Terminal: `/Applications/Rebox.app/Contents/MacOS/Rebox`. A program started from Terminal needs no such permission, so this also tells you whether the permission is the cause.
+
+A server reached through a VPN is not on the local network for macOS and needs no permission.
+
 ## macOS says the app is damaged or cannot be verified
 
 Builds are not notarized. After copying to Applications run `xattr -cr /Applications/Rebox.app`, or right-click → Open.

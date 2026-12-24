@@ -40,6 +40,7 @@ mac:
   hardenedRuntime: true
   extendInfo:
     NSMicrophoneUsageDescription: Rebox uses the microphone for voice input, only when you press the microphone button. Recognition runs on this computer.
+    NSLocalNetworkUsageDescription: Rebox connects to the model servers and other services you set up on your own network.
   entitlements: assets/entitlements.mac.plist
   entitlementsInherit: assets/entitlements.mac.plist
   gatekeeperAssess: false

@@ -29,7 +29,7 @@ import type {
   StreamTextResult,
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
-import { ApiError, ChatboxAIAPIError } from './errors'
+import { ApiError, ChatboxAIAPIError, NetworkError } from './errors'
 import { effortAfterRejection, mergeProviderOptions, type ThinkingFamily, thinkingProviderOptions } from './thinking'
 import type {
   CallChatCompletionOptions,
@@ -736,7 +736,8 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
         : `: ${error.message}${cause && !error.message.includes(cause) ? ` (${cause})` : ''}`
       throw new ApiError(`Error from ${this.name}${context}${reason}`, responseBody, error.statusCode)
     }
-    if (error instanceof ApiError) {
+    // a network error keeps its kind: it says which server could not be reached, and the message shows what to check
+    if (error instanceof ApiError || error instanceof NetworkError) {
       throw error
     }
     if (error instanceof ChatboxAIAPIError) {
