@@ -3,17 +3,17 @@ import { IconNotes } from '@tabler/icons-react'
 import { useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { useHideSidebarAfterChoice } from '@/hooks/useHideSidebarAfterChoice'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { useNotes } from '@/hooks/useNotes'
 import { router } from '@/router'
-import { useUIStore } from '@/stores/uiStore'
 import { ScalableIcon } from '../common/ScalableIcon'
 
 /** The notes, pinned above the chats: one row that opens them */
 export function NotesEntry() {
   const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
-  const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  const hideSidebar = useHideSidebarAfterChoice()
   const { notes } = useNotes()
   const selected = useRouterState({ select: (s) => s.location.pathname }) === '/notes'
 
@@ -32,7 +32,7 @@ export function NotesEntry() {
       aria-label={t('Notes') ?? 'Notes'}
       onClick={() => {
         void router.navigate({ to: '/notes' })
-        if (isSmallScreen) setShowSidebar(false)
+        hideSidebar()
       }}
     >
       <ScalableIcon icon={IconNotes} size={16} className="text-chatbox-tint-secondary" />

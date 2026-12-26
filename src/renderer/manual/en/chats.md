@@ -4,7 +4,7 @@
 
 Every chat keeps its own model, tools and settings. The list on the left can be searched (`Ctrl/Cmd+K`); star a chat to keep it at the top. Rebox gives a new chat a short title in your language (3–7 words); you can turn that off in **Settings → Chat Settings**.
 
-**The sidebar.** In the desktop app, a double click on the chat's title (in the bar above the chat) hides the list on the left, and another one brings it back. A double click on the empty part of the bar still maximises the window, as in any app.
+**The sidebar.** In the desktop app, a double click on the chat's title (in the bar above the chat) hides the list on the left, and another one brings it back. A double click on the empty part of the bar still maximises the window, as in any app. If you would rather have the list out of the way by itself, turn on **Hide the sidebar after choosing an item in it** (*Conversation Settings*, the sliders icon under the input box, section *Interface*): picking a chat, Notes, Tasks or Books then closes it. It is one setting for the whole app and is off by default.
 
 **Reading mode.** A small arrow in the middle of the input box's top edge folds the box away, so nothing but the chat is left on the page, like in a book reader (it is faint until the pointer comes near). `Ctrl/Cmd+Shift+R` does the same. A thin bar with the arrow stays at the bottom (and a stop button while an answer is being written). Press the arrow, the shortcut, `Ctrl/Cmd+I`, or just start typing a letter, and the box is back, with the letter in it. A draft is kept while the box is folded. Opening another chat, quoting a passage or restarting the app also brings the box back: the mode is not remembered, so nobody has to wonder where to type.
 

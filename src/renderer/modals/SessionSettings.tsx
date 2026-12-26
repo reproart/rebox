@@ -50,6 +50,7 @@ import { threadNameAfterRename } from '@/utils/session-utils'
 import { getSessionMeta, mergeSettings } from '@/stores/sessionHelpers'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
+import { uiStore } from '@/stores/uiStore'
 import { getMessageText } from '../../shared/utils/message'
 
 const SessionSettingsModal = NiceModal.create(
@@ -79,6 +80,12 @@ const SessionSettingsModal = NiceModal.create(
         setSystemPrompt(systemMessage ? getMessageText(systemMessage) : '')
       }
     }, [session])
+
+    // of the whole app, not of this chat: kept here and applied with "Save" like the rest of the dialog
+    const [hideSidebar, setHideSidebar] = useState(false)
+    useEffect(() => {
+      if (modal.visible) setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
+    }, [modal.visible])
 
     const onReset = (event: React.MouseEvent) => {
       event.stopPropagation()
@@ -133,6 +140,8 @@ const SessionSettingsModal = NiceModal.create(
       if (!session || !editingData) {
         return
       }
+
+      uiStore.getState().setHideSidebarAfterChoice(hideSidebar)
 
       if (!disableAutoSave) {
         void updateSession(editingData.id, (s) => {
@@ -357,6 +366,20 @@ const SessionSettingsModal = NiceModal.create(
                   </Box>
                 ) : null}
               </Flex>
+            </Stack>
+
+            <Stack gap="xs">
+              <Text fw={600}>{t('Interface (all chats)')}</Text>
+              <Box p="sm" className="border border-solid border-chatbox-border-primary rounded-md">
+                <Switch
+                  label={t('Hide the sidebar after choosing an item in it')}
+                  labelPosition="left"
+                  styles={{ body: { justifyContent: 'space-between' } }}
+                  checked={hideSidebar}
+                  onChange={(e) => setHideSidebar(e.currentTarget.checked)}
+                  data-testid="hide-sidebar-after-choice"
+                />
+              </Box>
             </Stack>
           </Stack>
         </div>

@@ -112,6 +112,8 @@ export const uiStore = createStore(
         // reached in each; saved between runs, unlike the reading mode itself
         recentBooks: [] as RecentBook[],
         readingMoved: false,
+        // Rebox: the sidebar closes once something is chosen in its list (see hooks/useHideSidebarAfterChoice.ts)
+        hideSidebarAfterChoice: false,
         // Rebox: the highlights and bookmarks of each book, by the path of its file
         bookMarks: {} as Record<string, BookMarks>,
         // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
@@ -213,6 +215,8 @@ export const uiStore = createStore(
         closeSelectionSearch: () => set({ selectionSearch: null }),
 
         setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),
+
+        setHideSidebarAfterChoice: (hideSidebarAfterChoice: boolean) => set({ hideSidebarAfterChoice }),
 
         setShowSidebar: (showSidebar: boolean) => {
           set({ showSidebar })
@@ -395,6 +399,7 @@ export const uiStore = createStore(
         noteScrollSync: state.noteScrollSync,
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,
+        hideSidebarAfterChoice: state.hideSidebarAfterChoice,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,
       }),
       storage: safeStorage,

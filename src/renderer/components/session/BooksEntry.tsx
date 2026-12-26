@@ -3,6 +3,7 @@ import { IconBook2 } from '@tabler/icons-react'
 import { useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { useHideSidebarAfterChoice } from '@/hooks/useHideSidebarAfterChoice'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import platform from '@/platform'
 import { router } from '@/router'
@@ -13,7 +14,7 @@ import { ScalableIcon } from '../common/ScalableIcon'
 export function BooksEntry() {
   const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
-  const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  const hideSidebar = useHideSidebarAfterChoice()
   const count = useUIStore((s) => s.recentBooks.length)
   const selected = useRouterState({ select: (s) => s.location.pathname }) === '/books'
   if (platform.type !== 'desktop') return null
@@ -34,7 +35,7 @@ export function BooksEntry() {
       data-testid="books-entry"
       onClick={() => {
         void router.navigate({ to: '/books' })
-        if (isSmallScreen) setShowSidebar(false)
+        hideSidebar()
       }}
     >
       <ScalableIcon icon={IconBook2} size={16} className="text-chatbox-tint-secondary" />

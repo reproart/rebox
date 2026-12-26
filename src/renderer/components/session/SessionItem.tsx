@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { displayName } from '@shared/tags'
+import { useHideSidebarAfterChoice } from '@/hooks/useHideSidebarAfterChoice'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { router } from '@/router'
 import {
@@ -27,14 +28,12 @@ export interface Props {
 function SessionItem(props: Props) {
   const { session, selected } = props
   const { t } = useTranslation()
-  const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  const hideSidebar = useHideSidebarAfterChoice()
   // this chat was just clicked and is still being drawn
   const opening = useUIStore((s) => s.openingSessionId === session.id)
   const onClick = () => {
     switchCurrentSession(session.id, { showProgress: true })
-    if (isSmallScreen) {
-      setShowSidebar(false)
-    }
+    hideSidebar()
   }
   const isSmallScreen = useIsSmallScreen()
   // const smallSize = theme.typography.pxToRem(20)

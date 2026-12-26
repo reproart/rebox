@@ -3,18 +3,18 @@ import { IconCalendarClock } from '@tabler/icons-react'
 import { useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { useHideSidebarAfterChoice } from '@/hooks/useHideSidebarAfterChoice'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { useTasks } from '@/hooks/useTasks'
 import platform from '@/platform'
 import { router } from '@/router'
-import { useUIStore } from '@/stores/uiStore'
 import { ScalableIcon } from '../common/ScalableIcon'
 
 /** The scheduled tasks, pinned under the notes: one row that opens them (desktop only: the window runs them) */
 export function TasksEntry() {
   const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
-  const setShowSidebar = useUIStore((s) => s.setShowSidebar)
+  const hideSidebar = useHideSidebarAfterChoice()
   const { tasks } = useTasks()
   const selected = useRouterState({ select: (s) => s.location.pathname }) === '/tasks'
   if (platform.type !== 'desktop') return null
@@ -35,7 +35,7 @@ export function TasksEntry() {
       aria-label={t('Tasks') ?? 'Tasks'}
       onClick={() => {
         void router.navigate({ to: '/tasks' })
-        if (isSmallScreen) setShowSidebar(false)
+        hideSidebar()
       }}
     >
       <ScalableIcon icon={IconCalendarClock} size={16} className="text-chatbox-tint-secondary" />
