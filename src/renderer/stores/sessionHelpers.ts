@@ -673,6 +673,10 @@ function _searchSessions(regexp: RegExp | null, s: Session, onlyTelegram = false
   return matchedMessages.map((m) => migrateMessage(m))
 }
 
+/** Every message of a chat and of its earlier chapters that a search looks at */
+export const searchableMessages = (session: Session, onlyTelegram = false) =>
+  _searchSessions(null, session, onlyTelegram)
+
 const SEARCH_PAGE_SIZE = 30
 const SEARCH_RESULT_LIMIT = 50
 

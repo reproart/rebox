@@ -1,7 +1,19 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
-import { cancelDownload, downloadModel, getStatus, validateModelDir } from './index'
+import { cancelDownload, downloadModel, getLocalEncoder, getStatus, validateModelDir } from './index'
+import { createScorer } from './score'
 
 export function registerLocalEmbeddingsHandlers() {
+  // the chats' search by meaning: null when the model is not installed
+  const score = createScorer()
+  ipcMain.handle('local-embeddings:score', async (_event, query: unknown, texts: unknown) => {
+    const encode = await getLocalEncoder()
+    if (!encode || typeof query !== 'string' || !Array.isArray(texts)) return null
+    return score(
+      encode,
+      query,
+      texts.slice(0, 5000).map((t) => String(t))
+    )
+  })
   ipcMain.handle('local-embeddings:status', () => getStatus())
   ipcMain.handle('local-embeddings:download', async () => {
     void downloadModel() // runs in the background; the renderer polls the status

@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { cn } from '@/lib/utils'
 import { currentSessionIdAtom } from '@/stores/atoms'
+import { type MeaningHit, searchByMeaning } from '@/packages/meaning-search'
 import { searchSessions } from '@/stores/sessionHelpers'
 import { useUIStore } from '@/stores/uiStore'
 import * as scrollActions from '../stores/scrollActions'
@@ -28,6 +29,13 @@ export default function SearchDialog(props: Props) {
   const [searchInput, _setSearchInput] = useState('')
   const [searchResult, setSearchResult] = useState<Session[]>([])
   const [searchResultMarks, setSearchResultMarks] = useState<string[]>([])
+  // messages that say the thing in other words, found after the ones with the very words
+  const [meaning, setMeaning] = useState<{ hits: MeaningHit[]; status: 'idle' | 'running' | 'done' | 'no-model' }>({
+    hits: [],
+    status: 'idle',
+  })
+  // the number of the search that is wanted: what an earlier one still finds is dropped
+  const run = useRef(0)
   const theme = useTheme()
   const { t } = useTranslation()
   const ref = useRef<HTMLInputElement>(null)
@@ -42,26 +50,76 @@ export default function SearchDialog(props: Props) {
       }, 200) // 延迟200毫秒，等待组件元素挂载完成
     }
   }, [open])
+  useEffect(() => {
+    if (!open) run.current++
+  }, [open])
   const onSearchInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget.value
+    run.current++
     setMode('command')
     _setSearchInput(input)
   }
-  const onSearchClick = (flag: 'current-session' | 'global') => {
+  const onSearchClick = async (flag: 'current-session' | 'global') => {
     if (!searchInput.trim()) return
+    const mine = ++run.current
+    const stale = () => run.current !== mine
     setMode('search-result')
     setSearchResult([])
+    setMeaning({ hits: [], status: 'idle' })
     setLoading(true)
     if (flag === 'current-session' && !currentSessionId) {
       setLoading(false)
       return
     }
-    searchSessions(searchInput, flag === 'current-session' ? (currentSessionId ?? undefined) : undefined, (batches) => {
+    const sessionId = flag === 'current-session' ? (currentSessionId ?? undefined) : undefined
+    const shown = new Set<string>()
+    const byWords = searchSessions(searchInput, sessionId, (batches) => {
+      if (stale()) return
+      for (const found of batches) for (const m of found.messages) shown.add(`${found.id}:${m.id}`)
       setSearchResult((prev) => [...prev, ...batches])
     })
     setSearchResultMarks([searchInput])
     setLoading(false)
     ref.current?.select() // 搜索后全选输入框，方便删除回退
+    try {
+      await byWords
+      if (stale()) return
+      setMeaning({ hits: [], status: 'running' })
+      const status = await searchByMeaning(searchInput, {
+        sessionId,
+        exclude: shown,
+        stale,
+        onResult: (hits) => !stale() && setMeaning({ hits, status: 'running' }),
+      })
+      if (!stale()) setMeaning((prev) => ({ ...prev, status }))
+    } catch (e) {
+      console.error('search failed', e)
+      if (!stale()) setMeaning((prev) => ({ ...prev, status: 'done' }))
+    }
+  }
+  /** shows the message that was found, in its chat */
+  const jumpTo = (targetSessionId: string, targetMessageId: string) => {
+    const needsSwitch = currentSessionId !== targetSessionId
+
+    if (needsSwitch) {
+      switchCurrentSession(targetSessionId)
+    }
+
+    setOpen(false)
+
+    // Scroll with retry mechanism to ensure message is visible
+    const tryScroll = async (attempt = 0, maxAttempts = 10) => {
+      const delay = needsSwitch ? (attempt === 0 ? 300 : 200) : 100
+      await new Promise((resolve) => setTimeout(resolve, delay))
+
+      const success = await scrollActions.scrollToMessage(targetSessionId, targetMessageId)
+
+      if (!success && attempt < maxAttempts) {
+        tryScroll(attempt + 1, maxAttempts)
+      }
+    }
+
+    tryScroll()
   }
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (globalOnly && e.key === 'Enter' && searchInput.trim()) {
@@ -159,7 +217,7 @@ export default function SearchDialog(props: Props) {
             <BlockCodeCollapsedStateProvider defaultCollapsed={true}>
               <Mark marks={[searchInput]}>
                 <CommandList>
-                  <CommandEmpty>{t('No results found')}</CommandEmpty>
+                  {meaning.status !== 'running' && <CommandEmpty>{t('No results found')}</CommandEmpty>}
                   {searchResult.map((result, i) => (
                     <CommandGroup
                       key={i}
@@ -177,31 +235,7 @@ export default function SearchDialog(props: Props) {
                             'cursor-pointer',
                             'bg-opacity-50'
                           )}
-                          onSelect={() => {
-                            const targetSessionId = result.id
-                            const targetMessageId = message.id
-                            const needsSwitch = currentSessionId !== targetSessionId
-
-                            if (needsSwitch) {
-                              switchCurrentSession(targetSessionId)
-                            }
-
-                            setOpen(false)
-
-                            // Scroll with retry mechanism to ensure message is visible
-                            const tryScroll = async (attempt = 0, maxAttempts = 10) => {
-                              const delay = needsSwitch ? (attempt === 0 ? 300 : 200) : 100
-                              await new Promise((resolve) => setTimeout(resolve, delay))
-
-                              const success = await scrollActions.scrollToMessage(targetSessionId, targetMessageId)
-
-                              if (!success && attempt < maxAttempts) {
-                                tryScroll(attempt + 1, maxAttempts)
-                              }
-                            }
-
-                            tryScroll()
-                          }}
+                          onSelect={() => jumpTo(result.id, message.id)}
                         >
                           {/* 下面这个隐藏元素，是为了避免这个问题：
                                                         当搜索结果列表中出现重复的元素（相同的消息），此时键盘上下键选中第二条重复消息，继续按向下键会错误切换到第一条重复消息；并且当选中其中一条消息时，重复的消息同样会有选中的显示样式。
@@ -225,6 +259,56 @@ export default function SearchDialog(props: Props) {
                       ))}
                     </CommandGroup>
                   ))}
+                  {meaning.hits.length > 0 && (
+                    <CommandGroup
+                      heading={t('Found by meaning')}
+                      className={cn(
+                        'no-mark [&_[cmdk-group-heading]]:font-bold',
+                        '[&_[cmdk-group-heading]]:opacity-50'
+                      )}
+                    >
+                      {meaning.hits.map((hit) => (
+                        <CommandItem
+                          key={`${hit.session.id}:${hit.message.id}`}
+                          value={`meaning-${hit.session.id}-${hit.message.id}`}
+                          className={cn(
+                            theme.palette.mode === 'dark' ? 'bg-slate-600' : 'bg-slate-50',
+                            theme.palette.mode === 'dark' ? 'aria-selected:bg-slate-500' : 'aria-selected:bg-slate-200',
+                            'my-1 cursor-pointer flex-col items-stretch bg-opacity-50'
+                          )}
+                          onSelect={() => jumpTo(hit.session.id, hit.message.id)}
+                        >
+                          <div className="no-mark-text text-xs opacity-60" data-testid="meaning-hit">
+                            {t('Chat')} "{hit.session.name}" · {Math.round(hit.similarity * 100)}%
+                          </div>
+                          {/* the part of the message that matched, not the whole of it */}
+                          <Message
+                            id={hit.message.id}
+                            key={`meaning-${hit.message.id}`}
+                            sessionId={hit.session.id}
+                            sessionType={hit.session.type || 'chat'}
+                            msg={{ ...hit.message, contentParts: [{ type: 'text', text: hit.passage }] }}
+                            className="w-full"
+                            buttonGroup="none"
+                            small
+                            assistantAvatarKey={hit.session.assistantAvatarKey}
+                            sessionPicUrl={hit.session.picUrl}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                  {meaning.status === 'running' && (
+                    <div className="flex items-center justify-center gap-2 py-2 text-xs opacity-60">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      {t('Searching by meaning…')}
+                    </div>
+                  )}
+                  {meaning.status === 'no-model' && (
+                    <div className="px-2 py-2 text-xs opacity-60">
+                      {t('Install the local embedding model (Settings → Knowledge Base) to search by meaning too.')}
+                    </div>
+                  )}
                 </CommandList>
               </Mark>
             </BlockCodeCollapsedStateProvider>

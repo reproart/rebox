@@ -9,7 +9,8 @@ export default function Mark(props: { children: string | ReactElement; marks: st
       return
     }
     const markInstance = new markjs(ref.current)
-    markInstance.mark(marks)
+    // what is marked so is the window's own words (a heading), not what was found
+    markInstance.mark(marks, { exclude: ['.no-mark > [cmdk-group-heading]', '.no-mark-text'] })
   }, [children, ref.current, marks])
   return <div ref={ref}>{children}</div>
 }

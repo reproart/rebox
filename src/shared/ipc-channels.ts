@@ -84,6 +84,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'local-embeddings:cancel',
   'local-embeddings:choose-folder',
   'local-embeddings:download',
+  'local-embeddings:score',
   'local-embeddings:status',
   'local-embeddings:validate',
   'mcp:stdio-transport:close',

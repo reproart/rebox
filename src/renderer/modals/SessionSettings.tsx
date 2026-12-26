@@ -84,10 +84,12 @@ const SessionSettingsModal = NiceModal.create(
     // of the whole app, not of this chat: kept here and applied with "Save" like the rest of the dialog
     const [hideSidebar, setHideSidebar] = useState(false)
     const [clickPaging, setClickPaging] = useState(true)
+    const [wideText, setWideText] = useState(false)
     useEffect(() => {
       if (!modal.visible) return
       setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
       setClickPaging(settingsStore.getState().readerClickPaging !== false)
+      setWideText(uiStore.getState().widthFull)
     }, [modal.visible])
 
     const onReset = (event: React.MouseEvent) => {
@@ -145,6 +147,7 @@ const SessionSettingsModal = NiceModal.create(
       }
 
       uiStore.getState().setHideSidebarAfterChoice(hideSidebar)
+      uiStore.getState().setWidthFull(wideText)
       if (clickPaging !== (settingsStore.getState().readerClickPaging !== false)) {
         settingsStore.getState().setSettings({ readerClickPaging: clickPaging })
       }
@@ -393,6 +396,15 @@ const SessionSettingsModal = NiceModal.create(
                   checked={clickPaging}
                   onChange={(e) => setClickPaging(e.currentTarget.checked)}
                   data-testid="click-paging"
+                />
+                <Switch
+                  mt="sm"
+                  label={t('Wide text in chats and notes')}
+                  labelPosition="left"
+                  styles={{ body: { justifyContent: 'space-between' } }}
+                  checked={wideText}
+                  onChange={(e) => setWideText(e.currentTarget.checked)}
+                  data-testid="wide-text"
                 />
               </Box>
             </Stack>
