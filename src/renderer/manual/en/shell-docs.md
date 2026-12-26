@@ -15,20 +15,21 @@ The folder for a command is the first folder you shared with Files, or your home
 
 ## Docs: fast search in notes and documents
 
-**Docs** gives the model a ranked keyword search and section-by-section reading of the **notes and documentation in the folders you shared with Files**. It is read-only and needs no indexing step or embedding model.
+**Docs** gives the model a ranked search and section-by-section reading of the **notes and documentation in the folders you shared with Files**. It is read-only and needs no indexing step.
 
 - Turn it on in **Settings → MCP → Docs** (it asks for a folder first if there is none).
 - It reads Markdown and text files (`.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.org`); hidden folders, `node_modules`, links out of the folder, files over 2 MB and anything over 5000 files are skipped.
 - Tools: `docs_search` (the best passages, each with its file and heading), `docs_read` (a file, or one section by its heading) and `docs_files` (what is indexed).
 - The index follows your files: a change shows up within a few seconds.
-- Search weighs path and heading words more than body words, ranks higher a passage that defines a name from your question (a setting, a function), and matches word forms in Russian and English.
+- **By words and by meaning.** With the local embedding model installed (**Settings → Knowledge Base**) the search compares the meaning too and finds a passage that says the thing in other words; it all happens on this computer, and the first search of a big folder takes a few seconds. Without the model only the words are compared.
+- The word search weighs path and heading words more than body words, ranks higher a passage that defines a name from your question (a setting, a function), and matches word forms in Russian and English.
 
 ### Docs or a knowledge base?
 
 | | Docs | Knowledge base |
 |---|---|---|
 | Setup | none (uses the Files folders) | models, indexing |
-| Search | keywords, exact names | meaning + keywords |
+| Search | keywords, exact names; meaning with the local model | meaning + keywords |
 | Formats | Markdown and text | PDF, Word, Excel, PowerPoint, EPUB, text, images |
 | Cost | free, instant | embeddings take time (and money with a cloud model) |
 

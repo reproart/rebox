@@ -64,7 +64,7 @@ export function tokenizeWords(text: string): string[] {
   return rawWords(text).map(stemWord)
 }
 
-function isInformative(word: string): boolean {
+export function isInformative(word: string): boolean {
   return (word.length >= 3 || /^\p{N}+$/u.test(word)) && !STOPWORDS.has(word)
 }
 

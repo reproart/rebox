@@ -3,9 +3,9 @@ import { stat } from 'node:fs/promises'
 import { dialog, ipcMain, shell } from 'electron'
 import type { FolderNoteSearch, NotesFolderStatus } from '../shared/notes-folder'
 import { extractTags } from '../shared/tags'
-import { getLocalModel, isLocalEmbeddingInstalled } from './local-embeddings'
+import { getLocalEncoder } from './local-embeddings'
 import { NotesFolder } from './notes-folder'
-import { type Encoder, NotesSearchIndex } from './notes-semantic'
+import { NotesSearchIndex } from './notes-semantic'
 import { getSettings } from './store-node'
 
 /** The folder chosen in the settings, or null (read on every call: the setting may change any time) */
@@ -20,21 +20,10 @@ const need = (): NotesFolder => {
   return folder
 }
 
-/** The embedding model, or null when it is not installed (the search then compares words only) */
-async function encoder(): Promise<Encoder | null> {
-  if (!(await isLocalEmbeddingInstalled())) return null
-  try {
-    const model = await getLocalModel()
-    return (text) => model.encode(text)
-  } catch {
-    return null
-  }
-}
-
 let index: { root: string; value: NotesSearchIndex } | null = null
 function searchIndex(folder: NotesFolder): NotesSearchIndex {
   if (!index || index.root !== folder.root)
-    index = { root: folder.root, value: new NotesSearchIndex(folder, encoder, extractTags) }
+    index = { root: folder.root, value: new NotesSearchIndex(folder, getLocalEncoder, extractTags) }
   return index.value
 }
 

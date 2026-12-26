@@ -104,7 +104,11 @@ ipcMain.handle('mcp:stdio-transport:create', async (event, serverParams: StdioSe
   } else if (serverParams.command === DOCS_SERVER_COMMAND) {
     // Rebox's built-in Docs server: in this process, read-only
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-    await createDocsServer({ folders: serverParams.args ?? [] }).connect(serverSide)
+    await createDocsServer({
+      folders: serverParams.args ?? [],
+      // loaded when a search is made: the module needs the app, and the model is large
+      getEncoder: async () => (await import('../local-embeddings')).getLocalEncoder(),
+    }).connect(serverSide)
     transport = clientSide
   } else if (serverParams.command === FILES_SERVER_COMMAND) {
     // Rebox's built-in Files server runs in this process; the renderer talks to it like to any stdio server

@@ -166,6 +166,18 @@ export async function isLocalEmbeddingInstalled(): Promise<boolean> {
   return isModelDir(getModelDir())
 }
 
+/** The model as a plain function for the searches by meaning, or null when it is not installed or does not load */
+export async function getLocalEncoder(): Promise<((text: string) => Float32Array) | null> {
+  if (!(await isLocalEmbeddingInstalled())) return null
+  try {
+    const model = await getLocalModel()
+    return (text) => model.encode(text)
+  } catch (e) {
+    log.warn('the local embedding model did not load', e)
+    return null
+  }
+}
+
 /** AI SDK embedding model backed by the local model2vec model. */
 export function createLocalEmbeddingModel(): EmbeddingModel {
   return {

@@ -1,6 +1,8 @@
 import type { Dirent } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { DEFAULT_COSINE_THRESHOLD, isInformative, RRF_K } from '../knowledge-base/hybrid-search'
+import type { Encoder } from '../notes-semantic'
 
 /**
  * The index behind the Docs MCP server (see docs-server.ts): notes and documentation split into
@@ -14,6 +16,9 @@ import path from 'node:path'
  * - Words of the path and heading count FIELD times as much as body words.
  * - A passage whose heading or key lines define an identifier named in the query ranks higher, and
  *   so does one whose path has a folder or file name the query names.
+ * - With the local embedding model the passages are compared by meaning too: the two rankings are fused by their ranks
+ *   (RRF, as the knowledge base does), so a passage that shares no word with the query can be found. A passage that
+ *   defines a name the query spells out stays ahead. Vectors are kept in memory and made again only for changed files.
  */
 
 export const DOC_EXTENSIONS = new Set(['.md', '.markdown', '.txt', '.rst', '.adoc', '.org'])
@@ -21,6 +26,10 @@ const SKIP_DIRS = new Set(['node_modules', '__pycache__', 'venv', 'dist', 'build
 export const MAX_FILES = 5000
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
 const MAX_CHARS = 1500
+/** How many passages of each ranking are fused, as a multiple of the number asked for */
+const CANDIDATES = 8
+/** Making vectors lets other work run after this many passages */
+const YIELD_EVERY = 100
 const WORD = /[0-9A-Za-zА-Яа-яЁё_.-]+/g
 
 export interface Passage {
@@ -31,6 +40,26 @@ export interface Passage {
   text: string
   /** identifiers the passage defines (heading words, KEY= lines), lowercased */
   defines: string[]
+}
+
+export type Hit = Passage & {
+  /** the BM25 score of the words; 0 when only the meaning matched */
+  score: number
+  by: 'words' | 'meaning' | 'both'
+  /** cosine to the query, when the meaning matched */
+  similarity?: number
+}
+
+/** The vectors of the query and of every passage, in the order of the passages */
+export interface Meaning {
+  query: Float32Array
+  passages: Float32Array[]
+}
+
+const dot = (a: Float32Array, b: Float32Array) => {
+  let s = 0
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i]
+  return s
 }
 
 export function words(text: string): string[] {
@@ -214,18 +243,20 @@ export class DocsIndex {
     for (const [part, ids] of [...this.places]) if (ids.size >= n / 4) this.places.delete(part)
   }
 
-  search(query: string, k = 5, pathPart?: string, k1 = 1.4, b = 0.75): (Passage & { score: number })[] {
+  search(query: string, k = 5, pathPart?: string, meaning?: Meaning, k1 = 1.4, b = 0.75): Hit[] {
     const q = new Map<string, number>()
-    for (const w of words(query)) q.set(w, (q.get(w) ?? 0) + 1)
+    // beside the meaning, the words that say nothing by themselves ("как", "the") would only push their own noise up
+    for (const w of words(query)) if (!meaning || isInformative(w)) q.set(w, (q.get(w) ?? 0) + 1)
     const knobHits = new Set<number>()
     const placeHits = new Set<number>()
     for (const w of q.keys()) {
       for (const i of this.knobs.get(w) ?? []) knobHits.add(i)
       for (const i of this.places.get(w) ?? []) placeHits.add(i)
     }
+    const within = (i: number) => !pathPart || this.passages[i].path.toLowerCase().includes(pathPart.toLowerCase())
     const scored: { s: number; i: number }[] = []
     this.tf.forEach((tf, i) => {
-      if (pathPart && !this.passages[i].path.toLowerCase().includes(pathPart.toLowerCase())) return
+      if (!within(i)) return
       let s = 0
       for (const [w, qn] of q) {
         const f = tf.get(w)
@@ -240,7 +271,35 @@ export class DocsIndex {
       }
     })
     scored.sort((a, b2) => b2.s - a.s || a.i - b2.i)
-    return scored.slice(0, k).map(({ s, i }) => ({ ...this.passages[i], score: Math.round(s * 100) / 100 }))
+    const hit = (i: number, s: number, cosine?: number): Hit => ({
+      ...this.passages[i],
+      score: Math.round(s * 100) / 100,
+      by: cosine === undefined ? 'words' : s > 0 ? 'both' : 'meaning',
+      ...(cosine === undefined ? {} : { similarity: Math.round(cosine * 100) / 100 }),
+    })
+    if (!meaning) return scored.slice(0, k).map(({ s, i }) => hit(i, s))
+
+    const near: { cosine: number; i: number }[] = []
+    meaning.passages.forEach((vec, i) => {
+      if (!within(i)) return
+      const cosine = dot(meaning.query, vec)
+      if (cosine >= DEFAULT_COSINE_THRESHOLD) near.push({ cosine, i })
+    })
+    near.sort((a, b2) => b2.cosine - a.cosine || a.i - b2.i)
+
+    const found = new Map<number, { rank: number; s: number; cosine?: number }>()
+    scored.slice(0, k * CANDIDATES).forEach(({ s, i }, r) => {
+      // what defines a name the query spells out stays ahead of what is merely alike
+      found.set(i, { rank: 1 / (RRF_K + r + 1) + (knobHits.has(i) ? 1 : 0), s })
+    })
+    near.slice(0, k * CANDIDATES).forEach(({ cosine, i }, r) => {
+      const known = found.get(i) ?? { rank: 0, s: 0 }
+      found.set(i, { ...known, rank: known.rank + 1 / (RRF_K + r + 1), cosine })
+    })
+    return [...found]
+      .sort(([i, a], [j, b2]) => b2.rank - a.rank || i - j)
+      .slice(0, k)
+      .map(([i, f]) => hit(i, f.s, f.cosine))
   }
 }
 
@@ -273,11 +332,29 @@ export class DocsLibrary {
   private signature = ''
   private checkedAt = 0
   private pending: Promise<DocsIndex> | null = null
+  /** by the passage itself: a file that is read again has new passages, and new vectors are made for those */
+  private vectors = new WeakMap<Passage, Float32Array>()
 
   constructor(
     private readonly roots: string[],
     private readonly recheckMs = 3000
   ) {}
+
+  /** The query and the passages of the index as vectors; those not made yet are made now */
+  async meaning(index: DocsIndex, query: string, encode: Encoder): Promise<Meaning> {
+    const passages: Float32Array[] = []
+    let made = 0
+    for (const p of index.passages) {
+      let vec = this.vectors.get(p)
+      if (!vec) {
+        vec = encode(`${p.path.replace(/\.[^./]+$/, '')}\n${p.title}\n${p.text}`)
+        this.vectors.set(p, vec)
+        if (++made % YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve))
+      }
+      passages.push(vec)
+    }
+    return { query: encode(query), passages }
+  }
 
   get(): Promise<DocsIndex> {
     if (this.index && Date.now() - this.checkedAt < this.recheckMs) return Promise.resolve(this.index)

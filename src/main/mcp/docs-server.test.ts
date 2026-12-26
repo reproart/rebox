@@ -224,3 +224,76 @@ describe('docs server', () => {
     await fs.rm(empty, { recursive: true })
   })
 })
+
+describe('search by meaning', () => {
+  // words that mean the same share a dimension: a stand-in for a model that knows synonyms
+  const GROUPS = [
+    ['soup', 'borscht', 'суп', 'борщ'],
+    ['car', 'vehicle', 'машина', 'авто'],
+    ['port', 'socket'],
+  ]
+  const encode = (text: string) => {
+    const v = new Float32Array(GROUPS.length)
+    for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
+      const g = GROUPS.findIndex((group) => group.includes(word))
+      if (g >= 0) v[g] += 1
+    }
+    const norm = Math.hypot(...v)
+    return norm ? v.map((x) => x / norm) : v
+  }
+  const ask = async (query: string, getEncoder: (() => Promise<typeof encode | null>) | undefined) => {
+    const server = createDocsServer({ folders: [dir], recheckMs: 0, getEncoder })
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(b)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(a)
+    const r = (await client.callTool({ name: 'docs_search', arguments: { query } })) as { content: { text: string }[] }
+    return r.content[0].text
+  }
+
+  beforeEach(async () => {
+    await write('kitchen.md', '# Рецепт\n\nборщ со сметаной')
+    await write('garage.md', '# Garage\n\nthe vehicle needs oil')
+  })
+
+  it('finds a passage that shares no word with the query, and says so', async () => {
+    const text = await ask('soup', async () => encode)
+    expect(text).toContain('kitchen.md')
+    expect(text).toContain('(meaning 1)')
+    expect(text).not.toContain('garage.md')
+  })
+
+  it('without the model compares words only, and says that when nothing is found', async () => {
+    expect(await ask('soup', async () => null)).toContain('Only words were compared')
+    expect(await ask('vehicle', undefined)).toContain('(score ')
+    expect(
+      await ask('vehicle', async () => {
+        throw new Error('broken model')
+      })
+    ).toContain('garage.md')
+  })
+
+  it('keeps the passage that defines a name the query spells out ahead of what is only alike', async () => {
+    await write('about.md', '# Sockets\n\nsocket socket socket, nothing is set here')
+    const text = await ask('MEM_FRACTION socket', async () => encode)
+    expect(text.split('---')[0]).toContain('MEM_FRACTION=0.75')
+  })
+
+  it('takes up a file that changed', async () => {
+    const getEncoder = async () => encode
+    const server = createDocsServer({ folders: [dir], recheckMs: 0, getEncoder })
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(b)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(a)
+    const search = async () =>
+      (
+        (await client.callTool({ name: 'docs_search', arguments: { query: 'soup' } })) as {
+          content: { text: string }[]
+        }
+      ).content[0].text
+    expect(await search()).toContain('kitchen.md')
+    await write('kitchen.md', '# Рецепт\n\nтолько чай, без всего остального')
+    expect(await search()).not.toContain('kitchen.md')
+  })
+})

@@ -2,7 +2,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { DocsLibrary } from './docs-index'
+import type { Encoder } from '../notes-semantic'
+import { DocsLibrary, type Hit } from './docs-index'
 import { registerStrictTool } from './tool-args'
 
 /**
@@ -48,7 +49,16 @@ export function headingsOf(text: string): string[] {
   return out
 }
 
-export function createDocsServer(opts: { folders: string[]; recheckMs?: number }): McpServer {
+/** How a hit was found, when both the words and the meaning were compared */
+const matched = (h: Hit) =>
+  [h.by !== 'meaning' && 'words', h.similarity !== undefined && `meaning ${h.similarity}`].filter(Boolean).join(', ')
+
+export function createDocsServer(opts: {
+  folders: string[]
+  recheckMs?: number
+  /** the local embedding model, or null when it is not installed: the search then compares words only */
+  getEncoder?: () => Promise<Encoder | null>
+}): McpServer {
   const roots = opts.folders.map((f) => path.resolve(f))
   const library = new DocsLibrary(roots, opts.recheckMs)
   const server = new McpServer({ name: 'rebox-docs', version: '1.0.0' })
@@ -67,7 +77,7 @@ export function createDocsServer(opts: { folders: string[]; recheckMs?: number }
     {
       title: 'Search the notes and documentation',
       description:
-        "Search the notes and documentation in the shared folders (markdown and text files) for passages matching the query. Keyword search: use the words the text would use, including exact names (a setting, a function, a project). Returns the best passages with their file and heading; read more with docs_read. Use it before answering from memory about the user's own projects, settings and decisions, and cite the file.",
+        "Search the notes and documentation in the shared folders (markdown and text files) for passages matching the query. Compares the words and, when the local embedding model is installed, the meaning: ask in your own words, and spell exact names (a setting, a function, a project) as the text would. Returns the best passages with their file and heading; read more with docs_read. Use it before answering from memory about the user's own projects, settings and decisions, and cite the file.",
       inputSchema: {
         query: z.string().describe('keywords or a question'),
         k: z.number().int().min(1).max(20).optional().describe('how many passages (default 5, at most 20)'),
@@ -83,14 +93,22 @@ export function createDocsServer(opts: { folders: string[]; recheckMs?: number }
         if (!index.passages.length) {
           return result('No notes or documentation found in the shared folders (markdown and text files are indexed).')
         }
-        const hits = index.search(q, k ?? 5, only?.trim() || undefined)
-        if (!hits.length)
-          return result('No results. Try other words: exact names, or the words the documents would use.')
+        const encode = (await opts.getEncoder?.().catch(() => null)) ?? null
+        const meaning = encode ? await library.meaning(index, q, encode) : undefined
+        const hits = index.search(q, k ?? 5, only?.trim() || undefined, meaning)
+        if (!hits.length) {
+          return result(
+            meaning
+              ? 'No results. Nothing in the documents is close to this query: try other words or exact names.'
+              : 'No results. Only words were compared (the local embedding model is not installed): try exact names, or the words the documents would use.'
+          )
+        }
         return result(
           hits
             .map((h) => {
               const text = h.text.length <= SNIPPET_CHARS ? h.text : `${h.text.slice(0, SNIPPET_CHARS)} …`
-              return `[${h.path}${h.title ? ` > ${h.title}` : ''}] (score ${h.score})\n${text}`
+              const how = meaning ? matched(h) : `score ${h.score}`
+              return `[${h.path}${h.title ? ` > ${h.title}` : ''}] (${how})\n${text}`
             })
             .join('\n\n---\n\n')
         )
