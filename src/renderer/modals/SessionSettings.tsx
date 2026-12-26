@@ -83,8 +83,11 @@ const SessionSettingsModal = NiceModal.create(
 
     // of the whole app, not of this chat: kept here and applied with "Save" like the rest of the dialog
     const [hideSidebar, setHideSidebar] = useState(false)
+    const [clickPaging, setClickPaging] = useState(true)
     useEffect(() => {
-      if (modal.visible) setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
+      if (!modal.visible) return
+      setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
+      setClickPaging(settingsStore.getState().readerClickPaging !== false)
     }, [modal.visible])
 
     const onReset = (event: React.MouseEvent) => {
@@ -142,6 +145,9 @@ const SessionSettingsModal = NiceModal.create(
       }
 
       uiStore.getState().setHideSidebarAfterChoice(hideSidebar)
+      if (clickPaging !== (settingsStore.getState().readerClickPaging !== false)) {
+        settingsStore.getState().setSettings({ readerClickPaging: clickPaging })
+      }
 
       if (!disableAutoSave) {
         void updateSession(editingData.id, (s) => {
@@ -378,6 +384,15 @@ const SessionSettingsModal = NiceModal.create(
                   checked={hideSidebar}
                   onChange={(e) => setHideSidebar(e.currentTarget.checked)}
                   data-testid="hide-sidebar-after-choice"
+                />
+                <Switch
+                  mt="sm"
+                  label={t('Turn pages by a click on the empty field')}
+                  labelPosition="left"
+                  styles={{ body: { justifyContent: 'space-between' } }}
+                  checked={clickPaging}
+                  onChange={(e) => setClickPaging(e.currentTarget.checked)}
+                  data-testid="click-paging"
                 />
               </Box>
             </Stack>

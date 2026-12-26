@@ -423,6 +423,12 @@ export function BookReader(props: {
         return
       }
       if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      // up and down turn pages (in the contents, and in a highlight's menu, they stay the list's own)
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !tocOpen && !hl.menuOpen) {
+        e.preventDefault()
+        paging.turn(e.key === 'ArrowDown' ? 1 : -1, e.repeat)
+        return
+      }
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
         open(index - 1)

@@ -690,7 +690,7 @@ function ContextManagementSection() {
         label={t('Turn pages by a click on the empty field')}
         checked={settings.readerClickPaging !== false}
         description={t(
-          'In the reading mode of books and documents a click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. Two quiet buttons also show in the lower right corner when the pointer is near them. Switch it off if you want nothing but the text to react.'
+          'A click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. It works in chats, in the notes saved in the app and in the reading mode of books and documents (where two quiet buttons also show in the lower right corner). Switch it off if you want nothing but the text to react.'
         )}
         onChange={(e) => setSettings({ readerClickPaging: e.currentTarget.checked })}
       />

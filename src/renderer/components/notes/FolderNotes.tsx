@@ -6,10 +6,12 @@ import { IconFileText, IconRefresh, IconSparkles } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { turnPage } from '@/components/books/useReaderPaging'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import Page from '@/components/layout/Page'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { pageKey } from '@/hooks/useViewPaging'
 import { copyToClipboard, getOS } from '@/packages/navigator'
 import { notesFolder } from '@/packages/notes-folder'
 import { useNoteAi } from '@/packages/note-ai/useNoteAi'
@@ -199,6 +201,42 @@ export function FolderNotes() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+  // up and down: in the list they open the document above or below, over the text they turn its pages; which of the two
+  // is said by where the last click was
+  const area = useRef<'list' | 'pane'>('list')
+  const listBox = useRef<HTMLDivElement>(null)
+  const movedByKeys = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the handler is the latest one each time
+  useEffect(() => {
+    if (reading || editing) return
+    const onKey = (e: KeyboardEvent) => {
+      const direction = pageKey(e)
+      if (!direction) return
+      // on a narrow screen an open document hides the list
+      if (selected && (isSmallScreen || area.current === 'pane')) {
+        const el = paneViewport.current
+        if (!el) return
+        e.preventDefault()
+        turnPage(el, direction)
+        return
+      }
+      if (!data.notes.length) return
+      e.preventDefault()
+      const at = selected ? data.notes.findIndex((n) => n.id === selected.id) : -1
+      const next = data.notes[at < 0 ? 0 : at + direction]
+      if (!next) return
+      movedByKeys.current = true
+      setSelected(next)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  // the row chosen with the arrows is kept in sight
+  useEffect(() => {
+    if (!movedByKeys.current || !selected?.id) return
+    movedByKeys.current = false
+    listBox.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [selected?.id])
   // the document before and after the open one, in the order of the list
   const openIndex = selected ? data.notes.findIndex((n) => n.id === selected.id) : -1
   const stepTo = (d: -1 | 1) => {
@@ -357,6 +395,10 @@ export function FolderNotes() {
       <div className="flex h-full min-h-0">
         {showList && (
           <div
+            ref={listBox}
+            onPointerDownCapture={() => {
+              area.current = 'list'
+            }}
             className={`flex min-h-0 flex-col border-0 border-r border-solid border-chatbox-border-primary ${isSmallScreen ? 'w-full' : 'w-[340px] flex-shrink-0'}`}
           >
             {/* a search that takes time (the first one reads every note) shows it above the list */}
@@ -376,7 +418,12 @@ export function FolderNotes() {
           </div>
         )}
         {showPane && (
-          <div className="min-w-0 flex-1">
+          <div
+            className="min-w-0 flex-1"
+            onPointerDownCapture={() => {
+              area.current = 'pane'
+            }}
+          >
             {selected ? (
               <FolderNotePane
                 key={selected.id}

@@ -4,7 +4,7 @@ import { appendTags } from '@shared/note-ai'
 import { hasAllTags, tagCounts } from '@shared/tags'
 import { searchNotes } from '@shared/notes'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NoteEditor } from '@/components/notes/NoteEditor'
 import { NoteCard } from '@/components/notes/NoteCard'
@@ -13,6 +13,7 @@ import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { FolderNotes } from '@/components/notes/FolderNotes'
 import { NotesControls, NotesTitle, useChosenTagList } from '@/components/notes/NotesChrome'
 import { useNotes } from '@/hooks/useNotes'
+import { useViewPaging } from '@/hooks/useViewPaging'
 import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { copyToClipboard } from '@/packages/navigator'
 import platform from '@/platform'
@@ -44,6 +45,13 @@ function ReboxNotes() {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const widthFull = useUIStore((s) => s.widthFull)
+  // up and down move by a page, a click beside the column of notes turns it
+  const sheet = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  const paging = useViewPaging({
+    scroller: () => sheet.current?.parentElement ?? null,
+    column: () => column.current,
+  })
   /** the note the editor is open on: 'new' for a note being written, a note's id, or none */
   const [editing, setEditing] = useState<'new' | string | null>(null)
   const chats = useAllSessionMeta(true)
@@ -124,39 +132,45 @@ function ReboxNotes() {
   return (
     <Page title={title} right={controls}>
       {/* no frames: the notes stand one under another as the messages of a chat do, as wide as the chat is */}
-      <Stack className={widthFull ? 'w-full' : 'max-w-4xl mx-auto w-full'} px="md" py="xs" gap={0}>
-        {notes.length === 0 ? (
-          <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
-            {t('No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.')}
-          </Text>
-        ) : shown.length === 0 ? (
-          <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
-            {t('No note matches.')}
-          </Text>
-        ) : (
-          shown.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              sourceExists={!!note.source && chatIds.has(note.source.sessionId)}
-              onOpenSource={() =>
-                note.source &&
-                void navigate({ to: '/session/$sessionId', params: { sessionId: note.source.sessionId } })
-              }
-              onStartChat={() => startChat(note.text)}
-              onCopy={() => {
-                copyToClipboard(note.text)
-                toastActions.add(t('copied to clipboard'), 2000)
-              }}
-              onSaveFile={() => void saveFile(note.text)}
-              onEdit={() => setEditing(note.id)}
-              ai={ai}
-              onAddTags={(tags) => void update(note.id, appendTags(note.text, tags))}
-              onDelete={() => void remove(note.id)}
-            />
-          ))
-        )}
-      </Stack>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on the empty field turns the page */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the arrows do the same from the keyboard */}
+      <div ref={sheet} className="min-h-full" {...paging}>
+        <Stack ref={column} className={widthFull ? 'w-full' : 'max-w-4xl mx-auto w-full'} px="md" py="xs" gap={0}>
+          {notes.length === 0 ? (
+            <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
+              {t(
+                'No notes yet. Select a passage in an answer and press "Save to notes", or use the menu of a message.'
+              )}
+            </Text>
+          ) : shown.length === 0 ? (
+            <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
+              {t('No note matches.')}
+            </Text>
+          ) : (
+            shown.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                sourceExists={!!note.source && chatIds.has(note.source.sessionId)}
+                onOpenSource={() =>
+                  note.source &&
+                  void navigate({ to: '/session/$sessionId', params: { sessionId: note.source.sessionId } })
+                }
+                onStartChat={() => startChat(note.text)}
+                onCopy={() => {
+                  copyToClipboard(note.text)
+                  toastActions.add(t('copied to clipboard'), 2000)
+                }}
+                onSaveFile={() => void saveFile(note.text)}
+                onEdit={() => setEditing(note.id)}
+                ai={ai}
+                onAddTags={(tags) => void update(note.id, appendTags(note.text, tags))}
+                onDelete={() => void remove(note.id)}
+              />
+            ))
+          )}
+        </Stack>
+      </div>
     </Page>
   )
 }

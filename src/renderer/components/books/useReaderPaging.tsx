@@ -33,6 +33,30 @@ export function pageMove(
   return { to: Math.max(0, metrics.scrollTop - metrics.clientHeight * PAGE_SHARE) }
 }
 
+/** Where a page turn is taking an area, while it glides there */
+const heading = new WeakMap<HTMLElement, { start: number; to: number; until: number }>()
+
+/** Turns a page of a scrolling area; says so when the text has nothing further that way */
+export function turnPage(el: HTMLElement, direction: 1 | -1): 'end' | 'start' | null {
+  const going = heading.get(el)
+  // a second press while the first is still gliding counts from where that one is going; once the text has been moved
+  // some other way (the wheel, a jump) the place it is at counts
+  const gliding =
+    going &&
+    going.until > Date.now() &&
+    el.scrollTop >= Math.min(going.start, going.to) - 1 &&
+    el.scrollTop <= Math.max(going.start, going.to) + 1
+  const from = gliding ? going.to : el.scrollTop
+  const move = pageMove({ scrollTop: from, clientHeight: el.clientHeight, scrollHeight: el.scrollHeight }, direction)
+  if (typeof move !== 'string') {
+    heading.set(el, { start: el.scrollTop, to: move.to, until: Date.now() + 500 })
+    el.scrollTo({ top: move.to, behavior: 'smooth' })
+    return null
+  }
+  // past the end only once the text has got there
+  return typeof pageMove(el, direction) === 'string' ? move : null
+}
+
 export function useReaderPaging(options: {
   scroller: RefObject<HTMLElement | null>
   /** the box with the text: the click is on its left or its right half */
@@ -47,13 +71,13 @@ export function useReaderPaging(options: {
   const enabled = useSettingsStore((s) => s.readerClickPaging !== false)
 
   const turn = useCallback(
-    (direction: 1 | -1) => {
+    /** `held`: the key is being held down, which stops at the end of a chapter instead of running through the book */
+    (direction: 1 | -1, held = false) => {
       const el = scroller.current
       if (!el) return
-      const move = pageMove(el, direction)
-      if (move === 'end') options.onEnd?.()
-      else if (move === 'start') options.onStart?.()
-      else el.scrollTo({ top: move.to, behavior: 'smooth' })
+      const past = turnPage(el, direction)
+      if (past === 'end' && !held) options.onEnd?.()
+      else if (past === 'start' && !held) options.onStart?.()
     },
     [scroller, options.onEnd, options.onStart]
   )

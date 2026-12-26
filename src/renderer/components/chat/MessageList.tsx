@@ -3,6 +3,7 @@ import { isTelegramMessage } from '@shared/telegram-tag'
 import { knownImageUrls } from '@shared/answer-images'
 import { KnownImagesProvider } from '@/components/AnswerImage'
 import { ActionIcon, Button, Flex, Loader, Stack, Text, Tooltip, Transition } from '@mantine/core'
+import { useViewPaging } from '@/hooks/useViewPaging'
 import { useThrottledCallback } from '@mantine/hooks'
 import type { Session, Message as SessionMessage, SessionThreadBrief } from '@shared/types'
 import {
@@ -190,6 +191,12 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
   const messageListRef = useRef<HTMLDivElement>(null)
   const [messageViewportHeight, setMessageViewportHeight] = useState(0)
   const [isNewMessage, setIsNewMessage] = useState(false)
+
+  // up and down move by a page, a click beside the column of messages turns it
+  const paging = useViewPaging({
+    scroller: () => messageListRef.current?.querySelector<HTMLElement>('[data-virtuoso-scroller="true"]') ?? null,
+    column: () => messageListRef.current?.querySelector<HTMLElement>('[data-page-column]') ?? null,
+  })
 
   const setMessageListElement = useUIStore((s) => s.setMessageListElement)
   const setMessageScrolling = useUIStore((s) => s.setMessageScrolling)
@@ -443,7 +450,9 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
     <div className={cn('w-full h-full mx-auto', props.className)}>
       <KnownImagesProvider known={knownImages}>
         <BlockCodeCollapsedStateProvider defaultCollapsed={!!settingsStore.getState().autoCollapseCodeBlock}>
-          <div className="overflow-hidden h-full pr-0 pl-1 sm:pl-0 relative" ref={messageListRef}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on the empty field turns the page */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: the arrows do the same from the keyboard */}
+          <div className="overflow-hidden h-full pr-0 pl-1 sm:pl-0 relative" ref={messageListRef} {...paging}>
             <Virtuoso
               style={{ scrollbarGutter: 'stable' }}
               className={platformType === 'win32' ? 'scrollbar-custom' : ''}
@@ -467,7 +476,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
 
                 if (item.type === 'group') {
                   return (
-                    <div className={itemClassName}>
+                    <div className={itemClassName} data-page-column>
                       <div
                         className="flex flex-col pt-5"
                         style={
@@ -489,7 +498,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
                 }
 
                 return (
-                  <div className={itemClassName}>
+                  <div className={itemClassName} data-page-column>
                     {renderMessageBlock(item.messages[0], { isFirstItem, isLastItem })}
                   </div>
                 )

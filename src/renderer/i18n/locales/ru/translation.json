@@ -950,7 +950,7 @@
   "Highlights": "Подсветки",
   "No highlights yet. Select words to highlight them.": "Подсветок пока нет. Выделите слова, чтобы подсветить их.",
   "Turn pages by a click on the empty field": "Листать страницы кликом по пустому полю",
-  "In the reading mode of books and documents a click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. Two quiet buttons also show in the lower right corner when the pointer is near them. Switch it off if you want nothing but the text to react.": "В режиме чтения книг и документов клик рядом с текстом листает страницу, как Page Down и Page Up: правое поле вперёд, левое назад. В правом нижнем углу при наведении показываются и две тихие кнопки. Выключите, если хотите, чтобы реагировал только сам текст.",
+  "A click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. It works in chats, in the notes saved in the app and in the reading mode of books and documents (where two quiet buttons also show in the lower right corner). Switch it off if you want nothing but the text to react.": "Клик рядом с текстом листает страницу, как Page Down и Page Up: правое поле вперёд, левое назад. Работает в чатах, в заметках приложения и в режиме чтения книг и документов (там же в правом нижнем углу есть две тихие кнопки). Выключите, если хотите, чтобы реагировал только текст.",
   "Page down": "Страница вниз",
   "Page up": "Страница вверх",
   "Stop generating": "Остановить генерацию",

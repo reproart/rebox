@@ -88,4 +88,37 @@ describe('BookReader', () => {
     expect(seen).toHaveLength(2)
     expect(screen.getByTestId('book-progress').textContent).toContain('50%')
   })
+
+  it('turns pages with up and down, and goes to the next chapter past the end, but not while the key is held', async () => {
+    const places: number[] = []
+    render(
+      <MantineProvider>
+        <BookReader
+          book={{
+            ...book,
+            info: { ...book.info, chapters: [...book.info.chapters, { index: 1, title: 'Two', chars: 100 }] },
+          }}
+          start={{ chapter: 0, at: 0 }}
+          onPlace={(place) => void places.push(place.chapter)}
+          onClose={() => {}}
+        />
+      </MantineProvider>
+    )
+    await wait(500)
+    const scroll = screen.getByTestId('book-scroll')
+    Object.defineProperty(scroll, 'scrollHeight', { value: 1000 })
+    Object.defineProperty(scroll, 'clientHeight', { value: 500 })
+    scroll.scrollTo = ((o: { top: number }) => void (scroll.scrollTop = o.top)) as never
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    expect(scroll.scrollTop).toBe(450)
+    fireEvent.keyDown(window, { key: 'ArrowUp' })
+    expect(scroll.scrollTop).toBe(0)
+    scroll.scrollTop = 500
+    fireEvent.keyDown(window, { key: 'ArrowDown', repeat: true })
+    await wait(500)
+    expect(places.at(-1)).toBe(0)
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    await wait(500)
+    expect(places.at(-1)).toBe(1)
+  })
 })
