@@ -37,12 +37,16 @@ export function useViewPaging(options: {
   scroller: () => HTMLElement | null
   /** the column of text in it: the empty field is what is left and right of it */
   column: () => HTMLElement | null
+  /** false: the caller takes the arrows itself (it has a list beside the text) */
+  keys?: boolean
 }) {
   const clicks = useSettingsStore((s) => s.readerClickPaging !== false)
   const latest = useRef(options)
   latest.current = options
 
+  const keys = options.keys !== false
   useEffect(() => {
+    if (!keys) return
     const onKey = (e: KeyboardEvent) => {
       const direction = pageKey(e)
       const el = direction && latest.current.scroller()
@@ -52,7 +56,7 @@ export function useViewPaging(options: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [keys])
 
   // a click that only closes a menu, or drops a selection, must not turn the page as well
   const spent = useRef(false)

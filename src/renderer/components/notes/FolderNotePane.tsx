@@ -14,9 +14,10 @@ import {
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
-import { type Ref, useState } from 'react'
+import { type Ref, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import { useViewPaging } from '@/hooks/useViewPaging'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
 import { useUIStore } from '@/stores/uiStore'
 import { readerShortcutLabel } from './DocumentReader'
@@ -85,6 +86,17 @@ export function FolderNotePane(props: {
       setFinding(false)
     }
   }
+
+  // the column of the text, as in the chats and the app's notes: narrow or the whole pane, as the user chose
+  const widthFull = useUIStore((s) => s.widthFull)
+  const columnClass = widthFull ? 'w-full' : 'max-w-narrow mx-auto w-full'
+  // a click beside the column turns the page (the arrows are the list's page's: see FolderNotes)
+  const column = useRef<HTMLDivElement>(null)
+  const paging = useViewPaging({
+    scroller: () => column.current?.closest<HTMLElement>('.mantine-ScrollArea-viewport') ?? null,
+    column: () => column.current,
+    keys: false,
+  })
 
   return (
     <div className="flex h-full min-w-0 flex-col" data-testid="folder-note-pane">
@@ -189,51 +201,55 @@ export function FolderNotePane(props: {
         )}
       </Flex>
       <ScrollArea className="min-h-0 flex-1" type="auto" viewportRef={props.viewportRef}>
-        <div className="px-4 pb-6">
-          {note.tags.length > 0 && (
-            <Flex gap={8} wrap="wrap" mb="xs">
-              {note.tags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className={`text-xs cursor-pointer bg-transparent border-0 p-0 hover:underline ${tagFilter.includes(tag) ? 'text-[var(--chatbox-tint-brand)] font-medium' : 'text-chatbox-tint-tertiary'}`}
-                  onClick={() => toggleTag(tag)}
-                >
-                  #{tag}
-                </button>
-              ))}
-            </Flex>
-          )}
-          {(suggestions || findError) && (
-            <div className="mb-3">
-              {findError && (
-                <Text size="xs" c="red">
-                  {findError}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on the empty field turns the page */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the arrows do the same from the keyboard */}
+        <div className="min-h-full" {...paging}>
+          <div ref={column} className={`px-4 pb-6 ${columnClass}`}>
+            {note.tags.length > 0 && (
+              <Flex gap={8} wrap="wrap" mb="xs">
+                {note.tags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`text-xs cursor-pointer bg-transparent border-0 p-0 hover:underline ${tagFilter.includes(tag) ? 'text-[var(--chatbox-tint-brand)] font-medium' : 'text-chatbox-tint-tertiary'}`}
+                    onClick={() => toggleTag(tag)}
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </Flex>
+            )}
+            {(suggestions || findError) && (
+              <div className="mb-3">
+                {findError && (
+                  <Text size="xs" c="red">
+                    {findError}
+                  </Text>
+                )}
+                {suggestions && (
+                  <TagSuggestions
+                    suggestions={suggestions}
+                    onAdd={(tags) => {
+                      props.onAddTags(tags)
+                      setSuggestions(null)
+                    }}
+                    onCancel={() => setSuggestions(null)}
+                  />
+                )}
+              </div>
+            )}
+            {props.text === null ? (
+              <Flex align="center" gap="xs" py="md">
+                <Loader size="xs" />
+                <Text size="xs" c="chatbox-tertiary">
+                  {t('Reading the note…')}
                 </Text>
-              )}
-              {suggestions && (
-                <TagSuggestions
-                  suggestions={suggestions}
-                  onAdd={(tags) => {
-                    props.onAddTags(tags)
-                    setSuggestions(null)
-                  }}
-                  onCancel={() => setSuggestions(null)}
-                />
-              )}
-            </div>
-          )}
-          {props.text === null ? (
-            <Flex align="center" gap="xs" py="md">
-              <Loader size="xs" />
-              <Text size="xs" c="chatbox-tertiary">
-                {t('Reading the note…')}
-              </Text>
-            </Flex>
-          ) : (
-            // a line of tags at the end of the text is shown once, as the tags above
-            <NoteText id={`file-${note.id}`} text={withoutTrailingTagLine(props.text)} />
-          )}
+              </Flex>
+            ) : (
+              // a line of tags at the end of the text is shown once, as the tags above
+              <NoteText id={`file-${note.id}`} text={withoutTrailingTagLine(props.text)} />
+            )}
+          </div>
         </div>
       </ScrollArea>
     </div>

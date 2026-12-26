@@ -160,7 +160,9 @@ describe('DocumentReader', () => {
     uiStore.setState({ readerWidthFull: false })
     show()
     expect(screen.getByTestId('document-reader-text').getAttribute('data-width')).toBe('column')
-    expect(screen.getByTestId('document-reader-text').style.maxWidth).toBe('43.5em')
+    expect(screen.getByTestId('document-reader-text').style.maxWidth).toBe(
+      'calc(43.5em * var(--rebox-narrow-scale, 1))'
+    )
     fireEvent.click(screen.getByLabelText('Full width of the window'))
     expect(uiStore.getState().readerWidthFull).toBe(true)
     expect(screen.getByTestId('document-reader-text').getAttribute('data-width')).toBe('full')

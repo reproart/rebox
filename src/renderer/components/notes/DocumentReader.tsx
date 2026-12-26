@@ -565,7 +565,7 @@ export function DocumentReader(props: {
             {...{ [PAGE_FIELD]: '' }}
             className={`mx-auto pb-24 pt-6 ${widthFull ? 'px-10' : 'px-6'}`}
             style={{
-              maxWidth: widthFull ? 'none' : '43.5em',
+              maxWidth: widthFull ? 'none' : 'calc(43.5em * var(--rebox-narrow-scale, 1))',
               fontSize: fontSize === null ? READER_FONT_AUTO_CSS : `${fontSize}px`,
               lineHeight: 1.75,
             }}

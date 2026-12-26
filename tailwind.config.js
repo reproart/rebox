@@ -7,6 +7,9 @@ module.exports = {
       maxWidth: {
         // Rebox: the narrow text of chats and notes, scaled as the user set it (see shared/narrow-width.ts)
         narrow: 'calc(56rem * var(--rebox-narrow-scale, 1))',
+        // the same for the pages that are a little narrower (tasks) or wider (the shelf of books)
+        'narrow-tasks': 'calc(48rem * var(--rebox-narrow-scale, 1))',
+        'narrow-shelf': 'calc(64rem * var(--rebox-narrow-scale, 1))',
       },
       fontFamily: {
         sans: ['var(--rebox-font-sans)'],

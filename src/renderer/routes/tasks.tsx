@@ -45,7 +45,7 @@ function TasksPage() {
 
   return (
     <Page title={t('Tasks')}>
-      <Stack className="max-w-3xl mx-auto w-full" p="md" gap="sm">
+      <Stack className="max-w-narrow-tasks mx-auto w-full" p="md" gap="sm">
         <Flex justify="space-between" align="center" gap="xs">
           <Text size="xs" c="chatbox-tertiary">
             {t('Rebox runs these while it is open, each time in a new chat.')}

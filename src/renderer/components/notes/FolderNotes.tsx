@@ -254,7 +254,6 @@ export function FolderNotes() {
       searching={searching}
       setSearching={setSearching}
       tagList={tagList}
-      hideWidth
       extra={
         <>
           <Tooltip label={t('Search by meaning')} withArrow>

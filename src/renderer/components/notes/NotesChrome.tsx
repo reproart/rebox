@@ -79,8 +79,6 @@ export function NotesControls(props: {
   setSearching: (on: boolean) => void
   tagList: { tag: string; count: number; chosen: boolean }[]
   extra?: ReactNode
-  /** no "text width" button (a page that has no column of text) */
-  hideWidth?: boolean
 }) {
   const { t } = useTranslation()
   const isLargeScreen = useIsLargeScreen()
@@ -169,7 +167,7 @@ export function NotesControls(props: {
           )}
         </Menu.Dropdown>
       </Menu>
-      {isLargeScreen && !props.hideWidth && (
+      {isLargeScreen && (
         <ActionIcon
           variant="subtle"
           size={26}

@@ -141,7 +141,7 @@ function BooksPage() {
 
   return (
     <Page title={t('Books')}>
-      <div className="mx-auto w-full max-w-5xl p-md" style={{ padding: 'var(--mantine-spacing-md)' }}>
+      <div className="mx-auto w-full max-w-narrow-shelf p-md" style={{ padding: 'var(--mantine-spacing-md)' }}>
         <Flex justify="space-between" align="center" gap="xs" mb="md">
           <Text size="xs" c="chatbox-tertiary">
             {t('EPUB and PDF books, read here in the reading mode; the place is remembered for each.')}
