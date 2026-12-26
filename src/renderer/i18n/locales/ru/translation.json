@@ -14,6 +14,7 @@
   "Interface (all chats)": "Интерфейс (для всех чатов)",
   "Searching by meaning…": "Ищу по смыслу…",
   "Wide text in chats and notes": "Широкий текст в чатах и заметках",
+  "Width of the narrow text": "Ширина узкого текста",
   "{{count}} conversations could not be recovered due to data read errors": "{{count}} диалогов не удалось восстановить из-за ошибок чтения данных",
   "{{count}} document(s) are still being prepared. If you send now, the answer may not use the full document.": "{{count}} документ(ов) еще подготавливаются. Если вы отправите сообщение сейчас, ответ может не включать содержимое всего документа.",
   "{{count}} file(s) exceed the {{limit}} knowledge base upload limit.": "{{count}} файл(ов) превышают лимит загрузки базы знаний {{limit}}.",

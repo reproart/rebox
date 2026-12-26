@@ -256,7 +256,7 @@ function RouteComponent() {
                 px="sm"
                 mb="sm"
               >
-                <Box className={widthFull ? 'w-full' : 'max-w-4xl mx-auto'}>
+                <Box className={widthFull ? 'w-full' : 'max-w-narrow mx-auto'}>
                   <WelcomeCard mode={welcomeCardMode} className="pointer-events-auto w-full" />
                 </Box>
               </Box>

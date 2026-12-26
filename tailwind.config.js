@@ -4,6 +4,10 @@ module.exports = {
   content: ['./src/renderer/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      maxWidth: {
+        // Rebox: the narrow text of chats and notes, scaled as the user set it (see shared/narrow-width.ts)
+        narrow: 'calc(56rem * var(--rebox-narrow-scale, 1))',
+      },
       fontFamily: {
         sans: ['var(--rebox-font-sans)'],
         serif: ['var(--rebox-font-serif)'],

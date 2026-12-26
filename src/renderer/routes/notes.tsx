@@ -135,7 +135,7 @@ function ReboxNotes() {
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on the empty field turns the page */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the arrows do the same from the keyboard */}
       <div ref={sheet} className="min-h-full" {...paging}>
-        <Stack ref={column} className={widthFull ? 'w-full' : 'max-w-4xl mx-auto w-full'} px="md" py="xs" gap={0}>
+        <Stack ref={column} className={widthFull ? 'w-full' : 'max-w-narrow mx-auto w-full'} px="md" py="xs" gap={0}>
           {notes.length === 0 ? (
             <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
               {t(

@@ -1,4 +1,5 @@
 import type { KnowledgeBase, MessagePicture, Toast } from '@shared/types'
+import { clampNarrowWidth, NARROW_WIDTH_DEFAULT } from '@shared/narrow-width'
 import type { SessionZimBook } from '@shared/zim'
 import type { RefObject } from 'react'
 import type { VirtuosoHandle } from 'react-virtuoso'
@@ -114,6 +115,8 @@ export const uiStore = createStore(
         readingMoved: false,
         // Rebox: the sidebar closes once something is chosen in its list (see hooks/useHideSidebarAfterChoice.ts)
         hideSidebarAfterChoice: false,
+        // Rebox: the width of the narrow text, in percent of the usual one
+        narrowWidth: NARROW_WIDTH_DEFAULT,
         // Rebox: the highlights and bookmarks of each book, by the path of its file
         bookMarks: {} as Record<string, BookMarks>,
         // Rebox: the reading mode takes the whole width of the window (else a column of a comfortable width)
@@ -217,6 +220,7 @@ export const uiStore = createStore(
         setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),
 
         setHideSidebarAfterChoice: (hideSidebarAfterChoice: boolean) => set({ hideSidebarAfterChoice }),
+        setNarrowWidth: (percent: number) => set({ narrowWidth: clampNarrowWidth(percent) }),
 
         setShowSidebar: (showSidebar: boolean) => {
           set({ showSidebar })
@@ -400,6 +404,7 @@ export const uiStore = createStore(
         showCopilotsInNewSession: state.showCopilotsInNewSession,
         sidebarWidth: state.sidebarWidth,
         hideSidebarAfterChoice: state.hideSidebarAfterChoice,
+        narrowWidth: state.narrowWidth,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,
       }),
       storage: safeStorage,

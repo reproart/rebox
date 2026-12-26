@@ -470,7 +470,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
                   })}
               increaseViewportBy={{ top: 2000, bottom: 2000 }}
               itemContent={(index, item) => {
-                const itemClassName = widthFull ? 'w-full' : 'max-w-4xl mx-auto'
+                const itemClassName = widthFull ? 'w-full' : 'max-w-narrow mx-auto'
                 const isFirstItem = index === 0
                 const isLastItem = index === renderItems.length - 1
 

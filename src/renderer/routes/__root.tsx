@@ -655,6 +655,10 @@ export const Route = createRootRoute({
     useEffect(() => {
       document.documentElement.style.setProperty('--chatbox-msg-font-size', `${fontSize}px`)
     }, [fontSize])
+    const narrowWidth = useUIStore((state) => state.narrowWidth)
+    useEffect(() => {
+      document.documentElement.style.setProperty('--rebox-narrow-scale', String(narrowWidth / 100))
+    }, [narrowWidth])
     const messageFont = useSettingsStore((state) => state.messageFont)
     useEffect(() => {
       document.documentElement.dataset.messageFont = messageFont ?? 'sans'

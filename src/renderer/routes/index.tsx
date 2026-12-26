@@ -357,7 +357,7 @@ function Index() {
           <Box px="sm">
             <WelcomeCard
               mode={welcomeCardMode}
-              className={clsx('mb-md', widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto')}
+              className={clsx('mb-md', widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto')}
             />
           </Box>
         )}
@@ -368,7 +368,7 @@ function Index() {
               <Flex
                 align="center"
                 gap={6}
-                className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}
+                className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}
                 data-testid="new-chat-book"
               >
                 <ScalableIcon icon={IconBook2} size={16} className="text-chatbox-tint-secondary" />
@@ -391,7 +391,7 @@ function Index() {
           )}
           {session.copilotId ? (
             <Box px="md">
-              <Stack gap="sm" className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}>
+              <Stack gap="sm" className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}>
                 <Flex align="center" gap="sm">
                   <CopilotItem
                     name={session.name}
@@ -487,7 +487,7 @@ const CopilotPicker = ({ selectedId, onSelect }: { selectedId?: string; onSelect
 
   return (
     <Box px="md">
-      <Stack gap="xs" className={widthFull ? 'w-full' : 'w-full max-w-4xl mx-auto'}>
+      <Stack gap="xs" className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}>
         <Flex align="center" justify="space-between">
           <Text size="xxs" c="chatbox-tertiary">
             {t('My Copilots').toUpperCase()}

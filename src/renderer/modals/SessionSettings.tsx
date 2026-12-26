@@ -14,6 +14,7 @@ import {
   Tooltip,
 } from '@mantine/core'
 import { chatSessionSettings, pictureSessionSettings } from '@shared/defaults'
+import { NARROW_WIDTH_DEFAULT, NARROW_WIDTH_MAX, NARROW_WIDTH_MIN } from '@shared/narrow-width'
 import {
   createMessage,
   isChatSession,
@@ -85,11 +86,13 @@ const SessionSettingsModal = NiceModal.create(
     const [hideSidebar, setHideSidebar] = useState(false)
     const [clickPaging, setClickPaging] = useState(true)
     const [wideText, setWideText] = useState(false)
+    const [narrowWidth, setNarrowWidth] = useState(NARROW_WIDTH_DEFAULT)
     useEffect(() => {
       if (!modal.visible) return
       setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
       setClickPaging(settingsStore.getState().readerClickPaging !== false)
       setWideText(uiStore.getState().widthFull)
+      setNarrowWidth(uiStore.getState().narrowWidth)
     }, [modal.visible])
 
     const onReset = (event: React.MouseEvent) => {
@@ -148,6 +151,7 @@ const SessionSettingsModal = NiceModal.create(
 
       uiStore.getState().setHideSidebarAfterChoice(hideSidebar)
       uiStore.getState().setWidthFull(wideText)
+      uiStore.getState().setNarrowWidth(narrowWidth)
       if (clickPaging !== (settingsStore.getState().readerClickPaging !== false)) {
         settingsStore.getState().setSettings({ readerClickPaging: clickPaging })
       }
@@ -405,6 +409,25 @@ const SessionSettingsModal = NiceModal.create(
                   checked={wideText}
                   onChange={(e) => setWideText(e.currentTarget.checked)}
                   data-testid="wide-text"
+                />
+                <Flex align="center" justify="space-between" mt="sm">
+                  <Text size="sm">{t('Width of the narrow text')}</Text>
+                  <Text size="sm" c="chatbox-tertiary" data-testid="narrow-width-value">
+                    {narrowWidth}%
+                  </Text>
+                </Flex>
+                <Slider
+                  mt={4}
+                  mb="xs"
+                  min={NARROW_WIDTH_MIN}
+                  max={NARROW_WIDTH_MAX}
+                  step={5}
+                  marks={[{ value: NARROW_WIDTH_DEFAULT }]}
+                  label={(value) => `${value}%`}
+                  value={narrowWidth}
+                  onChange={setNarrowWidth}
+                  aria-label={t('Width of the narrow text') ?? 'Width of the narrow text'}
+                  data-testid="narrow-width"
                 />
               </Box>
             </Stack>
