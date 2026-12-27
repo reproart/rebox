@@ -79,3 +79,76 @@ export function pyJson(value: unknown): string {
   }
   return 'null'
 }
+
+export const protocolNfc = (text: string) => text.normalize('NFC')
+/** case, ё/е and the Unicode form do not matter */
+export const protocolFold = (text: string) => protocolNfc(text).toLowerCase().replace(/ё/g, 'е')
+
+// #tags as the protocol reads them (Hermes' rules): lowercased, not in code, not all digits
+const TAG_FENCE = /^[ \t]*(```|~~~)/
+const INLINE_CODE = /`[^`\n]*`/g
+const TAG = /(?:^|[\s([{"'«„—-])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu
+
+export function protocolTags(text: string): Set<string> {
+  const found = new Set<string>()
+  let fenced = false
+  for (const line of text.split('\n')) {
+    if (TAG_FENCE.test(line)) {
+      fenced = !fenced
+      continue
+    }
+    if (fenced) continue
+    for (const m of line.replace(INLINE_CODE, ' ').matchAll(TAG)) {
+      const tag = m[1].replace(/[-/]+$/, '').toLowerCase()
+      if (tag && !/^\d+$/.test(tag)) found.add(tag)
+    }
+  }
+  return found
+}
+
+/** ["#trip", "-#done"] (or "#trip -#done") as the tags a note must have and must not have */
+export function parseTagFilter(tags: unknown): { have: string[]; lack: string[] } {
+  const items = typeof tags === 'string' ? tags.split(/\s+/) : Array.isArray(tags) ? tags : []
+  const have: string[] = []
+  const lack: string[] = []
+  for (const item of items) {
+    const text = String(item).trim().toLowerCase()
+    const name = text.replace(/^[-#]+/, '').trim()
+    if (name) (text.startsWith('-') ? lack : have).push(name)
+  }
+  return { have, lack }
+}
+
+export const passesTagFilter = (own: Set<string>, have: string[], lack: string[]) =>
+  have.every((t) => own.has(t)) && lack.every((t) => !own.has(t))
+
+/** Python's repr() of a string, as the reference's error texts write it */
+export function pyRepr(value: unknown): string {
+  if (value === null || value === undefined) return 'None'
+  const s = String(value)
+  return s.includes("'") && !s.includes('"') ? `"${s}"` : `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+}
+
+/** YYYY-MM-DD of the user's day */
+export const protocolDate = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export const protocolLimit = (value: unknown) => {
+  const n = Number.parseInt(String(value ?? ''), 10)
+  return Number.isFinite(n) && n > 0 ? Math.min(n, PROTOCOL_MAX_LIMIT) : PROTOCOL_DEFAULT_LIMIT
+}
+
+/** A result's text: at most PROTOCOL_RESULT_CHARS, " …" where cut */
+export const protocolPiece = (text: string) =>
+  text.length > PROTOCOL_RESULT_CHARS ? `${text.slice(0, PROTOCOL_RESULT_CHARS).trimEnd()} …` : text
+
+/** The passage around the first match of exact text, as the reference cuts it */
+export function protocolAround(text: string, at: number, length: number, around = 300): string {
+  const lo = Math.max(0, at - around)
+  const hi = Math.min(text.length, at + length + around)
+  return (lo ? '… ' : '') + text.slice(lo, hi).trim() + (hi < text.length ? ' …' : '')
+}
+
+export const PROTOCOL_NOTHING_FOUND = 'Nothing found. Try other words, the other language, exact text or a tag.'

@@ -691,7 +691,7 @@ function ContextManagementSection() {
         checked={settings.notesProtocol === true}
         disabled={settings.notesForModel !== true}
         description={t(
-          'The tools of the shared-notes protocol instead of the usual notes tools: search and read the notes folder, in the words a model trained on your notes learned (the same in Hermes). The notes saved in the app and writing notes are not offered then. Turn it on when you use such a model; new chats only.'
+          'The tools of the shared-notes protocol instead of the usual notes tools: search and read the notes folder and the notes saved in the app, in the words a model trained on your notes learned (the same in Hermes). Writing notes is not offered then. Turn it on when you use such a model; new chats only.'
         )}
         onChange={(e) => setSettings({ notesProtocol: e.currentTarget.checked })}
       />

@@ -62,7 +62,8 @@ export interface BuildToolsOptions {
   folderNotes?: FolderNotesAccess
   /**
    * The shared-notes protocol over the notes folder (toolsets/notes-protocol.ts): when set, its two tools and its
-   * block replace the notes tools above, word for word as a notes adapter is trained with them
+   * block replace the notes tools above, word for word as a notes adapter is trained with them; they search the
+   * notes saved in the app (`notes`) too
    */
   notesProtocol?: (name: string, args: unknown) => Promise<string>
   /** The copilot the skills are from, named when the user is asked whether a script may run */
@@ -217,7 +218,7 @@ export async function buildToolsForSession(
   }
   const notesToolSet =
     toolsOk && notesProtocol
-      ? getNotesProtocolToolSet(notesProtocol)
+      ? getNotesProtocolToolSet(notesProtocol, notes)
       : toolsOk && notes
         ? getNotesToolSet(notes, folderNotes)
         : null

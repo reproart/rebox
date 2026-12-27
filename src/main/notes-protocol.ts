@@ -1,12 +1,22 @@
 import { readFile, stat } from 'node:fs/promises'
 import {
-  PROTOCOL_DEFAULT_LIMIT,
   PROTOCOL_MAX_LIMIT,
+  PROTOCOL_NOTHING_FOUND,
   PROTOCOL_READ,
   PROTOCOL_READ_CHARS,
   PROTOCOL_RESULT_CHARS,
   PROTOCOL_SEARCH,
+  parseTagFilter,
+  passesTagFilter,
+  protocolAround,
+  protocolDate,
+  protocolFold,
+  protocolLimit,
+  protocolNfc,
+  protocolPiece,
+  protocolTags,
   pyJson,
+  pyRepr,
 } from '../shared/notes-protocol'
 import { type AnnotatedNote, splitAnnotations, writersOf } from './note-annotations'
 import type { NotesFolder } from './notes-folder'
@@ -20,65 +30,14 @@ import type { NotesSearchIndex } from './notes-semantic'
  */
 
 const MAX_NOTE_BYTES = 2 * 1024 * 1024
-const EXACT_AROUND = 300
 const HEADING = /^#{1,6}[ \t]+(.+?)[ \t#]*$/
 
-const nfc = (text: string) => text.normalize('NFC')
-const fold = (text: string) => nfc(text).toLowerCase().replace(/ё/g, 'е')
-
-// #tags as the protocol reads them (Hermes' rules): lowercased, not in code, not all digits
-const TAG_FENCE = /^[ \t]*(```|~~~)/
-const INLINE_CODE = /`[^`\n]*`/g
-const TAG = /(?:^|[\s([{"'«„—-])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu
-
-export function protocolTags(text: string): Set<string> {
-  const found = new Set<string>()
-  let fenced = false
-  for (const line of text.split('\n')) {
-    if (TAG_FENCE.test(line)) {
-      fenced = !fenced
-      continue
-    }
-    if (fenced) continue
-    for (const m of line.replace(INLINE_CODE, ' ').matchAll(TAG)) {
-      const tag = m[1].replace(/[-/]+$/, '').toLowerCase()
-      if (tag && !/^\d+$/.test(tag)) found.add(tag)
-    }
-  }
-  return found
-}
-
-function parseFilter(tags: unknown): { have: string[]; lack: string[] } {
-  const items = typeof tags === 'string' ? tags.split(/\s+/) : Array.isArray(tags) ? tags : []
-  const have: string[] = []
-  const lack: string[] = []
-  for (const item of items) {
-    const text = String(item).trim().toLowerCase()
-    const name = text.replace(/^[-#]+/, '').trim()
-    if (name) (text.startsWith('-') ? lack : have).push(name)
-  }
-  return { have, lack }
-}
-
-const passes = (own: Set<string>, have: string[], lack: string[]) =>
-  have.every((t) => own.has(t)) && lack.every((t) => !own.has(t))
-
-/** Python's repr() of a string, as the reference's error texts write it */
-function pyRepr(value: unknown): string {
-  if (value === null || value === undefined) return 'None'
-  const s = String(value)
-  return s.includes("'") && !s.includes('"') ? `"${s}"` : `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
-}
-
-const localDate = (ms: number) => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-const clampLimit = (value: unknown) => {
-  const n = Number.parseInt(String(value ?? ''), 10)
-  return Number.isFinite(n) && n > 0 ? Math.min(n, PROTOCOL_MAX_LIMIT) : PROTOCOL_DEFAULT_LIMIT
-}
+const nfc = protocolNfc
+const fold = protocolFold
+const parseFilter = parseTagFilter
+const passes = passesTagFilter
+const localDate = protocolDate
+const clampLimit = protocolLimit
 
 interface Loaded {
   /** the folder's own id (the file's path inside it) */
@@ -110,7 +69,7 @@ function result(
   matchedBy: string,
   relevance?: number | null
 ): Record<string, unknown> {
-  const piece = text.length > PROTOCOL_RESULT_CHARS ? `${text.slice(0, PROTOCOL_RESULT_CHARS).trimEnd()} …` : text
+  const piece = protocolPiece(text)
   const name = l.shown.slice(l.shown.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
   const out: Record<string, unknown> = {
@@ -155,9 +114,7 @@ async function exact(
   found.sort((a, b) => b.l.mtimeMs - a.l.mtimeMs)
   return found.slice(0, limit).map(({ l, at, count }) => {
     const text = l.note.text
-    const lo = Math.max(0, at - EXACT_AROUND)
-    const hi = Math.min(text.length, at + want.length + EXACT_AROUND)
-    const piece = (lo ? '… ' : '') + text.slice(lo, hi).trim() + (hi < text.length ? ' …' : '')
+    const piece = protocolAround(text, at, want.length)
     let section = ''
     for (const line of text.slice(0, at).split('\n')) {
       const m = HEADING.exec(line)
@@ -248,7 +205,7 @@ export async function notesProtocolCall(
       return pyJson({ error: `The notes could not be searched: ${e instanceof Error ? e.message : String(e)}` })
     }
     const out: Record<string, unknown> = { results }
-    if (!results.length) out.note = 'Nothing found. Try other words, the other language, exact text or a tag.'
+    if (!results.length) out.note = PROTOCOL_NOTHING_FOUND
     else if (q && mode === 'words') out.note = 'Searched by words only (the embedding model is not installed).'
     return pyJson(out)
   }
@@ -270,3 +227,5 @@ export async function notesProtocolCall(
   }
   return pyJson({ error: `Unknown tool ${pyRepr(name)}.` })
 }
+
+export { protocolTags }
