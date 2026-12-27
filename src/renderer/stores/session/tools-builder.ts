@@ -19,6 +19,7 @@ import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/package
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { type AttachedBook, getBookToolSet } from '@/packages/model-calls/toolsets/book'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
+import { getNotesProtocolToolSet } from '@/packages/model-calls/toolsets/notes-protocol'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
@@ -59,6 +60,11 @@ export interface BuildToolsOptions {
   notes?: () => Promise<Note[]> | Note[]
   /** ...and the files of the notes folder, when one is chosen (only with `notes`) */
   folderNotes?: FolderNotesAccess
+  /**
+   * The shared-notes protocol over the notes folder (toolsets/notes-protocol.ts): when set, its two tools and its
+   * block replace the notes tools above, word for word as a notes adapter is trained with them
+   */
+  notesProtocol?: (name: string, args: unknown) => Promise<string>
   /** The copilot the skills are from, named when the user is asked whether a script may run */
   skillsSource?: string
   /** The Core server's artifacts of this chat; unset: no such tools (Core is off, or nobody could see the result) */
@@ -129,6 +135,7 @@ export async function buildToolsForSession(
     skillsSource,
     notes,
     folderNotes,
+    notesProtocol,
     artifacts,
     appHelp,
     docMaps,
@@ -208,7 +215,12 @@ export async function buildToolsForSession(
       ? { system: (run: Parameters<SystemScriptRunner>[0]) => platform.runSystemScript?.(run) ?? Promise.resolve({}) }
       : {}),
   }
-  const notesToolSet = toolsOk && notes ? getNotesToolSet(notes, folderNotes) : null
+  const notesToolSet =
+    toolsOk && notesProtocol
+      ? getNotesProtocolToolSet(notesProtocol)
+      : toolsOk && notes
+        ? getNotesToolSet(notes, folderNotes)
+        : null
   const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills, scriptRunners, skillsSource) : null
 
   const expertToolSet = getExpertToolSet(model)

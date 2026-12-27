@@ -481,6 +481,9 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   // stays where it was put by hand ('manual')
   // Rebox: the model may search the user's saved notes (off by default: what it reads goes to the provider)
   notesForModel: z.boolean().optional().catch(undefined),
+  // Rebox: with notesForModel, the shared-notes protocol's tools over the notes folder (search_notes, read_note and
+  // their block, as a notes adapter is trained with them) instead of the usual notes tools (off by default)
+  notesProtocol: z.boolean().optional().catch(undefined),
   // Rebox: the model may see the reader's highlights, with the text around them, in books and documents (off by default)
   highlightsForModel: z.boolean().optional().catch(undefined),
   // Rebox: the reading mode turns the pages by a click on the empty field around the text (on unless set to false)

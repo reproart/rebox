@@ -5,6 +5,7 @@ import type { FolderNoteSearch, NotesFolderStatus } from '../shared/notes-folder
 import { extractTags } from '../shared/tags'
 import { getLocalEncoder } from './local-embeddings'
 import { NotesFolder } from './notes-folder'
+import { notesProtocolCall } from './notes-protocol'
 import { NotesSearchIndex } from './notes-semantic'
 import { getSettings } from './store-node'
 
@@ -92,6 +93,11 @@ export function registerNotesFolderHandlers() {
       typeof limit === 'number' ? limit : 8
     )
   )
+  // the shared-notes protocol's tools (search_notes, read_note), answered as JSON text: see notes-protocol.ts
+  ipcMain.handle('notes-folder:protocol', (_e, name: unknown, args: unknown) => {
+    const folder = need()
+    return notesProtocolCall(folder, searchIndex(folder), String(name ?? ''), args)
+  })
   ipcMain.handle('notes-folder:rename', (_e, id: unknown, name: unknown) => need().rename(id, name))
   ipcMain.handle('notes-folder:read', (_e, id: unknown) => need().read(id))
   ipcMain.handle('notes-folder:write', (_e, id: unknown, text: unknown, expected: unknown) => {

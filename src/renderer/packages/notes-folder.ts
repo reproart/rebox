@@ -17,6 +17,8 @@ export const notesFolder = {
   list: (query: string, tags: string[]) => call<FolderNoteList>('notes-folder:list', query, tags),
   search: (query: string, tags: string[], limit = 8) =>
     call<FolderNoteSearch>('notes-folder:search', query, tags, limit),
+  /** one tool of the shared-notes protocol (shared/notes-protocol.ts): its answer as the model sees it */
+  protocol: (name: string, args: unknown) => call<string>('notes-folder:protocol', name, args),
   rename: (id: string, name: string) => call<string>('notes-folder:rename', id, name),
   read: (id: string) => call<{ text: string; mtimeMs: number }>('notes-folder:read', id),
   write: (id: string, text: string, expectedMtimeMs?: number) =>
@@ -25,6 +27,21 @@ export const notesFolder = {
   remove: (id: string) => call<void>('notes-folder:remove', id),
   open: (id: string) => call<void>('notes-folder:open', id),
   reveal: (id: string) => call<void>('notes-folder:reveal', id),
+}
+
+/**
+ * The shared-notes protocol's tools over the notes folder (shared/notes-protocol.ts), when the user turned it on with
+ * the notes for the model, in the desktop app with a notes folder chosen; otherwise undefined (the usual notes tools)
+ */
+export function notesProtocolFor(settings: {
+  notesForModel?: boolean
+  notesProtocol?: boolean
+  notesFolder?: string
+}): ((name: string, args: unknown) => Promise<string>) | undefined {
+  if (platform.type !== 'desktop' || settings.notesForModel !== true || settings.notesProtocol !== true)
+    return undefined
+  if (!settings.notesFolder?.trim()) return undefined
+  return (name, args) => notesFolder.protocol(name, args)
 }
 
 /** The folder is chosen and the page shows it (the notes page's switch is on the folder) */

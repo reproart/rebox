@@ -159,6 +159,7 @@ export const IPC_INVOKE_CHANNELS: readonly string[] = [
   'notes-folder:open',
   'notes-folder:reveal',
   'notes-folder:search',
+  'notes-folder:protocol',
   'notes-folder:rename',
   'books:choose',
   'books:choose-folder',

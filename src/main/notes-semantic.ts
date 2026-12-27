@@ -10,6 +10,7 @@ import {
   gateHybrid,
 } from './knowledge-base/hybrid-search'
 import { chunkDocument } from './knowledge-base/chunker'
+import { splitAnnotations } from './note-annotations'
 import type { NotesFolder } from './notes-folder'
 
 /** A note larger than this is indexed by its first part only */
@@ -99,7 +100,8 @@ export class NotesSearchIndex {
       if (known && known.mtimeMs === st.mtimeMs && known.size === st.size && !needVectors) continue
       let text: string
       try {
-        text = await readText(file.abs)
+        // the authorship block at the end (iA Writer, Hermes) says who wrote what: not something to find
+        text = splitAnnotations(await readText(file.abs)).text
       } catch {
         continue
       }
@@ -163,10 +165,13 @@ export class NotesSearchIndex {
     return this.corpus
   }
 
-  /** The best parts of the notes for a query, each from another place; `tags` must all be on the note */
+  /**
+   * The best parts of the notes for a query, each from another place; `tags` must all be on the note, `only` (ids)
+   * limits the notes searched; a hit is expanded to its section when that fits `budget` characters
+   */
   async search(
     query: string,
-    options: { limit?: number; tags?: string[] } = {}
+    options: { limit?: number; tags?: string[]; only?: Set<string>; budget?: number } = {}
   ): Promise<{ hits: NoteHit[]; mode: 'meaning' | 'words' }> {
     const limit = options.limit ?? 8
     const q = query.trim()
@@ -175,7 +180,9 @@ export class NotesSearchIndex {
     await this.ensure(encoder)
     const { chunks, vecs, owners, bm25 } = this.corpusOf()
     const want = (options.tags ?? []).map((t) => t.toLowerCase())
-    const eligible = (doc: number) => want.every((t) => owners[chunks[doc].fileId].tags.includes(t))
+    const eligible = (doc: number) =>
+      want.every((t) => owners[chunks[doc].fileId].tags.includes(t)) &&
+      (!options.only || options.only.has(owners[chunks[doc].fileId].id))
 
     let vectorHits: { doc: number; cosine: number }[] = []
     if (encoder) {
@@ -185,14 +192,16 @@ export class NotesSearchIndex {
         const v = vecs[doc]
         if (v) scored.push({ doc, cosine: dot(qv, v) })
       }
-      vectorHits = scored.sort((a, b) => b.cosine - a.cosine).slice(0, limit * CANDIDATE_FACTOR * 2)
+      // with a filter every chunk is a candidate: the best ones may all be in notes that are left out
+      const keep = options.only || want.length ? scored.length : limit * CANDIDATE_FACTOR * 2
+      vectorHits = scored.sort((a, b) => b.cosine - a.cosine).slice(0, keep)
     }
     const candidates = fuseRankings(bm25, q, vectorHits)
       .filter((c) => eligible(c.doc))
       .slice(0, limit * CANDIDATE_FACTOR)
     // without the model only the words decide (an infinite gate lets no cosine through)
     const { kept } = gateHybrid(candidates, encoder ? DEFAULT_COSINE_THRESHOLD : Number.POSITIVE_INFINITY, limit)
-    const hits = expandToSections(chunks, kept).map((r): NoteHit => {
+    const hits = expandToSections(chunks, kept, options.budget).map((r): NoteHit => {
       const owner = owners[r.fileId]
       return {
         id: owner.id,

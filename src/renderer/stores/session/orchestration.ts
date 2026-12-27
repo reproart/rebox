@@ -19,7 +19,7 @@ import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { mergeSkills } from '@shared/skills'
 import { getNotes } from '@/hooks/useNotes'
-import { folderNotesAccess } from '@/packages/notes-folder'
+import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
 import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
 import { docMapAccessFor } from '@/packages/core/doc-map-access'
 import { tasksAccess } from '@/packages/core/tasks-access'
@@ -274,6 +274,8 @@ export async function orchestrateGeneration(
               !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api
             )
           : undefined,
+      // ...or, when asked for, the shared-notes protocol over the notes folder (for a model trained on it)
+      notesProtocol: notesProtocolFor(globalSettings),
       // Core: artifacts, shown in a panel (nobody sees one in Telegram)
       artifacts:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
