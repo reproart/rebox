@@ -125,6 +125,39 @@ export function mergeProviderOptions(base: ProviderOptions | undefined, extra: P
   return out
 }
 
+/**
+ * A server that refuses chat_template_kwargs: vLLM with a Mistral tokenizer answers 400 "chat_template is not
+ * supported for Mistral tokenizers. (parameter=chat_template)". True when the error says so.
+ */
+export function templateKwargsRejected(errorText: string): boolean {
+  return (
+    /chat[_ ]template/i.test(errorText) && /not supported|unsupported|not allowed|not permitted|extra/i.test(errorText)
+  )
+}
+
+/**
+ * Copy of providerOptions without chat_template_kwargs. Where they asked for thinking off and no effort is set,
+ * the lowest common effort (`low`) goes instead: such a server switches reasoning by reasoning_effort alone (Mistral
+ * takes low / high / max; "off" does not exist there). Unchanged (the same object) when there were none.
+ */
+export function withoutTemplateKwargs(providerOptions: ProviderOptions): ProviderOptions {
+  let changed = false
+  const out: ProviderOptions = {}
+  for (const [key, value] of Object.entries(providerOptions)) {
+    const kwargs = value.chat_template_kwargs
+    if (kwargs === undefined) {
+      out[key] = value
+      continue
+    }
+    changed = true
+    const { chat_template_kwargs: _drop, ...rest } = value
+    const off =
+      typeof kwargs === 'object' && kwargs !== null && (kwargs as Record<string, JSONValue>).enable_thinking === false
+    out[key] = off && rest.reasoningEffort === undefined ? { ...rest, reasoningEffort: 'low' } : rest
+  }
+  return changed ? out : providerOptions
+}
+
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const
 
 /**

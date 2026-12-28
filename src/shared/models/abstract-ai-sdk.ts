@@ -30,7 +30,14 @@ import type {
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
 import { ApiError, ChatboxAIAPIError, NetworkError } from './errors'
-import { effortAfterRejection, mergeProviderOptions, type ThinkingFamily, thinkingProviderOptions } from './thinking'
+import {
+  effortAfterRejection,
+  mergeProviderOptions,
+  type ThinkingFamily,
+  templateKwargsRejected,
+  thinkingProviderOptions,
+  withoutTemplateKwargs,
+} from './thinking'
 import type {
   CallChatCompletionOptions,
   ChatStreamOptions,
@@ -133,6 +140,9 @@ interface ToolExecutionResult {
 
 /** reasoning effort values a server rejected → what to send instead (null = nothing), per provider + model */
 const learnedEfforts = new Map<string, Record<string, string | null>>()
+
+/** provider + model keys whose server refused chat_template_kwargs (see templateKwargsRejected): never sent again */
+const noTemplateKwargs = new Set<string>()
 
 /** Copy of providerOptions with every reasoningEffort mapped through fn (null removes it) */
 function replaceEffort(
@@ -239,9 +249,12 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
    * second one must not go out with the effort that was refused in the first.
    */
   private withLearnedEffort(providerOptions: CallSettings['providerOptions']): CallSettings['providerOptions'] {
+    if (!providerOptions) return providerOptions
+    // a server that refused chat_template_kwargs gets none (and "off" as the lowest effort), then the learned efforts
+    const options = noTemplateKwargs.has(this.effortKey()) ? withoutTemplateKwargs(providerOptions) : providerOptions
     const learned = learnedEfforts.get(this.effortKey())
-    if (!providerOptions || !learned) return providerOptions
-    return replaceEffort(providerOptions, (effort) => (effort in learned ? learned[effort] : effort))
+    if (!learned) return options
+    return replaceEffort(options, (effort) => (effort in learned ? learned[effort] : effort))
   }
 
   private learnedEffortMiddleware(): LanguageModelV3Middleware {
@@ -285,10 +298,31 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       learnedEfforts.set(key, { ...learned, [asked]: substitute })
       return {
         model: baseModel,
-        // attempts with this model, the failed one included
-        maxAttempts: 2,
+        // one more attempt with this model (the attempts so far, the failed one included, plus this one): after a
+        // retry without chat_template_kwargs the effort may still be refused, and is answered here too
+        maxAttempts: context.attempts.length + 1,
         options: { providerOptions: replaceEffort(callSettings.providerOptions, () => substitute) },
       }
+    }
+  }
+
+  /**
+   * One retry when the server refuses chat_template_kwargs (vLLM's Mistral tokenizer path): the same request without
+   * them; the server is remembered, so later requests and the reply's next steps go out without them
+   * (withLearnedEffort).
+   */
+  private templateKwargsRejectionRetry(callSettings: CallSettings, baseModel: LanguageModelV3) {
+    return (context: RetryContext<LanguageModelV3>) => {
+      if (!isErrorAttempt(context.current) || !callSettings.providerOptions) return undefined
+      const key = this.effortKey()
+      if (noTemplateKwargs.has(key)) return undefined
+      const stripped = withoutTemplateKwargs(callSettings.providerOptions)
+      if (stripped === callSettings.providerOptions) return undefined
+      const { error } = context.current
+      const body = (error as { responseBody?: string }).responseBody ?? ''
+      if (!templateKwargsRejected(`${error instanceof Error ? error.message : String(error)} ${body}`)) return undefined
+      noTemplateKwargs.add(key)
+      return { model: baseModel, maxAttempts: context.attempts.length + 1, options: { providerOptions: stripped } }
     }
   }
 
@@ -357,7 +391,11 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
 
     const model = createRetryable({
       model: baseModel,
-      retries: [this.effortRejectionRetry(callSettings, baseModel), retryableStatusAttempt],
+      retries: [
+        this.templateKwargsRejectionRetry(callSettings, baseModel),
+        this.effortRejectionRetry(callSettings, baseModel),
+        retryableStatusAttempt,
+      ],
       onError: (context) => {
         if (isErrorAttempt(context.current)) {
           const { error } = context.current
@@ -894,7 +932,11 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
 
     const model = createRetryable({
       model: baseModel,
-      retries: [this.effortRejectionRetry(callSettings, baseModel), retryableStatusAttempt],
+      retries: [
+        this.templateKwargsRejectionRetry(callSettings, baseModel),
+        this.effortRejectionRetry(callSettings, baseModel),
+        retryableStatusAttempt,
+      ],
       onError: (context) => {
         if (isErrorAttempt(context.current)) {
           const { error } = context.current

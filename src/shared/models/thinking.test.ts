@@ -3,8 +3,10 @@ import {
   effectiveThinkingLevel,
   effortAfterRejection,
   mergeProviderOptions,
+  templateKwargsRejected,
   thinkingLevelsFor,
   thinkingProviderOptions,
+  withoutTemplateKwargs,
 } from './thinking'
 
 describe('thinkingProviderOptions', () => {
@@ -139,5 +141,24 @@ describe('DeepSeek scale: off, low, high, max', () => {
     expect(effectiveThinkingLevel('max', 'openai')).toBe('high')
     expect(effectiveThinkingLevel('medium', 'openai')).toBe('medium')
     expect(effectiveThinkingLevel('auto', 'deepseek')).toBe('auto')
+  })
+})
+
+describe('templateKwargsRejected / withoutTemplateKwargs', () => {
+  it("recognises vLLM's Mistral-tokenizer refusal, not other errors", () => {
+    expect(
+      templateKwargsRejected('chat_template is not supported for Mistral tokenizers. (parameter=chat_template)')
+    ).toBe(true)
+    expect(templateKwargsRejected('Unexpected reasoning effort high. Supported types are low.')).toBe(false)
+    expect(templateKwargsRejected('chat_template_kwargs: field required')).toBe(false)
+  })
+
+  it('drops the kwargs; "off" becomes the lowest effort; unchanged options stay the same object', () => {
+    const off = { custom: { chat_template_kwargs: { enable_thinking: false } } }
+    expect(withoutTemplateKwargs(off)).toEqual({ custom: { reasoningEffort: 'low' } })
+    const on = { custom: { reasoningEffort: 'high', chat_template_kwargs: { enable_thinking: true } } }
+    expect(withoutTemplateKwargs(on)).toEqual({ custom: { reasoningEffort: 'high' } })
+    const none = { custom: { reasoningEffort: 'high' } }
+    expect(withoutTemplateKwargs(none)).toBe(none)
   })
 })
