@@ -298,8 +298,15 @@ export const MessageSchema = z.object({
   // Rebox: on a user message, it came through the local API (see shared/local-api.ts); `restricted`: the answer runs without Shell and file changes
   api: z.object({ restricted: z.boolean(), client: z.string().optional() }).optional(),
   // Rebox: on a user message, it was sent by a scheduled task (see shared/tasks.ts); `restricted` as for Telegram
+  // `event`: sent by a reaction to an event (see shared/reactions.ts); not `trusted`: the answer runs without the notes
   scheduled: z
-    .object({ taskId: z.string(), taskName: z.string(), restricted: z.boolean(), prompt: z.string().optional() })
+    .object({
+      taskId: z.string(),
+      taskName: z.string(),
+      restricted: z.boolean(),
+      prompt: z.string().optional(),
+      event: z.object({ trusted: z.boolean() }).optional(),
+    })
     .optional(),
   // Rebox: on a user message, what was found automatically in the user's other chats and notes for it (see shared/recall.ts)
   recall: z

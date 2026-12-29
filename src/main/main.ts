@@ -49,6 +49,7 @@ import {
   store,
 } from './store-node'
 import { initLocalApi } from './local-api'
+import { initReactions } from './reactions'
 import { initTelegram } from './telegram'
 import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
@@ -593,6 +594,10 @@ if (!gotTheLock) {
       await createWindow()
       telegramConnector = initTelegram(() => mainWindow)
       initLocalApi(() => mainWindow)
+      initReactions({
+        getWindow: () => mainWindow,
+        notifyTelegram: async (text) => (await telegramConnector?.notify(text.slice(0, 20_000))) === true,
+      })
       await initializeSessionAttachmentRagAfterAppReady()
       ensureTray()
       // Remove this if your app does not use auto updates

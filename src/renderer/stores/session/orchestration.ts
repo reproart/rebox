@@ -1,40 +1,41 @@
+import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
+import { formatRecall, recallAccess } from '@shared/recall'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
+import { mergeSkills } from '@shared/skills'
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import { type Message, type MessageContentParts, type MessageToolCallPart, ModelProviderEnum } from '@shared/types'
 import { cancelUnfinishedToolCalls, getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { t } from 'i18next'
 import { createModel, createModelDependencies } from '@/adapters'
+import { getNotes } from '@/hooks/useNotes'
 import { getLogger } from '@/lib/utils'
+import { contentsFor, helpForModel } from '@/manual/help'
 import * as appleAppStore from '@/packages/apple_app_store'
+import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
+import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
+import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
+import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
+import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
+import { docMapAccessFor } from '@/packages/core/doc-map-access'
+import { reactionsAccess } from '@/packages/core/reactions-access'
+import { tasksAccess } from '@/packages/core/tasks-access'
+import { captureRequest } from '@/packages/local-api/debug-capture'
+import { describeToolsForDebug } from '@/packages/local-api/describe-tools'
 import { ANSWER_NUDGE, endedWithoutAnswer } from '@/packages/model-calls/answer-nudge'
 import { convertToModelMessages, findRevertedToolCalls } from '@/packages/model-calls/message-utils'
 import { buildFollowUp, runSecondPass, splitDraft } from '@/packages/model-calls/second-pass'
 import { buildTailBlock, injectTailContext } from '@/packages/model-calls/tail-context'
-import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { hasDataTools } from '@/packages/model-calls/tool-kinds'
-import { mergeSkills } from '@shared/skills'
-import { getNotes } from '@/hooks/useNotes'
-import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
-import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
-import { docMapAccessFor } from '@/packages/core/doc-map-access'
-import { tasksAccess } from '@/packages/core/tasks-access'
-import { contentsFor, helpForModel } from '@/manual/help'
-import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
+import type { AgentResult } from '@/packages/model-calls/toolsets/agent'
 import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
-import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
-import { formatRecall, recallAccess } from '@shared/recall'
-import { captureRequest } from '@/packages/local-api/debug-capture'
-import { describeToolsForDebug } from '@/packages/local-api/describe-tools'
+import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
 import { appRecallDeps, findRecall } from '@/packages/recall'
-import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
-import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
-import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -192,6 +193,10 @@ export async function orchestrateGeneration(
       withCarryOver(messages.slice(0, targetMsgIx), carriedOver)
     )
     answeredUserMessage = [...messagesForPrompt].reverse().find((m) => m.role === 'user')
+    // a reaction to an event that is not trusted: the event may come from anyone who can write to its topic, so the
+    // answer runs without the notes and the other chats (see shared/reactions.ts)
+    const untrustedEvent =
+      !!answeredUserMessage?.scheduled?.event && answeredUserMessage.scheduled.event.trusted !== true
     let promptMsgs = await buildContext(messagesForPrompt, {
       attachmentResolver,
       compactionPoints: session.compactionPoints,
@@ -260,22 +265,22 @@ export async function orchestrateGeneration(
         currentChapter: (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined,
       },
       // a copilot's profile may set both for its chats
-      chatMemory: settings.chatMemory ?? globalSettings.chatMemory ?? 'chat',
+      chatMemory: untrustedEvent ? 'chat' : (settings.chatMemory ?? globalSettings.chatMemory ?? 'chat'),
       mcpServers: settings.mcpServers,
       toolMedia,
       // the copilot's skills: the chat's own, and those of a copilot called for this message
       skills: mergeSkills(session.skills, copilotCall?.skills),
       // the user's notes, when they allowed the model to search them
-      notes: globalSettings.notesForModel === true ? getNotes : undefined,
+      notes: globalSettings.notesForModel === true && !untrustedEvent ? getNotes : undefined,
       // ...and the files of the notes folder, when one is chosen; it may change them only for a message someone watches
       folderNotes:
-        globalSettings.notesForModel === true
+        globalSettings.notesForModel === true && !untrustedEvent
           ? folderNotesAccess(
               !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api
             )
           : undefined,
       // ...or, when asked for, the shared-notes protocol over the notes folder (for a model trained on it)
-      notesProtocol: notesProtocolFor(globalSettings),
+      notesProtocol: untrustedEvent ? undefined : notesProtocolFor(globalSettings),
       // Core: artifacts, shown in a panel (nobody sees one in Telegram)
       artifacts:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
@@ -287,16 +292,18 @@ export async function orchestrateGeneration(
         : undefined,
       // Core: maps of long documents (files of the shared folders, written only where the user allowed changes; and the
       // attachments of this chat, kept in the chat), none written for a message that nobody watches
-      docMaps: docMapAccessFor({
-        enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
-        chatServers: settings.mcpServers,
-        folders: globalSettings.mcp?.fileAccess?.folders,
-        allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
-        restricted: !!(answeredUserMessage?.telegram || answeredUserMessage?.scheduled || answeredUserMessage?.api),
-        desktop: platform.type === 'desktop',
-        sessionId: session.id,
-        messages,
-      }),
+      docMaps: untrustedEvent
+        ? undefined
+        : docMapAccessFor({
+            enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
+            chatServers: settings.mcpServers,
+            folders: globalSettings.mcp?.fileAccess?.folders,
+            allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
+            restricted: !!(answeredUserMessage?.telegram || answeredUserMessage?.scheduled || answeredUserMessage?.api),
+            desktop: platform.type === 'desktop',
+            sessionId: session.id,
+            messages,
+          }),
       // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
       tasks:
         coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
@@ -304,6 +311,15 @@ export async function orchestrateGeneration(
         !answeredUserMessage?.scheduled &&
         !answeredUserMessage?.api
           ? tasksAccess()
+          : undefined,
+      // Core: reactions to events, on the same terms (and only on the desktop, where the main process runs them)
+      reactions:
+        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+        platform.type === 'desktop' &&
+        !answeredUserMessage?.telegram &&
+        !answeredUserMessage?.scheduled &&
+        !answeredUserMessage?.api
+          ? reactionsAccess()
           : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools:

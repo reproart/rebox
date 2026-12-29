@@ -4,28 +4,29 @@ import type { Note } from '@shared/notes'
 import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
-import platform from '@/platform'
 import { mcpController } from '@/packages/mcp/controller'
+import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
-import { type AppHelpAccess, APP_HELP_TOOL, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
+import { APP_HELP_TOOL, type AppHelpAccess, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
 import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
-import { type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
-import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
+import { type AttachedBook, getBookToolSet } from '@/packages/model-calls/toolsets/book'
 import { getCalculateToolSet } from '@/packages/model-calls/toolsets/calculate'
 import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-calls/toolsets/chat-history'
+import { type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
-import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
-import { type AttachedBook, getBookToolSet } from '@/packages/model-calls/toolsets/book'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getNotesProtocolToolSet } from '@/packages/model-calls/toolsets/notes-protocol'
+import { getReactionsToolSet, REACTION_TOOLS, type ReactionsAccess } from '@/packages/model-calls/toolsets/reactions'
+import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
+import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
-import { hasDataTools } from '@/packages/model-calls/tool-kinds'
 import { canReadPages } from '@/packages/web-search'
+import platform from '@/platform'
 import * as settingActions from '@/stores/settingActions'
 import { settingsStore } from '@/stores/settingsStore'
 
@@ -76,6 +77,8 @@ export interface BuildToolsOptions {
   appHelp?: AppHelpAccess
   /** Core: scheduled tasks; unset for a message from Telegram, a task or the API, which may not make tasks */
   tasks?: TasksAccess
+  /** Core: reactions to events (see shared/reactions.ts), on the same terms as tasks */
+  reactions?: ReactionsAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /** How a picture or sound in the result of an MCP tool reaches the model: as itself or as a note (see shared/tool-media.ts); default: a note */
@@ -141,6 +144,7 @@ export async function buildToolsForSession(
     appHelp,
     docMaps,
     tasks: tasksAccess,
+    reactions: reactionsAccess,
     readOnlyTools,
   } = options
 
@@ -333,6 +337,11 @@ export async function buildToolsForSession(
     instructions += tasksToolSet.description
     tools = { ...tools, ...tasksToolSet.tools }
   }
+  const reactionsToolSet = toolsOk && reactionsAccess ? getReactionsToolSet(reactionsAccess) : null
+  if (reactionsToolSet) {
+    instructions += reactionsToolSet.description
+    tools = { ...tools, ...reactionsToolSet.tools }
+  }
 
   // A code tool for exact calculations, unless the Files server's run_script is already here
   if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
@@ -355,9 +364,9 @@ export async function buildToolsForSession(
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
   // an agent that reads a long document can read and write its map too: that is what a delegated read is for
-  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
+  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...REACTION_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet]) {
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)

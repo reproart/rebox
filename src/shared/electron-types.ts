@@ -34,6 +34,7 @@ export interface FileParseProgress {
 }
 
 import type { BridgeRequest, LocalApiStatus } from './local-api'
+import type { MqttStatus, Reaction, ReactionModelRun } from './reactions'
 import type { TelegramIncoming, TelegramStatus } from './telegram'
 
 export interface ElectronIPC {
@@ -52,6 +53,11 @@ export interface ElectronIPC {
   /** Telegram: a message from the linked account, to run in its chat */
   onTelegramIncoming: (callback: (data: TelegramIncoming) => void) => () => void
   onTelegramStatus: (callback: (data: TelegramStatus) => void) => () => void
+
+  /** Reactions: the model's part of a run (see shared/reactions.ts), the list and the MQTT connection changed */
+  onReactionsRunModel: (callback: (data: ReactionModelRun) => void) => () => void
+  onReactionsChanged: (callback: (data: Reaction[]) => void) => () => void
+  onReactionsStatus: (callback: (data: MqttStatus) => void) => () => void
 
   /** Local API: a request for the window to answer, and the state of the server */
   onLocalApiRequest: (callback: (data: BridgeRequest) => void) => () => void

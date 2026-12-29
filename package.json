@@ -217,6 +217,7 @@
     "iconv-lite": "^0.6.3",
     "linkedom": "^0.18.5",
     "lodash": "^4.17.21",
+    "mqtt": "5.17.0",
     "ofetch": "^1.0.1",
     "officeparser": "5.0.0",
     "ogg-opus-decoder": "1.7.5",

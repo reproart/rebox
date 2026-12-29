@@ -21,3 +21,33 @@ You can also just ask for it in a chat: the model makes the task after you confi
 - **A run that takes longer than 20 minutes is stopped** and reported as failed. A failure (no model, network, an error of the provider) is shown on the card and sent to Telegram too.
 - A task that runs **once** switches itself off afterwards.
 - Tasks are included in a backup together with the copilots.
+
+# Reactions to events
+
+A reaction is a task started by **a message** instead of the clock: a sensor reports a temperature, a server writes an error, a door opens. Rebox listens to an **MQTT** broker and, for each message on a reaction's topic, runs a short chain. The page is **Tasks → On events**.
+
+## The chain
+
+Each step is optional; a reaction needs at least one of the three middle ones.
+
+1. **Before the model (script).** JavaScript that sees the message (`event.payload`, and `event.json` when it is JSON) and decides: `null` — nothing happens; a text — that goes on; `{ send: '…' }` — send this now, without the model; `{ publish: { topic, payload } }` — publish an MQTT message. It also has `state`, an object kept between messages: so "tell me once when it is above 28, and again when it is back below 26" needs no model.
+2. **The model.** Only when the message must be understood or explained ("these are server errors; ignore backups; explain the rest in one sentence"). It gets the message as data, in a new chat (or a chat you pick), with one of your copilots if you like.
+3. **After the model (script).** Gets the answer as `answer` and decides what goes out, or `null` to stay silent ("only when the answer starts with URGENT").
+4. **Where it goes:** your Telegram (*⚡ Name*), a notification of the system, an MQTT topic, or several of them. With none, the result is only shown on the card.
+
+The scripts run in the app's **sandbox**: no files, no network, no programs, two seconds and 32 MB at most. So they run without asking you: what they can do is return a decision, and publishing still goes only to the topics you allowed. **Test on a message** in the editor runs the scripts on a sample (the model is not asked, nothing is sent, the state is not kept) and shows what each step gave.
+
+You can also ask in a chat: "when the kitchen is above 28 degrees, tell me in Telegram". The model writes the scripts, tries them on a sample, and makes the reaction after you confirm it (see [Core](#core)).
+
+## Connection
+
+**MQTT connection** at the top of the tab: the broker's address (`mqtt://192.168.1.10:1883` at home, `mqtts://` encrypted, `ws://`/`wss://` through WebSocket), a user and password if the broker wants them (the password is kept encrypted), and **Rebox may publish to**: the topics Rebox may write to, one a line. While that list is empty, Rebox publishes nowhere. It never publishes to a topic that starts a reaction: that would loop.
+
+## What to know
+
+- **Rebox must be open**, as for scheduled tasks. Messages that come while it is closed are not kept for later, and the messages the broker stored earlier (retained) are skipped on connecting: they are not news.
+- **Anyone who can write to the topic writes to the model.** So the model of a reaction gets neither your notes nor your other chats, and never Shell or file changes, unless you switch on **Trust the messages** (notes and other chats; still no Shell).
+- **The model runs at most 30 times an hour per reaction**, so a broken sensor cannot spend your money; scripts have no such limit. At most 20 messages wait for the model; more are skipped, and the card says so.
+- **Pause between runs** and **Only when the message changes** skip messages before any script runs.
+- A failure is shown on the card each time and as a notification once, not for every message.
+- Only text messages up to 64 KB are read.

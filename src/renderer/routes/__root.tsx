@@ -159,6 +159,8 @@ function Root() {
       void import('@/packages/tasks')
         .then((m) => m.initTaskScheduler())
         .catch((err) => console.error('task scheduler', err))
+      // Rebox: the model's step of the reactions to events runs here (the main process asks; desktop only)
+      void import('@/packages/reactions').then((m) => m.initReactions()).catch((err) => console.error('reactions', err))
 
       // Rebox: the local API answers from here (desktop only; the server is off unless the user switched it on)
       void import('@/packages/local-api').then((m) => m.initLocalApi()).catch((err) => console.error('local api', err))

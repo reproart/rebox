@@ -1,0 +1,72 @@
+import type { MqttSettings, MqttStatus, Reaction, ReactionInput } from '@shared/reactions'
+import { useCallback, useEffect, useState } from 'react'
+import platform from '@/platform'
+
+/** The reactions to events and the MQTT connection, as the main process holds them (see shared/reactions.ts) */
+
+const invoke = <T>(channel: string, ...args: unknown[]) => window.electronAPI.invoke(channel, ...args) as Promise<T>
+
+export type SaveResult = { ok: true; reaction: Reaction } | { ok: false; error: string }
+
+export const reactionsApi = {
+  list: () => invoke<Reaction[]>('reactions:list'),
+  save: (input: ReactionInput, id?: string) => invoke<SaveResult>('reactions:save', input, id),
+  setEnabled: (id: string, enabled: boolean) => invoke<void>('reactions:set-enabled', id, enabled),
+  remove: (id: string) => invoke<boolean>('reactions:delete', id),
+  resetState: (id: string) => invoke<void>('reactions:reset-state', id),
+  state: (id: string) => invoke<Record<string, unknown>>('reactions:state', id),
+  test: (
+    draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'>,
+    sample: { topic: string; payload: string; answer?: string; id?: string }
+  ) => invoke<TestStep[]>('reactions:test', draft, sample),
+  mqtt: () => invoke<MqttSettings>('reactions:mqtt-get'),
+  saveMqtt: (input: {
+    url: string
+    username?: string
+    password?: string | null
+    publishAllowed: string[]
+    enabled?: boolean
+  }) => invoke<{ ok: true; settings: MqttSettings } | { ok: false; error: string }>('reactions:mqtt-save', input),
+  status: () => invoke<MqttStatus>('reactions:status'),
+}
+
+export interface TestStep {
+  step: 'pre' | 'model' | 'post' | 'deliver'
+  ok: boolean
+  result?: unknown
+  error?: string
+  log?: string
+  state?: Record<string, unknown>
+  publish?: { topic: string; payload: string }[]
+}
+
+export function useReactions() {
+  const [reactions, setReactions] = useState<Reaction[]>([])
+  useEffect(() => {
+    if (platform.type !== 'desktop' || !window.electronAPI?.onReactionsChanged) return
+    let alive = true
+    void reactionsApi.list().then((list) => alive && setReactions(list))
+    const off = window.electronAPI.onReactionsChanged((list) => alive && setReactions(list))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+  const save = useCallback((input: ReactionInput, id?: string) => reactionsApi.save(input, id), [])
+  return { reactions, save, setEnabled: reactionsApi.setEnabled, remove: reactionsApi.remove }
+}
+
+export function useMqttStatus(): MqttStatus | undefined {
+  const [status, setStatus] = useState<MqttStatus>()
+  useEffect(() => {
+    if (platform.type !== 'desktop' || !window.electronAPI?.onReactionsStatus) return
+    let alive = true
+    void reactionsApi.status().then((s) => alive && setStatus(s))
+    const off = window.electronAPI.onReactionsStatus((s) => alive && setStatus(s))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+  return status
+}

@@ -28,7 +28,8 @@ export interface ScriptPaths {
 }
 
 let modulePromise: Promise<QuickJSWASMModule> | null = null
-const loadQuickJS = () => {
+/** The QuickJS module, compiled once for every sandbox of the app (also src/main/reactions/sandbox.ts) */
+export const loadQuickJS = () => {
   modulePromise ??= newQuickJSWASMModuleFromVariant(variant)
   return modulePromise
 }

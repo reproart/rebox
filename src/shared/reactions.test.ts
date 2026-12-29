@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest'
+import {
+  brokerUrlError,
+  checkTopicFilter,
+  cleanMqttSettings,
+  cleanReactions,
+  Gate,
+  type IncomingEvent,
+  MODEL_RUNS_PER_HOUR,
+  makeReaction,
+  modelMessage,
+  publishAllowed,
+  reactionInputError,
+  readDecision,
+  topicMatches,
+} from './reactions'
+
+const event = (payload: string, extra: Partial<IncomingEvent> = {}): IncomingEvent => ({
+  source: 'mqtt',
+  topic: 'home/kitchen/temp',
+  payload,
+  retained: false,
+  at: 0,
+  ...extra,
+})
+
+describe('topics', () => {
+  it('checks filters as MQTT does', () => {
+    expect(checkTopicFilter('home/+/temp')).toEqual({ ok: true, topic: 'home/+/temp' })
+    expect(checkTopicFilter('home/#').ok).toBe(true)
+    expect(checkTopicFilter('home/#/x').ok).toBe(false)
+    expect(checkTopicFilter('home/ab+').ok).toBe(false)
+    expect(checkTopicFilter('  ').ok).toBe(false)
+  })
+
+  it('matches wildcards, not $SYS by a leading one', () => {
+    expect(topicMatches('home/+/temp', 'home/kitchen/temp')).toBe(true)
+    expect(topicMatches('home/+/temp', 'home/kitchen/hum')).toBe(false)
+    expect(topicMatches('home/#', 'home/a/b/c')).toBe(true)
+    expect(topicMatches('home/#', 'home')).toBe(true)
+    expect(topicMatches('#', '$SYS/broker/uptime')).toBe(false)
+    expect(topicMatches('home/temp', 'home/temp/x')).toBe(false)
+  })
+
+  it('publishes only to allowed topics, never to one a reaction listens to', () => {
+    const reactions = [{ topic: 'home/+/temp', enabled: true }]
+    expect(publishAllowed('home/fan/set', ['home/fan/#'], reactions)).toEqual({ ok: true })
+    expect(publishAllowed('home/fan/set', [], reactions).ok).toBe(false)
+    const loop = publishAllowed('home/fan/temp', ['home/#'], reactions)
+    expect(loop.ok === false && loop.error).toMatch(/loop/)
+    expect(publishAllowed('home/+/set', ['home/#'], reactions).ok).toBe(false)
+  })
+})
+
+describe('reactions as stored', () => {
+  const input = { name: 'Hot kitchen', topic: 'home/kitchen/temp', pre: 'event.json.t > 28' }
+
+  it('needs a name, a topic and at least one step', () => {
+    expect(reactionInputError(input)).toBeNull()
+    expect(reactionInputError({ ...input, name: ' ' })).toMatch(/name/)
+    expect(reactionInputError({ name: 'x', topic: 'a/#/b', prompt: 'p' })).toMatch(/#/)
+    expect(reactionInputError({ name: 'x', topic: 'a' })).toMatch(/pre script/)
+  })
+
+  it('keeps only valid reactions, each id once, and their last run', () => {
+    const made = makeReaction(input, 'r1', 5)
+    const cleaned = cleanReactions([
+      { ...made, lastRun: { at: 9, status: 'delivered', detail: 'ok' } },
+      { ...made },
+      { id: 'r2', name: 'no step', topic: 'x' },
+      'junk',
+    ])
+    expect(cleaned).toHaveLength(1)
+    expect(cleaned[0]).toMatchObject({
+      id: 'r1',
+      enabled: true,
+      cooldown: 0,
+      trusted: false,
+      lastRun: { status: 'delivered' },
+    })
+    expect(cleaned[0].delivery).toEqual({ telegram: false, notify: false })
+  })
+
+  it('MQTT settings: valid filters only; enabled needs an address', () => {
+    expect(cleanMqttSettings({ url: '', publishAllowed: ['a/#', 'b/#/c', 'a/#'] })).toEqual({
+      url: '',
+      publishAllowed: ['a/#'],
+      enabled: false,
+    })
+    expect(brokerUrlError('mqtt://192.168.1.10:1883')).toBeNull()
+    expect(brokerUrlError('http://x')).toMatch(/mqtt/)
+    expect(brokerUrlError('nonsense')).toMatch(/address/)
+  })
+})
+
+describe('the gate', () => {
+  const r = makeReaction({ name: 'r', topic: 'home/#', prompt: 'p', onlyChanges: true, cooldown: 10 }, 'r', 0)!
+
+  it('skips retained, unchanged, and events inside the pause', () => {
+    const gate = new Gate()
+    expect(gate.skipReason(r, event('1', { retained: true }), 0)).toBe('retained')
+    expect(gate.skipReason(r, event('1'), 0)).toBe('unchanged')
+    expect(gate.skipReason(r, event('2'), 0)).toBeNull()
+    expect(gate.skipReason(r, event('3'), 5_000)).toBe('pause')
+    expect(gate.skipReason(r, event('4'), 11_000)).toBeNull()
+  })
+
+  it(`allows ${MODEL_RUNS_PER_HOUR} model runs an hour`, () => {
+    const gate = new Gate()
+    for (let i = 0; i < MODEL_RUNS_PER_HOUR; i++) expect(gate.takeModelRun('r', i)).toBe(true)
+    expect(gate.takeModelRun('r', 100)).toBe(false)
+    expect(gate.takeModelRun('r', 3_600_001)).toBe(true)
+  })
+})
+
+describe('what a script returns', () => {
+  it('null skips, true goes on, a text is the text', () => {
+    expect(readDecision(null, 'e')).toEqual({ skip: true, publish: [] })
+    expect(readDecision(true, 'e')).toEqual({ skip: false, text: 'e', publish: [] })
+    expect(readDecision('hot', 'e')).toEqual({ skip: false, text: 'hot', publish: [] })
+    expect(readDecision(42, 'e')).toEqual({ skip: false, text: '42', publish: [] })
+  })
+
+  it('an object: send, ask, publish; publish alone stops the chain', () => {
+    expect(readDecision({ send: 'now' }, 'e')).toEqual({ skip: false, send: 'now', publish: [] })
+    expect(readDecision({ ask: { t: 30 } }, 'e')).toEqual({ skip: false, text: '{"t":30}', publish: [] })
+    expect(readDecision({ publish: { topic: 'home/fan/set', payload: 'ON' } }, 'e')).toEqual({
+      skip: true,
+      publish: [{ topic: 'home/fan/set', payload: 'ON' }],
+    })
+    expect('error' in readDecision([1], 'e')).toBe(true)
+    expect('error' in readDecision({ publish: [{ payload: 1 }] }, 'e')).toBe(true)
+  })
+
+  it('the model gets the event as data, after the prompt', () => {
+    const text = modelMessage('Explain it.', { topic: 'home/x', at: 0 }, '{"t":30}')
+    expect(text.startsWith('Explain it.')).toBe(true)
+    expect(text).toContain('MQTT topic home/x')
+    expect(text).toMatch(/<event>\n\{"t":30\}\n<\/event>$/)
+  })
+})

@@ -67,6 +67,11 @@ const electronHandler: ElectronIPC = {
   onTelegramIncoming: createListener('telegram:incoming'),
   onTelegramStatus: createListener('telegram:status-changed'),
 
+  // Reactions: the model's part of a run, the list and the MQTT connection changed
+  onReactionsRunModel: createListener('reactions:run-model'),
+  onReactionsChanged: createListener('reactions:changed'),
+  onReactionsStatus: createListener('reactions:status-changed'),
+
   // Local API: a request for the window to answer, and the state of the server
   onLocalApiRequest: createListener('local-api:request'),
   onLocalApiStatus: createListener('local-api:status-changed'),
