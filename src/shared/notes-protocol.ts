@@ -1,5 +1,5 @@
 /**
- * The shared-notes protocol (notes-protocol/1): the tools and the system block a client gives the model for the user's
+ * The shared-notes protocol (notes-protocol/1.1): the tools and the system block a client gives the model for the user's
  * notes library, exactly as a "notes" adapter is trained with them (gb10-repo, native/train/notes: protocol.py and
  * PROTOCOL.md). Hermes speaks it too, so one adapter serves both clients. Keep these texts identical to protocol.py:
  * a model trained on them reads them word for word.
@@ -8,7 +8,7 @@
  * notes are not part of it.
  */
 
-export const NOTES_PROTOCOL_VERSION = 'notes-protocol/1'
+export const NOTES_PROTOCOL_VERSION = 'notes-protocol/1.1'
 export const PROTOCOL_SEARCH = 'search_notes'
 export const PROTOCOL_READ = 'read_note'
 export const PROTOCOL_DEFAULT_LIMIT = 6
@@ -26,7 +26,14 @@ export const NOTES_PROTOCOL_SYSTEM =
   '(exact: a name, a number, a code) and by #tags (tags; alone, it lists the newest notes with them); ' +
   `${PROTOCOL_READ} reads one note whole. Search again with other words, in the other language, or by a tag when the ` +
   "first search misses. A note may be out of date or someone's opinion (written_by says who wrote it). Say which " +
-  'note an answer comes from; when the notes do not have it, say so instead of guessing.'
+  'note an answer comes from; when the notes do not have it, say so instead of guessing.\n\n' +
+  // 1.1: how to search
+  'How to search: a few key words work better than the whole question. The notes may be written in another ' +
+  'language than the question: search in that language too. For a name, a model, a number or a code, also try ' +
+  'exact. A hit shows only the matching part of a note: when the right note is found but that part does not hold ' +
+  `the answer, read the note with ${PROTOCOL_READ} before deciding. Say the notes do not have something only after another ` +
+  'wording or language and a read of the most likely note. A question about "my", "our", "I noted", or about ' +
+  "settings, limits and plans, is about the user's notes, not about you or this chat."
 
 export const PROTOCOL_SEARCH_DESCRIPTION =
   'Search the shared notes library. query: by meaning and words, in any language. exact: notes ' +
