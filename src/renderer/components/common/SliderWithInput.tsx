@@ -3,6 +3,9 @@ import clsx from 'clsx'
 import { type ChangeEvent, type KeyboardEvent, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+/** Wide enough for "No Limit" and "Not set" in every language of the app; the same for all sliders of a form */
+export const SLIDER_INPUT_WIDTH = 128
+
 export type Props = {
   value?: number
   onChange(value?: number): void
@@ -68,7 +71,7 @@ export default function SliderWithInput({ value, onChange, min = 0, max = 1, ste
         onChangeEnd={handleSliderChangeEnd}
       />
       <TextInput
-        w={64}
+        w={SLIDER_INPUT_WIDTH}
         size="sm"
         placeholder={t('Not set') || ''}
         value={inputValue}

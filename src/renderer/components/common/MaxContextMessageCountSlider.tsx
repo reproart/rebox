@@ -3,6 +3,7 @@ import { IconInfoCircle } from '@tabler/icons-react'
 import { type ChangeEvent, type KeyboardEvent, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '../common/ScalableIcon'
+import { SLIDER_INPUT_WIDTH } from './SliderWithInput'
 
 export function toBeRemoved_getContextMessageCount(
   openaiMaxContextMessageCount: number,
@@ -120,7 +121,7 @@ export default function MaxContextMessageCountSlider({ value, onChange, classNam
           onChangeEnd={handleSliderChangeEnd}
         />
         <TextInput
-          w={64}
+          w={SLIDER_INPUT_WIDTH}
           size="sm"
           value={inputValue}
           onChange={handleInputChange}

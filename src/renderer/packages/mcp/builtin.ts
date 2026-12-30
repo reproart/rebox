@@ -10,7 +10,8 @@ import type { MCPServerConfig } from './types'
 export interface BuildinMCPServerConfig {
   id: string
   name: string
-  description: string
+  /** in the language of the app at the moment it is read (the list is made before the language is known) */
+  readonly description: string
   /** remote servers; absent for servers that run inside Rebox */
   url?: string
   /** tools that Rebox itself gives the model (no process, no connection): only switched on or off */
@@ -28,9 +29,11 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
   {
     id: CORE_SERVER_ID,
     name: 'Core',
-    description: i18n.t(
-      "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks."
-    ),
+    get description() {
+      return i18n.t(
+        "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks."
+      )
+    },
     internal: true,
   },
   ...(platform.type === 'desktop'
@@ -38,28 +41,36 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
         {
           id: FILES_SERVER_ID,
           name: 'Files',
-          description: i18n.t('Files in the folders you choose.'),
+          get description() {
+            return i18n.t('Files in the folders you choose.')
+          },
         },
         {
           id: DOCS_SERVER_ID,
           name: 'Docs',
-          description: i18n.t(
-            'Ranked search and reading by section in the notes and documentation (markdown and text files) of the folders shared with Files. Read-only.'
-          ),
+          get description() {
+            return i18n.t(
+              'Ranked search and reading by section in the notes and documentation (markdown and text files) of the folders shared with Files. Read-only.'
+            )
+          },
         },
         {
           id: SHELL_SERVER_ID,
           name: 'Shell',
-          description: i18n.t(
-            'Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.'
-          ),
+          get description() {
+            return i18n.t(
+              'Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.'
+            )
+          },
         },
       ]
     : []),
   {
     id: 'context7',
     name: 'Context7',
-    description: i18n.t('Retrieves up-to-date documentation and code examples for any library.'),
+    get description() {
+      return i18n.t('Retrieves up-to-date documentation and code examples for any library.')
+    },
     url: 'https://mcp.context7.com/mcp',
   },
 ]
