@@ -1,6 +1,11 @@
 import type { Message } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { hasDataTools } from './tool-kinds'
+import { hasDataTools, hasLongResultTools } from './tool-kinds'
+import { APP_HELP_TOOL } from './toolsets/app-help'
+import { ARTIFACT_TOOLS } from './toolsets/artifacts'
+import { MQTT_PUBLISH_TOOL, MQTT_READ_TOOL } from './toolsets/mqtt'
+import { REACTION_TOOLS } from './toolsets/reactions'
+import { TASK_TOOLS } from './toolsets/tasks'
 import { applyUserPrompt, composeWorkingRules, isLegacyDefaultPrompt } from './working-rules'
 
 const msg = (role: Message['role'], text: string, id = role): Message => ({
@@ -65,6 +70,17 @@ describe('hasDataTools', () => {
     expect(hasDataTools(['calculate', 'mcp__shell__run_command'])).toBe(true)
     expect(hasDataTools(['web_search'])).toBe(true)
     expect(hasDataTools([])).toBe(false)
+  })
+
+  it('is false for Core, which is on in a new profile: its tools bring in nothing from outside', () => {
+    const core = [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...REACTION_TOOLS, APP_HELP_TOOL, MQTT_PUBLISH_TOOL, 'calculate']
+    expect(hasDataTools(core)).toBe(false)
+    expect(composeWorkingRules(core)).toBe('')
+    // a page of the manual or an artifact can still be too long for the history
+    expect(hasLongResultTools(core)).toBe(true)
+    expect(hasLongResultTools(['calculate', ...TASK_TOOLS])).toBe(false)
+    // what a device or somebody else published is outside text
+    expect(hasDataTools([...core, MQTT_READ_TOOL])).toBe(true)
   })
 })
 

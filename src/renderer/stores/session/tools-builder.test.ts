@@ -259,4 +259,34 @@ describe('buildToolsForSession without tools that bring in data', () => {
     expect(Object.keys(tools)).not.toContain('read_tool_result')
     expect(instructions).not.toContain('Large tool results')
   })
+
+  it('offers it when the chat holds a long result of a tool that is off now: the note about it names the tool', async () => {
+    const model = {
+      name: 'mock',
+      modelId: 'mock-model',
+      isSupportVision: () => false,
+      isSupportToolUse: () => true,
+      isSupportSystemMessage: () => true,
+    } as unknown as ModelInterface
+    const messages: Message[] = [
+      { id: 'u', role: 'user', contentParts: [{ type: 'text', text: 'read it' }] },
+      {
+        id: 'a',
+        role: 'assistant',
+        contentParts: [
+          {
+            type: 'tool-call',
+            state: 'result',
+            toolCallId: 'tc',
+            toolName: 'mcp__files__read_file',
+            args: {},
+            result: 'x'.repeat(5000),
+          },
+          { type: 'text', text: 'done' },
+        ],
+      },
+    ]
+    const { tools } = await buildToolsForSession(model, { webBrowsing: false, messages })
+    expect(Object.keys(tools)).toContain('read_tool_result')
+  })
 })

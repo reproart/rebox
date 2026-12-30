@@ -1,11 +1,12 @@
 import { type ChapterHistory, getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
+import { hasLongToolResults } from '@shared/context/tool-history'
 import type { ModelInterface } from '@shared/models/types'
 import type { Note } from '@shared/notes'
 import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
 import type { ToolSet } from 'ai'
 import { mcpController } from '@/packages/mcp/controller'
-import { hasDataTools } from '@/packages/model-calls/tool-kinds'
+import { hasLongResultTools } from '@/packages/model-calls/tool-kinds'
 import { getAgentToolSet } from '@/packages/model-calls/toolsets/agent'
 import { APP_HELP_TOOL, type AppHelpAccess, getAppHelpToolSet } from '@/packages/model-calls/toolsets/app-help'
 import { ARTIFACT_TOOLS, type ArtifactsAccess, getArtifactsToolSet } from '@/packages/model-calls/toolsets/artifacts'
@@ -362,9 +363,10 @@ export async function buildToolsForSession(
   }
 
   // Very large results reach the model cut; read_tool_result reads any saved result in full.
-  // Only when some tool can bring one: a chat with arithmetic and its own history has none.
-  if (model.isSupportToolUse() && hasDataTools(Object.keys(tools))) {
-    const reading = addToolResultReading(tools, history?.messages ?? messages)
+  // Only when some tool can bring one (arithmetic alone does not), or the chat has one from a tool that is off now.
+  const saved = history?.messages ?? messages
+  if (model.isSupportToolUse() && (hasLongResultTools(Object.keys(tools)) || hasLongToolResults(saved))) {
+    const reading = addToolResultReading(tools, saved)
     tools = reading.tools
     instructions += reading.description
   }
