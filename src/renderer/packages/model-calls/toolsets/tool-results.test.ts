@@ -1,8 +1,9 @@
+import { cutLongText, IN_TURN_MAX_CHARS, toolResultText } from '@shared/context/tool-history'
 import type { Message } from '@shared/types'
 import { type ToolSet, tool } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { addToolResultReading, cutLongText, IN_TURN_MAX_CHARS, toolResultText } from './tool-results'
+import { addToolResultReading } from './tool-results'
 
 const log = Array.from({ length: 5000 }, (_, i) => `line ${i + 1}: ${i === 4200 ? 'FAILED test_parse' : 'ok'}`).join(
   '\n'

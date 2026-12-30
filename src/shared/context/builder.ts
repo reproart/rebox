@@ -1,5 +1,6 @@
-import type { CompactionPoint, Message, MessageContentParts } from '../types'
+import type { CompactionPoint, Message } from '../types'
 import { outlineFor } from './outline'
+import { cleanToolCalls, type OldToolCalls } from './tool-history'
 import type { AttachmentResolver, ContextBuilderOptions } from './types'
 
 const MAX_INLINE_FILE_LINES = 500
@@ -15,6 +16,7 @@ export async function buildContext(messages: Message[], options: ContextBuilderO
     maxContextMessageCount,
     compactionPoints,
     keepToolCallRounds = 2,
+    oldToolCalls,
     modelSupportToolUseForFile = false,
   } = options
 
@@ -28,7 +30,7 @@ export async function buildContext(messages: Message[], options: ContextBuilderO
     return []
   }
 
-  let contextMessages = applyCompaction(completedMessages, compactionPoints, keepToolCallRounds)
+  let contextMessages = applyCompaction(completedMessages, compactionPoints, keepToolCallRounds, oldToolCalls)
 
   contextMessages = filterErrorMessages(contextMessages)
 
@@ -44,19 +46,20 @@ export async function buildContext(messages: Message[], options: ContextBuilderO
 function applyCompaction(
   messages: Message[],
   compactionPoints: CompactionPoint[] | undefined,
-  keepToolCallRounds: number
+  keepToolCallRounds: number,
+  oldToolCalls: OldToolCalls | undefined
 ): Message[] {
   const latestCompactionPoint = findLatestCompactionPoint(compactionPoints)
 
   if (!latestCompactionPoint) {
-    return cleanToolCalls(messages, keepToolCallRounds)
+    return cleanToolCalls(messages, keepToolCallRounds, oldToolCalls)
   }
 
   const boundaryIndex = messages.findIndex((m) => m.id === latestCompactionPoint.boundaryMessageId)
   const summaryMessage = messages.find((m) => m.id === latestCompactionPoint.summaryMessageId)
 
   if (boundaryIndex === -1) {
-    return cleanToolCalls(messages, keepToolCallRounds)
+    return cleanToolCalls(messages, keepToolCallRounds, oldToolCalls)
   }
 
   const messagesAfterBoundary = messages.slice(boundaryIndex + 1).filter((m) => !m.isSummary)
@@ -73,7 +76,7 @@ function applyCompaction(
     contextMessages = [systemMessage, ...contextMessages]
   }
 
-  return cleanToolCalls(contextMessages, keepToolCallRounds)
+  return cleanToolCalls(contextMessages, keepToolCallRounds, oldToolCalls)
 }
 
 function findLatestCompactionPoint(compactionPoints?: CompactionPoint[]): CompactionPoint | undefined {
@@ -83,60 +86,6 @@ function findLatestCompactionPoint(compactionPoints?: CompactionPoint[]): Compac
   return compactionPoints.reduce((latest, current) => {
     return current.createdAt > latest.createdAt ? current : latest
   })
-}
-
-function cleanToolCalls(messages: Message[], keepRounds: number): Message[] {
-  if (messages.length === 0 || keepRounds < 0) {
-    return messages.map((m) => ({ ...m }))
-  }
-
-  const roundBoundaryIndex = findRoundBoundaryIndex(messages, keepRounds)
-
-  return messages.map((message, index) => {
-    if (index >= roundBoundaryIndex) {
-      return { ...message }
-    }
-    return removeToolCallParts(message)
-  })
-}
-
-function findRoundBoundaryIndex(messages: Message[], keepRounds: number): number {
-  if (keepRounds === 0) {
-    return messages.length
-  }
-
-  let roundCount = 0
-  let inRound = false
-
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const role = messages[i].role
-
-    if (role === 'assistant') {
-      inRound = true
-    } else if (role === 'user' && inRound) {
-      roundCount++
-      inRound = false
-
-      if (roundCount >= keepRounds) {
-        return i
-      }
-    }
-  }
-
-  return 0
-}
-
-function removeToolCallParts(message: Message): Message {
-  if (!message.contentParts || message.contentParts.length === 0) {
-    return { ...message }
-  }
-
-  const filteredParts: MessageContentParts = message.contentParts.filter((part) => part.type !== 'tool-call')
-
-  return {
-    ...message,
-    contentParts: filteredParts,
-  }
 }
 
 function filterErrorMessages(messages: Message[]): Message[] {

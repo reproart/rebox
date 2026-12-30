@@ -59,6 +59,7 @@ interface ContextBuilderOptions {
   maxContextMessageCount?: number
   compactionPoints?: CompactionPoint[]
   keepToolCallRounds?: number
+  oldToolCalls?: OldToolCalls
   modelSupportToolUseForFile?: boolean
 }
 ```
@@ -68,6 +69,7 @@ interface ContextBuilderOptions {
 - `maxContextMessageCount` - Optional. Limits context to the most recent N messages
 - `compactionPoints` - Optional. History compression points for context optimization
 - `keepToolCallRounds` - Optional. Number of recent tool call rounds to preserve (default: 2)
+- `oldToolCalls` - Optional. Which tool calls older than that stay all the same (default: none; see `tool-history.ts`)
 - `modelSupportToolUseForFile` - Optional. Whether model supports tool use for file reading (default: false)
 
 ## Architecture

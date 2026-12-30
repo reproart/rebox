@@ -1,3 +1,4 @@
+import { EPHEMERAL_RESULT_KEEP_CHARS, endedOnToolCalls, omittedToolResultNote } from '@shared/context/tool-history'
 import type { Message } from '@shared/types'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -5,8 +6,7 @@ vi.mock('@/adapters', () => ({
   createModelDependencies: async () => ({ storage: { getImage: async () => '' } }),
 }))
 
-const { convertToModelMessages, endedOnToolCalls, EPHEMERAL_RESULT_KEEP_CHARS, omittedToolResultNote, REVERTED_NOTE } =
-  await import('./message-utils')
+const { convertToModelMessages, REVERTED_NOTE } = await import('./message-utils')
 
 const big = { content: 'x'.repeat(EPHEMERAL_RESULT_KEEP_CHARS + 500) }
 const small = { files: ['a.txt'] }

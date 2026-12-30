@@ -5,6 +5,7 @@
  * Returns known token counts and a list of pending computation tasks.
  */
 
+import { estimateToolCallTokens, type ToolResultsMode } from '@shared/context/tool-history'
 import type { Message, MessageFile, MessageLink } from '@shared/types/session'
 import { getMessageText } from '@shared/utils/message'
 import { MAX_INLINE_FILE_LINES } from '@/packages/context-management/attachment-payload'
@@ -29,6 +30,8 @@ export interface AnalyzeTokenRequirementsOptions {
   tokenizerType: TokenizerType
   /** Whether the model supports tool use for files (affects preview mode) */
   modelSupportToolUseForFile: boolean
+  /** How the results of earlier tool calls are sent; default: large ones as notes */
+  toolResults?: ToolResultsMode
 }
 
 /**
@@ -86,12 +89,13 @@ interface MessageAttachmentsAnalysisResult {
  * @returns Analysis result with known tokens and pending tasks
  */
 export function analyzeTokenRequirements(options: AnalyzeTokenRequirementsOptions): AnalysisResult {
-  const { constructedMessage, contextMessages, tokenizerType, modelSupportToolUseForFile } = options
+  const { constructedMessage, contextMessages, tokenizerType, modelSupportToolUseForFile, toolResults } = options
 
   const pendingTasks: Omit<ComputationTask, 'id' | 'createdAt' | 'sessionId'>[] = []
   let currentInputText = 0
   let currentInputAttachments = 0
-  let contextText = 0
+  // the tool calls of earlier turns are text of the request too; they are measured roughly, and need no task
+  let contextText = estimateToolCallTokens(contextMessages, toolResults ?? 'current-turn')
   let contextAttachments = 0
 
   // Analyze current input message

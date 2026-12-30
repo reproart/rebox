@@ -1,4 +1,5 @@
 import { numberMessages } from '@shared/chat-history'
+import { estimateToolCallTokens, toolHistoryFor } from '@shared/context/tool-history'
 import type { CompactionPoint, Message, SessionSettings, Settings } from '@shared/types'
 import { createMessage } from '@shared/types'
 import { getTokenizerType } from '@/packages/token-estimation'
@@ -6,7 +7,7 @@ import { setCompactionUIState } from '@/stores/atoms/compactionAtoms'
 import * as chatStore from '@/stores/chatStore'
 import queryClient from '@/stores/queryClient'
 import { settingsStore } from '@/stores/settingsStore'
-import { estimateTokensFromMessages, sumCachedTokensFromMessages } from '../token'
+import { sumCachedTokensFromMessages } from '../token'
 import { checkOverflow } from './compaction-detector'
 import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens, splitForCompaction } from './compaction-split'
 import {
@@ -15,6 +16,7 @@ import {
   getContextTokensCacheKey,
   getLatestCompactionBoundaryId,
 } from './context-tokens'
+import { estimateExchangeTokens } from './exchange-tokens'
 import { generateSummaryWithStream } from './summary-generator'
 
 export function getModelContextWindowFromSettings(
@@ -73,11 +75,17 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
   const mergedSettings = await chatStore.getSessionSettings(sessionId)
   const maxContextMessageCount = mergedSettings.maxContextMessageCount ?? Number.MAX_SAFE_INTEGER
 
+  const toolHistory = toolHistoryFor({
+    toolResultsInHistory: globalSettings.toolResultsInHistory,
+    provider: providerId,
+  })
   const contextMessages = getContextMessagesForTokenEstimation(session, {
     settings: mergedSettings,
+    toolHistory,
     carryOver: {
       keepExchanges: globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
       budgetTokens: keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
+      toolResults: toolHistory.toolResults,
     },
   })
   const model = providerId && modelId ? { provider: providerId, modelId } : undefined
@@ -95,7 +103,8 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
   const cachedResult = queryClient.getQueryData<ContextTokensCacheValue>(cacheKey)
   if (!cachedResult) {
     // L2 cache miss: Use L1 cache aggregation (do NOT trigger calculation tasks)
-    const estimatedTokens = sumCachedTokensFromMessages(contextMessages)
+    const estimatedTokens =
+      sumCachedTokensFromMessages(contextMessages) + estimateToolCallTokens(contextMessages, toolHistory.toolResults)
     queryClient.setQueryData(cacheKey, {
       contextTokens: estimatedTokens,
       messageCount: contextMessages.length,
@@ -172,7 +181,12 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
     // Apply maxContextMessageCount to summary input
     const mergedSettings = await chatStore.getSessionSettings(sessionId)
     const maxContextMessageCount = mergedSettings.maxContextMessageCount ?? Number.MAX_SAFE_INTEGER
-    const currentContext = getContextMessagesForTokenEstimation(session, { settings: mergedSettings })
+    // The summary is written from what was said: the model that writes it is given no tools, and the results of the
+    // calls could be longer than its window.
+    const currentContext = getContextMessagesForTokenEstimation(session, {
+      settings: mergedSettings,
+      keepToolCallRounds: 0,
+    })
 
     // The last few exchanges stay in the context word for word (style, "do the same for the second
     // point"); only what is before them is summarized.
@@ -182,7 +196,11 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
       new Set(currentContext.map((m) => m.id)),
       globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
       keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
-      (messages) => estimateTokensFromMessages(messages)
+      (messages) =>
+        estimateExchangeTokens(
+          messages,
+          toolHistoryFor({ toolResultsInHistory: globalSettings.toolResultsInHistory }).toolResults
+        )
     )
     const boundaryMessage = split.boundaryIndex >= 0 ? session.messages[split.boundaryIndex] : undefined
     if (!boundaryMessage) {

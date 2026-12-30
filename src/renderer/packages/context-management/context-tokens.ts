@@ -1,12 +1,13 @@
+import type { ToolHistory, ToolResultsMode } from '@shared/context/tool-history'
 import type { CompactionPoint, Message, Session, Settings } from '@shared/types'
 import { useEffect, useMemo } from 'react'
 import { getTokenizerType } from '@/packages/token-estimation'
 import { useTokenEstimation } from '@/packages/token-estimation/hooks/useTokenEstimation'
 import queryClient from '@/stores/queryClient'
 import { selectMessagesForSendContext } from './attachment-payload'
-import { estimateTokensFromMessages } from '../token'
 import { chapterCarryOver, withCarryOver } from './chapter-carry-over'
 import { buildContextForSession } from './context-builder'
+import { estimateExchangeTokens } from './exchange-tokens'
 
 // Set React Query defaults for context tokens cache
 queryClient.setQueryDefaults(['context-tokens'], {
@@ -26,12 +27,16 @@ export interface UseContextTokensOptions {
   constructedMessage?: Message
   /** What a new chapter takes along from the chapter before it (see chapter-carry-over.ts) */
   carryOver?: ChapterCarryOverOptions
+  /** What of earlier tool calls is sent (see shared/context/tool-history.ts), so that it is counted */
+  toolHistory?: ToolHistory
 }
 
 /** The exchanges of the previous chapter the model gets at the start of this one */
 export interface ChapterCarryOverOptions {
   keepExchanges: number
   budgetTokens: number
+  /** How the tool results in them are sent, for their size; default: large ones as notes */
+  toolResults?: ToolResultsMode
 }
 
 /**
@@ -80,13 +85,15 @@ export interface GetContextMessagesForTokenEstimationOptions {
   keepToolCallRounds?: number
   /** The previous chapter's last exchanges that go in front of this chapter's messages */
   carryOver?: ChapterCarryOverOptions
+  /** Which tool calls of earlier turns are in the context; default: those of the last rounds only */
+  toolHistory?: ToolHistory
 }
 
 /** The exchanges of the previous chapter that the model gets in front of the chat's current messages */
 export function getCarriedMessages(session: Session, carryOver?: ChapterCarryOverOptions): Message[] {
   if (!carryOver) return []
   return chapterCarryOver(session, session.messages, carryOver.keepExchanges, carryOver.budgetTokens, (list) =>
-    estimateTokensFromMessages(list)
+    estimateExchangeTokens(list, carryOver.toolResults)
   )
 }
 
@@ -108,13 +115,13 @@ export function getContextMessagesForTokenEstimation(
   session: Session,
   options: GetContextMessagesForTokenEstimationOptions = {}
 ): Message[] {
-  const { settings = {}, keepToolCallRounds = 2, preserveLastUserMessage = false, carryOver } = options
+  const { settings = {}, keepToolCallRounds = 2, preserveLastUserMessage = false, carryOver, toolHistory } = options
 
   // Step 1: Call buildContextForSession to get base context messages (the carried exchanges of a new chapter included)
   const carried = getCarriedMessages(session, carryOver)
   const baseMessages = buildContextForSession(
     carried.length > 0 ? { ...session, messages: withCarryOver(session.messages, carried) } : session,
-    { keepToolCallRounds, settings }
+    { keepToolCallRounds, oldToolCalls: toolHistory?.oldToolCalls, settings }
   )
 
   // Step 2: Apply selectMessagesForSendContext filtering
@@ -188,12 +195,21 @@ export function getLatestCompactionBoundaryId(compactionPoints?: CompactionPoint
  * - pendingTasks (real-time queue status)
  */
 export function useContextTokens(options: UseContextTokensOptions): UseContextTokensResult {
-  const { sessionId, session, settings, model, modelSupportToolUseForFile, constructedMessage, carryOver } = options
+  const {
+    sessionId,
+    session,
+    settings,
+    model,
+    modelSupportToolUseForFile,
+    constructedMessage,
+    carryOver,
+    toolHistory,
+  } = options
 
   // 1. contextMessages must be stable
   const contextMessages = useMemo(() => {
     if (!session) return []
-    return getContextMessagesForTokenEstimation(session, { settings, carryOver })
+    return getContextMessagesForTokenEstimation(session, { settings, carryOver, toolHistory })
   }, [
     session?.messages,
     session?.threads,
@@ -201,12 +217,14 @@ export function useContextTokens(options: UseContextTokensOptions): UseContextTo
     settings.maxContextMessageCount,
     carryOver?.keepExchanges,
     carryOver?.budgetTokens,
+    carryOver?.toolResults,
+    toolHistory,
   ])
 
   // the part of the context that comes from the chapter before this one
   const carriedMessageCount = useMemo(
     () => (session ? getCarriedMessages(session, carryOver).length : 0),
-    [session?.messages, session?.threads, carryOver?.keepExchanges, carryOver?.budgetTokens]
+    [session?.messages, session?.threads, carryOver?.keepExchanges, carryOver?.budgetTokens, carryOver?.toolResults]
   )
 
   // 2. tokenizerType must be stable
@@ -232,6 +250,7 @@ export function useContextTokens(options: UseContextTokensOptions): UseContextTo
     contextMessages,
     model,
     modelSupportToolUseForFile,
+    toolResults: toolHistory?.toolResults,
   })
 
   const isCalculating = tokenResult.isCalculating

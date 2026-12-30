@@ -1,3 +1,4 @@
+import type { OldToolCalls } from '@shared/context/tool-history'
 import type { CompactionPoint, Message, Session, SessionSettings, SessionThread, Settings } from '@shared/types'
 import { cleanToolCalls } from './tool-cleanup'
 
@@ -5,6 +6,8 @@ export interface BuildContextOptions {
   messages: Message[]
   compactionPoints?: CompactionPoint[]
   keepToolCallRounds?: number
+  /** Which of the older tool calls stay all the same (see shared/context/tool-history.ts); default: none */
+  oldToolCalls?: OldToolCalls
   sessionSettings?: SessionSettings
   settings?: Partial<Settings>
 }
@@ -17,7 +20,7 @@ export interface BuildContextOptions {
  * Note: Messages with `generating: true` are excluded from context as they are incomplete.
  */
 export function buildContextForAI(options: BuildContextOptions): Message[] {
-  const { messages, compactionPoints, keepToolCallRounds = 2 } = options
+  const { messages, compactionPoints, keepToolCallRounds = 2, oldToolCalls } = options
 
   const completedMessages = messages.filter((m) => !m.generating)
 
@@ -26,7 +29,7 @@ export function buildContextForAI(options: BuildContextOptions): Message[] {
   }
 
   const compactedMessages = computeContextAfterCompaction(completedMessages, compactionPoints)
-  return cleanToolCalls(compactedMessages, keepToolCallRounds)
+  return cleanToolCalls(compactedMessages, keepToolCallRounds, oldToolCalls)
 }
 
 export function computeContextAfterCompaction(messages: Message[], compactionPoints?: CompactionPoint[]): Message[] {
@@ -65,15 +68,21 @@ export function buildContextForSession(
   options?: {
     threadId?: string
     keepToolCallRounds?: number
+    oldToolCalls?: OldToolCalls
     settings?: Partial<Settings>
   }
 ): Message[] {
-  const { threadId, keepToolCallRounds = 2, settings } = options ?? {}
+  const { threadId, keepToolCallRounds = 2, oldToolCalls, settings } = options ?? {}
 
   if (threadId && session.threads) {
     const thread = session.threads.find((t) => t.id === threadId)
     if (thread) {
-      return buildContextForThread(thread, { keepToolCallRounds, sessionSettings: session.settings, settings })
+      return buildContextForThread(thread, {
+        keepToolCallRounds,
+        oldToolCalls,
+        sessionSettings: session.settings,
+        settings,
+      })
     }
   }
 
@@ -81,6 +90,7 @@ export function buildContextForSession(
     messages: session.messages,
     compactionPoints: session.compactionPoints,
     keepToolCallRounds,
+    oldToolCalls,
     sessionSettings: session.settings,
     settings,
   })
@@ -90,16 +100,18 @@ export function buildContextForThread(
   thread: SessionThread,
   options?: {
     keepToolCallRounds?: number
+    oldToolCalls?: OldToolCalls
     sessionSettings?: SessionSettings
     settings?: Partial<Settings>
   }
 ): Message[] {
-  const { keepToolCallRounds = 2, sessionSettings, settings } = options ?? {}
+  const { keepToolCallRounds = 2, oldToolCalls, sessionSettings, settings } = options ?? {}
 
   return buildContextForAI({
     messages: thread.messages,
     compactionPoints: thread.compactionPoints,
     keepToolCallRounds,
+    oldToolCalls,
     sessionSettings,
     settings,
   })

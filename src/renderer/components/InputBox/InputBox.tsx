@@ -21,6 +21,7 @@ import {
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
 import { cacheDrop, recentCache } from '@shared/cache-stats'
+import { toolHistoryFor } from '@shared/context/tool-history'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { nextField, type Starter, type StarterAction, type TemplateFill, unresolvedFields } from '@shared/starter'
 import { getModel } from '@shared/providers'
@@ -633,9 +634,18 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     const carryOverWindow = model
       ? getModelContextWindowFromSettings(model.provider, model.modelId, globalSettings)
       : undefined
+    // what of the tool calls of earlier turns is sent, so that the counter (and the automatic compaction) counts it
+    const toolHistory = useMemo(
+      () => toolHistoryFor({ toolResultsInHistory: globalSettings.toolResultsInHistory, provider: model?.provider }),
+      [globalSettings.toolResultsInHistory, model?.provider]
+    )
     const carryOver = useMemo(
-      () => ({ keepExchanges: carryOverKeep, budgetTokens: keepBudgetTokens(carryOverWindow) }),
-      [carryOverKeep, carryOverWindow]
+      () => ({
+        keepExchanges: carryOverKeep,
+        budgetTokens: keepBudgetTokens(carryOverWindow),
+        toolResults: toolHistory.toolResults,
+      }),
+      [carryOverKeep, carryOverWindow, toolHistory.toolResults]
     )
     const {
       contextTokens,
@@ -653,6 +663,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       modelSupportToolUseForFile,
       constructedMessage: preConstructedMessage.message,
       carryOver,
+      toolHistory,
     })
     const [isCompacting, setIsCompacting] = useState(false)
 

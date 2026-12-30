@@ -4,6 +4,7 @@
  */
 
 import type { CompactionPoint } from '@shared/types'
+import type { OldToolCalls } from './tool-history'
 
 /**
  * Platform abstraction for reading attachments
@@ -45,6 +46,12 @@ export interface ContextBuilderOptions {
    * Default: 2
    */
   keepToolCallRounds?: number
+
+  /**
+   * Which of the older tool calls stay all the same (optional, see tool-history.ts)
+   * Default: none
+   */
+  oldToolCalls?: OldToolCalls
 
   /**
    * Whether the model supports tool use for file reading (optional)

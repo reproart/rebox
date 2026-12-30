@@ -1,3 +1,4 @@
+import type { ToolResultsMode } from '@shared/context/tool-history'
 import type { Message } from '@shared/types/session'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeTokenRequirements } from '../analyzer'
@@ -11,10 +12,12 @@ export interface UseTokenEstimationOptions {
   contextMessages: Message[]
   model?: { provider: string; modelId: string }
   modelSupportToolUseForFile: boolean
+  /** How the results of earlier tool calls are sent; default: large ones as notes */
+  toolResults?: ToolResultsMode
 }
 
 export function useTokenEstimation(options: UseTokenEstimationOptions): TokenEstimationResult {
-  const { sessionId, constructedMessage, contextMessages, model, modelSupportToolUseForFile } = options
+  const { sessionId, constructedMessage, contextMessages, model, modelSupportToolUseForFile, toolResults } = options
 
   const tokenizerType = useMemo(() => getTokenizerType(model), [model])
 
@@ -40,8 +43,9 @@ export function useTokenEstimation(options: UseTokenEstimationOptions): TokenEst
         contextMessages,
         tokenizerType,
         modelSupportToolUseForFile,
+        toolResults,
       }),
-    [constructedMessage, contextMessages, tokenizerType, modelSupportToolUseForFile]
+    [constructedMessage, contextMessages, tokenizerType, modelSupportToolUseForFile, toolResults]
   )
 
   const contextMessageIds = useMemo(() => new Set(contextMessages.map((m) => m.id)), [contextMessages])

@@ -15,7 +15,7 @@ import { z } from 'zod'
 /**
  * The skills of a copilot (see shared/skills.ts), offered the way a library is: the request holds the list, and
  * the model loads the text of the one a task needs. A skill it loaded stays in the chat's later turns (its text
- * is short, see CONDENSED_RESULT_TOOLS), and it may load another when the work moves on.
+ * is short, see shared/context/tool-history.ts), and it may load another when the work moves on.
  *
  * A skill with scripts shows them when it is loaded, and the model runs one with `run_skill_script`: the script
  * runs in the app's sandbox (no files, no network), reads the arguments as `input` and gives its result back.

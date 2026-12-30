@@ -164,6 +164,7 @@ Needs *Memory of earlier conversations = All chats* and *Let the model search my
 | L1 | `say <chat> 'read [[tool:mcp__files__read_file:{"path":"/tmp/rebox-plan/big.txt"}]]'` | `status:"done"`; `reply.text` starts `TOOL-RESULT-SEEN: [{"type":"text","text":"a line of a long document` |
 | L2 | in the same chat `say <chat> "and now something else"`; `lastreq` | the `messages` contain the earlier tool result as a **note**: a message whose text contains `omitted to save context` and `read_tool_result(id:`; the big text itself is **not** in the request |
 | L3 | the `tail` of that request | has `## Reading long material` and `## Large tool results`, and names `read_tool_result` |
+| L3a | send three more plain messages (`say <chat> "one"`, `"two"`, `"three"`); `lastreq` | the note of L2 is **still there**, with the same `read_tool_result(id:`: a call does not leave the context while its message is in it |
 | L4 | `GET …/messages` | the tool call of L1 is visible in the stored chat with its full result (the omission is only in the request) — check that the stored assistant message exists |
 
 **Restrictions.**

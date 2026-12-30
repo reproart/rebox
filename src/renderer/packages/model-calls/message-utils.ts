@@ -1,7 +1,8 @@
 import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
+import { resultStandIn, unfinishedReplyIndex } from '@shared/context/tool-history'
 import { isSecondPassPart } from '@shared/second-pass'
-import { hasMedia, type MediaModelOutput, mediaModelOutput, resultWithNotes } from '@shared/tool-media'
+import { hasMedia, type MediaModelOutput, mediaModelOutput } from '@shared/tool-media'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
@@ -10,10 +11,6 @@ import { compact } from 'lodash'
 import { createModelDependencies } from '@/adapters'
 import platform from '@/platform'
 import { getMessageText } from '../../../shared/utils/message'
-
-// a loaded skill stays too: it is the instructions the model works by, and is short (see shared/skills.ts)
-// and so does a document map (see shared/doc-maps.ts): notes that are the memory of a long read, kept short on purpose
-const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill', 'doc_map_read'])
 
 async function resolveImageData(
   storageKey: string,
@@ -121,28 +118,6 @@ async function convertAssistantContentParts(
   return results.filter((r): r is TextPart | FilePart | ToolCallPart | ReasoningPart => r !== null)
 }
 
-/**
- * Split assistant contentParts into segments around tool-call boundaries and emit
- * the correct message sequence: assistant(pre-tool + tool-call) → tool(result) → assistant(post-tool).
- * This preserves the ordering that providers expect for multi-turn tool use.
- */
-/** Results up to this size stay in history verbatim: cheap, and often useful later (listings, short answers). */
-export const EPHEMERAL_RESULT_KEEP_CHARS = 1500
-
-function serializedLength(value: unknown): number {
-  if (value == null) return 0
-  if (typeof value === 'string') return value.length
-  try {
-    return JSON.stringify(value).length
-  } catch {
-    return 0
-  }
-}
-
-/**
- * Stub for a large tool result from an earlier turn. The model keeps its own answer
- * (where it stated what mattered) and can call the tool again if needed.
- */
 export const REVERTED_NOTE =
   '[Afterwards the user reverted this change with Revert: the file (or files) are back as they were before this call.]'
 
@@ -175,26 +150,11 @@ export async function findRevertedToolCalls(messages: Message[]): Promise<Set<st
   return reverted
 }
 
-export function omittedToolResultNote(toolName: string, chars: number, toolCallId?: string): string {
-  const how = toolCallId
-    ? `Read it with read_tool_result(id: "${toolCallId}") if you need it.`
-    : 'Call the tool again if you need it.'
-  return `[Result of ${toolName} from an earlier turn omitted to save context (${chars} chars). ${how}]`
-}
-
 /**
- * A reply that stopped on tool calls (step limit, user stopped it) has no answer that
- * captured its results yet — keep them, so "continue" can pick up where it left off.
+ * Split assistant contentParts into segments around tool-call boundaries and emit
+ * the correct message sequence: assistant(pre-tool + tool-call) → tool(result) → assistant(post-tool).
+ * This preserves the ordering that providers expect for multi-turn tool use.
  */
-export function endedOnToolCalls(message: Message): boolean {
-  if (message.role !== 'assistant') return false
-  if (message.finishReason === 'tool-calls') return true
-  const parts = (message.contentParts || []).filter((p) => p.type !== 'reasoning' && p.type !== 'info')
-  const last = parts[parts.length - 1]
-  if (!last || last.type !== 'tool-call') return false
-  return true
-}
-
 async function emitAssistantMessages(
   contentParts: MessageContentParts,
   dependencies: ModelDependencies,
@@ -228,29 +188,26 @@ async function emitAssistantMessages(
 
     const tc = contentParts[tcIdx] as MessageToolCallPart
     const result = stripToolResultUi(tc.result)
-    // a picture or a sound in the result is judged, and sent, as a note (or, newest results only, as the picture)
+    // a large result of an earlier turn is a note, a very large one is cut (see shared/context/tool-history.ts)
+    const standIn = resultStandIn(tc, options?.omitLargeToolResults === true)
+    // a picture or a sound in the result is sent as a note (or, newest results only, as the picture)
     const media = tc.state !== 'error' && hasMedia(result)
-    const resultChars = serializedLength(media ? resultWithNotes(result) : result)
-    // an agent's report and an expert's answer are already condensed: they stay in later turns
-    const omit =
-      options?.omitLargeToolResults &&
-      resultChars > EPHEMERAL_RESULT_KEEP_CHARS &&
-      !CONDENSED_RESULT_TOOLS.has(tc.toolName)
     let toolOutput:
       | { type: 'text'; value: string }
       | { type: 'error-text'; value: string }
       | { type: 'json'; value: JSONValue }
-      | MediaModelOutput = omit
-      ? { type: 'text' as const, value: omittedToolResultNote(tc.toolName, resultChars, tc.toolCallId) }
-      : tc.state === 'error'
-        ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
-        : media
-          ? await mediaModelOutput(
-              result,
-              options?.toolMedia === 'media' && !options.omitLargeToolResults ? 'media' : 'note',
-              async (key) => (await resolveImageData(key, dependencies))?.base64Data ?? null
-            )
-          : { type: 'json' as const, value: (result ?? null) as JSONValue }
+      | MediaModelOutput =
+      standIn !== null
+        ? { type: 'text' as const, value: standIn }
+        : tc.state === 'error'
+          ? { type: 'error-text' as const, value: stringifyErrorResult(result) }
+          : media
+            ? await mediaModelOutput(
+                result,
+                options?.toolMedia === 'media' && !options.omitLargeToolResults ? 'media' : 'note',
+                async (key) => (await resolveImageData(key, dependencies))?.base64Data ?? null
+              )
+            : { type: 'json' as const, value: (result ?? null) as JSONValue }
     if (options?.revertedToolCalls?.has(tc.toolCallId)) {
       const before =
         toolOutput.type === 'json'
@@ -305,15 +262,7 @@ export async function convertToModelMessages(
   const output: ModelMessage[] = []
 
   // The newest assistant reply keeps its results if it stopped on tool calls
-  let keepResultsIdx = -1
-  if (options?.toolResults === 'current-turn') {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'assistant') {
-        if (endedOnToolCalls(messages[i])) keepResultsIdx = i
-        break
-      }
-    }
-  }
+  const keepResultsIdx = options?.toolResults === 'current-turn' ? unfinishedReplyIndex(messages) : -1
 
   for (const [index, m] of messages.entries()) {
     switch (m.role) {

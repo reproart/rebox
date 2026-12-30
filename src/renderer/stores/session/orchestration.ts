@@ -1,5 +1,6 @@
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
+import { toolHistoryFor } from '@shared/context/tool-history'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
@@ -20,6 +21,7 @@ import { artifactsAccessFor, coreEnabled } from '@/packages/artifacts/access'
 import { chapterCarryOver, withCarryOver } from '@/packages/context-management/chapter-carry-over'
 import { getModelContextWindowFromSettings } from '@/packages/context-management/compaction'
 import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
+import { estimateExchangeTokens } from '@/packages/context-management/exchange-tokens'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { docMapAccessFor } from '@/packages/core/doc-map-access'
 import { mqttAccess, mqttToolsAvailable } from '@/packages/core/mqtt-access'
@@ -182,13 +184,19 @@ export async function orchestrateGeneration(
     })
 
     const attachmentResolver = createAttachmentResolver()
+    // what of the tool calls of earlier turns the model gets
+    const toolHistory = toolHistoryFor({
+      toolResultsInHistory: globalSettings.toolResultsInHistory,
+      provider: settings.provider,
+      modelUsesTools: model.isSupportToolUse(),
+    })
     // a new chapter does not start the model from nothing: the last exchanges of the chapter before it come along
     const carriedOver = chapterCarryOver(
       session,
       messages,
       globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
       keepBudgetTokens(getModelContextWindowFromSettings(settings.provider, settings.modelId, globalSettings)),
-      (list) => estimateTokensFromMessages(list)
+      (list) => estimateExchangeTokens(list, toolHistory.toolResults)
     )
     const messagesForPrompt = await refreshSessionAttachmentStatuses(
       withCarryOver(messages.slice(0, targetMsgIx), carriedOver)
@@ -202,6 +210,7 @@ export async function orchestrateGeneration(
       attachmentResolver,
       compactionPoints: session.compactionPoints,
       modelSupportToolUseForFile: model.isSupportToolUse('read-file'),
+      oldToolCalls: toolHistory.oldToolCalls,
       maxContextMessageCount: settings.maxContextMessageCount,
     })
 
@@ -346,7 +355,7 @@ export async function orchestrateGeneration(
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
     // so the system prompt and history stay byte-identical and the prompt cache holds.
-    const toolResults = globalSettings.toolResultsInHistory === 'always' ? 'all' : 'current-turn'
+    const { toolResults } = toolHistory
     const toolNames = Object.keys(tools)
     const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
     // not for a Telegram reply: tables render there, diagrams and pictures from the app's own scheme do not

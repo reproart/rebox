@@ -56,6 +56,39 @@ describe('analyzeTokenRequirements', () => {
     })
   })
 
+  describe('tool calls of earlier turns', () => {
+    it('are part of the context, as a note or whole, and need no computation task', () => {
+      const answer = createMessage({
+        role: 'assistant',
+        contentParts: [
+          {
+            type: 'tool-call',
+            state: 'result',
+            toolCallId: 'tc',
+            toolName: 'read_file',
+            args: { path: 'a.txt' },
+            result: 'x'.repeat(8000),
+          },
+          { type: 'text', text: 'done' },
+        ],
+        tokenCountMap: { default: 1 },
+        tokenCalculatedAt: { default: 1 },
+      })
+      const count = (toolResults?: 'all' | 'current-turn') =>
+        analyzeTokenRequirements({
+          constructedMessage: undefined,
+          contextMessages: [answer],
+          tokenizerType: 'default',
+          modelSupportToolUseForFile: false,
+          toolResults,
+        })
+      expect(count().contextTokens).toBeGreaterThan(20)
+      expect(count().contextTokens).toBeLessThan(100)
+      expect(count('all').contextTokens).toBeGreaterThan(2000)
+      expect(count().pendingTasks).toHaveLength(0)
+    })
+  })
+
   describe('message text analysis', () => {
     // Note: For constructedMessage (current input), tokens are ALWAYS calculated inline.
     // This is because constructedMessage only exists in React state, not in the store,
