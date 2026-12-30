@@ -43,6 +43,25 @@ You can also ask in a chat: "when the kitchen is above 28 degrees, tell me in Te
 
 **MQTT connection** at the top of the tab: the broker's address (`mqtt://192.168.1.10:1883` at home, `mqtts://` encrypted, `ws://`/`wss://` through WebSocket), a user and password if the broker wants them (the password is kept encrypted), and **Rebox may publish to**: the topics Rebox may write to, one a line. While that list is empty, Rebox publishes nowhere. It never publishes to a topic that starts a reaction: that would loop.
 
+A second list, **Only after you confirm**, is for topics where a mistake costs something (a lock, the heating): the model in a chat may publish there only after you say yes, each time. A topic in both lists needs the yes. Under the fields, **Published lately** shows the last 30 messages Rebox sent: from where, to which topic, what, and whether it worked.
+
+## MQTT for the model
+
+While the connection works and some topic is in either list, the model in your chats has two tools:
+
+- **mqtt_publish** — sends a message: "switch the fan on", "set the heating to 21". Only to the listed topics; a refusal tells the model which ones it may use.
+- **mqtt_read** — the last message on a topic or a filter (`home/+/temp`): a sensor's value, whether the light is on. It reads any topic, also ones no reaction listens to (it then listens for two seconds), and says how old the message is and whether the broker keeps it.
+
+Where it can publish depends on where the request came from:
+
+| From | Free list | Only after you confirm |
+|---|---|---|
+| A chat in the app | yes | after your yes |
+| Telegram, a task, the API | yes | no: nobody is there to confirm |
+| The model of a reaction | no | no |
+
+The model of a reaction gets neither tool: a message on a topic should not switch devices through the model. A reaction publishes through its scripts or its MQTT delivery, as before. At most 20 messages a minute per chat, up to 16 KB each; the broker keeps a message (retain) only when the model asks for it.
+
 ## What to know
 
 - **Rebox must be open**, as for scheduled tasks. Messages that come while it is closed are not kept for later, and the messages the broker stored earlier (retained) are skipped on connecting: they are not news.

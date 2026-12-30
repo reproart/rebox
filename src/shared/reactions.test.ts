@@ -10,6 +10,7 @@ import {
   makeReaction,
   modelMessage,
   publishAllowed,
+  publishLevel,
   reactionInputError,
   readDecision,
   topicMatches,
@@ -85,6 +86,7 @@ describe('reactions as stored', () => {
     expect(cleanMqttSettings({ url: '', publishAllowed: ['a/#', 'b/#/c', 'a/#'] })).toEqual({
       url: '',
       publishAllowed: ['a/#'],
+      publishConfirm: [],
       enabled: false,
     })
     expect(brokerUrlError('mqtt://192.168.1.10:1883')).toBeNull()
@@ -137,5 +139,18 @@ describe('what a script returns', () => {
     expect(text.startsWith('Explain it.')).toBe(true)
     expect(text).toContain('MQTT topic home/x')
     expect(text).toMatch(/<event>\n\{"t":30\}\n<\/event>$/)
+  })
+})
+
+describe('the model publishing (mqtt_publish)', () => {
+  const settings = { publishAllowed: ['home/#'], publishConfirm: ['home/door/#', 'garage/set'] }
+
+  it('free in the first list, confirm in the second (which wins when both cover it), else not at all', () => {
+    expect(publishLevel('home/fan/set', settings)).toEqual({ ok: true, topic: 'home/fan/set', level: 'free' })
+    expect(publishLevel('home/door/lock', settings)).toEqual({ ok: true, topic: 'home/door/lock', level: 'confirm' })
+    expect(publishLevel('garage/set', settings)).toMatchObject({ level: 'confirm' })
+    const no = publishLevel('office/light', settings)
+    expect(no.ok === false && no.error).toMatch(/Allowed: home\/#, home\/door\/#, garage\/set/)
+    expect(publishLevel('home/+/set', settings).ok).toBe(false)
   })
 })

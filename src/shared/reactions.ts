@@ -106,8 +106,13 @@ export interface MqttSettings {
   username?: string
   /** whether a password is saved (it is kept encrypted in the main process, never sent back to the window) */
   hasPassword?: boolean
-  /** topic filters Rebox may publish to; empty: it publishes nowhere */
+  /** topic filters Rebox may publish to without asking; empty: it publishes nowhere */
   publishAllowed: string[]
+  /**
+   * topic filters the model may publish to only after the user confirms it in the chat (doors, gates, heating);
+   * from Telegram, a task or the API (nobody to confirm) and from reactions' scripts, never
+   */
+  publishConfirm: string[]
   enabled: boolean
 }
 
@@ -118,6 +123,59 @@ export interface MqttStatus {
   error?: string
   /** topics listened to now */
   subscribed: string[]
+  /** some topic may be published to (either list is not empty) */
+  canPublish?: boolean
+}
+
+// ── the model's own publishing and reading (mqtt_publish, mqtt_read) ────────────────────────────────────────────────
+
+/** Where a publish came from: the journal shows it, and only a watched chat can confirm */
+export type PublishSource = 'chat' | 'telegram' | 'task' | 'api' | 'reaction'
+
+export interface PublishLogEntry {
+  at: number
+  source: PublishSource
+  /** the chat or the reaction's name */
+  from?: string
+  topic: string
+  /** cut for the journal */
+  payload: string
+  ok: boolean
+  error?: string
+}
+
+export const MQTT_PUBLISH_MAX_CHARS = 16_000
+/** Publishes a chat (or Telegram, a task…) may make in a minute: a looping agent must not flood the broker */
+export const MQTT_PUBLISH_PER_MINUTE = 20
+export const PUBLISH_LOG_MAX = 30
+
+/** Whether the model may publish to a topic, and how: free (the first list), confirm (the second), or not at all */
+export function publishLevel(
+  topic: string,
+  settings: Pick<MqttSettings, 'publishAllowed' | 'publishConfirm'>
+): { ok: true; topic: string; level: 'free' | 'confirm' } | { ok: false; error: string } {
+  const checked = checkPublishTopic(topic)
+  if (!checked.ok) return checked
+  // a topic in both lists asks: the careful one wins
+  if (settings.publishConfirm.some((f) => topicMatches(f, checked.topic))) {
+    return { ok: true, topic: checked.topic, level: 'confirm' }
+  }
+  if (settings.publishAllowed.some((f) => topicMatches(f, checked.topic))) {
+    return { ok: true, topic: checked.topic, level: 'free' }
+  }
+  const all = [...settings.publishAllowed, ...settings.publishConfirm]
+  return {
+    ok: false,
+    error: `Publishing to ${checked.topic} is not allowed.${all.length ? ` Allowed: ${all.join(', ')}.` : ' No topic is allowed yet.'} The user sets them in Tasks → On events → MQTT connection.`,
+  }
+}
+
+/** A message the main process saw on a topic (mqtt_read) */
+export interface SeenMessage {
+  topic: string
+  payload: string
+  at: number
+  retained: boolean
 }
 
 /** What the main process asks the window to do: answer `message` as a reaction's model step */
@@ -322,17 +380,17 @@ export function cleanReactions(raw: unknown): Reaction[] {
 export function cleanMqttSettings(raw: unknown): MqttSettings {
   const s = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const url = typeof s.url === 'string' ? s.url.trim().slice(0, 500) : ''
-  const allowed = Array.isArray(s.publishAllowed)
-    ? [...new Set(s.publishAllowed.map((t) => checkTopicFilter(t)).flatMap((t) => (t.ok ? [t.topic] : [])))].slice(
-        0,
-        50
-      )
-    : []
+  const filters = (v: unknown) =>
+    Array.isArray(v)
+      ? [...new Set(v.map((t) => checkTopicFilter(t)).flatMap((t) => (t.ok ? [t.topic] : [])))].slice(0, 50)
+      : []
+  const allowed = filters(s.publishAllowed)
   return {
     url,
     ...(typeof s.username === 'string' && s.username.trim() ? { username: s.username.trim().slice(0, 200) } : {}),
     ...(s.hasPassword === true ? { hasPassword: true } : {}),
     publishAllowed: allowed,
+    publishConfirm: filters(s.publishConfirm),
     enabled: s.enabled !== false && url !== '',
   }
 }

@@ -1,4 +1,4 @@
-import type { MqttSettings, MqttStatus, Reaction, ReactionInput } from '@shared/reactions'
+import type { MqttSettings, MqttStatus, PublishLogEntry, Reaction, ReactionInput } from '@shared/reactions'
 import { useCallback, useEffect, useState } from 'react'
 import platform from '@/platform'
 
@@ -25,9 +25,11 @@ export const reactionsApi = {
     username?: string
     password?: string | null
     publishAllowed: string[]
+    publishConfirm: string[]
     enabled?: boolean
   }) => invoke<{ ok: true; settings: MqttSettings } | { ok: false; error: string }>('reactions:mqtt-save', input),
   status: () => invoke<MqttStatus>('reactions:status'),
+  publishLog: () => invoke<PublishLogEntry[]>('mqtt:log'),
 }
 
 export interface TestStep {
@@ -69,4 +71,20 @@ export function useMqttStatus(): MqttStatus | undefined {
     }
   }, [])
   return status
+}
+
+/** What was published to MQTT lately: by the model in chats, Telegram, tasks, and by reactions */
+export function useMqttPublishLog(): PublishLogEntry[] {
+  const [log, setLog] = useState<PublishLogEntry[]>([])
+  useEffect(() => {
+    if (platform.type !== 'desktop' || !window.electronAPI?.onMqttPublished) return
+    let alive = true
+    void reactionsApi.publishLog().then((l) => alive && setLog(l))
+    const off = window.electronAPI.onMqttPublished((l) => alive && setLog(l))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+  return log
 }

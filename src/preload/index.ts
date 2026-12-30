@@ -71,6 +71,7 @@ const electronHandler: ElectronIPC = {
   onReactionsRunModel: createListener('reactions:run-model'),
   onReactionsChanged: createListener('reactions:changed'),
   onReactionsStatus: createListener('reactions:status-changed'),
+  onMqttPublished: createListener('reactions:published'),
 
   // Local API: a request for the window to answer, and the state of the server
   onLocalApiRequest: createListener('local-api:request'),

@@ -34,7 +34,7 @@ export interface FileParseProgress {
 }
 
 import type { BridgeRequest, LocalApiStatus } from './local-api'
-import type { MqttStatus, Reaction, ReactionModelRun } from './reactions'
+import type { MqttStatus, PublishLogEntry, Reaction, ReactionModelRun } from './reactions'
 import type { TelegramIncoming, TelegramStatus } from './telegram'
 
 export interface ElectronIPC {
@@ -58,6 +58,8 @@ export interface ElectronIPC {
   onReactionsRunModel: (callback: (data: ReactionModelRun) => void) => () => void
   onReactionsChanged: (callback: (data: Reaction[]) => void) => () => void
   onReactionsStatus: (callback: (data: MqttStatus) => void) => () => void
+  /** the journal of what Rebox published to MQTT, newest first */
+  onMqttPublished: (callback: (data: PublishLogEntry[]) => void) => () => void
 
   /** Local API: a request for the window to answer, and the state of the server */
   onLocalApiRequest: (callback: (data: BridgeRequest) => void) => () => void

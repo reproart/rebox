@@ -16,6 +16,7 @@ import { type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/tool
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
+import { getMqttToolSet, MQTT_TOOLS, type MqttAccess } from '@/packages/model-calls/toolsets/mqtt'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getNotesProtocolToolSet } from '@/packages/model-calls/toolsets/notes-protocol'
 import { getReactionsToolSet, REACTION_TOOLS, type ReactionsAccess } from '@/packages/model-calls/toolsets/reactions'
@@ -79,6 +80,8 @@ export interface BuildToolsOptions {
   tasks?: TasksAccess
   /** Core: reactions to events (see shared/reactions.ts), on the same terms as tasks */
   reactions?: ReactionsAccess
+  /** MQTT: publish and read (see toolsets/mqtt.ts); unset where not connected, nothing allowed, or for a reaction */
+  mqtt?: MqttAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
   mcpServers?: string[]
   /** How a picture or sound in the result of an MCP tool reaches the model: as itself or as a note (see shared/tool-media.ts); default: a note */
@@ -145,6 +148,7 @@ export async function buildToolsForSession(
     docMaps,
     tasks: tasksAccess,
     reactions: reactionsAccess,
+    mqtt: mqttAccess,
     readOnlyTools,
   } = options
 
@@ -342,6 +346,11 @@ export async function buildToolsForSession(
     instructions += reactionsToolSet.description
     tools = { ...tools, ...reactionsToolSet.tools }
   }
+  const mqttToolSet = toolsOk && mqttAccess ? getMqttToolSet(mqttAccess) : null
+  if (mqttToolSet) {
+    instructions += mqttToolSet.description
+    tools = { ...tools, ...mqttToolSet.tools }
+  }
 
   // A code tool for exact calculations, unless the Files server's run_script is already here
   if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
@@ -364,9 +373,10 @@ export async function buildToolsForSession(
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
   // an agent that reads a long document can read and write its map too: that is what a delegated read is for
-  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...REACTION_TOOLS, APP_HELP_TOOL]) delete agentTools[name]
+  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...REACTION_TOOLS, ...MQTT_TOOLS, APP_HELP_TOOL])
+    delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet]) {
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet, mqttToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)

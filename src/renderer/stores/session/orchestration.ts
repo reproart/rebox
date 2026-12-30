@@ -22,6 +22,7 @@ import { getModelContextWindowFromSettings } from '@/packages/context-management
 import { DEFAULT_KEEP_EXCHANGES, keepBudgetTokens } from '@/packages/context-management/compaction-split'
 import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages/copilot-call'
 import { docMapAccessFor } from '@/packages/core/doc-map-access'
+import { mqttAccess, mqttToolsAvailable } from '@/packages/core/mqtt-access'
 import { reactionsAccess } from '@/packages/core/reactions-access'
 import { tasksAccess } from '@/packages/core/tasks-access'
 import { captureRequest } from '@/packages/local-api/debug-capture'
@@ -320,6 +321,21 @@ export async function orchestrateGeneration(
         !answeredUserMessage?.scheduled &&
         !answeredUserMessage?.api
           ? reactionsAccess()
+          : undefined,
+      // MQTT: while connected and some topic is allowed; never for a reaction (its scripts publish); from Telegram, a
+      // task or the API without the topics that need the user's yes (nobody is there to give it)
+      mqtt:
+        platform.type === 'desktop' && mqttToolsAvailable() && !answeredUserMessage?.scheduled?.event
+          ? mqttAccess(
+              answeredUserMessage?.telegram
+                ? 'telegram'
+                : answeredUserMessage?.scheduled
+                  ? 'task'
+                  : answeredUserMessage?.api
+                    ? 'api'
+                    : 'chat',
+              session.id
+            )
           : undefined,
       skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
       readOnlyTools:

@@ -20,6 +20,7 @@ import {
 import { getSettings, store } from '../store-node'
 import { getLogger } from '../util'
 import { type ModelRequest, type ModelResult, ReactionEngine } from './engine'
+import { MqttTools } from './mqtt-tools'
 import { runReactionScript } from './sandbox'
 
 const log = getLogger('reactions')
@@ -102,9 +103,33 @@ export function initReactions(deps: {
   const changed = () => send('reactions:changed', publicList())
   const publicList = () => stored.reactions
   const setStatus = (next: MqttStatus) => {
-    status = next
+    status = { ...next, canPublish: stored.mqtt.publishAllowed.length + stored.mqtt.publishConfirm.length > 0 }
     send('reactions:status-changed', status)
   }
+  const rawPublish = (topic: string, payload: string, retain: boolean) =>
+    new Promise<void>((resolve, reject) => {
+      if (!client?.connected) return reject(new Error('not connected to the broker'))
+      client.publish(topic, payload, { qos: 0, retain }, (err) => (err ? reject(err) : resolve()))
+    })
+  const tools = new MqttTools({
+    connected: () => client?.connected === true,
+    settings: () => stored.mqtt,
+    publish: rawPublish,
+    subscribedFilters: () => [...subscribed],
+    subscribe: (filter) =>
+      new Promise<void>((resolve, reject) => {
+        if (!client?.connected) return reject(new Error('not connected to the broker'))
+        client.subscribe(filter, { qos: 0 }, (err) => (err ? reject(err) : resolve()))
+      }),
+    unsubscribe: (filter) =>
+      new Promise<void>((resolve) => {
+        if (!client?.connected) return resolve()
+        client.unsubscribe(filter, () => resolve())
+      }),
+    onLog: (entries) => send('reactions:published', entries),
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  })
 
   const engine = new ReactionEngine({
     reactions: () => stored.reactions,
@@ -115,13 +140,16 @@ export function initReactions(deps: {
       stored.state[id] = s
       persist()
     },
-    publish: (p) =>
-      new Promise<void>((resolve, reject) => {
-        if (!client?.connected) return reject(new Error('not connected to the broker'))
-        client.publish(p.topic, p.payload, { qos: 0, retain: p.retain === true }, (err) =>
-          err ? reject(err) : resolve()
-        )
-      }),
+    publish: async (p, from) => {
+      try {
+        await rawPublish(p.topic, p.payload, p.retain === true)
+        tools.record({ source: 'reaction', from, topic: p.topic, payload: p.payload, ok: true })
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err)
+        tools.record({ source: 'reaction', from, topic: p.topic, payload: p.payload, ok: false, error })
+        throw err
+      }
+    },
     notifyTelegram: deps.notifyTelegram,
     notifyDesktop: (title, body) => {
       try {
@@ -225,7 +253,9 @@ export function initReactions(deps: {
         retained: packet.retain === true,
         at: Date.now(),
       }
-      engine.onEvent(event)
+      tools.onMessage({ topic, payload: text, at: event.at, retained: event.retained })
+      // a topic subscribed to only for a moment, for mqtt_read: not an event for the reactions
+      if (!tools.isTemporary(topic)) engine.onEvent(event)
     })
   }
 
@@ -296,7 +326,14 @@ export function initReactions(deps: {
     'reactions:mqtt-save',
     (
       _e,
-      input: { url: string; username?: string; password?: string | null; publishAllowed: string[]; enabled?: boolean }
+      input: {
+        url: string
+        username?: string
+        password?: string | null
+        publishAllowed: string[]
+        publishConfirm?: string[]
+        enabled?: boolean
+      }
     ) => {
       const next = cleanMqttSettings({ ...input, hasPassword: stored.mqtt.hasPassword })
       if (next.url) {
@@ -322,6 +359,10 @@ export function initReactions(deps: {
       return { ok: true as const, settings: stored.mqtt }
     }
   )
+  // the model's own tools (see mqtt-tools.ts); the window asks the user before a publish that needs it
+  ipcMain.handle('mqtt:publish', (_e, req) => tools.publish(req))
+  ipcMain.handle('mqtt:read', (_e, topic: string) => tools.read(String(topic ?? '')))
+  ipcMain.handle('mqtt:log', () => tools.journal())
   ipcMain.handle('reactions:reconnect', () => {
     connect()
     return status

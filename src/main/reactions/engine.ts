@@ -32,7 +32,8 @@ export interface EngineDeps {
   runScript(code: string, input: ScriptInput): Promise<ScriptOutcome>
   loadState(id: string): Record<string, unknown>
   saveState(id: string, state: Record<string, unknown>): void
-  publish(p: Publish): Promise<void>
+  /** `from`: the reaction's name, for the journal */
+  publish(p: Publish, from: string): Promise<void>
   /** false when Telegram is not connected */
   notifyTelegram(text: string): Promise<boolean>
   notifyDesktop(title: string, body: string): void
@@ -133,7 +134,7 @@ export class ReactionEngine {
   }
 
   /** Publishes what is allowed; returns how many went out and what was refused or failed */
-  private async publishAll(list: Publish[]): Promise<{ done: number; problems: string[] }> {
+  private async publishAll(reaction: Reaction, list: Publish[]): Promise<{ done: number; problems: string[] }> {
     const problems: string[] = []
     let done = 0
     for (const p of list) {
@@ -143,7 +144,7 @@ export class ReactionEngine {
         continue
       }
       try {
-        await this.deps.publish(p)
+        await this.deps.publish(p, reaction.name)
         done++
       } catch (err) {
         problems.push(`${p.topic}: ${err instanceof Error ? err.message : String(err)}`)
@@ -161,7 +162,9 @@ export class ReactionEngine {
       if (!sent) problems.push('not sent to Telegram (is it connected?)')
     }
     if (reaction.delivery.mqttTopic) {
-      problems.push(...(await this.publishAll([{ topic: reaction.delivery.mqttTopic, payload: body }])).problems)
+      problems.push(
+        ...(await this.publishAll(reaction, [{ topic: reaction.delivery.mqttTopic, payload: body }])).problems
+      )
     }
     if (reaction.delivery.notify) this.deps.notifyDesktop(reaction.name, cut(body, 500))
     return problems
@@ -195,7 +198,7 @@ export class ReactionEngine {
       const decision = readDecision(out.value, event.payload)
       if ('error' in decision) return this.fail(reaction, event, `pre script: ${decision.error}`)
       if (decision.publish.length) {
-        const out = await this.publishAll(decision.publish)
+        const out = await this.publishAll(reaction, decision.publish)
         published += out.done
         problems.push(...out.problems)
       }
@@ -223,7 +226,7 @@ export class ReactionEngine {
       const decision = readDecision(out.value, answer)
       if ('error' in decision) return this.fail(reaction, event, `post script: ${decision.error}`, sessionId)
       if (decision.publish.length) {
-        const out = await this.publishAll(decision.publish)
+        const out = await this.publishAll(reaction, decision.publish)
         published += out.done
         problems.push(...out.problems)
       }
