@@ -1,4 +1,4 @@
-import type { MqttSettings, MqttStatus, Reaction, ReactionInput } from '@shared/reactions'
+import type { MqttSettings, MqttStatus, PublishLogEntry, Reaction, ReactionInput } from '@shared/reactions'
 import { useCallback, useEffect, useState } from 'react'
 import platform from '@/platform'
 
@@ -16,8 +16,8 @@ export const reactionsApi = {
   resetState: (id: string) => invoke<void>('reactions:reset-state', id),
   state: (id: string) => invoke<Record<string, unknown>>('reactions:state', id),
   test: (
-    draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'>,
-    sample: { topic: string; payload: string; answer?: string; id?: string }
+    draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
+    sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
   ) => invoke<TestStep[]>('reactions:test', draft, sample),
   mqtt: () => invoke<MqttSettings>('reactions:mqtt-get'),
   saveMqtt: (input: {
@@ -25,9 +25,11 @@ export const reactionsApi = {
     username?: string
     password?: string | null
     publishAllowed: string[]
+    publishConfirm: string[]
     enabled?: boolean
   }) => invoke<{ ok: true; settings: MqttSettings } | { ok: false; error: string }>('reactions:mqtt-save', input),
   status: () => invoke<MqttStatus>('reactions:status'),
+  publishLog: () => invoke<PublishLogEntry[]>('mqtt:log'),
 }
 
 export interface TestStep {
@@ -37,7 +39,11 @@ export interface TestStep {
   error?: string
   log?: string
   state?: Record<string, unknown>
-  publish?: { topic: string; payload: string }[]
+  publish?: { topic: string; payload: string; retain?: boolean }[]
+  /** why some of it would not be published */
+  refused?: string[]
+  /** the topics the scripts got (payloads cut) */
+  topics?: Record<string, string>
 }
 
 export function useReactions() {
@@ -69,4 +75,20 @@ export function useMqttStatus(): MqttStatus | undefined {
     }
   }, [])
   return status
+}
+
+/** What was published to MQTT lately: by the model in chats, Telegram, tasks, and by reactions */
+export function useMqttPublishLog(): PublishLogEntry[] {
+  const [log, setLog] = useState<PublishLogEntry[]>([])
+  useEffect(() => {
+    if (platform.type !== 'desktop' || !window.electronAPI?.onMqttPublished) return
+    let alive = true
+    void reactionsApi.publishLog().then((l) => alive && setLog(l))
+    const off = window.electronAPI.onMqttPublished((l) => alive && setLog(l))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
+  return log
 }

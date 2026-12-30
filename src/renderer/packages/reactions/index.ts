@@ -4,6 +4,7 @@ import platform from '@/platform'
 import storage, { StorageKey } from '@/storage'
 import { onReplyDone } from '@/stores/replyEvents'
 import { makeCopilotCall } from '../copilot-call'
+import { initMqttStatus } from '../core/mqtt-access'
 import { createModelRun } from './model-run'
 
 /**
@@ -18,6 +19,7 @@ export async function initReactions() {
   const api = window.electronAPI
   if (!api?.onReactionsRunModel) return
   started = true
+  initMqttStatus()
   const [chatStore, { submitNewUserMessage }, { initEmptyChatSession }] = await Promise.all([
     import('@/stores/chatStore'),
     import('@/stores/sessionActions'),

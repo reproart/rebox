@@ -40,6 +40,7 @@ export function reactionsAccess(): ReactionsAccess {
         args: {
           name: input.name,
           topic: input.topic,
+          ...(input.reads?.length ? { 'also reads': input.reads.join(', ') } : {}),
           'sends to': to.join(', ') || 'nowhere (shown on the Tasks page)',
           ...(input.pre ? { 'pre script': input.pre } : {}),
           ...(input.prompt ? { 'model prompt': input.prompt } : {}),

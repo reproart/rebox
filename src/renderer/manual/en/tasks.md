@@ -35,13 +35,52 @@ Each step is optional; a reaction needs at least one of the three middle ones.
 3. **After the model (script).** Gets the answer as `answer` and decides what goes out, or `null` to stay silent ("only when the answer starts with URGENT").
 4. **Where it goes:** your Telegram (*⚡ Name*), a notification of the system, an MQTT topic, or several of them. With none, the result is only shown on the card.
 
-The scripts run in the app's **sandbox**: no files, no network, no programs, two seconds and 32 MB at most. So they run without asking you: what they can do is return a decision, and publishing still goes only to the topics you allowed. **Test on a message** in the editor runs the scripts on a sample (the model is not asked, nothing is sent, the state is not kept) and shows what each step gave.
+The scripts run in the app's **sandbox**: no files, no network, no programs, two seconds and 32 MB at most. So they run without asking you: what they can do is return a decision, and publishing still goes only to the topics you allowed. **Test on a message** in the editor runs the scripts on a sample (the model is not asked, nothing is sent, the state is not kept) and shows what each step gave, the topics the script got, and what would be refused: a topic not allowed, or one that starts a reaction.
+
+## Other topics: if/then/else without the model
+
+A decision often needs more than the message that came: "when the boiler is checked: if the mode is *auto* and it is above 30 degrees, switch the pump on". List those topics in **Also read** (`home/mode`, `home/boiler/temp`, filters too). Rebox listens to them as well and keeps the last message of each; the scripts get them as `topics`:
+
+```js
+const mode = topics['home/mode'], temp = topics['home/boiler/temp'];
+if (!mode || !temp) return { send: 'no data from the boiler' };
+if (mode.payload !== 'auto') return null;
+return temp.json.t > 30 ? { publish: { topic: 'home/boiler/pump', payload: 'ON', retain: true } } : null;
+```
+
+Each value is `{ payload, json, time, retained }`; a topic with no message yet is missing. With no model in the chain, the same messages always give the same result:
+
+- **The broker's stored (retained) messages are there from the start**, also a setpoint published once a month ago. These topics never start the reaction, and they are not counted as a loop: the reaction may publish to one of them.
+- **The values are those of the moment the message came**, not of the moment its turn came in the queue.
+- **Right after connecting**, a message waits (at most 1.5 s) until the broker has sent its stored messages, so the script does not decide on a value still on its way.
+- **An empty message removes a value**, as on the broker. After a reconnection only what the broker keeps counts; `time` tells how old a value is.
+- A filter that holds **more than 100 topics** (or more than 256 KB of text) fails the run instead of deciding on a part of them. At most 10 topics or filters per reaction.
+- Keep the topic that starts the reaction narrow (`home/boiler/check`, not `home/#`): Rebox never publishes to a topic that starts a reaction.
 
 You can also ask in a chat: "when the kitchen is above 28 degrees, tell me in Telegram". The model writes the scripts, tries them on a sample, and makes the reaction after you confirm it (see [Core](#core)).
 
 ## Connection
 
 **MQTT connection** at the top of the tab: the broker's address (`mqtt://192.168.1.10:1883` at home, `mqtts://` encrypted, `ws://`/`wss://` through WebSocket), a user and password if the broker wants them (the password is kept encrypted), and **Rebox may publish to**: the topics Rebox may write to, one a line. While that list is empty, Rebox publishes nowhere. It never publishes to a topic that starts a reaction: that would loop.
+
+A second list, **Only after you confirm**, is for topics where a mistake costs something (a lock, the heating): the model in a chat may publish there only after you say yes, each time. A topic in both lists needs the yes. Under the fields, **Published lately** shows the last 30 messages Rebox sent: from where, to which topic, what, and whether it worked.
+
+## MQTT for the model
+
+While the connection works and some topic is in either list, the model in your chats has two tools:
+
+- **mqtt_publish** — sends a message: "switch the fan on", "set the heating to 21". Only to the listed topics; a refusal tells the model which ones it may use.
+- **mqtt_read** — the last message on a topic or a filter (`home/+/temp`): a sensor's value, whether the light is on. It reads any topic, also ones no reaction listens to (it then listens for two seconds), and says how old the message is and whether the broker keeps it.
+
+Where it can publish depends on where the request came from:
+
+| From | Free list | Only after you confirm |
+|---|---|---|
+| A chat in the app | yes | after your yes |
+| Telegram, a task, the API | yes | no: nobody is there to confirm |
+| The model of a reaction | no | no |
+
+The model of a reaction gets neither tool: a message on a topic should not switch devices through the model. A reaction publishes through its scripts or its MQTT delivery, as before. At most 20 messages a minute per chat, up to 16 KB each; the broker keeps a message (retain) only when the model asks for it.
 
 ## What to know
 

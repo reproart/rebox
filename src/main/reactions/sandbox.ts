@@ -1,11 +1,11 @@
 import { shouldInterruptAfterDeadline } from 'quickjs-emscripten-core'
-import { STATE_MAX_CHARS } from '../../shared/reactions'
+import { STATE_MAX_CHARS, type TopicValue } from '../../shared/reactions'
 import { loadQuickJS } from '../mcp/script-runner'
 
 /**
  * The pre and post scripts of a reaction (see shared/reactions.ts): JavaScript in QuickJS compiled to WebAssembly,
  * the same engine as the Files server's run_script, with less: no files at all, no network, no processes. The script
- * sees `event`, `state` and (post) `answer` as plain data, and console.log; it gives back the value of its last
+ * sees `event`, `topics` (the other topics it reads), `state` and (post) `answer` as plain data, and console.log; it gives back the value of its last
  * expression (or what it returns) and the state as it left it. Time and memory are capped, so a script that loops is
  * stopped, not the app.
  */
@@ -23,8 +23,17 @@ export interface ScriptEvent {
   time: string
 }
 
+/** A topic the reaction reads, as the scripts see it */
+export interface ScriptTopic {
+  payload: string
+  json: unknown
+  time: string
+  retained: boolean
+}
+
 export interface ScriptInput {
   event: ScriptEvent
+  topics?: Record<string, ScriptTopic>
   state: Record<string, unknown>
   answer?: string
 }
@@ -36,6 +45,7 @@ export type ScriptOutcome =
 const PRELUDE = `
 const __in = JSON.parse(__input());
 globalThis.event = __in.event;
+globalThis.topics = __in.topics && typeof __in.topics === 'object' ? __in.topics : {};
 globalThis.state = __in.state && typeof __in.state === 'object' ? __in.state : {};
 if ('answer' in __in) globalThis.answer = __in.answer;
 const __fmt = (v) => typeof v === 'string' ? v : (() => { try { return JSON.stringify(v) } catch { return String(v) } })();
@@ -43,15 +53,33 @@ globalThis.console = { log: (...a) => __print(a.map(__fmt).join(' ')) };
 console.error = console.warn = console.info = console.log;
 `
 
+const parse = (payload: string): unknown => {
+  try {
+    return JSON.parse(payload)
+  } catch {
+    return null // not JSON
+  }
+}
+
 /** The event as the scripts see it: the payload parsed when it is JSON */
 export function scriptEvent(event: { topic: string; payload: string; at: number }): ScriptEvent {
-  let json: unknown = null
-  try {
-    json = JSON.parse(event.payload)
-  } catch {
-    // not JSON: json stays null
+  return {
+    source: 'mqtt',
+    topic: event.topic,
+    payload: event.payload,
+    json: parse(event.payload),
+    time: new Date(event.at).toISOString(),
   }
-  return { source: 'mqtt', topic: event.topic, payload: event.payload, json, time: new Date(event.at).toISOString() }
+}
+
+/** The topics a reaction reads, as the scripts see them */
+export function scriptTopics(topics: Record<string, TopicValue>): Record<string, ScriptTopic> {
+  return Object.fromEntries(
+    Object.entries(topics).map(([name, v]) => [
+      name,
+      { payload: v.payload, json: parse(v.payload), time: new Date(v.at).toISOString(), retained: v.retained },
+    ])
+  )
 }
 
 export async function runReactionScript(

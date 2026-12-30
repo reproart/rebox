@@ -109,6 +109,10 @@ export default defineConfig(({ mode }) => {
       },
       define: {
         'process.type': '"browser"',
+        // ws (under mqtt.js) tries the optional native bufferutil and utf-8-validate, which are not installed; Vite
+        // would put a stub in their place. ws has its own code for both, and these switches say to use it.
+        'process.env.WS_NO_BUFFER_UTIL': '"1"',
+        'process.env.WS_NO_UTF_8_VALIDATE': '"1"',
         'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
         'process.env.CHATBOX_BUILD_TARGET': JSON.stringify(process.env.CHATBOX_BUILD_TARGET || 'unknown'),
         'process.env.CHATBOX_BUILD_PLATFORM': JSON.stringify(process.env.CHATBOX_BUILD_PLATFORM || 'unknown'),

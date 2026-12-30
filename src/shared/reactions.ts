@@ -5,6 +5,11 @@
  *
  *   event → gate (retained, unchanged, pause, hourly limit) → pre script → model → post script → delivery
  *
+ * A reaction may also read other topics (`reads`): Rebox listens to them too, keeps the last message of each (the
+ * broker's retained one from the start), and the scripts get them as `topics`, as they were when the event came. Those
+ * topics never start the reaction. So an if/then/else over several values runs in the scripts alone, the same way
+ * every time, without the model.
+ *
  * The scripts are JavaScript that the model (or the user) writes. They run in the app's isolated sandbox (QuickJS in
  * WebAssembly: no files, no network, no processes, a time and memory limit), so they run without asking: what they
  * can do is return a decision, and the decision goes through the same checks as everything else (publishing only to
@@ -34,6 +39,16 @@ export const DELIVERY_MAX_CHARS = 20_000
 export const PUBLISH_MAX = 10
 /** A model run is stopped after this long */
 export const REACTION_MODEL_TIMEOUT_MS = 10 * 60 * 1000
+/** Topic filters a reaction may also read */
+export const READS_MAX = 10
+/** Topics the scripts may get at once, and their text in all: beyond that the run fails rather than guess */
+export const READ_TOPICS_MAX = 100
+export const READ_CHARS_MAX = 256_000
+/**
+ * After subscribing to a topic to read, the broker sends its retained message; an event that comes sooner waits this
+ * long (at most) so that the scripts do not decide on a value that is still on its way
+ */
+export const READ_SETTLE_MS = 1_500
 
 export interface ReactionDelivery {
   /** the result goes to the linked Telegram account */
@@ -63,6 +78,8 @@ export interface Reaction {
   enabled: boolean
   /** an MQTT topic filter: `+` one level, `#` everything below (the last level only) */
   topic: string
+  /** other topic filters whose last messages the scripts get as `topics`; they never start the reaction */
+  reads?: string[]
   /** JavaScript run first; returns what to do (see PRE_SCRIPT_HELP) */
   pre?: string
   /** what the model is asked to do with the event; unset: no model */
@@ -87,6 +104,7 @@ export interface Reaction {
 export interface ReactionInput {
   name: string
   topic: string
+  reads?: string[]
   pre?: string
   prompt?: string
   post?: string
@@ -106,8 +124,13 @@ export interface MqttSettings {
   username?: string
   /** whether a password is saved (it is kept encrypted in the main process, never sent back to the window) */
   hasPassword?: boolean
-  /** topic filters Rebox may publish to; empty: it publishes nowhere */
+  /** topic filters Rebox may publish to without asking; empty: it publishes nowhere */
   publishAllowed: string[]
+  /**
+   * topic filters the model may publish to only after the user confirms it in the chat (doors, gates, heating);
+   * from Telegram, a task or the API (nobody to confirm) and from reactions' scripts, never
+   */
+  publishConfirm: string[]
   enabled: boolean
 }
 
@@ -118,6 +141,59 @@ export interface MqttStatus {
   error?: string
   /** topics listened to now */
   subscribed: string[]
+  /** some topic may be published to (either list is not empty) */
+  canPublish?: boolean
+}
+
+// ── the model's own publishing and reading (mqtt_publish, mqtt_read) ────────────────────────────────────────────────
+
+/** Where a publish came from: the journal shows it, and only a watched chat can confirm */
+export type PublishSource = 'chat' | 'telegram' | 'task' | 'api' | 'reaction'
+
+export interface PublishLogEntry {
+  at: number
+  source: PublishSource
+  /** the chat or the reaction's name */
+  from?: string
+  topic: string
+  /** cut for the journal */
+  payload: string
+  ok: boolean
+  error?: string
+}
+
+export const MQTT_PUBLISH_MAX_CHARS = 16_000
+/** Publishes a chat (or Telegram, a task…) may make in a minute: a looping agent must not flood the broker */
+export const MQTT_PUBLISH_PER_MINUTE = 20
+export const PUBLISH_LOG_MAX = 30
+
+/** Whether the model may publish to a topic, and how: free (the first list), confirm (the second), or not at all */
+export function publishLevel(
+  topic: string,
+  settings: Pick<MqttSettings, 'publishAllowed' | 'publishConfirm'>
+): { ok: true; topic: string; level: 'free' | 'confirm' } | { ok: false; error: string } {
+  const checked = checkPublishTopic(topic)
+  if (!checked.ok) return checked
+  // a topic in both lists asks: the careful one wins
+  if (settings.publishConfirm.some((f) => topicMatches(f, checked.topic))) {
+    return { ok: true, topic: checked.topic, level: 'confirm' }
+  }
+  if (settings.publishAllowed.some((f) => topicMatches(f, checked.topic))) {
+    return { ok: true, topic: checked.topic, level: 'free' }
+  }
+  const all = [...settings.publishAllowed, ...settings.publishConfirm]
+  return {
+    ok: false,
+    error: `Publishing to ${checked.topic} is not allowed.${all.length ? ` Allowed: ${all.join(', ')}.` : ' No topic is allowed yet.'} The user sets them in Tasks → On events → MQTT connection.`,
+  }
+}
+
+/** A message the main process saw on a topic (mqtt_read) */
+export interface SeenMessage {
+  topic: string
+  payload: string
+  at: number
+  retained: boolean
 }
 
 /** What the main process asks the window to do: answer `message` as a reaction's model step */
@@ -230,11 +306,28 @@ function cleanRun(raw: unknown): ReactionRun | undefined {
   }
 }
 
+/** The topics to read, checked: each filter once, at most READS_MAX */
+function cleanReads(raw: unknown): { ok: true; reads: string[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, reads: [] }
+  if (!Array.isArray(raw)) return { ok: false, error: 'reads is a list of topics.' }
+  const reads: string[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && !item.trim()) continue
+    const t = checkTopicFilter(item)
+    if (!t.ok) return { ok: false, error: `reads: ${t.error}` }
+    if (!reads.includes(t.topic)) reads.push(t.topic)
+  }
+  if (reads.length > READS_MAX) return { ok: false, error: `A reaction reads at most ${READS_MAX} topics (filters).` }
+  return { ok: true, reads }
+}
+
 /** Why the input cannot be a reaction, or null */
 export function reactionInputError(input: ReactionInput): string | null {
   if (!str(input.name, REACTION_NAME_MAX)) return 'The reaction needs a name.'
   const topic = checkTopicFilter(input.topic)
   if (!topic.ok) return topic.error
+  const reads = cleanReads(input.reads)
+  if (!reads.ok) return reads.error
   if (
     !str(input.pre, REACTION_SCRIPT_MAX) &&
     !str(input.prompt, REACTION_PROMPT_MAX) &&
@@ -265,11 +358,13 @@ export function makeReaction(input: ReactionInput, id: string, now = Date.now())
   const pre = str(input.pre, REACTION_SCRIPT_MAX)
   const prompt = str(input.prompt, REACTION_PROMPT_MAX)
   const post = str(input.post, REACTION_SCRIPT_MAX)
+  const reads = cleanReads(input.reads)
   return {
     id,
     name: str(input.name, REACTION_NAME_MAX) as string,
     enabled: true,
     topic: topic.topic,
+    ...(reads.ok && reads.reads.length ? { reads: reads.reads } : {}),
     ...(pre ? { pre } : {}),
     ...(prompt ? { prompt } : {}),
     ...(post ? { post } : {}),
@@ -297,6 +392,7 @@ export function cleanReactions(raw: unknown): Reaction[] {
       {
         name: r.name ?? '',
         topic: r.topic ?? '',
+        reads: r.reads,
         pre: r.pre,
         prompt: r.prompt,
         post: r.post,
@@ -322,17 +418,17 @@ export function cleanReactions(raw: unknown): Reaction[] {
 export function cleanMqttSettings(raw: unknown): MqttSettings {
   const s = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const url = typeof s.url === 'string' ? s.url.trim().slice(0, 500) : ''
-  const allowed = Array.isArray(s.publishAllowed)
-    ? [...new Set(s.publishAllowed.map((t) => checkTopicFilter(t)).flatMap((t) => (t.ok ? [t.topic] : [])))].slice(
-        0,
-        50
-      )
-    : []
+  const filters = (v: unknown) =>
+    Array.isArray(v)
+      ? [...new Set(v.map((t) => checkTopicFilter(t)).flatMap((t) => (t.ok ? [t.topic] : [])))].slice(0, 50)
+      : []
+  const allowed = filters(s.publishAllowed)
   return {
     url,
     ...(typeof s.username === 'string' && s.username.trim() ? { username: s.username.trim().slice(0, 200) } : {}),
     ...(s.hasPassword === true ? { hasPassword: true } : {}),
     publishAllowed: allowed,
+    publishConfirm: filters(s.publishConfirm),
     enabled: s.enabled !== false && url !== '',
   }
 }
@@ -394,6 +490,46 @@ export class Gate {
     this.modelRuns.set(reactionId, runs)
     return true
   }
+}
+
+// ── the other topics a reaction reads ───────────────────────────────────────────────────────────────────────────────
+
+/** The last message on a topic, as Rebox keeps it for the reactions that read it */
+export interface TopicValue {
+  payload: string
+  at: number
+  /** it is the broker's stored (retained) message, sent when Rebox subscribed */
+  retained: boolean
+}
+
+/**
+ * What a reaction's scripts get as `topics`: the kept messages on the topics it reads, each topic once, in order.
+ * Too many (a filter like `#`) is an error, not a cut: a decision on part of the values would not be the same each
+ * time.
+ */
+export function readsSnapshot(
+  values: ReadonlyMap<string, TopicValue>,
+  reads: string[]
+): { ok: true; topics: Record<string, TopicValue> } | { ok: false; error: string } {
+  const topics: Record<string, TopicValue> = {}
+  if (!reads.length) return { ok: true, topics }
+  const names = [...values.keys()].filter((t) => reads.some((f) => topicMatches(f, t))).sort()
+  if (names.length > READ_TOPICS_MAX) {
+    return {
+      ok: false,
+      error: `the topics it reads hold ${names.length} topics, more than ${READ_TOPICS_MAX}: narrow the filters`,
+    }
+  }
+  let chars = 0
+  for (const name of names) {
+    const v = values.get(name) as TopicValue
+    chars += v.payload.length
+    topics[name] = v
+  }
+  if (chars > READ_CHARS_MAX) {
+    return { ok: false, error: `the topics it reads hold more than ${READ_CHARS_MAX} characters: narrow the filters` }
+  }
+  return { ok: true, topics }
 }
 
 // ── what the scripts return ──────────────────────────────────────────────────────────────────────────────────────────
@@ -473,6 +609,9 @@ export function modelMessage(prompt: string, event: Pick<IncomingEvent, 'topic' 
 
 export const PRE_SCRIPT_HELP = `Pre script: JavaScript, run for each event before the model. It sees
   event  { source: 'mqtt', topic, payload (text), json (the payload parsed, or null), time (ISO) }
+  topics the last message on each topic the reaction reads (reads), as it was when the event came:
+         topics['home/mode'] → { payload, json, time, retained } (retained: the broker's stored message);
+         a topic with no message yet is missing, so check it; time tells how old a value is
   state  an object kept between events (change it to remember; at most ${STATE_MAX_CHARS} characters as JSON)
 and returns (the value of the last expression, or with return):
   null / false        nothing happens
@@ -483,6 +622,6 @@ and returns (the value of the last expression, or with return):
   { publish: { topic, payload } }  publish (also a list; only to allowed topics); with ask or send, both happen`
 
 export const POST_SCRIPT_HELP = `Post script: JavaScript, run on the model's answer (or on what the pre script gave when there is no model). It sees
-  event, state  as in the pre script
+  event, topics, state  as in the pre script
   answer        the text
 and returns null (deliver nothing), a text (deliver it), or { send: 'text', publish: … }.`

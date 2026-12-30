@@ -1,10 +1,10 @@
 import { Badge, Button, Collapse, Flex, Paper, PasswordInput, Stack, Text, Textarea, TextInput } from '@mantine/core'
-import type { MqttSettings, MqttStatus } from '@shared/reactions'
+import type { MqttSettings, MqttStatus, PublishLogEntry } from '@shared/reactions'
 import { IconChevronDown, IconChevronRight, IconDeviceFloppy } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
-import { reactionsApi } from '@/hooks/useReactions'
+import { reactionsApi, useMqttPublishLog } from '@/hooks/useReactions'
 
 /** The MQTT broker the reactions listen on, and the topics Rebox may publish to */
 export function MqttConnection(props: { status?: MqttStatus }) {
@@ -15,6 +15,7 @@ export function MqttConnection(props: { status?: MqttStatus }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [allowed, setAllowed] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
 
@@ -24,6 +25,7 @@ export function MqttConnection(props: { status?: MqttStatus }) {
       setUrl(s.url)
       setUsername(s.username ?? '')
       setAllowed(s.publishAllowed.join('\n'))
+      setConfirm((s.publishConfirm ?? []).join('\n'))
       if (!s.url) setOpen(true)
     })
   }, [])
@@ -46,10 +48,8 @@ export function MqttConnection(props: { status?: MqttStatus }) {
       url: url.trim(),
       username: username.trim() || undefined,
       ...(password ? { password } : {}),
-      publishAllowed: allowed
-        .split(/[\n,]/)
-        .map((x) => x.trim())
-        .filter(Boolean),
+      publishAllowed: lines(allowed),
+      publishConfirm: lines(confirm),
       enabled,
     })
     setSaving(false)
@@ -114,6 +114,17 @@ export function MqttConnection(props: { status?: MqttStatus }) {
             value={allowed}
             onChange={(e) => setAllowed(e.currentTarget.value)}
           />
+          <Textarea
+            label={t('Only after you confirm')}
+            description={t(
+              'The model in a chat may publish here only after you say yes, each time. From Telegram, tasks and the API, never. Takes over the list above for these topics.'
+            )}
+            placeholder={'home/door/lock\nhome/heating/#'}
+            autosize
+            minRows={2}
+            value={confirm}
+            onChange={(e) => setConfirm(e.currentTarget.value)}
+          />
           {error && (
             <Text size="xs" c="red">
               {error}
@@ -142,6 +153,49 @@ export function MqttConnection(props: { status?: MqttStatus }) {
           </Text>
         </Stack>
       </Collapse>
+      <PublishLog />
     </Paper>
+  )
+}
+
+const lines = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+
+/** The latest publishes, newest first */
+function PublishLog() {
+  const { t } = useTranslation()
+  const log = useMqttPublishLog()
+  const [open, setOpen] = useState(false)
+  if (log.length === 0) return null
+  const sources: Record<PublishLogEntry['source'], string> = {
+    chat: t('chat'),
+    telegram: 'Telegram',
+    task: t('task'),
+    api: 'API',
+    reaction: t('reaction'),
+  }
+  return (
+    <Stack gap={2} mt="xs" data-testid="mqtt-publish-log">
+      <Flex align="center" gap="xs" className="cursor-pointer" onClick={() => setOpen((o) => !o)}>
+        <ScalableIcon icon={open ? IconChevronDown : IconChevronRight} size={12} />
+        <Text size="xs" c="chatbox-tertiary">
+          {t('Published lately: {{count}}', { count: log.length })}
+        </Text>
+      </Flex>
+      <Collapse in={open}>
+        <Stack gap={2}>
+          {log.map((e, i) => (
+            <Text key={`${e.at}-${i}`} size="xs" c={e.ok ? undefined : 'red'} className="break-all">
+              {new Date(e.at).toLocaleTimeString()} · {sources[e.source]}
+              {e.source === 'reaction' && e.from ? ` «${e.from}»` : ''} · {e.topic} ← {e.payload}
+              {e.ok ? '' : ` — ${e.error}`}
+            </Text>
+          ))}
+        </Stack>
+      </Collapse>
+    </Stack>
   )
 }

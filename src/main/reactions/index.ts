@@ -12,6 +12,7 @@ import {
   PAYLOAD_MAX_BYTES,
   REACTION_MODEL_TIMEOUT_MS,
   REACTIONS_MAX,
+  READ_SETTLE_MS,
   type Reaction,
   type ReactionInput,
   type ReactionRun,
@@ -20,6 +21,7 @@ import {
 import { getSettings, store } from '../store-node'
 import { getLogger } from '../util'
 import { type ModelRequest, type ModelResult, ReactionEngine } from './engine'
+import { MqttTools } from './mqtt-tools'
 import { runReactionScript } from './sandbox'
 
 const log = getLogger('reactions')
@@ -82,6 +84,8 @@ export function initReactions(deps: {
   let client: MqttClient | null = null
   let status: MqttStatus = { state: 'off', subscribed: [] }
   let subscribed = new Set<string>()
+  /** when the broker confirmed each filter read for the reactions (it sends the retained messages then) */
+  const readSince = new Map<string, number>()
   const pending = new Map<string, (result: ModelResult) => void>()
   let saveTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -102,9 +106,33 @@ export function initReactions(deps: {
   const changed = () => send('reactions:changed', publicList())
   const publicList = () => stored.reactions
   const setStatus = (next: MqttStatus) => {
-    status = next
+    status = { ...next, canPublish: stored.mqtt.publishAllowed.length + stored.mqtt.publishConfirm.length > 0 }
     send('reactions:status-changed', status)
   }
+  const rawPublish = (topic: string, payload: string, retain: boolean) =>
+    new Promise<void>((resolve, reject) => {
+      if (!client?.connected) return reject(new Error('not connected to the broker'))
+      client.publish(topic, payload, { qos: 0, retain }, (err) => (err ? reject(err) : resolve()))
+    })
+  const tools = new MqttTools({
+    connected: () => client?.connected === true,
+    settings: () => stored.mqtt,
+    publish: rawPublish,
+    subscribedFilters: () => [...subscribed],
+    subscribe: (filter) =>
+      new Promise<void>((resolve, reject) => {
+        if (!client?.connected) return reject(new Error('not connected to the broker'))
+        client.subscribe(filter, { qos: 0 }, (err) => (err ? reject(err) : resolve()))
+      }),
+    unsubscribe: (filter) =>
+      new Promise<void>((resolve) => {
+        if (!client?.connected) return resolve()
+        client.unsubscribe(filter, () => resolve())
+      }),
+    onLog: (entries) => send('reactions:published', entries),
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  })
 
   const engine = new ReactionEngine({
     reactions: () => stored.reactions,
@@ -115,13 +143,16 @@ export function initReactions(deps: {
       stored.state[id] = s
       persist()
     },
-    publish: (p) =>
-      new Promise<void>((resolve, reject) => {
-        if (!client?.connected) return reject(new Error('not connected to the broker'))
-        client.publish(p.topic, p.payload, { qos: 0, retain: p.retain === true }, (err) =>
-          err ? reject(err) : resolve()
-        )
-      }),
+    publish: async (p, from) => {
+      try {
+        await rawPublish(p.topic, p.payload, p.retain === true)
+        tools.record({ source: 'reaction', from, topic: p.topic, payload: p.payload, ok: true })
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err)
+        tools.record({ source: 'reaction', from, topic: p.topic, payload: p.payload, ok: false, error })
+        throw err
+      }
+    },
     notifyTelegram: deps.notifyTelegram,
     notifyDesktop: (title, body) => {
       try {
@@ -137,6 +168,9 @@ export function initReactions(deps: {
       changed()
     },
     now: () => Date.now(),
+    readsReadyAt: (reaction) =>
+      Math.max(...(reaction.reads ?? []).map((f) => (readSince.get(f) ?? Number.POSITIVE_INFINITY) + READ_SETTLE_MS)),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (message, err) => log.warn(message, err),
   })
 
@@ -160,19 +194,39 @@ export function initReactions(deps: {
 
   // ── MQTT ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  const wantedTopics = () => [...new Set(stored.reactions.filter((r) => r.enabled).map((r) => r.topic))]
+  const enabled = () => stored.reactions.filter((r) => r.enabled)
+  const wantedTopics = () => [...new Set(enabled().map((r) => r.topic))]
+  const wantedReads = () => [...new Set(enabled().flatMap((r) => r.reads ?? []))]
 
+  /**
+   * The topics read come first, and the triggers only once the broker has confirmed them: it sends the retained
+   * messages of a subscription before it handles the next one, so the values are in before the first event. A filter
+   * that becomes read while it was already a trigger is subscribed again, which makes the broker send them.
+   */
   function syncSubscriptions() {
     if (!client?.connected) return
-    const want = new Set(wantedTopics())
+    const c = client
+    const reads = wantedReads()
+    const want = new Set([...reads, ...wantedTopics()])
     const drop = [...subscribed].filter((t) => !want.has(t))
-    const add = [...want].filter((t) => !subscribed.has(t))
-    if (drop.length) client.unsubscribe(drop)
-    if (add.length) {
-      client.subscribe(add, { qos: 0 }, (err) => {
+    const addReads = reads.filter((t) => !readSince.has(t))
+    const addTriggers = [...want].filter((t) => !subscribed.has(t) && !addReads.includes(t))
+    for (const t of [...readSince.keys()]) if (!reads.includes(t)) readSince.delete(t)
+    if (drop.length) c.unsubscribe(drop)
+    const triggers = () => {
+      if (!addTriggers.length || c !== client) return
+      c.subscribe(addTriggers, { qos: 0 }, (err) => {
         if (err) log.warn('reactions: subscribe failed', err)
       })
     }
+    if (addReads.length) {
+      c.subscribe(addReads, { qos: 0 }, (err) => {
+        if (err) log.warn('reactions: subscribe to the topics read failed', err)
+        const at = Date.now()
+        for (const t of addReads) readSince.set(t, at)
+        triggers()
+      })
+    } else triggers()
     subscribed = want
     setStatus({ ...status, subscribed: [...want] })
   }
@@ -184,6 +238,7 @@ export function initReactions(deps: {
       client = null
     }
     subscribed = new Set()
+    readSince.clear()
   }
 
   function connect() {
@@ -207,6 +262,9 @@ export function initReactions(deps: {
     client = c
     c.on('connect', () => {
       subscribed = new Set()
+      readSince.clear()
+      // the broker sends its retained messages again; a value removed meanwhile must not stay
+      engine.clearValues()
       setStatus({ state: 'connected', subscribed: [] })
       syncSubscriptions()
     })
@@ -225,7 +283,9 @@ export function initReactions(deps: {
         retained: packet.retain === true,
         at: Date.now(),
       }
-      engine.onEvent(event)
+      tools.onMessage({ topic, payload: text, at: event.at, retained: event.retained })
+      // a topic subscribed to only for a moment, for mqtt_read: not an event for the reactions
+      if (!tools.isTemporary(topic)) engine.onEvent(event)
     })
   }
 
@@ -236,6 +296,7 @@ export function initReactions(deps: {
     // the state of a reaction that is gone goes with it
     for (const id of Object.keys(stored.state)) if (!reactions.some((r) => r.id === id)) delete stored.state[id]
     persist(true)
+    engine.forgetUnread()
     syncSubscriptions()
     changed()
   }
@@ -277,13 +338,15 @@ export function initReactions(deps: {
     'reactions:test',
     (
       _e,
-      draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'>,
-      sample: { topic: string; payload: string; answer?: string; id?: string }
+      draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
+      sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
     ) =>
       engine.test(draft, {
         topic: String(sample?.topic ?? draft.topic ?? ''),
         payload: String(sample?.payload ?? ''),
         ...(typeof sample?.answer === 'string' ? { answer: sample.answer } : {}),
+        ...(sample?.id ? { id: String(sample.id) } : {}),
+        ...(sample?.topics && typeof sample.topics === 'object' ? { topics: sample.topics } : {}),
         ...(sample?.id && stored.state[sample.id] ? { state: structuredClone(stored.state[sample.id]) } : {}),
       })
   )
@@ -296,7 +359,14 @@ export function initReactions(deps: {
     'reactions:mqtt-save',
     (
       _e,
-      input: { url: string; username?: string; password?: string | null; publishAllowed: string[]; enabled?: boolean }
+      input: {
+        url: string
+        username?: string
+        password?: string | null
+        publishAllowed: string[]
+        publishConfirm?: string[]
+        enabled?: boolean
+      }
     ) => {
       const next = cleanMqttSettings({ ...input, hasPassword: stored.mqtt.hasPassword })
       if (next.url) {
@@ -322,6 +392,10 @@ export function initReactions(deps: {
       return { ok: true as const, settings: stored.mqtt }
     }
   )
+  // the model's own tools (see mqtt-tools.ts); the window asks the user before a publish that needs it
+  ipcMain.handle('mqtt:publish', (_e, req) => tools.publish(req))
+  ipcMain.handle('mqtt:read', (_e, topic: string) => tools.read(String(topic ?? '')))
+  ipcMain.handle('mqtt:log', () => tools.journal())
   ipcMain.handle('reactions:reconnect', () => {
     connect()
     return status
