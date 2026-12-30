@@ -39,6 +39,17 @@ describe('reaction scripts in the sandbox', () => {
     expect(big).toMatchObject({ ok: false, error: expect.stringMatching(/state is larger/) })
   })
 
+  it('see the topics read as topics, and an empty object when there are none', async () => {
+    const topics = { 'home/mode': { payload: 'auto', json: null, time: '2026-01-01T00:00:00.000Z', retained: true } }
+    const out = await runReactionScript("topics['home/mode'].payload + (topics['x'] === undefined)", {
+      event,
+      topics,
+      state: {},
+    })
+    expect(out).toMatchObject({ ok: true, value: 'autotrue' })
+    expect(await runReactionScript('typeof topics', { event, state: {} })).toMatchObject({ value: 'object' })
+  })
+
   it('a payload that is not JSON: json is null', () => {
     expect(scriptEvent({ topic: 't', payload: 'ON', at: 0 }).json).toBeNull()
   })

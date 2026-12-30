@@ -13,12 +13,13 @@ import { runReactionScript } from './sandbox'
 
 function setup(
   inputs: ReactionInput[],
-  opts: { allowed?: string[]; model?: (req: ModelRequest) => string | Error } = {}
+  opts: { allowed?: string[]; model?: (req: ModelRequest) => string | Error; readyAt?: () => number } = {}
 ) {
   const reactions: Reaction[] = inputs.map((i, n) => makeReaction(i, `r${n}`, 0)!)
   const runs: Record<string, ReactionRun[]> = {}
   const states: Record<string, Record<string, unknown>> = {}
-  const published: { topic: string; payload: string }[] = []
+  const published: { topic: string; payload: string; retain?: boolean }[] = []
+  const slept: number[] = []
   const telegram: string[] = []
   const desktop: string[] = []
   const models: ModelRequest[] = []
@@ -32,7 +33,7 @@ function setup(
       states[id] = s
     },
     publish: async (p) => {
-      published.push({ topic: p.topic, payload: p.payload })
+      published.push({ topic: p.topic, payload: p.payload, ...(p.retain ? { retain: true } : {}) })
     },
     notifyTelegram: async (text) => {
       telegram.push(text)
@@ -50,6 +51,11 @@ function setup(
       runs[id] = [...(runs[id] ?? []), run]
     },
     now: () => now,
+    readsReadyAt: () => (opts.readyAt ? opts.readyAt() : 0),
+    sleep: async (ms) => {
+      slept.push(ms)
+      now += ms
+    },
     log: vi.fn(),
   }
   const engine = new ReactionEngine(deps)
@@ -59,7 +65,8 @@ function setup(
     now += 1_000
   }
   const last = (id = 'r0') => runs[id]?.at(-1)
-  return { engine, reactions, runs, states, published, telegram, desktop, models, send, last }
+  const at = () => now
+  return { engine, reactions, runs, states, published, telegram, desktop, models, send, last, slept, at }
 }
 
 describe('a reaction to an MQTT message', () => {
@@ -176,6 +183,99 @@ return null`,
     t.reactions[0].enabled = true
     await t.send('1', 'home/other')
     expect(t.runs.r0).toBeUndefined()
+  })
+})
+
+describe('a reaction that reads other topics', () => {
+  const boiler: ReactionInput = {
+    name: 'Boiler',
+    topic: 'home/boiler/check',
+    reads: ['home/boiler/temp', 'home/mode'],
+    pre: `
+      const mode = topics['home/mode'], temp = topics['home/boiler/temp'];
+      if (!mode || !temp) return { send: 'no data' };
+      if (mode.payload !== 'auto') return null;
+      return temp.json.t > 30 ? { publish: { topic: 'home/boiler/pump', payload: 'ON', retain: true } } : null;
+    `,
+    delivery: { notify: true },
+  }
+
+  it('decides on the retained values of other topics, in the script alone; they never start it', async () => {
+    const t = setup([boiler], { allowed: ['home/boiler/pump'] })
+    await t.send('auto', 'home/mode', { retained: true })
+    await t.send('{"t": 33.4}', 'home/boiler/temp', { retained: true })
+    await t.send('{"t": 33.5}', 'home/boiler/temp')
+    expect(t.runs).toEqual({})
+    await t.send('now', 'home/boiler/check')
+    expect(t.published).toEqual([{ topic: 'home/boiler/pump', payload: 'ON', retain: true }])
+    expect(t.models).toEqual([])
+    await t.send('manual', 'home/mode')
+    await t.send('now', 'home/boiler/check')
+    expect(t.published).toHaveLength(1)
+    expect(t.last()?.status).toBe('silent')
+  })
+
+  it('the values are those of the moment the event came, not when its turn came', async () => {
+    const t = setup([boiler], { allowed: ['home/boiler/pump'] })
+    await t.send('auto', 'home/mode', { retained: true })
+    await t.send('{"t": 33}', 'home/boiler/temp', { retained: true })
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/check', payload: 'x', retained: false, at: t.at() })
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/temp', payload: '{"t": 20}', retained: false, at: t.at() })
+    await t.engine.idle()
+    expect(t.published).toHaveLength(1)
+  })
+
+  it('an empty message removes a value, as the broker does; a missing value is missing', async () => {
+    const t = setup([boiler], { allowed: ['home/boiler/pump'] })
+    await t.send('auto', 'home/mode', { retained: true })
+    await t.send('{"t": 33}', 'home/boiler/temp', { retained: true })
+    await t.send('', 'home/boiler/temp', { retained: true })
+    await t.send('now', 'home/boiler/check')
+    expect(t.desktop).toEqual(['Boiler: no data'])
+    expect(t.published).toEqual([])
+  })
+
+  it('an event right after subscribing waits for the retained values, then reads them', async () => {
+    let ready = 0
+    const t = setup([boiler], { allowed: ['home/boiler/pump'], readyAt: () => ready })
+    ready = t.at() + 1_500
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/check', payload: 'x', retained: false, at: t.at() })
+    // still on their way while the event waits
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/mode', payload: 'auto', retained: true, at: t.at() })
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/temp', payload: '{"t":31}', retained: true, at: t.at() })
+    await t.engine.idle()
+    expect(t.slept).toEqual([1_500])
+    expect(t.published).toHaveLength(1)
+  })
+
+  it('a filter that holds too many topics fails the run instead of deciding on a part', async () => {
+    const t = setup([{ ...boiler, reads: ['home/#'] }], { allowed: ['home/boiler/pump'] })
+    for (let i = 0; i < 101; i++)
+      t.engine.onEvent({ source: 'mqtt', topic: `home/s${i}`, payload: '1', retained: true, at: 0 })
+    await t.send('now', 'home/boiler/check')
+    expect(t.last()).toMatchObject({ status: 'error', detail: expect.stringMatching(/reads: .*more than 100/) })
+  })
+
+  it('a test uses the kept values with the sample over them, and says what would be refused', async () => {
+    const t = setup([], { allowed: ['home/boiler/pump'] })
+    // a test does not keep values: a reaction does
+    const steps = await t.engine.test(
+      { ...boiler, topic: 'home/#' },
+      { topic: 'home/boiler/check', payload: 'x', topics: { 'home/mode': 'auto', 'home/boiler/temp': '{"t": 40}' } }
+    )
+    expect(steps[0]).toMatchObject({
+      step: 'pre',
+      ok: true,
+      publish: [{ topic: 'home/boiler/pump', payload: 'ON', retain: true }],
+      refused: [expect.stringMatching(/starts a reaction itself \(home\/#\)/)],
+      topics: { 'home/boiler/temp': '{"t": 40}', 'home/mode': 'auto' },
+    })
+    const fine = await t.engine.test(boiler, {
+      topic: 'home/boiler/check',
+      payload: 'x',
+      topics: { 'home/mode': 'auto', 'home/boiler/temp': '{"t": 40}' },
+    })
+    expect(fine[0].refused).toBeUndefined()
   })
 })
 

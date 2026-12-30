@@ -32,14 +32,14 @@ export const AUTOPILOT_REACTIONS_PER_HOUR = 3
 export const REACTIONS_INSTRUCTION = `
 
 ## Reactions to events
-When the user wants something done when a message comes (an MQTT sensor, a device, a server: "when…, tell me", "if the door opens at night, …"), make a reaction with ${REACTION_CREATE_TOOL}: a topic, a pre script that filters and shapes the message, a prompt only when the message must be understood or explained, a post script when the answer decides what goes out. Prefer scripts to the model: they are exact and free. Try the scripts with ${REACTION_TEST_TOOL} on a realistic message first, and look at ${REACTION_LIST_TOOL} so as not to repeat one. The user is asked to confirm.`
+When the user wants something done when a message comes (an MQTT sensor, a device, a server: "when…, tell me", "if the door opens at night, …"), make a reaction with ${REACTION_CREATE_TOOL}: a topic, a pre script that filters and shapes the message, a prompt only when the message must be understood or explained, a post script when the answer decides what goes out. Prefer scripts to the model: they are exact and free. When the decision depends on other topics too (a mode, a setpoint, another sensor), list them in reads and decide in the pre script from topics, with no prompt: an if/then/else that gives the same result every time. Keep the trigger topic narrow: Rebox never publishes to a topic that starts a reaction. Try the scripts with ${REACTION_TEST_TOOL} on a realistic message first (it uses the current values of the topics read; check what it says would be refused), and look at ${REACTION_LIST_TOOL} so as not to repeat one. The user is asked to confirm.`
 
 export interface ReactionsAccess {
   list: () => Promise<Reaction[]>
   status: () => Promise<MqttStatus & { publishAllowed: string[] }>
   test: (
-    draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'>,
-    sample: { topic: string; payload: string; answer?: string; id?: string }
+    draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
+    sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
   ) => Promise<unknown[]>
   save: (input: ReactionInput, id?: string) => Promise<{ ok: true; reaction: Reaction } | { ok: false; error: string }>
   setEnabled: (id: string, enabled: boolean) => Promise<void>
@@ -57,6 +57,13 @@ const steps = (r: Pick<Reaction, 'pre' | 'prompt' | 'post'>) =>
 const fields = {
   name: z.string().describe('A short name'),
   topic: z.string().describe('MQTT topic filter: + one level, # everything below (last level only)'),
+  reads: z
+    .array(z.string())
+    .max(10)
+    .optional()
+    .describe(
+      'Other topics (filters) whose last messages the scripts get as topics[...]; their retained values are there from the start; they never start the reaction'
+    ),
   pre: z.string().optional().describe('JavaScript run first (see the description)'),
   prompt: z
     .string()
@@ -73,6 +80,7 @@ const fields = {
 interface CreateArgs {
   name: string
   topic: string
+  reads?: string[]
   pre?: string
   prompt?: string
   post?: string
@@ -86,6 +94,7 @@ interface CreateArgs {
 const toInput = (a: CreateArgs): ReactionInput => ({
   name: a.name,
   topic: a.topic,
+  ...(a.reads?.length ? { reads: a.reads } : {}),
   pre: a.pre,
   prompt: a.prompt,
   post: a.post,
@@ -126,6 +135,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
               id: r.id,
               name: r.name,
               topic: r.topic,
+              ...(r.reads?.length ? { reads: r.reads } : {}),
               steps: steps(r),
               enabled: r.enabled,
               madeBy: r.createdBy === 'model' ? 'model' : 'user',
@@ -136,16 +146,22 @@ export function getReactionsToolSet(access: ReactionsAccess) {
         },
       }),
       [REACTION_TEST_TOOL]: tool({
-        description: `Run a reaction's scripts on a sample message, without the model, without sending or publishing anything and without keeping the state; shows what each step gives. Pass the scripts (a draft), or the id of an existing reaction.\n\n${PRE_SCRIPT_HELP}\n\n${POST_SCRIPT_HELP}`,
+        description: `Run a reaction's scripts on a sample message, without the model, without sending or publishing anything and without keeping the state; shows what each step gives, the topics the scripts got, and what would be refused (a topic not allowed, or one that starts a reaction). Pass the scripts (a draft), or the id of an existing reaction. The topics read are their current values; topics overrides some (an empty text: no value).\n\n${PRE_SCRIPT_HELP}\n\n${POST_SCRIPT_HELP}`,
         inputSchema: z.object({
           id: z.string().optional().describe('An existing reaction to test (its scripts and current state)'),
           topic: z.string().optional().describe('The topic filter of the draft'),
+          reads: z.array(z.string()).max(10).optional().describe('The topics the draft reads'),
           pre: z.string().optional(),
           prompt: z.string().optional(),
           post: z.string().optional(),
           message_topic: z.string().describe('The topic the sample message comes on'),
           payload: z.string().describe('The sample message, as the device sends it'),
           answer: z.string().optional().describe("Stands for the model's answer, for the post script"),
+          topics: z
+            .record(z.string(), z.string())
+            .optional()
+            .describe('Values of topics read, over their current ones: { "home/mode": "auto" }'),
+          mqtt_topic: z.string().optional().describe('Where the draft publishes its result, to check it'),
         }),
         execute: async (a: {
           id?: string
@@ -156,18 +172,25 @@ export function getReactionsToolSet(access: ReactionsAccess) {
           message_topic: string
           payload: string
           answer?: string
+          reads?: string[]
+          topics?: Record<string, string>
+          mqtt_topic?: string
         }) => {
-          let draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'> = {
+          let draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'> = {
             topic: a.topic ?? a.message_topic,
+            reads: a.reads,
             pre: a.pre,
             prompt: a.prompt,
             post: a.post,
+            ...(a.mqtt_topic ? { delivery: { mqttTopic: a.mqtt_topic } } : {}),
           }
           if (a.id) {
             const found = (await access.list()).find((r) => r.id === a.id)
             if (!found) return { error: `No reaction with id ${a.id}.` }
             draft = {
               topic: found.topic,
+              reads: a.reads ?? found.reads,
+              delivery: a.mqtt_topic ? { mqttTopic: a.mqtt_topic } : found.delivery,
               pre: a.pre ?? found.pre,
               prompt: a.prompt ?? found.prompt,
               post: a.post ?? found.post,
@@ -178,6 +201,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
             payload: a.payload,
             ...(a.answer !== undefined ? { answer: a.answer } : {}),
             ...(a.id ? { id: a.id } : {}),
+            ...(a.topics ? { topics: a.topics } : {}),
           })
           return { steps: result }
         },

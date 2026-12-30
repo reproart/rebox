@@ -16,8 +16,8 @@ export const reactionsApi = {
   resetState: (id: string) => invoke<void>('reactions:reset-state', id),
   state: (id: string) => invoke<Record<string, unknown>>('reactions:state', id),
   test: (
-    draft: Pick<ReactionInput, 'topic' | 'pre' | 'prompt' | 'post'>,
-    sample: { topic: string; payload: string; answer?: string; id?: string }
+    draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
+    sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
   ) => invoke<TestStep[]>('reactions:test', draft, sample),
   mqtt: () => invoke<MqttSettings>('reactions:mqtt-get'),
   saveMqtt: (input: {
@@ -39,7 +39,11 @@ export interface TestStep {
   error?: string
   log?: string
   state?: Record<string, unknown>
-  publish?: { topic: string; payload: string }[]
+  publish?: { topic: string; payload: string; retain?: boolean }[]
+  /** why some of it would not be published */
+  refused?: string[]
+  /** the topics the scripts got (payloads cut) */
+  topics?: Record<string, string>
 }
 
 export function useReactions() {

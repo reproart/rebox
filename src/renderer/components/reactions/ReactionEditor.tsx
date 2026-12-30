@@ -51,6 +51,7 @@ export function ReactionEditor(props: {
   const r = props.reaction
   const [name, setName] = useState(r?.name ?? '')
   const [topic, setTopic] = useState(r?.topic ?? '')
+  const [reads, setReads] = useState((r?.reads ?? []).join('\n'))
   const [pre, setPre] = useState(r?.pre ?? '')
   const [prompt, setPrompt] = useState(r?.prompt ?? '')
   const [post, setPost] = useState(r?.post ?? '')
@@ -69,9 +70,14 @@ export function ReactionEditor(props: {
   const [sampleTopic, setSampleTopic] = useState('')
   const [steps, setSteps] = useState<TestStep[]>()
 
+  const readList = reads
+    .split(/[\n,]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
   const input: ReactionInput = {
     name,
     topic,
+    reads: readList,
     pre,
     prompt,
     post,
@@ -87,7 +93,12 @@ export function ReactionEditor(props: {
 
   const test = async () => {
     const concrete = sampleTopic.trim() || topic.replace(/\/#$/, '/test').replace(/\+/g, 'test')
-    setSteps(await reactionsApi.test({ topic, pre, prompt, post }, { topic: concrete, payload: sample, id: r?.id }))
+    setSteps(
+      await reactionsApi.test(
+        { topic, reads: readList, pre, prompt, post, delivery: input.delivery },
+        { topic: concrete, payload: sample, id: r?.id }
+      )
+    )
   }
 
   return (
@@ -101,6 +112,19 @@ export function ReactionEditor(props: {
           value={topic}
           error={topicError.ok ? undefined : topicError.error}
           onChange={(e) => setTopic(e.currentTarget.value)}
+        />
+        <Textarea
+          label={t('Also read')}
+          description={t(
+            'Topics whose last message the scripts get as topics[…], one a line (+ and # allowed): a mode, a setpoint, another sensor. The broker’s retained messages are there from the start. These topics do not start the reaction.'
+          )}
+          placeholder={'home/mode\nhome/boiler/setpoint'}
+          autosize
+          minRows={1}
+          maxRows={6}
+          styles={mono}
+          value={reads}
+          onChange={(e) => setReads(e.currentTarget.value)}
         />
         <Flex align="center" gap={4} className="cursor-pointer" onClick={() => setHelp((h) => !h)}>
           <ScalableIcon icon={help ? IconChevronDown : IconChevronRight} size={12} />
@@ -323,11 +347,27 @@ export function TestSteps(props: { steps: TestStep[] }) {
               console: {s.log}
             </Text>
           )}
-          {(s.publish?.length ?? 0) > 0 && (
-            <Text size="xs" c="chatbox-tertiary" ff="monospace">
-              {t('would publish')}: {s.publish?.map((p) => `${p.topic} ← ${p.payload}`).join('; ')}
+          {s.topics && (
+            <Text size="xs" c="chatbox-tertiary" ff="monospace" className="whitespace-pre-wrap break-all">
+              topics:{' '}
+              {Object.keys(s.topics).length
+                ? Object.entries(s.topics)
+                    .map(([k, v]) => `${k} = ${v}`)
+                    .join('; ')
+                : t('no value yet')}
             </Text>
           )}
+          {(s.publish?.length ?? 0) > 0 && (
+            <Text size="xs" c="chatbox-tertiary" ff="monospace">
+              {t('would publish')}:{' '}
+              {s.publish?.map((p) => `${p.topic} ← ${p.payload}${p.retain ? ' (retain)' : ''}`).join('; ')}
+            </Text>
+          )}
+          {s.refused?.map((why) => (
+            <Text key={why} size="xs" c="red">
+              {t('would be refused')}: {why}
+            </Text>
+          ))}
           {s.state && Object.keys(s.state).length > 0 && (
             <Text size="xs" c="chatbox-tertiary" ff="monospace">
               state: {JSON.stringify(s.state)}

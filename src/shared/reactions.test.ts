@@ -13,6 +13,8 @@ import {
   publishLevel,
   reactionInputError,
   readDecision,
+  readsSnapshot,
+  type TopicValue,
   topicMatches,
 } from './reactions'
 
@@ -61,6 +63,28 @@ describe('reactions as stored', () => {
     expect(reactionInputError({ ...input, name: ' ' })).toMatch(/name/)
     expect(reactionInputError({ name: 'x', topic: 'a/#/b', prompt: 'p' })).toMatch(/#/)
     expect(reactionInputError({ name: 'x', topic: 'a' })).toMatch(/pre script/)
+  })
+
+  it('reads: valid filters, each once, at most 10, kept through storage', () => {
+    const made = makeReaction({ ...input, reads: ['home/mode', ' ', 'home/mode', 'home/+/set'] }, 'a', 0)
+    expect(made?.reads).toEqual(['home/mode', 'home/+/set'])
+    expect(makeReaction(input, 'b', 0)).not.toHaveProperty('reads')
+    expect(reactionInputError({ ...input, reads: ['a/#/b'] })).toMatch(/^reads: /)
+    expect(reactionInputError({ ...input, reads: Array.from({ length: 11 }, (_, i) => `t${i}`) })).toMatch(/at most 10/)
+    expect(cleanReactions([made])[0].reads).toEqual(['home/mode', 'home/+/set'])
+  })
+
+  it('the snapshot of the topics read: the matching ones, in order', () => {
+    const v = (payload: string): TopicValue => ({ payload, at: 0, retained: true })
+    const values = new Map([
+      ['home/z', v('1')],
+      ['home/a', v('2')],
+      ['office/a', v('3')],
+    ])
+    const snap = readsSnapshot(values, ['home/+'])
+    expect(snap.ok && Object.keys(snap.topics)).toEqual(['home/a', 'home/z'])
+    expect(readsSnapshot(values, [])).toEqual({ ok: true, topics: {} })
+    expect(readsSnapshot(new Map([['x', v('a'.repeat(300_000))]]), ['#'])).toMatchObject({ ok: false })
   })
 
   it('keeps only valid reactions, each id once, and their last run', () => {

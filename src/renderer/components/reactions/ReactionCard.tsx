@@ -69,6 +69,7 @@ export function ReactionCard(props: {
       </Flex>
       <Text size="xs" c="chatbox-tertiary" mt={2} ff="monospace">
         {r.topic}
+        {r.reads?.length ? ` · ${t('reads')} ${r.reads.join(', ')}` : ''}
       </Text>
       <Text size="xs" c="chatbox-tertiary" mt={2}>
         {steps.join(' → ') || t('script')} → {targets.join(', ') || t('only shown here')}
