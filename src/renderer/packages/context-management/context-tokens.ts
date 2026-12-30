@@ -1,4 +1,4 @@
-import type { ToolHistory, ToolResultsMode } from '@shared/context/tool-history'
+import type { ToolHistory } from '@shared/context/tool-history'
 import type { CompactionPoint, Message, Session, Settings } from '@shared/types'
 import { useEffect, useMemo } from 'react'
 import { getTokenizerType } from '@/packages/token-estimation'
@@ -35,8 +35,8 @@ export interface UseContextTokensOptions {
 export interface ChapterCarryOverOptions {
   keepExchanges: number
   budgetTokens: number
-  /** How the tool results in them are sent, for their size; default: large ones as notes */
-  toolResults?: ToolResultsMode
+  /** What of the tool calls in them is sent, for their size */
+  toolHistory?: ToolHistory
 }
 
 /**
@@ -93,7 +93,7 @@ export interface GetContextMessagesForTokenEstimationOptions {
 export function getCarriedMessages(session: Session, carryOver?: ChapterCarryOverOptions): Message[] {
   if (!carryOver) return []
   return chapterCarryOver(session, session.messages, carryOver.keepExchanges, carryOver.budgetTokens, (list) =>
-    estimateExchangeTokens(list, carryOver.toolResults)
+    estimateExchangeTokens(list, carryOver.toolHistory)
   )
 }
 
@@ -115,7 +115,8 @@ export function getContextMessagesForTokenEstimation(
   session: Session,
   options: GetContextMessagesForTokenEstimationOptions = {}
 ): Message[] {
-  const { settings = {}, keepToolCallRounds = 2, preserveLastUserMessage = false, carryOver, toolHistory } = options
+  const { settings = {}, preserveLastUserMessage = false, carryOver, toolHistory } = options
+  const keepToolCallRounds = options.keepToolCallRounds ?? toolHistory?.keepToolCallRounds ?? 2
 
   // Step 1: Call buildContextForSession to get base context messages (the carried exchanges of a new chapter included)
   const carried = getCarriedMessages(session, carryOver)
@@ -217,14 +218,14 @@ export function useContextTokens(options: UseContextTokensOptions): UseContextTo
     settings.maxContextMessageCount,
     carryOver?.keepExchanges,
     carryOver?.budgetTokens,
-    carryOver?.toolResults,
+    carryOver?.toolHistory,
     toolHistory,
   ])
 
   // the part of the context that comes from the chapter before this one
   const carriedMessageCount = useMemo(
     () => (session ? getCarriedMessages(session, carryOver).length : 0),
-    [session?.messages, session?.threads, carryOver?.keepExchanges, carryOver?.budgetTokens, carryOver?.toolResults]
+    [session?.messages, session?.threads, carryOver?.keepExchanges, carryOver?.budgetTokens, carryOver?.toolHistory]
   )
 
   // 2. tokenizerType must be stable

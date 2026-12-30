@@ -51,3 +51,15 @@ describe('the prompt cache in the token menu', () => {
     expect(screen.queryByTestId('cache-line')).toBeNull()
   })
 })
+
+describe('what Rebox adds to every request', () => {
+  it('has a line of its own in the token menu', () => {
+    show({ overheadTokens: 900 })
+    expect(screen.getByTestId('overhead-line').textContent).toBe('Rules and tools:900')
+  })
+
+  it('has no line before the first answer, when it is not known', () => {
+    show({})
+    expect(screen.queryByTestId('overhead-line')).toBeNull()
+  })
+})

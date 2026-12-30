@@ -14,6 +14,12 @@ export interface OverflowCheckOptions {
    * Use this when provider returns a specific contextWindow for the model.
    */
   contextWindow?: number
+  /**
+   * What every request holds besides the conversation (see shared/context/request-overhead.ts). A compaction cannot
+   * shorten it, so it is taken off the window and not added to the tokens: added, many tools in a small window would
+   * bring a compaction at every message.
+   */
+  overheadTokens?: number
 }
 
 export interface OverflowCheckResult {
@@ -25,11 +31,11 @@ export interface OverflowCheckResult {
 
 /**
  * Checks if context tokens exceed compaction threshold.
- * Formula: isOverflow = tokens > (contextWindow - OUTPUT_RESERVE) * threshold
+ * Formula: isOverflow = tokens > (contextWindow - overhead - OUTPUT_RESERVE) * threshold
  * Returns false for unknown models (cannot determine threshold).
  */
 export function checkOverflow(options: OverflowCheckOptions): OverflowCheckResult {
-  const { tokens, modelId, settings, contextWindow: providedContextWindow } = options
+  const { tokens, modelId, settings, contextWindow: providedContextWindow, overheadTokens = 0 } = options
 
   if (tokens <= 0) {
     return { isOverflow: false, contextWindow: null, thresholdTokens: null, currentTokens: tokens }
@@ -41,7 +47,8 @@ export function checkOverflow(options: OverflowCheckOptions): OverflowCheckResul
     return { isOverflow: false, contextWindow: null, thresholdTokens: null, currentTokens: tokens }
   }
 
-  const availableWindow = Math.max(contextWindow - OUTPUT_RESERVE_TOKENS, Math.floor(contextWindow * 0.5))
+  const forConversation = contextWindow - overheadTokens
+  const availableWindow = Math.max(forConversation - OUTPUT_RESERVE_TOKENS, Math.floor(forConversation * 0.5))
   if (availableWindow <= 0) {
     return { isOverflow: false, contextWindow, thresholdTokens: null, currentTokens: tokens }
   }

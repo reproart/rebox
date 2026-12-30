@@ -21,6 +21,7 @@ import {
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
 import { cacheDrop, recentCache } from '@shared/cache-stats'
+import { requestOverheadOf } from '@shared/context/request-overhead'
 import { toolHistoryFor } from '@shared/context/tool-history'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { nextField, type Starter, type StarterAction, type TemplateFill, unresolvedFields } from '@shared/starter'
@@ -595,11 +596,11 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     }, [providers, model])
 
     // Check if model supports tool use for files
-    const { data: modelSupportToolUseForFile = false, isFetched: isModelToolCapabilityFetched } = useQuery({
-      queryKey: ['model-tool-capability', model?.provider, model?.modelId],
+    const { data: modelTools, isFetched: isModelToolCapabilityFetched } = useQuery({
+      queryKey: ['model-tool-capability', model?.provider, model?.modelId, modelInfo?.capabilities?.join()],
       queryFn: async () => {
         if (!model?.provider || !model?.modelId) {
-          return false
+          return { any: true, files: false }
         }
 
         try {
@@ -614,16 +615,18 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
           }
 
           const modelInstance = getModel(settings, globalSettings, configs, dependencies)
-          return modelInstance.isSupportToolUse('read-file')
+          return { any: modelInstance.isSupportToolUse(), files: modelInstance.isSupportToolUse('read-file') }
         } catch (e) {
           console.debug('useModelToolCapability: failed to check capability', e)
-          return false
+          return { any: true, files: false }
         }
       },
       enabled: !!(model?.provider && model?.modelId),
       staleTime: 5 * 60 * 1000,
       gcTime: 10 * 60 * 1000,
     })
+    const modelSupportToolUseForFile = modelTools?.files ?? false
+    const modelUsesTools = modelTools?.any ?? true
     const showSessionRetrievalToolWarning =
       hasSessionRetrievalFiles && isModelToolCapabilityFetched && !modelSupportToolUseForFile
 
@@ -636,21 +639,26 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       : undefined
     // what of the tool calls of earlier turns is sent, so that the counter (and the automatic compaction) counts it
     const toolHistory = useMemo(
-      () => toolHistoryFor({ toolResultsInHistory: globalSettings.toolResultsInHistory, provider: model?.provider }),
-      [globalSettings.toolResultsInHistory, model?.provider]
+      () =>
+        toolHistoryFor({
+          toolResultsInHistory: globalSettings.toolResultsInHistory,
+          provider: model?.provider,
+          modelUsesTools,
+        }),
+      [globalSettings.toolResultsInHistory, model?.provider, modelUsesTools]
     )
     const carryOver = useMemo(
       () => ({
         keepExchanges: carryOverKeep,
         budgetTokens: keepBudgetTokens(carryOverWindow),
-        toolResults: toolHistory.toolResults,
+        toolHistory,
       }),
-      [carryOverKeep, carryOverWindow, toolHistory.toolResults]
+      [carryOverKeep, carryOverWindow, toolHistory]
     )
     const {
       contextTokens,
       currentInputTokens,
-      totalTokens,
+      totalTokens: conversationTokens,
       isCalculating,
       pendingTasks,
       messageCount,
@@ -665,6 +673,9 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       carryOver,
       toolHistory,
     })
+    // the rules and the tools go with every request, once; what the tail holds for one message only is not counted
+    const overheadTokens = useMemo(() => requestOverheadOf(currentSession), [currentSession])
+    const totalTokens = conversationTokens + overheadTokens
     const [isCompacting, setIsCompacting] = useState(false)
 
     const compactionUIStateMap = useAtomValue(compactionUIStateMapAtom)
@@ -2040,6 +2051,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 <TokenCountMenu
                   currentInputTokens={currentInputTokens}
                   contextTokens={contextTokens}
+                  overheadTokens={overheadTokens}
                   totalTokens={totalTokens}
                   isCalculating={isCalculating}
                   pendingTasks={pendingTasks}

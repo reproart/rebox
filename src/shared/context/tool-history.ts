@@ -58,22 +58,31 @@ export interface OldToolCalls {
 
 export interface ToolHistory {
   toolResults: ToolResultsMode
+  /** The last rounds, whose tool calls all go to the model */
+  keepToolCallRounds: number
   oldToolCalls?: OldToolCalls
 }
+
+const KEEP_TOOL_CALL_ROUNDS = 2
 
 /** The rule for a request, from the setting "Keep tool results only for the current turn" */
 export function toolHistoryFor(options: {
   toolResultsInHistory?: string
   provider?: string
-  /** a model without tools gets no old calls: some providers refuse calls in a request that offers no tools */
+  /**
+   * A model without tools gets no calls at all. What was found for it (web search, knowledge base) went into the
+   * newest message of that one request; the chat keeps it as a call, which such a model must not be given back: it
+   * did not make it, some providers refuse calls in a request that offers no tools, and it has no read_tool_result.
+   */
   modelUsesTools?: boolean
 }): ToolHistory {
   const always = options.toolResultsInHistory === 'always'
+  const toolResults = always ? 'all' : 'current-turn'
+  if (options.modelUsesTools === false) return { toolResults, keepToolCallRounds: 0 }
   return {
-    toolResults: always ? 'all' : 'current-turn',
-    ...(options.modelUsesTools === false
-      ? {}
-      : { oldToolCalls: { keep: always ? ('all' as const) : ('short' as const), provider: options.provider } }),
+    toolResults,
+    keepToolCallRounds: KEEP_TOOL_CALL_ROUNDS,
+    oldToolCalls: { keep: always ? 'all' : 'short', provider: options.provider },
   }
 }
 
@@ -231,7 +240,7 @@ export function hasLongToolResults(messages: Message[]): boolean {
 }
 
 /** About four characters of Latin text to a token, two of any other: close enough for JSON, code and prose */
-function roughTokens(text: string): number {
+export function roughTokens(text: string): number {
   let other = 0
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 127) other++
   return Math.ceil((text.length - other) / 4 + other / 2)

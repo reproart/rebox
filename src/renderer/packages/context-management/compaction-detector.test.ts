@@ -328,6 +328,25 @@ describe('compaction-detector', () => {
     })
   })
 
+  describe('what every request holds besides the conversation', () => {
+    const at = (tokens: number, overheadTokens: number, contextWindow = 32_000) =>
+      checkOverflow({ tokens, modelId: 'unknown-model', contextWindow, overheadTokens }).isOverflow
+
+    it('makes the window of the conversation smaller', () => {
+      // half of 32 000 at 60 % is 9 600; with 12 000 of tools, half of 20 000 at 60 % is 6 000
+      expect(at(7_000, 0)).toBe(false)
+      expect(at(7_000, 12_000)).toBe(true)
+    })
+
+    it('does not count as conversation: a short chat with many tools is not compacted at every message', () => {
+      expect(at(500, 20_000)).toBe(false)
+    })
+
+    it('brings no compaction when it takes the whole window: there is nothing a compaction could free', () => {
+      expect(at(500, 40_000)).toBe(false)
+    })
+  })
+
   describe('constants', () => {
     it('exports OUTPUT_RESERVE_TOKENS as 32000', () => {
       expect(OUTPUT_RESERVE_TOKENS).toBe(32_000)

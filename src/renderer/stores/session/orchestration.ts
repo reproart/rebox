@@ -1,5 +1,6 @@
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
+import { estimateRequestOverhead } from '@shared/context/request-overhead'
 import { toolHistoryFor } from '@shared/context/tool-history'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
@@ -196,7 +197,7 @@ export async function orchestrateGeneration(
       messages,
       globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
       keepBudgetTokens(getModelContextWindowFromSettings(settings.provider, settings.modelId, globalSettings)),
-      (list) => estimateExchangeTokens(list, toolHistory.toolResults)
+      (list) => estimateExchangeTokens(list, toolHistory)
     )
     const messagesForPrompt = await refreshSessionAttachmentStatuses(
       withCarryOver(messages.slice(0, targetMsgIx), carriedOver)
@@ -210,6 +211,7 @@ export async function orchestrateGeneration(
       attachmentResolver,
       compactionPoints: session.compactionPoints,
       modelSupportToolUseForFile: model.isSupportToolUse('read-file'),
+      keepToolCallRounds: toolHistory.keepToolCallRounds,
       oldToolCalls: toolHistory.oldToolCalls,
       maxContextMessageCount: settings.maxContextMessageCount,
     })
@@ -394,8 +396,14 @@ export async function orchestrateGeneration(
       }
     }
     const recallText = answeredUserMessage?.recall ? formatRecall(answeredUserMessage.recall.hits, access) : undefined
-    const tailBlock = buildTailBlock({
+    // the part of the tail that every request of this chat has, and the part that is for this message only
+    const standingTail = {
       instructions: [workingRules, visualHints, instructions.trim()].filter(Boolean).join('\n\n'),
+      includeMetadata: globalSettings.injectDefaultMetadata !== false,
+      ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
+    }
+    const tailBlock = buildTailBlock({
+      ...standingTail,
       answerNotes: [
         answeredUserMessage?.telegram?.prompt,
         answeredUserMessage?.scheduled?.prompt,
@@ -404,8 +412,6 @@ export async function orchestrateGeneration(
         .filter(Boolean)
         .join('\n\n'),
       recall: recallText,
-      includeMetadata: globalSettings.injectDefaultMetadata !== false,
-      ephemeralToolResults: toolResults === 'current-turn' && hasDataTools(toolNames),
     })
     let injectedMessages = injectTailContext(applyUserPrompt(promptMsgs), tailBlock)
 
@@ -437,6 +443,8 @@ export async function orchestrateGeneration(
     targetMsg = {
       ...targetMsg,
       cancel: () => controller.abort(),
+      // the counter and the automatic compaction read it from the newest answer
+      requestOverhead: estimateRequestOverhead(buildTailBlock(standingTail), describeToolsForDebug(tools)),
     }
     updateStreamingCache(sessionId, targetMsg)
 

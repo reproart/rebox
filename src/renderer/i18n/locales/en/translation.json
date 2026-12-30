@@ -199,6 +199,7 @@
   "Content": "Content",
   "Content not allowed. Please modify your request and try again.": "Content not allowed. Please modify your request and try again.",
   "Context": "Context",
+  "Rules and tools": "Rules and tools",
   "Context Management": "Context Management",
   "Context messages": "Context messages",
   "Context Priority: Preserves more context, uses more tokens": "Context Priority: Preserves more context, uses more tokens",

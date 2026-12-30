@@ -287,6 +287,8 @@ export const MessageSchema = z.object({
   finishReason: z.string().optional(),
   tokenCountMap: TokenCountMapSchema.optional(), // estimate token count as input
   tokenCalculatedAt: TokenCalculatedAtSchema,
+  // Rebox: on an answer, the tokens of what every request holds besides the conversation (see shared/context/request-overhead.ts)
+  requestOverhead: z.number().optional(),
   updatedAt: z.number().optional(),
   isSummary: z.boolean().optional(), // Marks message as a compaction summary
   // Rebox: on a user message, the answer to it gets a second pass (a fresh run checks the draft, see shared/second-pass.ts)

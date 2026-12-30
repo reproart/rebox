@@ -9,6 +9,8 @@ import { ScalableIcon } from '../common/ScalableIcon'
 type Props = {
   currentInputTokens: number
   contextTokens: number
+  /** the rules and the descriptions of the tools, in every request once (see shared/context/request-overhead.ts) */
+  overheadTokens?: number
   totalTokens: number
   isCalculating?: boolean
   pendingTasks?: number
@@ -34,6 +36,7 @@ type Props = {
 const TokenCountMenu: FC<Props> = ({
   currentInputTokens,
   contextTokens,
+  overheadTokens = 0,
   totalTokens,
   isCalculating = false,
   pendingTasks,
@@ -139,6 +142,17 @@ const TokenCountMenu: FC<Props> = ({
             </Flex>
           </Flex>
         </Menu.Item>
+
+        {overheadTokens > 0 && (
+          <Menu.Item disabled style={{ cursor: 'default' }} data-testid="overhead-line">
+            <Flex justify="space-between" align="center" gap="xs">
+              <Text size="sm">{t('Rules and tools')}:</Text>
+              <Text size="sm" fw={500}>
+                {formatNumber(overheadTokens)}
+              </Text>
+            </Flex>
+          </Menu.Item>
+        )}
 
         {maxContextMessageCount !== undefined && currentMessageCount !== undefined && (
           <Menu.Item disabled style={{ cursor: 'default' }}>

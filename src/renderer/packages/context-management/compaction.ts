@@ -1,7 +1,9 @@
 import { numberMessages } from '@shared/chat-history'
+import { requestOverheadOf } from '@shared/context/request-overhead'
 import { estimateToolCallTokens, toolHistoryFor } from '@shared/context/tool-history'
 import type { CompactionPoint, Message, SessionSettings, Settings } from '@shared/types'
 import { createMessage } from '@shared/types'
+import { createModel } from '@/adapters'
 import { getTokenizerType } from '@/packages/token-estimation'
 import { setCompactionUIState } from '@/stores/atoms/compactionAtoms'
 import * as chatStore from '@/stores/chatStore'
@@ -28,6 +30,15 @@ export function getModelContextWindowFromSettings(
   const providerSettings = settings.providers?.[providerId]
   const model = providerSettings?.models?.find((m) => m.modelId === modelId)
   return model?.contextWindow
+}
+
+/** Whether the model of these settings takes tools; a model that cannot be made is taken for one that does */
+async function modelUsesTools(settings: SessionSettings): Promise<boolean> {
+  try {
+    return (await createModel(settings)).isSupportToolUse()
+  } catch {
+    return true
+  }
 }
 
 const ongoingCompactions = new Set<string>()
@@ -78,6 +89,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
   const toolHistory = toolHistoryFor({
     toolResultsInHistory: globalSettings.toolResultsInHistory,
     provider: providerId,
+    modelUsesTools: await modelUsesTools({ ...mergedSettings, provider: providerId, modelId }),
   })
   const contextMessages = getContextMessagesForTokenEstimation(session, {
     settings: mergedSettings,
@@ -85,7 +97,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     carryOver: {
       keepExchanges: globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
       budgetTokens: keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
-      toolResults: toolHistory.toolResults,
+      toolHistory,
     },
   })
   const model = providerId && modelId ? { provider: providerId, modelId } : undefined
@@ -100,6 +112,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     firstContextMessageId: contextMessages[0]?.id ?? null,
   })
 
+  const overheadTokens = requestOverheadOf(session)
   const cachedResult = queryClient.getQueryData<ContextTokensCacheValue>(cacheKey)
   if (!cachedResult) {
     // L2 cache miss: Use L1 cache aggregation (do NOT trigger calculation tasks)
@@ -116,6 +129,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
       modelId,
       settings: { compactionThreshold: globalSettings.compactionThreshold },
       contextWindow,
+      overheadTokens,
     }).isOverflow
   }
 
@@ -125,6 +139,7 @@ export async function needsCompaction(sessionId: string): Promise<boolean> {
     modelId,
     settings: { compactionThreshold: globalSettings.compactionThreshold },
     contextWindow,
+    overheadTokens,
   })
 
   return overflowResult.isOverflow
@@ -191,16 +206,21 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
     // The last few exchanges stay in the context word for word (style, "do the same for the second
     // point"); only what is before them is summarized.
     const providerId = session.settings?.provider ?? globalSettings.defaultChatModel?.provider
+    const toolHistory = toolHistoryFor({
+      toolResultsInHistory: globalSettings.toolResultsInHistory,
+      provider: providerId,
+      modelUsesTools: await modelUsesTools({ ...mergedSettings, provider: providerId, modelId }),
+    })
+    const contextWindow = getModelContextWindowFromSettings(providerId, modelId, globalSettings)
     const split = splitForCompaction(
       session.messages,
       new Set(currentContext.map((m) => m.id)),
       globalSettings.compactionKeepExchanges ?? DEFAULT_KEEP_EXCHANGES,
-      keepBudgetTokens(getModelContextWindowFromSettings(providerId, modelId, globalSettings)),
-      (messages) =>
-        estimateExchangeTokens(
-          messages,
-          toolHistoryFor({ toolResultsInHistory: globalSettings.toolResultsInHistory }).toolResults
-        )
+      // the share is of the window that the conversation has, as in checkOverflow
+      keepBudgetTokens(
+        contextWindow === undefined ? undefined : Math.max(0, contextWindow - requestOverheadOf(session))
+      ),
+      (messages) => estimateExchangeTokens(messages, toolHistory)
     )
     const boundaryMessage = split.boundaryIndex >= 0 ? session.messages[split.boundaryIndex] : undefined
     if (!boundaryMessage) {

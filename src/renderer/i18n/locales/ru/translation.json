@@ -199,6 +199,7 @@
   "Content": "Содержимое",
   "Content not allowed. Please modify your request and try again.": "Содержимое не разрешено. Пожалуйста, измените запрос и повторите попытку.",
   "Context": "Контекст",
+  "Rules and tools": "Правила и инструменты",
   "Context Management": "Управление контекстом",
   "Context messages": "Контекстные сообщения",
   "Context Priority: Preserves more context, uses more tokens": "Приоритет контекста: сохраняет больше контекста, использует больше токенов",

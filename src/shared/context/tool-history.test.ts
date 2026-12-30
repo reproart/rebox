@@ -73,13 +73,26 @@ describe('tool calls of earlier turns', () => {
     for (const part of kept) expect(resultStandIn(part, true)).toBeNull()
   })
 
-  it('leave after the last rounds when another provider made them, or the model has no tools', () => {
-    const other = chat([call('tc')], 3, { aiProvider: 'mistral-ai' })
-    expect(callsIn(cleanToolCalls(other, 2, turn.oldToolCalls))).toEqual([])
-    const none = toolHistoryFor({ provider: PROVIDER, modelUsesTools: false })
-    expect(none.oldToolCalls).toBeUndefined()
-    expect(callsIn(cleanToolCalls(chat([call('tc')], 3), 2, none.oldToolCalls))).toEqual([])
-    expect(callsIn(cleanToolCalls(chat([call('tc')], 1), 2, none.oldToolCalls))).toEqual(['tc'])
+  it('leave after the last rounds when another provider made them', () => {
+    const other = (turns: number) => chat([call('tc')], turns, { aiProvider: 'mistral-ai' })
+    expect(callsIn(cleanToolCalls(other(1), 2, turn.oldToolCalls))).toEqual(['tc'])
+    expect(callsIn(cleanToolCalls(other(3), 2, turn.oldToolCalls))).toEqual([])
+  })
+
+  it('never go to a model without tools: what was found for it was in the newest message, for that one request', async () => {
+    const none = toolHistoryFor({ provider: PROVIDER, modelUsesTools: false, toolResultsInHistory: 'always' })
+    const found = chat([call('web_search_1', { toolName: 'web_search', result: { searchResults: [long] } })], 0)
+    const context = await buildContext(found, {
+      attachmentResolver: { read: async () => null },
+      keepToolCallRounds: none.keepToolCallRounds,
+      oldToolCalls: none.oldToolCalls,
+    })
+    expect(context.map((m) => m.contentParts)).toEqual([
+      [{ type: 'text', text: 'question u0' }],
+      [{ type: 'text', text: 'answer a0' }],
+      [{ type: 'text', text: 'question last' }],
+    ])
+    expect(estimateToolCallTokens(context, none.toolResults)).toBe(0)
   })
 
   it('do not change the messages of the chat', () => {
