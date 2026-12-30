@@ -192,7 +192,7 @@ export default function Sidebar() {
         >
           <Flex align="center" gap="sm">
             {/* in the place of the app icon: the button that opens the sidebar again sits at the same spot */}
-            <Tooltip label={t('Collapse')} openDelay={1000} withArrow>
+            <Tooltip label={t('Collapse')} openDelay={300} withArrow>
               <ActionIcon
                 variant="subtle"
                 color="chatbox-tertiary"
@@ -213,7 +213,7 @@ export default function Sidebar() {
 
           <Flex align="center" gap="xs">
             <>
-              <Tooltip label={t('Search')} openDelay={1000} withArrow>
+              <Tooltip label={t('Search')} openDelay={300} withArrow>
                 <ActionIcon
                   variant="subtle"
                   color="chatbox-tertiary"
@@ -225,7 +225,7 @@ export default function Sidebar() {
                 </ActionIcon>
               </Tooltip>
               <TagFilterButton />
-              <Tooltip label={t('Clear Conversation List')} openDelay={1000} withArrow>
+              <Tooltip label={t('Clear Conversation List')} openDelay={300} withArrow>
                 <ActionIcon
                   variant="subtle"
                   color="chatbox-tertiary"
@@ -287,6 +287,9 @@ export default function Sidebar() {
               className="rounded"
               label={t('Settings')}
               title={String(t('Settings'))}
+              // the label gives way to the icons: it is shown whole or not at all. The empty box before it lets a
+              // label that does not fit go to the next line, which the height of one line hides.
+              classNames={{ body: "h-5 leading-5 before:inline-block before:w-px before:content-['']" }}
               leftSection={<ScalableIcon icon={IconSettingsFilled} size={18} />}
               onClick={() => {
                 navigateToSettings()
@@ -295,10 +298,10 @@ export default function Sidebar() {
               variant="light"
               p="xs"
               style={{ flex: 1 }}
-              // the label gives way to the icons: it may shrink, and is hidden once it no longer fits
               styles={{
                 root: { minWidth: 0 },
-                body: { minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
+                body: { minWidth: 0, overflow: 'hidden' },
+                label: { display: 'inline-block', whiteSpace: 'nowrap', overflow: 'visible' },
               }}
             />
             <FilesButton />
@@ -478,6 +481,7 @@ function AboutIcon({
   navigate: ReturnType<typeof useNavigate>
   setShowSidebar: (v: boolean) => void
 }) {
+  const { t } = useTranslation()
   const showDot = useShowUpdateDot(versionHook)
   const isSmallScreen = useIsSmallScreen()
 
@@ -487,7 +491,7 @@ function AboutIcon({
         variant="subtle"
         color="chatbox-tertiary"
         size={32}
-        aria-label="About"
+        aria-label={t('About') ?? 'About'}
         onClick={() => {
           navigate({ to: '/about' })
           if (isSmallScreen) setShowSidebar(false)

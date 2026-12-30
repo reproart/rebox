@@ -13,7 +13,7 @@ import {
   IconViewportWide,
 } from '@tabler/icons-react'
 import { useSetAtom } from 'jotai'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsLargeScreen, useIsSmallScreen } from '@/hooks/useScreenChange'
 import { router } from '@/router'
@@ -62,6 +62,9 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
     }
   }
 
+  // the hint of the menu's button would stick out from under the open menu
+  const [menuOpened, setMenuOpened] = useState(false)
+
   const handleViewSessionJson = useCallback(async () => {
     const session = await getSession(sessionId)
     if (session) {
@@ -94,86 +97,102 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
       )}
 
       {isLargeScreen && (
-        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" onClick={() => setWidthFull(!widthFull)}>
-          <ScalableIcon
-            icon={widthFull ? IconViewportNarrow : IconViewportWide}
-            size={ICON_SIZE}
-            strokeWidth={ICON_STROKE}
-          />
-        </ActionIcon>
+        <Tooltip label={t('Text width')} withArrow>
+          <ActionIcon
+            variant="subtle"
+            size={ICON_BOX}
+            color="chatbox-tertiary"
+            aria-label={t('Text width') ?? ''}
+            onClick={() => setWidthFull(!widthFull)}
+          >
+            <ScalableIcon
+              icon={widthFull ? IconViewportNarrow : IconViewportWide}
+              size={ICON_SIZE}
+              strokeWidth={ICON_STROKE}
+            />
+          </ActionIcon>
+        </Tooltip>
       )}
 
-      <ActionIcon
-        variant="subtle"
-        size={ICON_BOX}
-        color="chatbox-tertiary"
-        onClick={() => setThreadHistoryDrawerOpen(true)}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width={ICON_SIZE}
-          height={ICON_SIZE}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={ICON_STROKE}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="lucide lucide-table-of-contents-icon lucide-table-of-contents"
+      <Tooltip label={t('Chapters')} withArrow>
+        <ActionIcon
+          variant="subtle"
+          size={ICON_BOX}
+          color="chatbox-tertiary"
+          aria-label={t('Chapters') ?? ''}
+          onClick={() => setThreadHistoryDrawerOpen(true)}
         >
-          <path d="M16 5H3" />
-          <path d="M16 12H3" />
-          <path d="M16 19H3" />
-          <path d="M21 5h.01" />
-          <path d="M21 12h.01" />
-          <path d="M21 19h.01" />
-        </svg>
-      </ActionIcon>
-
-      <ActionMenu
-        position="bottom-end"
-        items={[
-          {
-            text: t('Export Chat'),
-            icon: IconDeviceFloppy,
-            onClick: handleExportAndSave,
-          },
-          ...(process.env.NODE_ENV === 'development'
-            ? [
-                {
-                  text: t('View Session JSON'),
-                  icon: IconCode,
-                  onClick: handleViewSessionJson,
-                },
-              ]
-            : []),
-          {
-            divider: true,
-          },
-          {
-            doubleCheck: {
-              color: 'chatbox-error',
-            },
-            text: t('Clear All Messages'),
-            icon: Broom,
-            color: 'chatbox-primary',
-            onClick: handleSessionClean,
-          },
-          {
-            doubleCheck: {
-              color: 'chatbox-error',
-            },
-            text: t('Delete Current Session'),
-            icon: IconTrash,
-            color: 'chatbox-primary',
-            onClick: handleSessionDelete,
-          },
-        ]}
-      >
-        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary">
-          <ScalableIcon icon={IconDots} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={ICON_SIZE}
+            height={ICON_SIZE}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={ICON_STROKE}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="lucide lucide-table-of-contents-icon lucide-table-of-contents"
+          >
+            <path d="M16 5H3" />
+            <path d="M16 12H3" />
+            <path d="M16 19H3" />
+            <path d="M21 5h.01" />
+            <path d="M21 12h.01" />
+            <path d="M21 19h.01" />
+          </svg>
         </ActionIcon>
-      </ActionMenu>
+      </Tooltip>
+
+      <Tooltip label={t('More')} withArrow disabled={menuOpened}>
+        <div>
+          <ActionMenu
+            onChange={setMenuOpened}
+            position="bottom-end"
+            items={[
+              {
+                text: t('Export Chat'),
+                icon: IconDeviceFloppy,
+                onClick: handleExportAndSave,
+              },
+              ...(process.env.NODE_ENV === 'development'
+                ? [
+                    {
+                      text: t('View Session JSON'),
+                      icon: IconCode,
+                      onClick: handleViewSessionJson,
+                    },
+                  ]
+                : []),
+              {
+                divider: true,
+              },
+              {
+                doubleCheck: {
+                  color: 'chatbox-error',
+                },
+                text: t('Clear All Messages'),
+                icon: Broom,
+                color: 'chatbox-primary',
+                onClick: handleSessionClean,
+              },
+              {
+                doubleCheck: {
+                  color: 'chatbox-error',
+                },
+                text: t('Delete Current Session'),
+                icon: IconTrash,
+                color: 'chatbox-primary',
+                onClick: handleSessionDelete,
+              },
+            ]}
+          >
+            <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" aria-label={t('More') ?? ''}>
+              <ScalableIcon icon={IconDots} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+            </ActionIcon>
+          </ActionMenu>
+        </div>
+      </Tooltip>
     </Flex>
   ) : (
     <Flex align="center" gap="xs">

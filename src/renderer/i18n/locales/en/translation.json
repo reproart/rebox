@@ -149,7 +149,7 @@
   "Chatbox respects your privacy and only uploads anonymous error data and events when necessary. You can change your preferences at any time in the settings.": "Rebox respects your privacy and only uploads anonymous error data and events when necessary. You can change your preferences at any time in the settings.",
   "Chatbox Search is a paid feature with advanced capabilities and better performance.": "Chatbox Search is a paid feature with advanced capabilities and better performance.",
   "Chatbox will automatically use this model to construct search term.": "Rebox will automatically use this model to construct search term.",
-  "Rebox will automatically use this model to name chapters.": "Rebox will automatically use this model to name chapters.",
+  "Rebox will automatically use this model to name chapters.": "Rebox will automatically use this model to name chats and chapters, and for the summary of a compaction.",
   "Chatbox will use this model as the default for new chats.": "Rebox will use this model as the default for new chats.",
   "Check": "Check",
   "Check Update": "Check Update",
@@ -172,7 +172,7 @@
   "Click to retry": "Click to retry",
   "Click to view full text": "Click to view full text",
   "Click to view parsed content": "Click to view parsed content",
-  "Close": "close",
+  "Close": "Close",
   "Cloud-based document parsing service, supports PDF, Office files, EPUB and many other file types. Consumes compute points.": "Cloud-based document parsing service, supports PDF, Office files, EPUB and many other file types. Consumes compute points.",
   "Code Search": "Code Search",
   "Collapse": "Collapse",
@@ -247,7 +247,7 @@
   "Default Chat Model": "Default Chat Model",
   "Default Models": "Default Models",
   "Default Settings for New Conversation": "Default Settings for New Conversation",
-  "Default Chapter Naming Model": "Default Chapter Naming Model",
+  "Default Chapter Naming Model": "Model for Chat Titles",
   "delete": "delete",
   "Delete": "Delete",
   "Delete Current Session": "Delete Current Session",
@@ -1848,5 +1848,7 @@
   "No reactions yet. Press + to set one up, or ask the model in a chat: \"when the kitchen is above 28 degrees, tell me in Telegram\".": "No reactions yet. Press + to set one up, or ask the model in a chat: \"when the kitchen is above 28 degrees, tell me in Telegram\".",
   "The scripts start from an empty state.": "The scripts start from an empty state.",
   "On schedule": "On schedule",
-  "On events": "On events"
+  "On events": "On events",
+  "Default": "Default",
+  "Bing Search (Free)": "Bing Search (Free)"
 }

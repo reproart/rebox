@@ -46,100 +46,6 @@ export function RouteComponent() {
     <Stack gap="xxl" p="md">
       <Title order={5}>{t('Chat Settings')}</Title>
 
-      {/* Avatars */}
-      <Stack gap="md">
-        <Stack gap="xxs">
-          <Text fw="600">{t('Edit Avatars')}</Text>
-          <Text size="xs" c="chatbox-tertiary">
-            {t('Support jpg or png file smaller than 5MB')}
-          </Text>
-        </Stack>
-
-        {/* User Avatar' */}
-        <Stack>
-          <Text size="xs" c="chatbox-secondary">
-            {t('User Avatar')}
-          </Text>
-          <Flex align="center" gap="xs">
-            <UserAvatar size={56} avatarKey={settings.userAvatarKey} />
-            <FileButton
-              onChange={(file) => {
-                if (file) {
-                  if (file.size > MAX_IMAGE_SIZE) {
-                    addToast(t('Support jpg or png file smaller than 5MB'))
-                    return
-                  }
-                  const key = StorageKeyGenerator.picture('user-avatar')
-                  handleImageInputAndSave(
-                    file,
-                    key,
-                    () => setSettings({ userAvatarKey: key }),
-                    (k, v) => storage.setBlob(k, v)
-                  )
-                }
-              }}
-              accept="image/png,image/jpeg"
-            >
-              {(props) => (
-                <Button {...props} variant="outline" size="xs">
-                  {t('Upload Image')}
-                </Button>
-              )}
-            </FileButton>
-            {!!settings.userAvatarKey && (
-              <Button color="chatbox-gray" size="xs" onClick={() => setSettings({ userAvatarKey: undefined })}>
-                {t('Delete')}
-              </Button>
-            )}
-          </Flex>
-        </Stack>
-
-        {/* Default Assistant Avatar */}
-        <Stack>
-          <Text size="xs" c="chatbox-secondary">
-            {t('Default Assistant Avatar')}
-          </Text>
-          <Flex align="center" gap="xs">
-            <AssistantAvatar avatarKey={settings.defaultAssistantAvatarKey} size={56} />
-            <FileButton
-              onChange={(file) => {
-                if (file) {
-                  if (file.size > MAX_IMAGE_SIZE) {
-                    addToast(t('Support jpg or png file smaller than 5MB'))
-                    return
-                  }
-                  const key = StorageKeyGenerator.picture('default-assistant-avatar')
-                  handleImageInputAndSave(
-                    file,
-                    key,
-                    () => setSettings({ defaultAssistantAvatarKey: key }),
-                    (k, v) => storage.setBlob(k, v)
-                  )
-                }
-              }}
-              accept="image/png,image/jpeg"
-            >
-              {(props) => (
-                <Button {...props} variant="outline" size="xs">
-                  {t('Upload Image')}
-                </Button>
-              )}
-            </FileButton>
-            {!!settings.defaultAssistantAvatarKey && (
-              <Button
-                color="chatbox-gray"
-                size="xs"
-                onClick={() => setSettings({ defaultAssistantAvatarKey: undefined })}
-              >
-                {t('Delete')}
-              </Button>
-            )}
-          </Flex>
-        </Stack>
-      </Stack>
-
-      <Divider />
-
       {/* Default Settings */}
       <Stack gap="md">
         <Text fw="600">{t('Default Settings for New Conversation')}</Text>
@@ -277,6 +183,101 @@ export function RouteComponent() {
           </Flex>
         </Stack>
       </Stack>
+
+      <Divider />
+
+      {/* Avatars */}
+      <Stack gap="md">
+        <Stack gap="xxs">
+          <Text fw="600">{t('Edit Avatars')}</Text>
+          <Text size="xs" c="chatbox-tertiary">
+            {t('Support jpg or png file smaller than 5MB')}
+          </Text>
+        </Stack>
+
+        {/* User Avatar' */}
+        <Stack>
+          <Text size="xs" c="chatbox-secondary">
+            {t('User Avatar')}
+          </Text>
+          <Flex align="center" gap="xs">
+            <UserAvatar size={56} avatarKey={settings.userAvatarKey} />
+            <FileButton
+              onChange={(file) => {
+                if (file) {
+                  if (file.size > MAX_IMAGE_SIZE) {
+                    addToast(t('Support jpg or png file smaller than 5MB'))
+                    return
+                  }
+                  const key = StorageKeyGenerator.picture('user-avatar')
+                  handleImageInputAndSave(
+                    file,
+                    key,
+                    () => setSettings({ userAvatarKey: key }),
+                    (k, v) => storage.setBlob(k, v)
+                  )
+                }
+              }}
+              accept="image/png,image/jpeg"
+            >
+              {(props) => (
+                <Button {...props} variant="outline" size="xs">
+                  {t('Upload Image')}
+                </Button>
+              )}
+            </FileButton>
+            {!!settings.userAvatarKey && (
+              <Button color="chatbox-gray" size="xs" onClick={() => setSettings({ userAvatarKey: undefined })}>
+                {t('Delete')}
+              </Button>
+            )}
+          </Flex>
+        </Stack>
+
+        {/* Default Assistant Avatar */}
+        <Stack>
+          <Text size="xs" c="chatbox-secondary">
+            {t('Default Assistant Avatar')}
+          </Text>
+          <Flex align="center" gap="xs">
+            <AssistantAvatar avatarKey={settings.defaultAssistantAvatarKey} size={56} />
+            <FileButton
+              onChange={(file) => {
+                if (file) {
+                  if (file.size > MAX_IMAGE_SIZE) {
+                    addToast(t('Support jpg or png file smaller than 5MB'))
+                    return
+                  }
+                  const key = StorageKeyGenerator.picture('default-assistant-avatar')
+                  handleImageInputAndSave(
+                    file,
+                    key,
+                    () => setSettings({ defaultAssistantAvatarKey: key }),
+                    (k, v) => storage.setBlob(k, v)
+                  )
+                }
+              }}
+              accept="image/png,image/jpeg"
+            >
+              {(props) => (
+                <Button {...props} variant="outline" size="xs">
+                  {t('Upload Image')}
+                </Button>
+              )}
+            </FileButton>
+            {!!settings.defaultAssistantAvatarKey && (
+              <Button
+                color="chatbox-gray"
+                size="xs"
+                onClick={() => setSettings({ defaultAssistantAvatarKey: undefined })}
+              >
+                {t('Delete')}
+              </Button>
+            )}
+          </Flex>
+        </Stack>
+      </Stack>
+
       <Divider />
 
       {/* Conversation Settings */}

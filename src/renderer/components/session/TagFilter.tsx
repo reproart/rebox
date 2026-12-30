@@ -29,7 +29,7 @@ export function TagFilterButton() {
   return (
     <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" width={260} withArrow>
       <Popover.Target>
-        <Tooltip label={t('Filter by tag')} openDelay={1000} withArrow disabled={opened}>
+        <Tooltip label={t('Filter by tag')} openDelay={300} withArrow disabled={opened}>
           <ActionIcon
             variant="subtle"
             color={tagFilter.length > 0 ? 'chatbox-brand' : 'chatbox-tertiary'}
