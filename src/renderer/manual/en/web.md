@@ -1,6 +1,6 @@
 # Web search and reading pages
 
-Turn web search on for a chat with the **globe** in the input box (or `Ctrl/Cmd+E`). The model then has two tools: **web_search** and **parse_link** (open a page).
+Turn web search on for a chat with **Internet** in **Sources** under the input box (or `Ctrl/Cmd+E`). The model then has two tools: **web_search** and **parse_link** (open a page).
 
 In a new chat the search is off unless you chose otherwise. When an answer needs it (news, prices, versions, the weather), **Turn on search and answer again** appears under the last answer: the button switches the search on in this chat and gives the answer as a new version, the earlier one stays. Nothing is searched until you press it.
 

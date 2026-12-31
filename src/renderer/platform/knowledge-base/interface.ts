@@ -17,7 +17,7 @@ export interface KnowledgeBaseController {
     visionModel?: string
     documentParser?: DocumentParserConfig
     providerMode?: KnowledgeBaseProviderMode
-  }): Promise<void>
+  }): Promise<{ id: number; name: string }>
   delete(id: number): Promise<void>
   listFiles(kbId: number): Promise<KnowledgeBaseFile[]>
   countFiles(kbId: number): Promise<number>

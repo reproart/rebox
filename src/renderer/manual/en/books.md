@@ -30,7 +30,7 @@ Select words in the text: a small bar appears with **Highlight**, **Ask** and **
 
 ## Ask the model about a book
 
-**Ask about this book** (on a book's card, and in the reader's bar) opens a new chat that is about the book: a line above the input says so, and a book badge stays in the chat's header. The book's text is **not** put into the chat. The model gets three tools to look in it, so that a long book costs only what it reads:
+**Ask about this book** (on a book's card, and in the reader's bar) opens a new chat that is about the book: a line above the input says so, and a book badge stays in the chat's header. A chat that has begun gets a book (or loses it) in **Sources** under the input box. The book's text is **not** put into the chat. The model gets three tools to look in it, so that a long book costs only what it reads:
 
 - **`book_contents`**: the chapters (numbered from 1, with their lengths) and the contents.
 - **`search_book`**: the passages that answer a question, found by meaning and by words, each with its chapter number and title. The search by meaning works when the local embedding model is installed (Settings → Knowledge Base); without it the words decide, and the tool says so. The book is indexed on the first search, in memory, and nothing is saved.

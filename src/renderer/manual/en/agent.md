@@ -21,7 +21,7 @@ With an **Expert Model** set (a strong model), the chat and the agent can consul
 
 **How it works in Rebox**
 
-1. You switch it on for one message with the **double-check icon** in the row under the input box, next to the globe. It lights up and applies to the **next message only**; after you send it, the icon goes off by itself. Your message gets a small "Second pass" mark.
+1. You switch it on for one message with the **double-check icon** in the row under the input box. It lights up and applies to the **next message only**; after you send it, the icon goes off by itself. Your message gets a small "Second pass" mark.
 2. The model writes its answer as usual. You see the draft with the line *Checking the answer with a fresh pass…*.
 3. A fresh run of the **same model**, in a clean context and with **the same tools** (web search, files, knowledge base, code), gets your request, the few messages before it and the draft. It checks the claims against sources and writes a **report**: what is confirmed, what is wrong, what could not be verified (each with evidence), and what is missing.
 4. The model gets the report and writes the **final answer**. It applies only the corrections that have evidence and says in a line what changed.

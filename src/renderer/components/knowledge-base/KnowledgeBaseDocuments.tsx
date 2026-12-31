@@ -48,6 +48,7 @@ import { trackJkClickEvent } from '@/analytics/jk'
 import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { useKnowledgeBaseFiles, useKnowledgeBaseFilesActions, useKnowledgeBaseFilesCount } from '@/hooks/knowledge-base'
 import { useChunksPreview } from '@/hooks/useChunksPreview'
+import { knowledgeBaseFile, knowledgeBaseFileTypes } from '@/packages/knowledge-base-files'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -135,55 +136,6 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
     )
   }, [failedFiles])
 
-  // MIME type correction for Windows compatibility
-  const correctMimeType = useCallback((file: File): FileMeta => {
-    const filename = file.name.toLowerCase()
-    let mimeType = file.type
-
-    // If MIME type is empty or incorrect, infer from file extension
-    if (!mimeType || mimeType === '') {
-      if (filename.endsWith('.md') || filename.endsWith('.markdown')) {
-        mimeType = 'text/markdown'
-      } else if (filename.endsWith('.txt')) {
-        mimeType = 'text/plain'
-      } else if (filename.endsWith('.pdf')) {
-        mimeType = 'application/pdf'
-      } else if (filename.endsWith('.doc')) {
-        mimeType = 'application/msword'
-      } else if (filename.endsWith('.docx')) {
-        mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-      } else if (filename.endsWith('.rtf')) {
-        mimeType = 'application/rtf'
-      } else if (filename.endsWith('.csv')) {
-        mimeType = 'text/csv'
-      } else if (filename.endsWith('.epub')) {
-        mimeType = 'application/epub+zip'
-      } else if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) {
-        mimeType = 'image/jpeg'
-      } else if (filename.endsWith('.png')) {
-        mimeType = 'image/png'
-      } else if (filename.endsWith('.gif')) {
-        mimeType = 'image/gif'
-      } else if (filename.endsWith('.webp')) {
-        mimeType = 'image/webp'
-      } else if (filename.endsWith('.bmp')) {
-        mimeType = 'image/bmp'
-      } else {
-        // Default to text/plain for unknown text-like files
-        mimeType = 'text/plain'
-      }
-    }
-
-    const filePath = platform.getLocalFilePath(file)
-
-    return {
-      name: file.name,
-      path: filePath,
-      type: mimeType,
-      size: file.size,
-    }
-  }, [])
-
   // Calculate height for exactly 5 document items (each item ~60px + gaps)
   const maxHeight = 5 * 60 // 5 items * 60px
 
@@ -205,46 +157,7 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
   // Get supported file types
   const getSupportedFileTypes = useCallback(() => {
     const effectiveParserType = knowledgeBase?.documentParser?.type || globalDocumentParserType || 'local'
-    const isLocalParser = effectiveParserType === 'local'
-
-    const baseDocumentTypes = ['.pdf', '.docx', '.txt', '.md', '.rtf', '.pptx', '.xlsx', '.csv', '.epub']
-    const extendedDocumentTypes = ['.doc', '.ppt', '.xls']
-    const documentTypes = isLocalParser ? baseDocumentTypes : [...baseDocumentTypes, ...extendedDocumentTypes]
-    const imageTypes = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']
-
-    // Add MIME types for better Windows compatibility
-    const baseDocumentMimeTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-      'text/markdown',
-      'application/rtf',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/csv',
-      'application/epub+zip',
-    ]
-    const extendedDocumentMimeTypes = [
-      'application/msword',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.ms-excel',
-    ]
-    const documentMimeTypes = isLocalParser
-      ? baseDocumentMimeTypes
-      : [...baseDocumentMimeTypes, ...extendedDocumentMimeTypes]
-    const imageMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']
-
-    const hasVisionModel = knowledgeBase?.visionModel && knowledgeBase.visionModel.trim() !== ''
-
-    // Combine file extensions and MIME types for better compatibility
-    const allDocumentTypes = [...documentTypes, ...documentMimeTypes]
-    const allImageTypes = hasVisionModel ? [...imageTypes, ...imageMimeTypes] : []
-    const allTypes = [...allDocumentTypes, ...allImageTypes]
-
-    return {
-      accept: allTypes.join(','),
-      display: hasVisionModel ? [...documentTypes, ...imageTypes] : documentTypes,
-    }
+    return knowledgeBaseFileTypes(effectiveParserType, !!knowledgeBase?.visionModel?.trim())
   }, [knowledgeBase?.documentParser?.type, knowledgeBase?.visionModel, globalDocumentParserType])
 
   // Handle file upload (shared logic)
@@ -278,7 +191,7 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
         // Process and correct MIME types for all files
         const correctedFiles: FileMeta[] = []
         for (const file of uploadableFiles) {
-          const correctedFile = correctMimeType(file)
+          const correctedFile = knowledgeBaseFile(file)
           correctedFiles.push(correctedFile)
         }
 
@@ -356,7 +269,7 @@ const KnowledgeBaseDocuments: React.FC<KnowledgeBaseDocumentsProps> = ({ knowled
         )
       }
     },
-    [knowledgeBase?.id, knowledgeBase?.name, correctMimeType, refetch, refetchCount, invalidateFiles, isExpanded, t]
+    [knowledgeBase?.id, knowledgeBase?.name, refetch, refetchCount, invalidateFiles, isExpanded, t]
   )
 
   // Validate file type against supported types

@@ -8,4 +8,3 @@ export type { InputBoxPayload, InputBoxProps, InputBoxRef } from './InputBox'
 // Export default separately to avoid HMR issues
 export { default } from './InputBox'
 export { SessionSettingsButton } from './SessionSettingsButton'
-export { WebBrowsingButton } from './WebBrowsingButton'

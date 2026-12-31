@@ -19,7 +19,9 @@ class DesktopKnowledgeBaseController implements KnowledgeBaseController {
     documentParser?: DocumentParserConfig
     providerMode?: KnowledgeBaseProviderMode
   }) {
-    await this.ipc.invoke('kb:create', createParams)
+    const made = await this.ipc.invoke('kb:create', createParams)
+    // the database gives the id as a BigInt; the list of the bases has numbers
+    return { id: Number(made.id), name: String(made.name) }
   }
 
   async delete(id: number) {

@@ -45,14 +45,12 @@ import {
   IconPlayerStopFilled,
   IconPin,
   IconSettings,
-  IconVocabulary,
-  IconWorldWww,
   IconX,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useAtom, useAtomValue } from 'jotai'
-import _, { pick } from 'lodash'
+import _ from 'lodash'
 import type React from 'react'
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
@@ -96,7 +94,6 @@ import { defaultWebBrowsing } from '@/stores/session/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { delay } from '@/utils'
 import { featureFlags } from '@/utils/feature-flags'
-import { trackEvent } from '@/utils/track'
 import {
   type KnowledgeBase,
   type Message,
@@ -115,11 +112,11 @@ import { AdaptiveModal } from '../common/AdaptiveModal'
 import { CompressionModal } from '../common/CompressionModal'
 import { ScalableIcon } from '../common/ScalableIcon'
 import ProviderImageIcon from '../icons/ProviderImageIcon'
-import KnowledgeBaseMenu from '../knowledge-base/KnowledgeBaseMenu'
 import { CopilotSlashMenu } from './CopilotSlashMenu'
 import { useCopilotSlash } from './useCopilotSlash'
 import ModelSelector from '../ModelSelector'
 import MCPMenu from '../mcp/MCPMenu'
+import { SourcesMenu } from '../sources/SourcesMenu'
 import { FileMiniCard, ImageMiniCard, LinkMiniCard } from './Attachments'
 import { VoiceInputButton } from './VoiceInputButton'
 import { ImageUploadInput } from './ImageUploadInput'
@@ -1450,21 +1447,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       dom.setMessageInputCursorToEnd()
     }, [])
 
-    const handleKnowledgeBaseSelect = useCallback(
-      (kb: KnowledgeBase | null) => {
-        if (!kb) return
-        // a click adds the knowledge base to the chat or takes it off; several can be on at once
-        if (knowledgeBases.some((x) => x.id === kb.id)) {
-          setKnowledgeBases(knowledgeBases.filter((x) => x.id !== kb.id))
-          trackEvent('knowledge_base_disabled', { knowledge_base_name: kb.name })
-        } else {
-          setKnowledgeBases([...knowledgeBases, pick(kb, 'id', 'name')])
-          trackEvent('knowledge_base_enabled', { knowledge_base_name: kb.name })
-        }
-      },
-      [knowledgeBases, setKnowledgeBases]
-    )
-
     const handleZimBookToggle = useCallback(
       (book: ZimBook) => {
         setZimBooks(
@@ -1880,6 +1862,20 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   t={t}
                 />
 
+                <SourcesMenu
+                  session={currentSession}
+                  isNewSession={isNewSession}
+                  isSmallScreen={isSmallScreen}
+                  iconSize={toolbarIconSize}
+                  webBrowsing={webBrowsingMode}
+                  onWebBrowsingChange={setWebBrowsingMode}
+                  knowledgeBases={knowledgeBases}
+                  onKnowledgeBasesChange={setKnowledgeBases}
+                  zimBooks={zimBooks}
+                  onToggleZimBook={handleZimBookToggle}
+                  chatServers={currentSessionMergedSettings?.mcpServers}
+                />
+
                 {featureFlags.mcp && (
                   <MCPMenu>
                     {(enabledTools) => (
@@ -1909,30 +1905,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   </Tooltip>
                 )}
 
-                {featureFlags.knowledgeBase && !isSmallScreen && (
-                  <KnowledgeBaseMenu
-                    selectedKnowledgeBases={knowledgeBases.map((kb) => kb.id)}
-                    onSelect={handleKnowledgeBaseSelect}
-                    selectedZimBooks={zimBooks.map((b) => b.id)}
-                    onToggleZimBook={handleZimBookToggle}
-                  >
-                    <UnstyledButton
-                      aria-label={t('Knowledge Base') ?? ''}
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
-                    >
-                      <IconVocabulary
-                        size={toolbarIconSize}
-                        strokeWidth={1.5}
-                        className={
-                          knowledgeBases.length || zimBooks.length
-                            ? 'text-[var(--chatbox-tint-brand)]'
-                            : 'text-[var(--rebox-icon)]'
-                        }
-                      />
-                    </UnstyledButton>
-                  </KnowledgeBaseMenu>
-                )}
-
                 {onThinkingLevelChange && modelInfo?.capabilities?.includes('reasoning') && (
                   <ThinkingLevelMenu
                     level={thinkingLevel ?? 'auto'}
@@ -1944,24 +1916,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     iconSize={toolbarIconSize}
                   />
                 )}
-
-                <Tooltip label={t('Web Search')} position="top" withArrow disabled={isSmallScreen}>
-                  <UnstyledButton
-                    aria-label={t('Web Search') ?? ''}
-                    aria-pressed={webBrowsingMode}
-                    onClick={() => {
-                      setWebBrowsingMode(!webBrowsingMode)
-                      dom.focusMessageInput()
-                    }}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
-                  >
-                    <IconWorldWww
-                      size={toolbarIconSize}
-                      strokeWidth={1.5}
-                      className={webBrowsingMode ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
-                    />
-                  </UnstyledButton>
-                </Tooltip>
 
                 <Tooltip
                   label={

@@ -7,6 +7,7 @@ import { useMCPServerStatus, useToggleMCPServer } from '@/hooks/mcp'
 import { navigateToSettings } from '@/modals/Settings'
 import { BUILTIN_MCP_SERVERS } from '@/packages/mcp/builtin'
 import { useMcpSettings } from '@/stores/settingsStore'
+import { FILES_SERVER_ID } from '../../../shared/mcp-files'
 import { ScalableIcon } from '../common/ScalableIcon'
 import MCPStatus from './MCPStatus'
 
@@ -43,7 +44,10 @@ const MCPMenu: FC<{ children: (enabledTools: number) => ReactNode }> = ({ childr
   const { t } = useTranslation()
   const mcp = useMcpSettings()
   const onEnabledChange = useToggleMCPServer()
-  const enabledToolsCount = mcp.servers.filter((s) => s.enabled).length + mcp.enabledBuiltinServers.length
+  // Files is not here: its folders are among the sources (see components/sources/SourcesMenu.tsx)
+  const enabledToolsCount =
+    mcp.servers.filter((s) => s.enabled).length +
+    mcp.enabledBuiltinServers.filter((id) => id !== FILES_SERVER_ID).length
   const [opened, setOpened] = useState(false)
   return (
     <Menu
@@ -80,7 +84,7 @@ const MCPMenu: FC<{ children: (enabledTools: number) => ReactNode }> = ({ childr
           </Menu.Label>
         </Flex>
         {/* Rebox: built-in servers need no Chatbox license */}
-        {BUILTIN_MCP_SERVERS.map((server) => (
+        {BUILTIN_MCP_SERVERS.filter((server) => server.id !== FILES_SERVER_ID).map((server) => (
           <ServerItem
             key={server.id}
             item={{

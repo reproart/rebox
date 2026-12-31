@@ -2,7 +2,7 @@
 
 A **tool** is something the model can do besides writing text: read a file, search the web, run a calculation, query a knowledge base. Tools come from **MCP servers**. Rebox has several built in and can connect others.
 
-Open **Settings → Tools (MCP)**. The hammer button in the input box shows which servers are on for the current chat; the number is how many tools the model has.
+Open **Settings → Tools (MCP)**. The hammer button in the input box shows which servers are on for the current chat (the folders of Files are chosen in **Sources**); the number is how many tools the model has.
 
 In the chat, what the model did while preparing an answer (thinking, searches, pages read, tool calls) is one quiet line above the answer: *Working…* with the current step while it runs, then *Worked on the answer* with the counts. Click it to see the steps, and click a step for its details (a search's results, a page's text, a tool's arguments and result). A step that failed opens the line by itself and turns red.
 

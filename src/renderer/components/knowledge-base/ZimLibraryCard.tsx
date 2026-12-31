@@ -17,8 +17,8 @@ function basename(file: string) {
 
 /**
  * ZIM libraries (offline Wikipedia, MedlinePlus, DevDocs… from library.kiwix.org): searched with
- * their own full-text index through kiwix-serve, never embedded. Attached to a chat from the
- * knowledge base menu next to the input.
+ * their own full-text index through kiwix-serve, never embedded. Attached to a chat with the
+ * Sources button under the input box.
  */
 export function ZimLibraryCard() {
   const { t } = useTranslation()
@@ -47,7 +47,7 @@ export function ZimLibraryCard() {
           </Text>
           <Text size="xs" c="chatbox-tertiary">
             {t(
-              'Offline encyclopedias and references (Wikipedia, MedlinePlus, DevDocs…) from the Kiwix library. Rebox searches them with their own full-text index, without indexing anything again. Attach one to a chat from the knowledge base menu next to the input.'
+              'Offline encyclopedias and references (Wikipedia, MedlinePlus, DevDocs…) from the Kiwix library. Rebox searches them with their own full-text index, without indexing anything again. Attach one to a chat with the Sources button under the input box.'
             )}{' '}
             <Anchor size="xs" onClick={() => platform.openLink(KIWIX_LIBRARY)}>
               library.kiwix.org

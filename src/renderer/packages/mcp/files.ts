@@ -73,6 +73,13 @@ export function shareFolder(folder: string) {
   })
 }
 
+/** Shares this folder alone: the others go to the recent ones */
+export function onlySharedFolder(folder: string) {
+  updateFileAccess((access) => {
+    access.folders = [folder]
+  })
+}
+
 export function removeSharedFolder(folder: string) {
   updateFileAccess((access) => {
     access.folders = access.folders.filter((f) => f !== folder)
