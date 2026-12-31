@@ -14,7 +14,7 @@ What the API cannot reach is listed in section 10.
 1. **A separate profile.** Copy a profile or make a new one; never point the plan at the user's own. In it, by hand and once:
    - a provider **OpenAI-compatible** (type OpenAI) with the API host `http://127.0.0.1:8899` and a model named `fake` (any key), set as **Default Models → chat model**;
    - **Settings → Tools (MCP) → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
-   - **Settings → Chat Settings → Default Settings for New Conversation → Prompt**: any short text (for example `You are a test assistant.`), so that the request has a system message for C5;
+   - **Settings → Chat Settings → Answers → Prompt**: any short text (for example `You are a test assistant.`), so that the request has a system message for C5;
    - Core on (hammer menu of the input box; it is on in a new profile) for AR and CT;
    - Local API on (or start Rebox with the variables below).
    The prompt and memory settings are set through the API in step 5 (`PUT /v1/settings`), so there is nothing to click for them.

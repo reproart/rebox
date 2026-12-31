@@ -1,29 +1,17 @@
-import {
-  Box,
-  Button,
-  FileButton,
-  Flex,
-  SegmentedControl,
-  Slider,
-  Stack,
-  Switch,
-  Text,
-  Textarea,
-  Title,
-  Tooltip,
-} from '@mantine/core'
+import { Button, FileButton, Flex, Stack, Tabs, Text, Textarea, Title, Tooltip } from '@mantine/core'
 import { chatSessionSettings, getDefaultPrompt } from '@shared/defaults'
+import { NARROW_WIDTH_MAX, NARROW_WIDTH_MIN } from '@shared/narrow-width'
+import type { Settings } from '@shared/types'
 import { IconInfoCircle } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import type { FC, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AssistantAvatar, UserAvatar } from '@/components/common/Avatar'
-import { Divider } from '@/components/common/Divider'
 import MaxContextMessageCountSlider from '@/components/common/MaxContextMessageCountSlider'
-import { MessageLayoutSelector } from '@/components/common/MessageLayoutPreview'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import SliderWithInput from '@/components/common/SliderWithInput'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
+import { AnyOfRow, ChoiceRow, Fold, FolderRow, OtherRow, Part, SliderRow, SwitchRow } from '@/components/settings/rows'
 import { books } from '@/packages/books'
 import { notesFolder } from '@/packages/notes-folder'
 import platform from '@/platform'
@@ -31,6 +19,7 @@ import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
+import { useUIStore } from '@/stores/uiStore'
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -38,766 +27,560 @@ export const Route = createFileRoute('/settings/chat')({
   component: RouteComponent,
 })
 
+/**
+ * Settings of every chat, in three parts that each fit on a screen: how chats look, how the model answers, and what it
+ * may look up. What is seldom changed is folded at the end of its part.
+ */
 export function RouteComponent() {
   const { t } = useTranslation()
-  const { setSettings, ...settings } = useSettingsStore((state) => state)
-
   return (
-    <Stack gap="xxl" p="md">
+    <Stack gap="md" p="md" maw={820}>
       <Title order={5}>{t('Chat Settings')}</Title>
-
-      {/* Default Settings */}
-      <Stack gap="md">
-        <Text fw="600">{t('Default Settings for New Conversation')}</Text>
-        <Stack gap="xxs">
-          <Text fw="500">{t('Prompt')}</Text>
-          <Textarea
-            value={settings.defaultPrompt || ''}
-            autosize
-            minRows={1}
-            maxRows={12}
-            onChange={(e) =>
-              setSettings({
-                defaultPrompt: e.currentTarget.value,
-              })
-            }
-          />
-          <Button
-            variant="subtle"
-            color="chatbox-gray"
-            onClick={() => {
-              setSettings({
-                defaultPrompt: getDefaultPrompt(),
-              })
-            }}
-            px={3}
-            py={6}
-            className=" self-start"
-          >
-            {t('Reset to Default')}
-          </Button>
-        </Stack>
-
-        {/* Max Context Message Count */}
-        <MaxContextMessageCountSlider
-          wrapperProps={{ gap: 'xxs' }}
-          labelProps={{ fw: undefined }}
-          value={settings?.maxContextMessageCount ?? chatSessionSettings().maxContextMessageCount!}
-          onChange={(v) => setSettings({ maxContextMessageCount: v })}
-        />
-
-        {/* Temperature */}
-        <Stack gap="xxs">
-          <Flex align="center" gap="xs">
-            <Text size="sm">{t('Temperature')}</Text>
-            <Tooltip
-              label={t(
-                'Modify the creativity of AI responses; the higher the value, the more random and intriguing the answers become, while a lower value ensures greater stability and reliability.'
-              )}
-              withArrow={true}
-              maw={320}
-              className="!whitespace-normal"
-              zIndex={3000}
-              events={{ hover: true, focus: true, touch: true }}
-            >
-              <ScalableIcon icon={IconInfoCircle} size={20} className="text-chatbox-tint-tertiary" />
-            </Tooltip>
-          </Flex>
-
-          <SliderWithInput value={settings?.temperature} onChange={(v) => setSettings({ temperature: v })} max={2} />
-        </Stack>
-
-        {/* Top P */}
-        <Stack gap="xxs">
-          <Flex align="center" gap="xs">
-            <Text size="sm">Top P</Text>
-            <Tooltip
-              label={t(
-                'The topP parameter controls the diversity of AI responses: lower values make the output more focused and predictable, while higher values allow for more varied and creative replies.'
-              )}
-              withArrow={true}
-              maw={320}
-              className="!whitespace-normal"
-              zIndex={3000}
-              events={{ hover: true, focus: true, touch: true }}
-            >
-              <ScalableIcon icon={IconInfoCircle} size={20} className="text-chatbox-tint-tertiary" />
-            </Tooltip>
-          </Flex>
-
-          <SliderWithInput value={settings?.topP} onChange={(v) => setSettings({ topP: v })} max={1} />
-        </Stack>
-
-        {/* Background Image */}
-        <Stack gap="xs">
-          <Text>{t('Background Image')}</Text>
-          <Flex align="center" gap="sm" wrap="wrap">
-            {settings.backgroundImageKey ? (
-              <Box w={160} h={90} className="overflow-hidden rounded bg-chatbox-tertiary/20 flex-shrink-0">
-                <ImageInStorage storageKey={settings.backgroundImageKey} className="object-cover w-full h-full" />
-              </Box>
-            ) : null}
-            <Flex gap="xs" align="center">
-              <FileButton
-                onChange={(file) => {
-                  if (file) {
-                    if (file.size > MAX_IMAGE_SIZE) {
-                      addToast(t('Support jpg or png file smaller than 5MB'))
-                      return
-                    }
-                    const key = StorageKeyGenerator.picture('background-image')
-                    handleImageInputAndSave(
-                      file,
-                      key,
-                      () => setSettings({ backgroundImageKey: key }),
-                      (k, v) => storage.setBlob(k, v)
-                    )
-                  }
-                }}
-                accept="image/png,image/jpeg"
-              >
-                {(props) => (
-                  <Button {...props} variant="outline" size="xs">
-                    {t('Upload Image')}
-                  </Button>
-                )}
-              </FileButton>
-              {!!settings.backgroundImageKey && (
-                <Button color="chatbox-gray" size="xs" onClick={() => setSettings({ backgroundImageKey: undefined })}>
-                  {t('Remove')}
-                </Button>
-              )}
-            </Flex>
-          </Flex>
-        </Stack>
-
-        {/* Stream output */}
-        <Stack gap="xxs">
-          <Flex align="center" gap="xs" justify="space-between">
-            <Text size="sm">{t('Stream output')}</Text>
-            <Switch
-              // label={t('Stream output')}
-              checked={settings?.stream ?? true}
-              onChange={(v) => setSettings({ stream: v.target.checked })}
-            />
-          </Flex>
-        </Stack>
-      </Stack>
-
-      <Divider />
-
-      {/* Avatars */}
-      <Stack gap="md">
-        <Stack gap="xxs">
-          <Text fw="600">{t('Edit Avatars')}</Text>
-          <Text size="xs" c="chatbox-tertiary">
-            {t('Support jpg or png file smaller than 5MB')}
-          </Text>
-        </Stack>
-
-        {/* User Avatar' */}
-        <Stack>
-          <Text size="xs" c="chatbox-secondary">
-            {t('User Avatar')}
-          </Text>
-          <Flex align="center" gap="xs">
-            <UserAvatar size={56} avatarKey={settings.userAvatarKey} />
-            <FileButton
-              onChange={(file) => {
-                if (file) {
-                  if (file.size > MAX_IMAGE_SIZE) {
-                    addToast(t('Support jpg or png file smaller than 5MB'))
-                    return
-                  }
-                  const key = StorageKeyGenerator.picture('user-avatar')
-                  handleImageInputAndSave(
-                    file,
-                    key,
-                    () => setSettings({ userAvatarKey: key }),
-                    (k, v) => storage.setBlob(k, v)
-                  )
-                }
-              }}
-              accept="image/png,image/jpeg"
-            >
-              {(props) => (
-                <Button {...props} variant="outline" size="xs">
-                  {t('Upload Image')}
-                </Button>
-              )}
-            </FileButton>
-            {!!settings.userAvatarKey && (
-              <Button color="chatbox-gray" size="xs" onClick={() => setSettings({ userAvatarKey: undefined })}>
-                {t('Delete')}
-              </Button>
-            )}
-          </Flex>
-        </Stack>
-
-        {/* Default Assistant Avatar */}
-        <Stack>
-          <Text size="xs" c="chatbox-secondary">
-            {t('Default Assistant Avatar')}
-          </Text>
-          <Flex align="center" gap="xs">
-            <AssistantAvatar avatarKey={settings.defaultAssistantAvatarKey} size={56} />
-            <FileButton
-              onChange={(file) => {
-                if (file) {
-                  if (file.size > MAX_IMAGE_SIZE) {
-                    addToast(t('Support jpg or png file smaller than 5MB'))
-                    return
-                  }
-                  const key = StorageKeyGenerator.picture('default-assistant-avatar')
-                  handleImageInputAndSave(
-                    file,
-                    key,
-                    () => setSettings({ defaultAssistantAvatarKey: key }),
-                    (k, v) => storage.setBlob(k, v)
-                  )
-                }
-              }}
-              accept="image/png,image/jpeg"
-            >
-              {(props) => (
-                <Button {...props} variant="outline" size="xs">
-                  {t('Upload Image')}
-                </Button>
-              )}
-            </FileButton>
-            {!!settings.defaultAssistantAvatarKey && (
-              <Button
-                color="chatbox-gray"
-                size="xs"
-                onClick={() => setSettings({ defaultAssistantAvatarKey: undefined })}
-              >
-                {t('Delete')}
-              </Button>
-            )}
-          </Flex>
-        </Stack>
-      </Stack>
-
-      <Divider />
-
-      {/* Conversation Settings */}
-      <Stack gap="md">
-        <Text fw="600">{t('Conversation Settings')}</Text>
-
-        {/* Display */}
-        <Stack gap="sm">
-          <Text c="chatbox-tertiary">{t('Display')}</Text>
-
-          <MessageLayoutSelector
-            value={settings.messageLayout ?? 'left'}
-            onValueChange={(val) => setSettings({ messageLayout: val })}
-          />
-
-          <Switch
-            label={t('Show Avatar')}
-            checked={settings.showAvatar ?? true}
-            onChange={() =>
-              setSettings((draft) => {
-                draft.showAvatar = !(draft.showAvatar ?? true)
-              })
-            }
-          />
-
-          <Switch
-            label={t('show message word count')}
-            checked={settings.showWordCount}
-            onChange={() =>
-              setSettings((draft) => {
-                draft.showWordCount = !draft.showWordCount
-              })
-            }
-          />
-
-          {/* <Switch
-            label={t('show message token count')}
-            checked={settings.showTokenCount}
-            onChange={() =>
-              setSettings({
-                showTokenCount: !settings.showTokenCount,
-              })
-            }
-          /> */}
-
-          <Switch
-            label={t('show message token usage')}
-            checked={settings.showTokenUsed}
-            onChange={() =>
-              setSettings({
-                showTokenUsed: !settings.showTokenUsed,
-              })
-            }
-          />
-
-          <Switch
-            label={t('show model name')}
-            checked={settings.showModelName}
-            onChange={() =>
-              setSettings({
-                showModelName: !settings.showModelName,
-              })
-            }
-          />
-
-          <Switch
-            label={t('show message timestamp')}
-            checked={settings.showMessageTimestamp}
-            onChange={() =>
-              setSettings({
-                showMessageTimestamp: !settings.showMessageTimestamp,
-              })
-            }
-          />
-
-          <Switch
-            label={t('show first token latency')}
-            checked={settings.showFirstTokenLatency}
-            onChange={() =>
-              setSettings({
-                showFirstTokenLatency: !settings.showFirstTokenLatency,
-              })
-            }
-          />
-        </Stack>
-
-        {/* Function */}
-        <Stack gap="sm">
-          <Text c="chatbox-tertiary">{t('Function')}</Text>
-
-          <Switch
-            label={t('Auto-collapse code blocks')}
-            checked={settings.autoCollapseCodeBlock}
-            onChange={() =>
-              setSettings({
-                autoCollapseCodeBlock: !settings.autoCollapseCodeBlock,
-              })
-            }
-          />
-          <Switch
-            label={t('Auto-Generate Chat Titles')}
-            checked={settings.autoGenerateTitle}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                autoGenerateTitle: !settings.autoGenerateTitle,
-              })
-            }
-          />
-          <Switch
-            label={t('Spell Check')}
-            checked={settings.spellCheck}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                spellCheck: !settings.spellCheck,
-              })
-            }
-          />
-          <Switch
-            label={t('Markdown Rendering')}
-            checked={settings.enableMarkdownRendering}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                enableMarkdownRendering: !settings.enableMarkdownRendering,
-              })
-            }
-          />
-          <Switch
-            label={t('LaTeX Rendering (Requires Markdown)')}
-            checked={settings.enableLaTeXRendering}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                enableLaTeXRendering: !settings.enableLaTeXRendering,
-              })
-            }
-          />
-          <Switch
-            label={t('Mermaid Diagrams & Charts Rendering')}
-            checked={settings.enableMermaidRendering}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                enableMermaidRendering: !settings.enableMermaidRendering,
-              })
-            }
-          />
-          <Switch
-            label={t('Working rules')}
-            checked={settings.workingRules !== false}
-            description={t(
-              'Short rules about sources and checking, added to the newest message only when the chat has tools that bring in outside text (the web, files, a knowledge base) or an expert. A chat without tools gets none.'
-            )}
-            onChange={(e) => setSettings({ workingRules: e.currentTarget.checked })}
-          />
-          <Stack gap={4}>
-            <Text size="sm">{t('Order of the chat list')}</Text>
-            <SegmentedControl
-              value={settings.chatListSort === 'manual' ? 'manual' : 'activity'}
-              onChange={(value) => setSettings({ chatListSort: value as 'activity' | 'manual' })}
-              data={[
-                { value: 'activity', label: t('By activity') },
-                { value: 'manual', label: t('By hand') },
-              ]}
-            />
-            <Text c="chatbox-tertiary" size="xs">
-              {settings.chatListSort === 'manual'
-                ? t('Chats stay where you put them by dragging; a new chat goes to the top.')
-                : t(
-                    'A chat you write in moves to the top, below the pinned ones, and the list is grouped by day. You can still drag a chat; the next message you write in it moves it up again.'
-                  )}
-            </Text>
-          </Stack>
-          <Switch
-            label={t('Hints about tables, diagrams and pictures')}
-            checked={settings.visualHints !== false}
-            description={t(
-              'A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.'
-            )}
-            onChange={(e) => setSettings({ visualHints: e.currentTarget.checked })}
-          />
-          <Switch
-            label={t('Pictures from the web in answers')}
-            checked={settings.webPicturesInAnswers !== false}
-            description={t(
-              'The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.'
-            )}
-            onChange={(e) => setSettings({ webPicturesInAnswers: e.currentTarget.checked })}
-          />
-          <Switch
-            label={t('Inject default metadata')}
-            checked={settings.injectDefaultMetadata}
-            description={t('The current date, time and time zone')}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                injectDefaultMetadata: !settings.injectDefaultMetadata,
-              })
-            }
-          />
-          <Switch
-            label={t('Keep tool results only for the current turn')}
-            checked={(settings.toolResultsInHistory ?? 'turn') === 'turn'}
-            description={t(
-              'Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.'
-            )}
-            onChange={(e) =>
-              setSettings({
-                toolResultsInHistory: e.currentTarget.checked ? 'turn' : 'always',
-              })
-            }
-          />
-          <Switch
-            label={t('Auto-preview artifacts')}
-            checked={settings.autoPreviewArtifacts}
-            description={t('Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)')}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                autoPreviewArtifacts: !settings.autoPreviewArtifacts,
-              })
-            }
-          />
-          <Switch
-            label={t('Paste long text as a file')}
-            checked={settings.pasteLongTextAsAFile}
-            description={t(
-              'Pasting long text will automatically insert it as a file, keeping chats clean and reducing token usage with prompt caching.'
-            )}
-            onChange={() =>
-              setSettings({
-                ...settings,
-                pasteLongTextAsAFile: !settings.pasteLongTextAsAFile,
-              })
-            }
-          />
-        </Stack>
-      </Stack>
-
-      <Divider />
-
-      {/* Context Management */}
-      <ContextManagementSection />
+      <Tabs defaultValue="view" keepMounted={false}>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="view">{t('Appearance')}</Tabs.Tab>
+          <Tabs.Tab value="answers">{t('Answers')}</Tabs.Tab>
+          <Tabs.Tab value="memory">{t('Memory and notes')}</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="view">
+          <View />
+        </Tabs.Panel>
+        <Tabs.Panel value="answers">
+          <Answers />
+        </Tabs.Panel>
+        <Tabs.Panel value="memory">
+          <Memory />
+        </Tabs.Panel>
+      </Tabs>
     </Stack>
   )
 }
 
-function ContextManagementSection() {
+function View() {
   const { t } = useTranslation()
-  const { setSettings, ...settings } = useSettingsStore((state) => state)
+  const settings = useSettingsStore((s) => s)
+  const { setSettings } = settings
+  const wide = useUIStore((s) => s.widthFull)
+  const setWide = useUIStore((s) => s.setWidthFull)
+  const narrowWidth = useUIStore((s) => s.narrowWidth)
+  const setNarrowWidth = useUIStore((s) => s.setNarrowWidth)
+  const hideSidebar = useUIStore((s) => s.hideSidebarAfterChoice)
+  const setHideSidebar = useUIStore((s) => s.setHideSidebarAfterChoice)
 
-  // Get strategy hint based on threshold value
-  const strategyHint = useMemo(() => {
-    const threshold = settings.compactionThreshold ?? 0.6
-    if (threshold <= 0.5) {
-      return t('Cost Priority: Compacts early to save tokens, may lose some context')
-    }
-    if (threshold >= 0.8) {
-      return t('Context Priority: Preserves more context, uses more tokens')
-    }
-    return t('Balanced: Good balance between cost and context preservation')
-  }, [settings.compactionThreshold, t])
-
+  const under: { label: string; key: keyof Settings }[] = [
+    { label: t('model'), key: 'showModelName' },
+    { label: t('tokens'), key: 'showTokenUsed' },
+    { label: t('time'), key: 'showMessageTimestamp' },
+    { label: t('words'), key: 'showWordCount' },
+    { label: t('delay'), key: 'showFirstTokenLatency' },
+  ]
   return (
-    <Stack gap="xl">
-      <Text fw="600">{t('Context Management')}</Text>
-
-      {/* Auto Compaction Toggle */}
-      <Stack gap="sm">
-        <Flex align="center" gap="xs" justify="space-between">
-          <Flex align="center" gap="xs">
-            <Text size="sm">{t('Auto Compaction')}</Text>
-            <Tooltip
-              label={t(
-                'Automatically summarize and compact conversation history when context size exceeds the threshold, preserving key information while reducing token usage.'
-              )}
-              withArrow={true}
-              maw={320}
-              className="!whitespace-normal"
-              zIndex={3000}
-              events={{ hover: true, focus: true, touch: true }}
-            >
-              <ScalableIcon icon={IconInfoCircle} size={20} className="text-chatbox-tint-tertiary" />
-            </Tooltip>
-          </Flex>
-          <Switch
-            checked={settings.autoCompaction ?? true}
-            onChange={() =>
-              setSettings({
-                autoCompaction: !(settings.autoCompaction ?? true),
-              })
-            }
-          />
-        </Flex>
-        <Text c="chatbox-tertiary" size="xs">
-          {t('When enabled, conversations will be automatically summarized to manage context window usage.')}
-        </Text>
-      </Stack>
-
-      {/* Compaction Threshold Slider */}
-      <Stack gap="sm">
-        <Flex align="center" gap="xs">
-          <Text size="sm">{t('Compaction Threshold')}</Text>
-          <Tooltip
-            label={t(
-              'The percentage of context window usage that triggers automatic compaction. Lower values save tokens but may lose context earlier.'
-            )}
-            withArrow={true}
-            maw={320}
-            className="!whitespace-normal"
-            zIndex={3000}
-            events={{ hover: true, focus: true, touch: true }}
-          >
-            <ScalableIcon icon={IconInfoCircle} size={20} className="text-chatbox-tint-tertiary" />
-          </Tooltip>
-        </Flex>
-
-        <Stack gap="xs" mt="xs">
-          <Slider
-            min={0.4}
-            max={0.9}
-            step={0.05}
-            value={settings.compactionThreshold ?? 0.6}
-            onChange={(v) => setSettings({ compactionThreshold: v })}
-            label={(v) => `${Math.round(v * 100)}%`}
-            disabled={!(settings.autoCompaction ?? true)}
-          />
-          <Flex justify="space-between" px={2}>
-            <Text size="xs" c="chatbox-tertiary">
-              {t('Cost')}
-            </Text>
-            <Text size="xs" c="chatbox-tertiary">
-              {t('Context')}
-            </Text>
-          </Flex>
-        </Stack>
-
-        <Text c="chatbox-tertiary" size="xs">
-          {strategyHint}
-        </Text>
-      </Stack>
-
-      {/* How much of the latest conversation a compaction leaves as it is */}
-      <Stack gap="sm">
-        <Text size="sm">{t('Latest exchanges kept word for word')}</Text>
-        <Slider
-          min={0}
-          max={5}
-          step={1}
-          value={settings.compactionKeepExchanges ?? 2}
-          onChange={(v) => setSettings({ compactionKeepExchanges: v })}
-          label={(v) => `${v}`}
-          marks={[0, 1, 2, 3, 4, 5].map((value) => ({ value, label: `${value}` }))}
+    <Stack gap="lg">
+      <Part name={t('Messages')}>
+        <ChoiceRow
+          name={t('Layout')}
+          value={settings.messageLayout ?? 'left'}
+          options={[
+            { value: 'left', label: t('Classic') },
+            { value: 'bubble', label: t('Bubble') },
+          ]}
+          onChange={(messageLayout) => setSettings({ messageLayout })}
         />
-        <Text c="chatbox-tertiary" size="xs" mt="md">
-          {t(
-            'After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what "this" refers to carry over. Only what is before them is summarized. A new chapter starts the same way: with the last exchanges of the chapter before it. 0: summarize everything, and start a new chapter from nothing.'
+        <ChoiceRow
+          name={t('Text width')}
+          value={wide ? 'wide' : 'column'}
+          options={[
+            { value: 'column', label: t('Column') },
+            { value: 'wide', label: t('Full width') },
+          ]}
+          onChange={(value) => setWide(value === 'wide')}
+        />
+        <SliderRow
+          name={t('Width of the column')}
+          value={narrowWidth}
+          min={NARROW_WIDTH_MIN}
+          max={NARROW_WIDTH_MAX}
+          step={5}
+          show={(v) => `${v}%`}
+          disabled={wide}
+          onChange={setNarrowWidth}
+          testId="narrow-width"
+        />
+        <AnyOfRow
+          name={t('Shown under a message')}
+          options={under.map(({ label, key }) => ({
+            label,
+            on: !!settings[key],
+            onToggle: () => setSettings({ [key]: !settings[key] }),
+          }))}
+        />
+      </Part>
+      <Part name={t('Chat list and reading')}>
+        <ChoiceRow
+          name={t('Order of the chat list')}
+          more={
+            settings.chatListSort === 'manual'
+              ? t('Chats stay where you put them by dragging; a new chat goes to the top.')
+              : t(
+                  'A chat you write in moves to the top, below the pinned ones, and the list is grouped by day. You can still drag a chat; the next message you write in it moves it up again.'
+                )
+          }
+          value={settings.chatListSort === 'manual' ? 'manual' : 'activity'}
+          options={[
+            { value: 'activity', label: t('By activity') },
+            { value: 'manual', label: t('By hand') },
+          ]}
+          onChange={(chatListSort) => setSettings({ chatListSort })}
+        />
+        <SwitchRow
+          name={t('Hide the sidebar after choosing an item in it')}
+          on={hideSidebar}
+          onChange={setHideSidebar}
+          testId="hide-sidebar-after-choice"
+        />
+        <SwitchRow
+          name={t('Turn pages by a click on the empty field')}
+          more={t(
+            'A click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. It works in chats, in the notes saved in the app and in the reading mode of books and documents (where two quiet buttons also show in the lower right corner). Switch it off if you want nothing but the text to react.'
           )}
-        </Text>
-      </Stack>
+          on={settings.readerClickPaging !== false}
+          onChange={(readerClickPaging) => setSettings({ readerClickPaging })}
+          testId="click-paging"
+        />
+      </Part>
+      <div>
+        <Fold
+          name={t('Avatars and background')}
+          inside={[t('User Avatar'), t('Default Assistant Avatar'), t('Background Image')]}
+        >
+          <PictureRow
+            name={t('User Avatar')}
+            fileKey="user-avatar"
+            stored={settings.userAvatarKey}
+            onChange={(userAvatarKey) => setSettings({ userAvatarKey })}
+          >
+            <UserAvatar size={40} avatarKey={settings.userAvatarKey} />
+          </PictureRow>
+          <PictureRow
+            name={t('Default Assistant Avatar')}
+            fileKey="default-assistant-avatar"
+            stored={settings.defaultAssistantAvatarKey}
+            onChange={(defaultAssistantAvatarKey) => setSettings({ defaultAssistantAvatarKey })}
+          >
+            <AssistantAvatar size={40} avatarKey={settings.defaultAssistantAvatarKey} />
+          </PictureRow>
+          <SwitchRow
+            name={t('Show Avatar')}
+            on={settings.showAvatar ?? true}
+            onChange={(showAvatar) => setSettings({ showAvatar })}
+          />
+          <PictureRow
+            name={t('Background Image')}
+            fileKey="background-image"
+            stored={settings.backgroundImageKey}
+            onChange={(backgroundImageKey) => setSettings({ backgroundImageKey })}
+          >
+            {settings.backgroundImageKey && (
+              <div className="w-[96px] h-[54px] overflow-hidden rounded flex-none">
+                <ImageInStorage storageKey={settings.backgroundImageKey} className="object-cover w-full h-full" />
+              </div>
+            )}
+          </PictureRow>
+        </Fold>
+        <Fold
+          name={t('Formatting in answers')}
+          inside={['Markdown', 'LaTeX', 'Mermaid', t('Auto-collapse code blocks'), t('Auto-preview artifacts')]}
+        >
+          <SwitchRow
+            name={t('Markdown Rendering')}
+            on={!!settings.enableMarkdownRendering}
+            onChange={(enableMarkdownRendering) => setSettings({ enableMarkdownRendering })}
+          />
+          <SwitchRow
+            name={t('LaTeX Rendering (Requires Markdown)')}
+            on={!!settings.enableLaTeXRendering}
+            onChange={(enableLaTeXRendering) => setSettings({ enableLaTeXRendering })}
+          />
+          <SwitchRow
+            name={t('Mermaid Diagrams & Charts Rendering')}
+            on={!!settings.enableMermaidRendering}
+            onChange={(enableMermaidRendering) => setSettings({ enableMermaidRendering })}
+          />
+          <SwitchRow
+            name={t('Auto-collapse code blocks')}
+            on={!!settings.autoCollapseCodeBlock}
+            onChange={(autoCollapseCodeBlock) => setSettings({ autoCollapseCodeBlock })}
+          />
+          <SwitchRow
+            name={t('Auto-preview artifacts')}
+            more={t('Automatically render generated artifacts (e.g., HTML with CSS, JS, Tailwind)')}
+            on={!!settings.autoPreviewArtifacts}
+            onChange={(autoPreviewArtifacts) => setSettings({ autoPreviewArtifacts })}
+          />
+        </Fold>
+      </div>
+    </Stack>
+  )
+}
 
-      {/* What the model may look up of earlier conversations */}
-      <Stack gap="sm">
-        <Text size="sm">{t('Memory of earlier conversations')}</Text>
-        <SegmentedControl
-          value={settings.chatMemory ?? 'chat'}
-          onChange={(value) => setSettings({ chatMemory: value as 'off' | 'chat' | 'all' })}
-          data={[
+function Answers() {
+  const { t } = useTranslation()
+  const settings = useSettingsStore((s) => s)
+  const { setSettings } = settings
+  const prompt = settings.defaultPrompt || ''
+  return (
+    <Stack gap="lg">
+      <Part name={t('New chats')}>
+        <Textarea
+          label={t('Prompt')}
+          labelProps={{ fw: 400, mb: 4 }}
+          value={prompt}
+          autosize
+          minRows={2}
+          maxRows={12}
+          onChange={(e) => setSettings({ defaultPrompt: e.currentTarget.value })}
+        />
+        {prompt !== getDefaultPrompt() && (
+          <Button
+            variant="subtle"
+            color="chatbox-gray"
+            size="compact-xs"
+            mt={4}
+            onClick={() => setSettings({ defaultPrompt: getDefaultPrompt() })}
+          >
+            {t('Reset to Default')}
+          </Button>
+        )}
+        <SwitchRow
+          name={t('Web search on in new chats')}
+          more={t(
+            'A new chat starts with web search on. It needs a search provider (Settings → Web Search); you can switch it off in a chat at any time.'
+          )}
+          on={settings.newChatsWebSearch === true}
+          onChange={(newChatsWebSearch) => setSettings({ newChatsWebSearch })}
+        />
+        <SwitchRow
+          name={t('Auto-Generate Chat Titles')}
+          on={!!settings.autoGenerateTitle}
+          onChange={(autoGenerateTitle) => setSettings({ autoGenerateTitle })}
+        />
+      </Part>
+      <Part name={t('What the model takes into account')}>
+        <SwitchRow
+          name={t('Working rules')}
+          hint={t('Short rules about sources and checking, when the chat has tools')}
+          more={t(
+            'Short rules about sources and checking, added to the newest message only when the chat has tools that bring in outside text (the web, files, a knowledge base) or an expert. A chat without tools gets none.'
+          )}
+          on={settings.workingRules !== false}
+          onChange={(workingRules) => setSettings({ workingRules })}
+        />
+        <SwitchRow
+          name={t('Hints about tables, diagrams and pictures')}
+          more={t(
+            'A short hint to the model about when a table, a diagram or a picture makes an answer clearer, and when it does not. Not added to replies sent to Telegram.'
+          )}
+          on={settings.visualHints !== false}
+          onChange={(visualHints) => setSettings({ visualHints })}
+        />
+        <SwitchRow
+          name={t('Pictures from the web in answers')}
+          more={t(
+            'The model may show pictures of web pages it has read. They are loaded by the app, not by the window (no cookies, no addresses of your own network), and only if their address came from the chat or its sources. Off: only the caption is shown, with a link.'
+          )}
+          on={settings.webPicturesInAnswers !== false}
+          onChange={(webPicturesInAnswers) => setSettings({ webPicturesInAnswers })}
+        />
+        <SwitchRow
+          name={t('Date, time and time zone')}
+          on={!!settings.injectDefaultMetadata}
+          onChange={(injectDefaultMetadata) => setSettings({ injectDefaultMetadata })}
+        />
+      </Part>
+      <Part name={t('Input box')}>
+        <SwitchRow
+          name={t('Paste long text as a file')}
+          more={t(
+            'Pasting long text will automatically insert it as a file, keeping chats clean and reducing token usage with prompt caching.'
+          )}
+          on={!!settings.pasteLongTextAsAFile}
+          onChange={(pasteLongTextAsAFile) => setSettings({ pasteLongTextAsAFile })}
+        />
+        <SwitchRow
+          name={t('Spell Check')}
+          on={!!settings.spellCheck}
+          onChange={(spellCheck) => setSettings({ spellCheck })}
+        />
+      </Part>
+      <Fold
+        name={t('Model parameters')}
+        inside={[t('Max Message Count in Context'), t('Temperature'), 'Top P', t('Stream output')]}
+      >
+        <MaxContextMessageCountSlider
+          wrapperProps={{ gap: 'xxs' }}
+          labelProps={{ fw: undefined }}
+          value={settings.maxContextMessageCount ?? chatSessionSettings().maxContextMessageCount!}
+          onChange={(maxContextMessageCount) => setSettings({ maxContextMessageCount })}
+        />
+        <Parameter
+          name={t('Temperature')}
+          more={t(
+            'Modify the creativity of AI responses; the higher the value, the more random and intriguing the answers become, while a lower value ensures greater stability and reliability.'
+          )}
+        >
+          <SliderWithInput
+            value={settings.temperature}
+            onChange={(temperature) => setSettings({ temperature })}
+            max={2}
+          />
+        </Parameter>
+        <Parameter
+          name="Top P"
+          more={t(
+            'The topP parameter controls the diversity of AI responses: lower values make the output more focused and predictable, while higher values allow for more varied and creative replies.'
+          )}
+        >
+          <SliderWithInput value={settings.topP} onChange={(topP) => setSettings({ topP })} max={1} />
+        </Parameter>
+        <SwitchRow
+          name={t('Stream output')}
+          on={settings.stream ?? true}
+          onChange={(stream) => setSettings({ stream })}
+        />
+      </Fold>
+    </Stack>
+  )
+}
+
+function Memory() {
+  const { t } = useTranslation()
+  const settings = useSettingsStore((s) => s)
+  const { setSettings } = settings
+  const memory = settings.chatMemory ?? 'chat'
+  const compacts = settings.autoCompaction ?? true
+  const threshold = settings.compactionThreshold ?? 0.6
+  return (
+    <Stack gap="lg">
+      <Part name={t('Earlier conversations')}>
+        <ChoiceRow
+          name={t('Memory of earlier conversations')}
+          hint={t('Where the model may look when you ask "do you remember…"')}
+          more={
+            memory === 'off'
+              ? t('The model sees only what is in its context: the summary and the latest messages.')
+              : memory === 'chat'
+                ? t(
+                    'You always see the whole chat; the model gets a summary and the latest messages. When you ask "do you remember…", it can search and read the earlier part of this chat.'
+                  )
+                : t(
+                    'Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.'
+                  )
+          }
+          value={memory}
+          options={[
             { value: 'off', label: t('Off') },
             { value: 'chat', label: t('This chat') },
             { value: 'all', label: t('All chats') },
           ]}
+          onChange={(chatMemory) => setSettings({ chatMemory })}
         />
-        <Text c="chatbox-tertiary" size="xs">
-          {(settings.chatMemory ?? 'chat') === 'off'
-            ? t('The model sees only what is in its context: the summary and the latest messages.')
-            : (settings.chatMemory ?? 'chat') === 'chat'
-              ? t(
-                  'You always see the whole chat; the model gets a summary and the latest messages. When you ask "do you remember…", it can search and read the earlier part of this chat.'
-                )
-              : t(
-                  'Also lets the model search your other chats when you ask about something discussed there. The fragments it reads are sent to the model provider like any message.'
-                )}
-        </Text>
-      </Stack>
-
-      {/* Web search in a new chat: off unless the user wants it (the welcome setup offers it) */}
-      <Switch
-        label={t('Web search on in new chats')}
-        checked={settings.newChatsWebSearch === true}
-        description={t(
-          'A new chat starts with web search on. It needs a search provider (Settings → Web Search); you can switch it off in a chat at any time.'
+      </Part>
+      <Part name={t('Notes and books')}>
+        <SwitchRow
+          name={t('Let the model search my notes')}
+          more={t(
+            'The model gets tools to search and read your notes, both the ones saved in the app and the ones in the notes folder, when you refer to them. With a notes folder it can also create and edit notes there, asking you each time. What it reads is sent to the model provider like any message. Off by default.'
+          )}
+          on={settings.notesForModel === true}
+          onChange={(notesForModel) => setSettings({ notesForModel })}
+        />
+        <SwitchRow
+          name={t('Let the model see my highlights')}
+          hint={t('In books and documents, with your notes on them')}
+          more={t(
+            'In a chat about a book, the model gets a tool to read the words you highlighted with the text around them and your notes on them (and the same for documents of the notes folder, when it may search them). What it reads is sent to the model provider like any message. Off by default.'
+          )}
+          on={settings.highlightsForModel === true}
+          onChange={(highlightsForModel) => setSettings({ highlightsForModel })}
+        />
+        {platform.type === 'desktop' && (
+          <>
+            <FolderRow
+              name={t('Notes folder')}
+              more={t(
+                'A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.'
+              )}
+              {...folderWords(t)}
+              folder={settings.notesFolder}
+              onChoose={async () => {
+                const res = await notesFolder.choose()
+                if (!res.canceled) setSettings({ notesFolder: res.path })
+              }}
+              onStop={() => setSettings({ notesFolder: undefined })}
+            />
+            <FolderRow
+              name={t('Books folder')}
+              more={t(
+                'The EPUB and PDF books of this folder (and of its folders) are listed on the Books page. Rebox only reads them. The files stay yours.'
+              )}
+              {...folderWords(t)}
+              folder={settings.booksFolder}
+              onChoose={async () => {
+                const res = await books.chooseFolder()
+                if (!res.canceled) setSettings({ booksFolder: res.path })
+              }}
+              onStop={() => setSettings({ booksFolder: undefined })}
+            />
+          </>
         )}
-        onChange={(e) => setSettings({ newChatsWebSearch: e.currentTarget.checked })}
-      />
-
-      {/* The notes the user saved: may the model search them */}
-      <Switch
-        label={t('Let the model search my notes')}
-        checked={settings.notesForModel === true}
-        description={t(
-          'The model gets tools to search and read your notes, both the ones saved in the app and the ones in the notes folder, when you refer to them. With a notes folder it can also create and edit notes there, asking you each time. What it reads is sent to the model provider like any message. Off by default.'
-        )}
-        onChange={(e) => setSettings({ notesForModel: e.currentTarget.checked })}
-      />
-
-      {/* the shared-notes protocol: the tools a model trained on the notes expects (shared/notes-protocol.ts) */}
-      <Switch
-        label={t('Notes as a model trained on them expects')}
-        checked={settings.notesProtocol === true}
-        disabled={settings.notesForModel !== true}
-        description={t(
-          'The tools of the shared-notes protocol instead of the usual notes tools: search and read the notes folder and the notes saved in the app, in the words a model trained on your notes learned (the same in Hermes). Writing notes is not offered then. Turn it on when you use such a model; new chats only.'
-        )}
-        onChange={(e) => setSettings({ notesProtocol: e.currentTarget.checked })}
-      />
-
-      {/* the reading mode: a click on the empty field turns the page */}
-      <Switch
-        label={t('Turn pages by a click on the empty field')}
-        checked={settings.readerClickPaging !== false}
-        description={t(
-          'A click beside the text turns the page like Page Down and Page Up: the right field forward, the left back. It works in chats, in the notes saved in the app and in the reading mode of books and documents (where two quiet buttons also show in the lower right corner). Switch it off if you want nothing but the text to react.'
-        )}
-        onChange={(e) => setSettings({ readerClickPaging: e.currentTarget.checked })}
-      />
-
-      {/* what the reader highlighted in books and documents: may the model see it */}
-      <Switch
-        label={t('Let the model see my highlights')}
-        checked={settings.highlightsForModel === true}
-        description={t(
-          'In a chat about a book, the model gets a tool to read the words you highlighted with the text around them and your notes on them (and the same for documents of the notes folder, when it may search them). What it reads is sent to the model provider like any message. Off by default.'
-        )}
-        onChange={(e) => setSettings({ highlightsForModel: e.currentTarget.checked })}
-      />
-
-      {/* A folder of .md/.txt files (an iA Writer library...) as a second source on the Notes page */}
-      {platform.type === 'desktop' && <NotesFolderSetting />}
-      {platform.type === 'desktop' && <BooksFolderSetting />}
+      </Part>
+      <Part name={t('Long chats')}>
+        <SwitchRow
+          name={t('Auto Compaction')}
+          hint={t('The older part becomes a summary for the model; you still see all of it')}
+          more={t(
+            'Automatically summarize and compact conversation history when context size exceeds the threshold, preserving key information while reducing token usage.'
+          )}
+          on={compacts}
+          onChange={(autoCompaction) => setSettings({ autoCompaction })}
+        />
+      </Part>
+      <div>
+        <Fold
+          name={t('How to compact')}
+          inside={[
+            t('Compaction Threshold'),
+            t('Latest exchanges kept word for word'),
+            t('Keep tool results only for the current turn'),
+          ]}
+        >
+          <SliderRow
+            name={t('Compaction Threshold')}
+            hint={
+              threshold <= 0.5
+                ? t('Cost Priority: Compacts early to save tokens, may lose some context')
+                : threshold >= 0.8
+                  ? t('Context Priority: Preserves more context, uses more tokens')
+                  : t('Balanced: Good balance between cost and context preservation')
+            }
+            more={t(
+              'The percentage of context window usage that triggers automatic compaction. Lower values save tokens but may lose context earlier.'
+            )}
+            value={threshold}
+            min={0.4}
+            max={0.9}
+            step={0.05}
+            show={(v) => `${Math.round(v * 100)}%`}
+            disabled={!compacts}
+            onChange={(compactionThreshold) => setSettings({ compactionThreshold })}
+          />
+          <SliderRow
+            name={t('Latest exchanges kept word for word')}
+            more={t(
+              'After a compaction the last exchanges (a request and its answer) stay as they are, so the style of the conversation and what "this" refers to carry over. Only what is before them is summarized. A new chapter starts the same way: with the last exchanges of the chapter before it. 0: summarize everything, and start a new chapter from nothing.'
+            )}
+            value={settings.compactionKeepExchanges ?? 2}
+            min={0}
+            max={5}
+            step={1}
+            show={String}
+            onChange={(compactionKeepExchanges) => setSettings({ compactionKeepExchanges })}
+          />
+          <SwitchRow
+            name={t('Keep tool results only for the current turn')}
+            more={t(
+              'Large results of tools (files read, search, MCP) are sent only in the turn they were produced, then replaced with a short note. Saves context and speeds up long chats; the model keeps what it said about them.'
+            )}
+            on={(settings.toolResultsInHistory ?? 'turn') === 'turn'}
+            onChange={(on) => setSettings({ toolResultsInHistory: on ? 'turn' : 'always' })}
+          />
+        </Fold>
+        <Fold name={t('For a model trained on your notes')} inside={[t('Notes as a model trained on them expects')]}>
+          <SwitchRow
+            name={t('Notes as a model trained on them expects')}
+            more={t(
+              'The tools of the shared-notes protocol instead of the usual notes tools: search and read the notes folder and the notes saved in the app, in the words a model trained on your notes learned (the same in Hermes). Writing notes is not offered then. Turn it on when you use such a model; new chats only.'
+            )}
+            on={settings.notesProtocol === true}
+            disabled={settings.notesForModel !== true}
+            onChange={(notesProtocol) => setSettings({ notesProtocol })}
+          />
+        </Fold>
+      </div>
     </Stack>
   )
 }
 
-/** The notes folder: chosen here, shown on the Notes page next to the app's own notes (off until a folder is chosen) */
-function NotesFolderSetting() {
-  const { t } = useTranslation()
-  const folder = useSettingsStore((s) => s.notesFolder)
-  const setSettings = useSettingsStore((s) => s.setSettings)
-  return (
-    <Stack gap={6}>
-      <Text size="sm">{t('Notes folder')}</Text>
-      <Flex align="center" gap="xs" wrap="wrap">
-        {folder && (
-          <Text size="xs" truncate="start" maw={420} title={folder}>
-            <bdi>{folder}</bdi>
-          </Text>
-        )}
-        <Button
-          size="xs"
-          variant="light"
-          onClick={async () => {
-            const res = await notesFolder.choose()
-            if (!res.canceled) setSettings({ notesFolder: res.path })
-          }}
-        >
-          {folder ? t('Change folder') : t('Choose a folder')}
-        </Button>
-        {folder && (
-          <Button size="xs" variant="subtle" color="gray" onClick={() => setSettings({ notesFolder: undefined })}>
-            {t('Stop using it')}
-          </Button>
-        )}
-      </Flex>
-      <Text size="xs" c="chatbox-tertiary">
-        {t(
-          'A folder with .md and .txt files (for example an iA Writer library) becomes a second list on the Notes page, next to the notes kept in Rebox. Rebox only reads, edits and creates note files there; deleting moves a note to the trash. The files stay yours.'
-        )}
-      </Text>
-    </Stack>
-  )
-}
+const folderWords = (t: (key: string) => string) => ({
+  none: t('Not chosen'),
+  choose: t('Choose a folder'),
+  change: t('Change folder'),
+  stop: t('Stop using it'),
+})
 
-/** The books folder: chosen here, its EPUB books are listed on the Books page (off until a folder is chosen) */
-function BooksFolderSetting() {
+/** A number of the model with a slider as wide as the page */
+const Parameter: FC<{ name: string; more: string | null; children: ReactNode }> = ({ name, more, children }) => (
+  <Stack gap="xxs" mt="sm">
+    <Flex align="center" gap="xs">
+      <Text size="sm">{name}</Text>
+      <Tooltip
+        label={more}
+        withArrow
+        maw={320}
+        className="!whitespace-normal"
+        zIndex={3000}
+        events={{ hover: true, focus: true, touch: true }}
+      >
+        <ScalableIcon icon={IconInfoCircle} size={16} className="text-chatbox-tint-tertiary" />
+      </Tooltip>
+    </Flex>
+    {children}
+  </Stack>
+)
+
+const PictureRow: FC<{
+  name: string
+  /** the name it is stored under */
+  fileKey: string
+  stored?: string
+  onChange: (key: string | undefined) => void
+  /** what it looks like now */
+  children: ReactNode
+}> = ({ name, fileKey, stored, onChange, children }) => {
   const { t } = useTranslation()
-  const folder = useSettingsStore((s) => s.booksFolder)
-  const setSettings = useSettingsStore((s) => s.setSettings)
   return (
-    <Stack gap={6}>
-      <Text size="sm">{t('Books folder')}</Text>
-      <Flex align="center" gap="xs" wrap="wrap">
-        {folder && (
-          <Text size="xs" truncate="start" maw={420} title={folder}>
-            <bdi>{folder}</bdi>
-          </Text>
-        )}
-        <Button
-          size="xs"
-          variant="light"
-          onClick={async () => {
-            const res = await books.chooseFolder()
-            if (!res.canceled) setSettings({ booksFolder: res.path })
-          }}
-        >
-          {folder ? t('Change folder') : t('Choose a folder')}
-        </Button>
-        {folder && (
-          <Button size="xs" variant="subtle" color="gray" onClick={() => setSettings({ booksFolder: undefined })}>
-            {t('Stop using it')}
+    <OtherRow name={name} more={t('Support jpg or png file smaller than 5MB')}>
+      <Flex align="center" gap="xs">
+        {children}
+        {stored && (
+          <Button size="xs" variant="subtle" color="chatbox-gray" onClick={() => onChange(undefined)}>
+            {t('Remove')}
           </Button>
         )}
+        <FileButton
+          accept="image/png,image/jpeg"
+          onChange={(file) => {
+            if (!file) return
+            if (file.size > MAX_IMAGE_SIZE) {
+              addToast(t('Support jpg or png file smaller than 5MB'))
+              return
+            }
+            const key = StorageKeyGenerator.picture(fileKey)
+            handleImageInputAndSave(
+              file,
+              key,
+              () => onChange(key),
+              (k, v) => storage.setBlob(k, v)
+            )
+          }}
+        >
+          {(props) => (
+            <Button {...props} size="xs" variant="light">
+              {t('Upload')}
+            </Button>
+          )}
+        </FileButton>
       </Flex>
-      <Text size="xs" c="chatbox-tertiary">
-        {t(
-          'The EPUB and PDF books of this folder (and of its folders) are listed on the Books page. Rebox only reads them. The files stay yours.'
-        )}
-      </Text>
-    </Stack>
+    </OtherRow>
   )
 }

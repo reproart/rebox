@@ -12,9 +12,9 @@ import {
   Text,
   Textarea,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core'
 import { chatSessionSettings, pictureSessionSettings } from '@shared/defaults'
-import { NARROW_WIDTH_DEFAULT, NARROW_WIDTH_MAX, NARROW_WIDTH_MIN } from '@shared/narrow-width'
 import {
   createMessage,
   isChatSession,
@@ -31,6 +31,7 @@ import {
 } from '@shared/utils/google-thinking'
 import { IconInfoCircle, IconTrash, IconUpload } from '@tabler/icons-react'
 import { pick } from 'lodash'
+import { useLocation } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
@@ -43,6 +44,7 @@ import SliderWithInput from '@/components/common/SliderWithInput'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
 import ImageStyleSelect from '@/components/ImageStyleSelect'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { navigateToSettings } from '@/modals/Settings'
 import { trackingEvent } from '@/packages/event'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
@@ -51,7 +53,6 @@ import { threadNameAfterRename } from '@/utils/session-utils'
 import { getSessionMeta, mergeSettings } from '@/stores/sessionHelpers'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
-import { uiStore } from '@/stores/uiStore'
 import { getMessageText } from '../../shared/utils/message'
 
 const SessionSettingsModal = NiceModal.create(
@@ -59,6 +60,10 @@ const SessionSettingsModal = NiceModal.create(
     const modal = useModal()
     const { t } = useTranslation()
     const isSmallScreen = useIsSmallScreen()
+    // the settings of the app are opened from here: this window steps aside and comes back with what was typed in it
+    const location = useLocation()
+    const settingsOpen =
+      !!(location.search as { settings?: string }).settings || location.pathname.startsWith('/settings')
 
     const [editingData, setEditingData] = useState<Session | null>(session || null)
     useEffect(() => {
@@ -81,19 +86,6 @@ const SessionSettingsModal = NiceModal.create(
         setSystemPrompt(systemMessage ? getMessageText(systemMessage) : '')
       }
     }, [session])
-
-    // of the whole app, not of this chat: kept here and applied with "Save" like the rest of the dialog
-    const [hideSidebar, setHideSidebar] = useState(false)
-    const [clickPaging, setClickPaging] = useState(true)
-    const [wideText, setWideText] = useState(false)
-    const [narrowWidth, setNarrowWidth] = useState(NARROW_WIDTH_DEFAULT)
-    useEffect(() => {
-      if (!modal.visible) return
-      setHideSidebar(uiStore.getState().hideSidebarAfterChoice)
-      setClickPaging(settingsStore.getState().readerClickPaging !== false)
-      setWideText(uiStore.getState().widthFull)
-      setNarrowWidth(uiStore.getState().narrowWidth)
-    }, [modal.visible])
 
     const onReset = (event: React.MouseEvent) => {
       event.stopPropagation()
@@ -149,13 +141,6 @@ const SessionSettingsModal = NiceModal.create(
         return
       }
 
-      uiStore.getState().setHideSidebarAfterChoice(hideSidebar)
-      uiStore.getState().setWidthFull(wideText)
-      uiStore.getState().setNarrowWidth(narrowWidth)
-      if (clickPaging !== (settingsStore.getState().readerClickPaging !== false)) {
-        settingsStore.getState().setSettings({ readerClickPaging: clickPaging })
-      }
-
       if (!disableAutoSave) {
         void updateSession(editingData.id, (s) => {
           const merged = {
@@ -181,7 +166,7 @@ const SessionSettingsModal = NiceModal.create(
 
     return (
       <AdaptiveModal
-        opened={modal.visible}
+        opened={modal.visible && !settingsOpen}
         onClose={() => {
           modal.resolve()
           modal.hide()
@@ -194,7 +179,7 @@ const SessionSettingsModal = NiceModal.create(
         trapFocus={false}
         // fullWidth
       >
-        <div style={{ maxHeight: '60vh', overflowY: 'auto', overflowX: 'hidden' }}>
+        <div style={{ maxHeight: '60vh', overflowY: 'auto', overflowX: 'hidden', paddingRight: 12 }}>
           <Stack>
             <FileButton
               accept="image/png,image/jpeg"
@@ -211,10 +196,10 @@ const SessionSettingsModal = NiceModal.create(
               }}
             >
               {(props) => (
-                <Flex justify="center">
-                  <Flex className="relative">
+                <Flex align="flex-end" gap="md">
+                  <Flex className="relative flex-none">
                     <AssistantAvatar
-                      size={isSmallScreen ? 64 : 80}
+                      size={56}
                       avatarKey={editingData.assistantAvatarKey}
                       picUrl={editingData.picUrl}
                       sessionType={editingData.type}
@@ -237,22 +222,21 @@ const SessionSettingsModal = NiceModal.create(
                       </ActionIcon>
                     )}
                   </Flex>
+                  <Stack gap="xs" flex={1}>
+                    <Text fw={700}>{t('Name')}</Text>
+                    <Input
+                      placeholder={t('Name')}
+                      autoFocus={!isSmallScreen}
+                      value={editingData.name}
+                      onChange={(e) => setEditingData({ ...editingData, name: e.target.value })}
+                      classNames={{
+                        input: '!text-chatbox-tint-primary',
+                      }}
+                    />
+                  </Stack>
                 </Flex>
               )}
             </FileButton>
-
-            <Stack gap="xs">
-              <Text fw={700}>{t('Name')}</Text>
-              <Input
-                placeholder={t('Name')}
-                autoFocus={!isSmallScreen}
-                value={editingData.name}
-                onChange={(e) => setEditingData({ ...editingData, name: e.target.value })}
-                classNames={{
-                  input: '!text-chatbox-tint-primary',
-                }}
-              />
-            </Stack>
 
             <Textarea
               label={t('Instruction (System Prompt)')}
@@ -304,15 +288,9 @@ const SessionSettingsModal = NiceModal.create(
             </Stack>
 
             <Stack gap="xs">
-              <Text fw={600}>{t('Background Settings')}</Text>
-              <Flex
-                align="center"
-                gap="sm"
-                wrap="wrap"
-                className="p-sm border border-solid border-chatbox-border-primary rounded-md"
-              >
+              <Flex align="center" gap="sm" wrap="wrap">
                 <Flex align="center" gap="xxs">
-                  <Text>{t('Background Image')}</Text>
+                  <Text fw={700}>{t('Background Image')}</Text>
                   <Tooltip
                     label={t('Support jpg or png file smaller than 5MB. Overrides global background when set.')}
                     withArrow
@@ -380,61 +358,15 @@ const SessionSettingsModal = NiceModal.create(
                 ) : null}
               </Flex>
             </Stack>
-
-            <Stack gap="xs">
-              <Text fw={600}>{t('Interface (all chats)')}</Text>
-              <Box p="sm" className="border border-solid border-chatbox-border-primary rounded-md">
-                <Switch
-                  label={t('Hide the sidebar after choosing an item in it')}
-                  labelPosition="left"
-                  styles={{ body: { justifyContent: 'space-between' } }}
-                  checked={hideSidebar}
-                  onChange={(e) => setHideSidebar(e.currentTarget.checked)}
-                  data-testid="hide-sidebar-after-choice"
-                />
-                <Switch
-                  mt="sm"
-                  label={t('Turn pages by a click on the empty field')}
-                  labelPosition="left"
-                  styles={{ body: { justifyContent: 'space-between' } }}
-                  checked={clickPaging}
-                  onChange={(e) => setClickPaging(e.currentTarget.checked)}
-                  data-testid="click-paging"
-                />
-                <Switch
-                  mt="sm"
-                  label={t('Wide text in chats and notes')}
-                  labelPosition="left"
-                  styles={{ body: { justifyContent: 'space-between' } }}
-                  checked={wideText}
-                  onChange={(e) => setWideText(e.currentTarget.checked)}
-                  data-testid="wide-text"
-                />
-                <Flex align="center" justify="space-between" mt="sm">
-                  <Text size="sm">{t('Width of the narrow text')}</Text>
-                  <Text size="sm" c="chatbox-tertiary" data-testid="narrow-width-value">
-                    {narrowWidth}%
-                  </Text>
-                </Flex>
-                <Slider
-                  mt={4}
-                  mb="xs"
-                  min={NARROW_WIDTH_MIN}
-                  max={NARROW_WIDTH_MAX}
-                  step={5}
-                  marks={[{ value: NARROW_WIDTH_DEFAULT }]}
-                  label={(value) => `${value}%`}
-                  value={narrowWidth}
-                  onChange={setNarrowWidth}
-                  aria-label={t('Width of the narrow text') ?? 'Width of the narrow text'}
-                  data-testid="narrow-width"
-                />
-              </Box>
-            </Stack>
           </Stack>
         </div>
 
         <AdaptiveModal.Actions>
+          <UnstyledButton onClick={() => navigateToSettings('/chat')} className="mr-auto self-center">
+            <Text size="xs" c="chatbox-tertiary" className="hover:underline">
+              {t('Text width and the look of all chats')}
+            </Text>
+          </UnstyledButton>
           <AdaptiveModal.CloseButton onClick={onCancel} />
           <Button onClick={onSave}>{t('Save')}</Button>
         </AdaptiveModal.Actions>
