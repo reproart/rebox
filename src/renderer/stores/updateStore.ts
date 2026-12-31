@@ -19,6 +19,8 @@ interface UpdateState {
   /** null when the release has no build for this platform */
   assetName: string | null
   assetSize: number | null
+  /** the build has no checksum, so only the release page is offered */
+  unverified: boolean
   installMode: UpdateInstallMode | null
 }
 
@@ -43,6 +45,7 @@ export const useUpdateStore = create<UpdateState & UpdateActions>((set, get) => 
   releaseUrl: null,
   assetName: null,
   assetSize: null,
+  unverified: false,
   installMode: null,
 
   dismiss() {
@@ -66,6 +69,7 @@ export function applyUpdateAvailable(data: UpdateAvailablePayload) {
     releaseUrl: data.releaseUrl,
     assetName: data.assetName ?? null,
     assetSize: data.assetSize ?? null,
+    unverified: data.unverified === true,
     installMode: data.installMode,
     ...(keepStatus ? {} : { status: 'available', progress: 0, error: null }),
   })

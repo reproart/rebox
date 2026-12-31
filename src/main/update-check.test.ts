@@ -94,6 +94,17 @@ describe('pickAsset', () => {
 })
 
 describe('findUpdate', () => {
+  it('offers no download for a build without a checksum, and says why', () => {
+    for (const digest of [undefined, null, '', 'sha512:ab', 'sha256:', 'sha256:short']) {
+      const bare = release('v0.1.6')
+      bare.assets = bare.assets.map((a) => ({ ...a, digest }))
+      const info = findUpdate([bare], '0.0.1', { beta: false, kind: 'deb', arch: 'arm64' })
+      expect(info?.asset, String(digest)).toBeUndefined()
+      expect(info?.unverified, String(digest)).toBe(true)
+      expect(info?.releaseUrl).toBe(bare.html_url)
+    }
+  })
+
   it('describes the release and the asset with its sha256', () => {
     expect(findUpdate([release('v0.1.6')], '0.1.5', { beta: false, kind: 'deb', arch: 'arm64' })).toEqual({
       version: '0.1.6',
@@ -153,7 +164,7 @@ describe('downloadAsset', () => {
 
   it('rejects a truncated download', async () => {
     await expect(
-      downloadAsset(fetchOk, asset({ size: content.length + 1, sha256: undefined }), path.join(dir, 'x'), () => {})
+      downloadAsset(fetchOk, asset({ size: content.length + 1 }), path.join(dir, 'x'), () => {})
     ).rejects.toThrow(/incomplete/)
   })
 

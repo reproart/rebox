@@ -12,6 +12,8 @@ export interface UpdateAvailablePayload {
   /** absent when the release has no build for this platform: then only the release page helps */
   assetName?: string
   assetSize?: number
+  /** there is a build, but GitHub gave no checksum for it: Rebox does not install it itself */
+  unverified?: boolean
   installMode: UpdateInstallMode
 }
 

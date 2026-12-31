@@ -37,7 +37,8 @@ export interface UpdateAsset {
   name: string
   url: string
   size: number
-  sha256?: string
+  /** what the download must match; a file GitHub gives no checksum for is never an asset to install */
+  sha256: string
 }
 
 export interface UpdateInfo {
@@ -45,6 +46,8 @@ export interface UpdateInfo {
   releaseUrl: string
   notes: string
   asset?: UpdateAsset
+  /** there is a build for this computer, but without a checksum: only the release page is offered */
+  unverified?: boolean
 }
 
 function parseVersion(v: string) {
@@ -115,12 +118,15 @@ export function findUpdate(
   const release = pickRelease(releases, current, opts.beta)
   if (!release) return null
   const asset = pickAsset(release.assets ?? [], opts.kind, opts.arch)
-  const sha256 = asset?.digest?.startsWith('sha256:') ? asset.digest.slice('sha256:'.length) : undefined
+  const sha256 = /^sha256:([0-9a-f]{64})$/i.exec(asset?.digest ?? '')?.[1].toLowerCase()
   return {
     version: release.tag_name.replace(/^v/, ''),
     releaseUrl: release.html_url,
     notes: release.body ?? '',
-    asset: asset && { name: asset.name, url: asset.browser_download_url, size: asset.size, sha256 },
+    ...(asset && sha256
+      ? { asset: { name: asset.name, url: asset.browser_download_url, size: asset.size, sha256 } }
+      : {}),
+    ...(asset && !sha256 ? { unverified: true } : {}),
   }
 }
 
@@ -148,7 +154,7 @@ export async function downloadAsset(
   onProgress: (p: DownloadProgress) => void,
   init?: RequestInit
 ): Promise<void> {
-  if (asset.sha256 && (await fileSha256(dest).catch(() => null)) === asset.sha256) {
+  if ((await fileSha256(dest).catch(() => null)) === asset.sha256) {
     onProgress({ percent: 100, transferred: asset.size, total: asset.size, bytesPerSecond: 0 })
     return
   }
@@ -184,7 +190,7 @@ export async function downloadAsset(
     if (asset.size && transferred !== asset.size) {
       throw new Error(`Download incomplete: got ${transferred} of ${asset.size} bytes`)
     }
-    if (asset.sha256 && hash.digest('hex') !== asset.sha256) {
+    if (hash.digest('hex') !== asset.sha256) {
       throw new Error('Downloaded file is corrupted (sha256 mismatch)')
     }
   } catch (e) {

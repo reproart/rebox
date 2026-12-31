@@ -124,6 +124,7 @@ function DesktopUpdateSection() {
   const updateVersion = useUpdateStore((s) => s.version)
   const assetName = useUpdateStore((s) => s.assetName)
   const assetSize = useUpdateStore((s) => s.assetSize)
+  const unverified = useUpdateStore((s) => s.unverified)
   const installMode = useUpdateStore((s) => s.installMode)
   const error = useUpdateStore((s) => s.error)
 
@@ -168,8 +169,17 @@ function DesktopUpdateSection() {
             leftSection={<ScalableIcon icon={IconDownload} size={14} />}
             onClick={downloadUpdate}
           >
-            {`${t('Download')} v${updateVersion}${assetName && assetSize ? ` (${formatSize(assetSize)})` : ''}`}
+            {assetName
+              ? `${t('Download')} v${updateVersion}${assetSize ? ` (${formatSize(assetSize)})` : ''}`
+              : `${t('Open releases page')} (v${updateVersion})`}
           </Button>
+          {unverified && (
+            <Text size="xs" c="chatbox-warning" ta="right" maw={280}>
+              {t(
+                'This release came without a checksum, so Rebox does not download and install it itself. Check it on its page.'
+              )}
+            </Text>
+          )}
           <Anchor size="xs" c="chatbox-tertiary" onClick={openReleasePage}>
             {t("What's new")}
           </Anchor>

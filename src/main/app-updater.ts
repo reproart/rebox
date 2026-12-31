@@ -36,7 +36,8 @@ function installMode(kind: PackageKind): UpdateInstallMode {
  * Upstream's electron-updater pulled from chatboxai.app servers and would replace this build
  * with the upstream app, so Rebox checks GitHub itself: on startup and once a day when
  * "Automatic updates" is on, or from the About page. Nothing is downloaded without a click;
- * the download is checked against the sha256 GitHub publishes for every asset.
+ * the download is checked against the sha256 GitHub publishes for every asset, and a release without one is not
+ * downloaded here at all: the user gets its page instead.
  */
 export class AppUpdater {
   private readonly kind = packageKind()
@@ -83,6 +84,7 @@ export class AppUpdater {
       notes: info.notes,
       assetName: info.asset?.name,
       assetSize: info.asset?.size,
+      unverified: info.unverified,
       installMode: this.mode,
     }
   }
