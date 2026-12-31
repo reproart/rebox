@@ -165,7 +165,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
         },
       }),
       [REACTION_TEST_TOOL]: tool({
-        description: `Run a reaction's scripts on a sample message, without the model, without sending or publishing anything and without keeping the state; shows what each step gives, the topics the scripts got, and what would be refused (a topic not allowed, or one that starts a reaction). Pass the scripts (a draft), or the id of an existing reaction. The topics read are their current values, taken from the broker; topics overrides some (an empty text: no value). given names those that were not real, note says when some could not be read. For a hysteresis or a counter give state and a series of messages (then).\n\n${PRE_SCRIPT_HELP}\n\n${POST_SCRIPT_HELP}`,
+        description: `Run a reaction's scripts on a sample message, without the model, without sending or publishing anything and without keeping the state; shows what each step gives, the topics the scripts got, and what would be refused (a topic not allowed, or one that starts a reaction). Pass the scripts (a draft), or the id of an existing reaction. The topics read are their current values, taken from the broker; topics overrides some (an empty text: no value). given names those that were not real, note says when some could not be read. For a hysteresis or a counter give state and a series of messages (more).\n\n${PRE_SCRIPT_HELP}\n\n${POST_SCRIPT_HELP}`,
         inputSchema: z.object({
           id: z.string().optional().describe('An existing reaction to test (its scripts and current state)'),
           topic: z.string().optional().describe('The topic filter of the draft'),
@@ -196,7 +196,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
             .record(z.string(), z.unknown())
             .optional()
             .describe('What state holds at the start; by default empty, or that of the existing reaction'),
-          then: z
+          more: z
             .array(z.object({ topic: z.string().optional(), payload: z.string() }))
             .max(19)
             .optional()
@@ -215,7 +215,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
           reads?: string[]
           topics?: TestSample['topics']
           state?: Record<string, unknown>
-          then?: { topic?: string; payload: string }[]
+          more?: { topic?: string; payload: string }[]
           mqtt_topic?: string
         }) => {
           let draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'> = {
@@ -245,7 +245,7 @@ export function getReactionsToolSet(access: ReactionsAccess) {
             ...(a.id ? { id: a.id } : {}),
             ...(a.topics ? { topics: a.topics } : {}),
             ...(a.state ? { state: a.state } : {}),
-            ...(a.then?.length ? { then: a.then } : {}),
+            ...(a.more?.length ? { more: a.more } : {}),
           })
           return { steps: result }
         },

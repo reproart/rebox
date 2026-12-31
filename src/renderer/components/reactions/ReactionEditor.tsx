@@ -106,7 +106,7 @@ export function ReactionEditor(props: {
       setSteps(
         await reactionsApi.test(
           { topic, reads: readList, pre, prompt, post, delivery: input.delivery },
-          { topic: concrete, payload: first, id: r?.id, state, then: more.map((payload) => ({ payload })) }
+          { topic: concrete, payload: first, id: r?.id, state, more: more.map((payload) => ({ payload })) }
         )
       )
     } finally {

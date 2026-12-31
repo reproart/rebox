@@ -39,7 +39,7 @@ export interface TestSample {
   state?: Record<string, unknown>
   topics?: Record<string, string | { payload: string; retained?: boolean; age_seconds?: number }>
   /** more messages after the first, each with the state the one before left */
-  then?: { topic?: string; payload: string }[]
+  more?: { topic?: string; payload: string }[]
 }
 
 export interface TestStep {

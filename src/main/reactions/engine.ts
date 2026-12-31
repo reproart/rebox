@@ -100,7 +100,7 @@ export interface TestSample {
   state?: Record<string, unknown>
   answer?: string
   topics?: Record<string, GivenTopic>
-  then?: { topic?: string; payload: string }[]
+  more?: { topic?: string; payload: string }[]
   /** values read from the broker for this test */
   live?: ReadonlyMap<string, TopicValue>
   note?: string
@@ -377,7 +377,7 @@ export class ReactionEngine {
    * state: what the editor's "Test" and the model's reaction_test show. The model is not asked: `answer` stands in
    * for its answer (by default, what the pre script gave). The topics it reads are the ones kept now (`live` adds
    * those of a draft, which nothing reads yet), with `sample.topics` over them (an empty text removes one). What it
-   * would publish is checked as a real run checks it. `sample.then`: more messages after the first, one after
+   * would publish is checked as a real run checks it. `sample.more`: more messages after the first, one after
    * another, each with the state the one before left, for a hysteresis or a counter.
    */
   async test(reaction: TestDraft, sample: TestSample): Promise<TestStep[]> {
@@ -394,7 +394,7 @@ export class ReactionEngine {
         given.add(name)
       }
     }
-    const messages = [{ topic: sample.topic, payload: sample.payload }, ...(sample.then ?? [])].slice(
+    const messages = [{ topic: sample.topic, payload: sample.payload }, ...(sample.more ?? [])].slice(
       0,
       TEST_MESSAGES_MAX
     )

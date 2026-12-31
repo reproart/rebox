@@ -346,7 +346,7 @@ describe('a test run', () => {
       topic: 'home/temp',
       payload: '21',
       state: { on: true },
-      then: [{ payload: '23' }, { payload: '21' }, { payload: '19' }],
+      more: [{ payload: '23' }, { payload: '21' }, { payload: '19' }],
     })
     expect(steps.filter((s) => s.step === 'pre').map((s) => [s.message, s.result])).toEqual([
       [1, 'ON'],

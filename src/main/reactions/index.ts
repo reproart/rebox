@@ -403,9 +403,9 @@ export function initReactions(deps: {
       ...(sample?.id ? { id: String(sample.id) } : {}),
       ...(topics ? { topics } : {}),
       ...(state ? { state } : {}),
-      ...(Array.isArray(sample?.then)
+      ...(Array.isArray(sample?.more)
         ? {
-            then: sample.then.map((m) => ({
+            more: sample.more.map((m) => ({
               topic: m?.topic ? String(m.topic) : undefined,
               payload: String(m?.payload ?? ''),
             })),
