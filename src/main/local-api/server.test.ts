@@ -52,7 +52,9 @@ function call(
       },
       (res) => {
         let text = ''
-        res.on('data', (c) => (text += c))
+        res.on('data', (c) => {
+          text += c
+        })
         res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null }))
       }
     )

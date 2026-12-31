@@ -307,12 +307,15 @@ async function sameFile(a: string, b: string): Promise<boolean> {
 
 /** Text safe as a file name on every system: no separators or reserved marks, no dots in front, cut at `max` */
 export function safeTitle(text: string, max: number): string {
-  return text
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[.\s]+/, '')
-    .slice(0, max)
-    .trim()
+  return (
+    text
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is taken out
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[.\s]+/, '')
+      .slice(0, max)
+      .trim()
+  )
 }
 
 /** A file name for a note: its first line without Markdown marks and #tags, safe on every system */

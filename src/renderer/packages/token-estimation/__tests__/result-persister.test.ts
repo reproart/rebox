@@ -200,7 +200,11 @@ describe('ResultPersister', () => {
         () =>
           new Promise((resolve) => {
             resolveUpdate = () =>
-              resolve(mockSession as ReturnType<typeof chatStore.updateMessagesOfAllChapters> extends Promise<infer T> ? T : never)
+              resolve(
+                mockSession as ReturnType<typeof chatStore.updateMessagesOfAllChapters> extends Promise<infer T>
+                  ? T
+                  : never
+              )
           }) as ReturnType<typeof chatStore.updateMessagesOfAllChapters>
       )
 

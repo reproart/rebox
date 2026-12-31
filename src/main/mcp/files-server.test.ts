@@ -131,7 +131,14 @@ describe('files MCP server', () => {
 
     const rw = (await connect(true)).client
     const writeTools = (await rw.listTools()).tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)
-    expect(writeTools.sort()).toEqual(['create_directory', 'delete_file', 'edit_file', 'move_file', 'run_script', 'write_file'])
+    expect(writeTools.sort()).toEqual([
+      'create_directory',
+      'delete_file',
+      'edit_file',
+      'move_file',
+      'run_script',
+      'write_file',
+    ])
   })
 
   it('lists, reads and searches', async () => {

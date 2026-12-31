@@ -65,7 +65,12 @@ describe('the scheduler', () => {
   it('does not start a second run while one is going', async () => {
     let release: (o: RunOutcome) => void = () => {}
     const t = setup([{ ...base, nextRunAt: 1 }])
-    t.deps.runTask.mockImplementationOnce(() => new Promise<RunOutcome>((resolve) => (release = resolve)))
+    t.deps.runTask.mockImplementationOnce(
+      () =>
+        new Promise<RunOutcome>((resolve) => {
+          release = resolve
+        })
+    )
     const first = t.scheduler.tick()
     await Promise.resolve()
     await Promise.resolve()

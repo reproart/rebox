@@ -26,6 +26,8 @@
       "test/e2e/**/*.ts",
       "!src/main/mcp/shell-env.cjs",
       "!src/renderer/components/icons/**",
+      "!src/shared/model-registry/snapshot.generated.ts",
+      "!src/main/local-embeddings/reference-vectors-long.json",
       "biome.json",
       "*.config.js",
       "*.config.ts",
@@ -59,7 +61,8 @@
         }
       },
       "nursery": {
-        "noFloatingPromises": "warn"
+        "noFloatingPromises": "warn",
+        "useUniqueElementIds": "off"
       }
     },
     "includes": [

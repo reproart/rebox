@@ -193,14 +193,12 @@ export class ChatboxAIAPIError extends BaseError {
     system_error: {
       name: 'system_error',
       code: 20019,
-      i18nKey:
-        'An error occurred while processing your request. Please try again later.',
+      i18nKey: 'An error occurred while processing your request. Please try again later.',
     },
     unknown: {
       name: 'unknown',
       code: 20020,
-      i18nKey:
-        'An unknown error occurred. Please try again later.',
+      i18nKey: 'An unknown error occurred. Please try again later.',
     },
     model_not_support_web_browsing: {
       name: 'model_not_support_web_browsing',

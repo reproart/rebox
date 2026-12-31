@@ -133,6 +133,7 @@ export function artifactSummary(artifact: Artifact) {
 export function artifactFile(artifact: Artifact): { name: string; mime: string } {
   const base =
     artifact.title
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is taken out
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()

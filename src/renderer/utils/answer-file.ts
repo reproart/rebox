@@ -21,6 +21,7 @@ export function answerFileName(text: string): string {
     .replace(/^[\s>*+-]+/, '') // quote and list marks
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images: their text
     .replace(/[*_`~]/g, '') // emphasis and code marks
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is taken out
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ') // not allowed in a file name
     .replace(/\s+/g, ' ')
     .trim()

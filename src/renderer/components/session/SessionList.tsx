@@ -37,6 +37,15 @@ export interface Props {
   sessionListViewportRef: MutableRefObject<HTMLDivElement | null>
 }
 
+/** The end of the list while more chats are being loaded */
+const LoadingMore = () => (
+  <Flex justify="center" py="xs">
+    <IconLoader2 size={16} className="animate-spin" style={{ color: 'var(--mantine-color-dimmed)' }} />
+  </Flex>
+)
+const WITH_LOADER = { Footer: LoadingMore }
+const NO_FOOTER = {}
+
 export default function SessionList(props: Props) {
   const { sessionMetaList: pagedSessions, fetchNextPage, hasNextPage, isFetchingNextPage } = useSessionList()
   // Rebox: filtered by tags, the list is every chat that has all of them, not the pages loaded so far
@@ -119,19 +128,7 @@ export default function SessionList(props: Props) {
       fetchNextPage()
     }
   }, [filtering, hasNextPage, isFetchingNextPage, fetchNextPage])
-  const virtuosoComponents = useMemo(
-    () =>
-      hasNextPage && !filtering
-        ? {
-            Footer: () => (
-              <Flex justify="center" py="xs">
-                <IconLoader2 size={16} className="animate-spin" style={{ color: 'var(--mantine-color-dimmed)' }} />
-              </Flex>
-            ),
-          }
-        : {},
-    [hasNextPage, filtering]
-  )
+  const virtuosoComponents = hasNextPage && !filtering ? WITH_LOADER : NO_FOOTER
 
   return (
     <>

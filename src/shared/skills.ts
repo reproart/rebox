@@ -64,7 +64,7 @@ export const SCRIPT_ARGS_MAX = 8
 export const SCRIPT_ARG_TYPES = ['string', 'number', 'boolean', 'json'] as const
 const ARG_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/
 
-// eslint-disable-next-line no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is taken out
 const CONTROL = /[\u0000-\u001f\u007f]/g
 
 export function normalizeSkillName(name: string): string {

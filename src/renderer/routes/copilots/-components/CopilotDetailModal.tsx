@@ -99,16 +99,19 @@ export function CopilotDetailModal({ opened, onClose, type, copilot, onUse }: Co
     onClose()
   }, [onClose])
 
-  if (!copilot) return null
-
-  const { name, avatar, picUrl, description, prompt, tags, screenshots, createdAt } = copilot
+  // before the early return: a hook that runs only for some renders breaks the component
   const { providers } = useProviders()
+  const profile = copilot?.profile
   const profileLines = useMemo(() => {
-    const p = copilot.profile
+    const p = profile
     const model = p?.provider ? providers.find((x) => x.id === p.provider) : undefined
     const nick = model?.models?.find((m) => m.modelId === p?.modelId)?.nickname
     return describeProfile(p, t, p?.modelId ? `${model?.name ?? p.provider} · ${nick ?? p.modelId}` : undefined)
-  }, [copilot.profile, providers, t])
+  }, [profile, providers, t])
+
+  if (!copilot) return null
+
+  const { name, avatar, picUrl, description, prompt, tags, screenshots, createdAt } = copilot
 
   const formattedDate = createdAt
     ? new Date(createdAt).toLocaleDateString(i18n.language, {

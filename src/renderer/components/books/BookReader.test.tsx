@@ -108,7 +108,9 @@ describe('BookReader', () => {
     const scroll = screen.getByTestId('book-scroll')
     Object.defineProperty(scroll, 'scrollHeight', { value: 1000 })
     Object.defineProperty(scroll, 'clientHeight', { value: 500 })
-    scroll.scrollTo = ((o: { top: number }) => void (scroll.scrollTop = o.top)) as never
+    scroll.scrollTo = ((o: { top: number }) => {
+      scroll.scrollTop = o.top
+    }) as never
     fireEvent.keyDown(window, { key: 'ArrowDown' })
     expect(scroll.scrollTop).toBe(450)
     fireEvent.keyDown(window, { key: 'ArrowUp' })

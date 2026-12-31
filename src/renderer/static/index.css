@@ -84,16 +84,7 @@ html[data-theme="dark"] {
     background-color: transparent;
     border-radius: 6px;
   }
-  ::scrollbar {
-    width: 6px;
-    height: 6px;
-    background-color: transparent;
-    border-radius: 6px;
-  }
   ::-webkit-scrollbar:hover {
-    background-color: #333333;
-  }
-  ::scrollbar:hover {
     background-color: #333333;
   }
   /* 滚动条上的滑块 */
@@ -136,16 +127,7 @@ html[data-theme="light"] {
     background-color: transparent;
     border-radius: 6px;
   }
-  ::scrollbar {
-    width: 6px;
-    height: 6px;
-    background-color: transparent;
-    border-radius: 6px;
-  }
   ::-webkit-scrollbar:hover {
-    background-color: #f5f5f5;
-  }
-  ::scrollbar:hover {
     background-color: #f5f5f5;
   }
   /* 滚动条上的滑块 */
@@ -179,10 +161,6 @@ html[data-theme="light"] {
   height: 100%;
 
   /* 移动端异形屏的显示问题 */
-  padding-top: env(safe-area-inset-top);
-  padding-right: env(safe-area-inset-right);
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
   padding-top: var(--mobile-safe-area-inset-top, 0px);
   padding-right: var(--mobile-safe-area-inset-right, 0px);
   padding-bottom: var(--mobile-safe-area-inset-bottom, 0px);
@@ -197,9 +175,6 @@ html[data-theme="light"] {
 
 .ToolBar {
   /* 移动端异形屏的显示问题 */
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
   padding-top: var(--mobile-safe-area-inset-top, 0px);
   padding-bottom: var(--mobile-safe-area-inset-bottom, 0px);
   padding-left: var(--mobile-safe-area-inset-left, 0px);
@@ -207,9 +182,6 @@ html[data-theme="light"] {
 
 .ThreadHistoryDrawer {
   /* 移动端异形屏的显示问题 */
-  padding-top: env(safe-area-inset-top);
-  padding-right: env(safe-area-inset-right);
-  padding-bottom: env(safe-area-inset-bottom);
   /* padding-left: env(safe-area-inset-left); */
   padding-top: var(--mobile-safe-area-inset-top, 0px);
   padding-right: var(--mobile-safe-area-inset-right, 0px);
@@ -219,10 +191,6 @@ html[data-theme="light"] {
 
 .Snackbar {
   /* 移动端异形屏的显示问题 */
-  padding-top: env(safe-area-inset-top);
-  padding-right: env(safe-area-inset-right);
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
   padding-top: var(--mobile-safe-area-inset-top, 0px);
   padding-right: var(--mobile-safe-area-inset-right, 0px);
   padding-bottom: var(--mobile-safe-area-inset-bottom, 0px);
@@ -270,16 +238,26 @@ html[data-theme="light"] {
   margin: 1.6em 0 0.7em;
   font-weight: 600;
 }
-.book-text h1 { font-size: 1.7em; }
-.book-text h2 { font-size: 1.4em; }
-.book-text h3 { font-size: 1.2em; }
+.book-text h1 {
+  font-size: 1.7em;
+}
+.book-text h2 {
+  font-size: 1.4em;
+}
+.book-text h3 {
+  font-size: 1.2em;
+}
 .book-text ul,
 .book-text ol {
   margin: 0 0 0.9em;
   padding-left: 1.6em;
 }
-.book-text ul { list-style: disc; }
-.book-text ol { list-style: decimal; }
+.book-text ul {
+  list-style: disc;
+}
+.book-text ol {
+  list-style: decimal;
+}
 .book-text blockquote {
   margin: 0 0 0.9em;
   padding-left: 1em;

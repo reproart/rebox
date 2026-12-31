@@ -28,6 +28,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Errors of the linter and the format. Warnings are not shown, and the order of imports is not asked for:
+      # sorting them would touch most files and stand in the way of taking fixes into the stable line.
+      - name: Lint and format
+        run: |
+          pnpm exec biome lint . --diagnostic-level=error
+          pnpm exec biome format .
       - name: Build (also generates src/renderer/routeTree.gen.ts needed by tests)
         run: pnpm run build
       - name: Unit tests

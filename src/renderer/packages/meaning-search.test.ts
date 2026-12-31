@@ -47,7 +47,9 @@ const run = async (query: string, exclude = new Set<string>(), sessionId?: strin
     exclude,
     sessionId,
     stale: () => false,
-    onResult: (h) => (hits = h),
+    onResult: (h) => {
+      hits = h
+    },
   })
   return { status, found: hits.map((h) => `${h.session.id} ${h.similarity}`), hits }
 }
