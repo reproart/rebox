@@ -2,6 +2,8 @@
 
 > Last updated: 2026-05
 
+> The fixtures of this evaluation were never in this repository, so it runs only for someone who has them. What guards search in Rebox today is the golden set in [eval/rag-golden](../../eval/rag-golden/README.md).
+
 This document records the automated test workflow for the session attachment RAG PoC.
 
 ## What To Validate

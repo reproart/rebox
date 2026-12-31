@@ -17,8 +17,8 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
     },
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['node_modules', 'dist', 'release', '.erb'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'test/integration/**/*.{test,spec}.{ts,tsx}'],
+    exclude: ['**/node_modules/**', 'dist', 'release', '.erb', 'test/integration/model-provider'],
   }
 })
 ```
@@ -126,8 +126,8 @@ if (process.env.NODE_ENV !== 'test') {
 - [x] MCP server communication (Files, Shell, Docs servers and their trust checks: `src/main/mcp`)
 
 ### Low Priority (Extensions)
-- [ ] UI component testing
-- [ ] Electron main process testing
+- [ ] UI component testing (begun: the parts with logic, `*.test.tsx`)
+- [ ] Main process code that needs Electron itself
 - [ ] Platform-specific features
 - [ ] Performance benchmarks
 
@@ -152,22 +152,6 @@ if (process.env.NODE_ENV !== 'test') {
 - Never use `any` type in tests
 - Ensure all mocks match actual type signatures
 - Use type assertions sparingly and correctly
-
-## Migration from Jest
-
-The project has been successfully migrated from Jest to Vitest for better ESM support and modern tooling:
-
-1. **Key Changes**
-   - Replaced Jest configuration with Vitest config
-   - Updated test scripts in package.json
-   - Fixed import issues with `@ai-sdk/provider-utils/test`
-   - Updated test expectations for new data structures
-
-2. **Benefits**
-   - Native ESM support
-   - Faster test execution
-   - Better TypeScript integration
-   - Interactive UI for test debugging
 
 ## Next Steps
 

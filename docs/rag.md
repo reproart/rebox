@@ -1,46 +1,29 @@
-技术方案
+# Search in documents: knowledge bases and large attachments
 
-## 数据流
+There are two indexes, both in the main process, both on libsql. They share the ranking and keep their own tables and workers; joining them was considered and put off (see "Не делать" in [TODO.md](../TODO.md)).
 
-1. 上传文件到目录
-2. 在数据库创建对每个文件预处理 task
-3. 触发 worker 处理 task，work 处理完自动停止，直到下次触发
-4. worker 根据后缀名或 mime type，找到 loader，如果找不到 loader 任务失败，loader 加载文件内容
-5. 根据文件内容调用 embedding，写入 vector store。（vector store 因为需要操作 db 文件，需要在 electron main 层执行，在 renderer 层通过 ipc 调用）
+| | Knowledge base | Large attachment |
+|---|---|---|
+| Code | [knowledge-base](../src/main/knowledge-base) | [session-attachment-rag](../src/main/session-attachment-rag) |
+| What gets in | files the user adds, folders kept up to date | a file attached to a message that is over 256 KB |
+| Embedding model | chosen for the base | the local one only |
+| Tools for the model | [knowledge-base.ts](../src/renderer/packages/model-calls/toolsets/knowledge-base.ts) | [session-attachment-rag.ts](../src/renderer/packages/model-calls/toolsets/session-attachment-rag.ts) |
 
-## 文件读取
+A smaller attachment is not indexed. Up to 500 lines it goes into the message whole; a longer one goes as its first 100 lines, an outline and the tools to read the rest ([context/builder.ts](../src/shared/context/builder.ts)).
 
-根据文件格式，采用不同的 loader
+## How a file gets into a knowledge base
 
-- Mastra MDocument
-  - 文本，markdown，html，json
-- officeparser（免费）
-  - office 类
-- unstructured api（付费用户可用）
-  - 其他
+1. The file is recorded in `kb_file` and waits; a worker takes the files one by one ([file-loaders.ts](../src/main/knowledge-base/file-loaders.ts)).
+2. A parser gives text with headings: the local one ([parsers](../src/main/knowledge-base/parsers), PDF tables and scans in [pdf](../src/main/pdf)) or MinerU, a cloud service the user has to choose.
+3. [chunker.ts](../src/main/knowledge-base/chunker.ts) cuts it by headings into pieces of about 800 characters. Each piece knows its section.
+4. The pieces are embedded and written. On indexing again, the new vectors are written beside the old ones and take their place in one step ([vector-swap.ts](../src/main/knowledge-base/vector-swap.ts)), so search never finds an empty base.
 
-## embedding
+Folders are followed by [source-sync.ts](../src/main/knowledge-base/source-sync.ts) and [source-watch.ts](../src/main/knowledge-base/source-watch.ts).
 
-- vercel ai sdk
+## How a search works
 
-## rerank
+[hybrid-search.ts](../src/main/knowledge-base/hybrid-search.ts): closeness of meaning and BM25 over words, joined by rank. Rank gives the order only; whether a piece is relevant at all is decided by absolute signals, so a question the documents do not cover returns nothing. A find is widened to its whole section when that fits. With a rerank model chosen, the finds are ordered again by it; if it fails, the order stays and the log says so.
 
-- 已实现：知识库设置中选了 rerank 模型后，混合检索的候选会经 `rerank()` 重排（`src/main/knowledge-base/file-loaders.ts`）；重排失败时回退到混合检索的原顺序，只写日志，不提示用户。
+## Checking a change
 
-## vector store
-
-- libsql
-
-## UI
-
-在设置页面添加知识库管理页面，可以列出和创建知识库，每个知识库中可以添加文件，添加后进入待处理、之后存在处理中、处理完或处理失败状态。
-
-## AI 调用知识库
-
-提供一系列 tool 让 AI 来访问知识库，用户可以选中一个知识库，AI 可以使用
-
-# 和目前的系统结合
-
-- settings/provider 页面，对 ProviderModelInfo 类型，增加模型分类：`embedding`，之前的默认分类为 `chat`，只有 `chat` 模型可以选择 `capabilities`
-- 知识库页面可以设置使用的 embedding 和 reranker model，默认使用模型提供方设置里找到第一个可用的
-- main 层的 rag 服务，需要使用 renderer 层的 provider 参数（baseURL 和 apikey、modelId），所以需要在 renderer 层通过 ipc 来初始化 ai sdk 的 model，每次进行知识库操作需要保证初始化已经进行过
+The golden set ([eval/rag-golden](../eval/rag-golden/README.md)) has Russian and English documents and questions with the passage expected. The part by words runs with the ordinary tests, the part with embeddings in the CI job `rag-golden`.
