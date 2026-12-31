@@ -1592,6 +1592,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     hasBlockedSessionRagFiles) &&
                   !generating
                 }
+                aria-label={(generating ? t('Stop generating') : t('Send')) ?? ''}
                 size={32}
                 variant="filled"
                 color={generating ? 'dark' : 'chatbox-brand'}
@@ -1870,7 +1871,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 {featureFlags.mcp && (
                   <MCPMenu>
                     {(enabledTools) => (
-                      <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
+                      <UnstyledButton
+                        aria-label={t('Tools') ?? ''}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+                      >
                         <IconHammer
                           size={toolbarIconSize}
                           strokeWidth={1.5}
@@ -1900,7 +1904,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     selectedZimBooks={zimBooks.map((b) => b.id)}
                     onToggleZimBook={handleZimBookToggle}
                   >
-                    <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
+                    <UnstyledButton
+                      aria-label={t('Knowledge Base') ?? ''}
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+                    >
                       <IconVocabulary
                         size={toolbarIconSize}
                         strokeWidth={1.5}
@@ -1928,6 +1935,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
                 <Tooltip label={t('Web Search')} position="top" withArrow disabled={isSmallScreen}>
                   <UnstyledButton
+                    aria-label={t('Web Search') ?? ''}
+                    aria-pressed={webBrowsingMode}
                     onClick={() => {
                       setWebBrowsingMode(!webBrowsingMode)
                       dom.focusMessageInput()
@@ -1961,6 +1970,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       setSecondPassNext(!secondPassNext)
                       dom.focusMessageInput()
                     }}
+                    aria-label={t('Second pass') ?? ''}
                     aria-pressed={secondPassNext}
                     className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
                   >
@@ -1976,6 +1986,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   (showRollbackThreadButton ? (
                     <Tooltip label={t('Rollback Chapter')} position="top" withArrow>
                       <UnstyledButton
+                        aria-label={t('Rollback Chapter') ?? ''}
                         onClick={rollbackThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
                       >
@@ -1989,6 +2000,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   ) : (
                     <Tooltip label={t('New Chapter')} position="top" withArrow>
                       <UnstyledButton
+                        aria-label={t('New Chapter') ?? ''}
                         onClick={startNewThread}
                         disabled={!onStartNewThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
@@ -2001,6 +2013,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 {!isSmallScreen && (
                   <Tooltip label={t('Conversation Settings')} position="top" withArrow>
                     <UnstyledButton
+                      aria-label={t('Conversation Settings') ?? ''}
                       onClick={onClickSessionSettings}
                       disabled={!onClickSessionSettings}
                       className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
@@ -2027,7 +2040,10 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                     }}
                   >
                     <Menu.Target>
-                      <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
+                      <UnstyledButton
+                        aria-label={t('More') ?? ''}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+                      >
                         <IconSettings size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Menu.Target>
@@ -2114,6 +2130,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         }}
                       >
                         <UnstyledButton
+                          aria-label={`${t('Select Model')}: ${modelSelectorDisplayText}`}
                           className={cn(
                             'flex min-w-0 max-w-full items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors',
                             !model && 'animate-pulse bg-blue-500/20'
@@ -2209,7 +2226,10 @@ const AttachmentMenu: React.FC<{
       }}
     >
       <Menu.Target>
-        <UnstyledButton className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors">
+        <UnstyledButton
+          aria-label={t('Attach a file, image or link')}
+          className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
+        >
           <IconCirclePlus size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
         </UnstyledButton>
       </Menu.Target>
