@@ -1,5 +1,5 @@
 import type { Message, MessageToolCallPart } from '@shared/types'
-import { type FC, useState } from 'react'
+import { type FC, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatElapsedTime } from '@/hooks/useThinkingTimer'
 import { getToolName } from '@/packages/tools'
@@ -26,7 +26,9 @@ export const ActivityGroupUI: FC<{
   /** the group is the last thing of the reply, which is still being written */
   live: boolean
   onCopyReasoningContent: (content: string) => (e: React.MouseEvent<HTMLButtonElement>) => void
-}> = ({ group, message, live, onCopyReasoningContent }) => {
+  /** a last line among the opened steps */
+  footer?: ReactNode
+}> = ({ group, message, live, onCopyReasoningContent, footer }) => {
   const { t } = useTranslation()
   const summary = summarizeActivity(group.items)
   const running = live && (message.generating ?? false)
@@ -64,6 +66,7 @@ export const ActivityGroupUI: FC<{
             onCopyReasoningContent={onCopyReasoningContent}
           />
         ))}
+        {footer}
       </div>
     </QuietRow>
   )

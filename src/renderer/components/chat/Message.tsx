@@ -9,6 +9,7 @@ import {
   IconBug,
   IconCode,
   IconCopy,
+  IconEye,
   IconDotsVertical,
   IconInfoCircle,
   IconMarkdown,
@@ -66,6 +67,7 @@ import { ActivityGroupUI } from '../message-parts/ActivityGroup'
 import { groupContentParts } from '../message-parts/group-parts'
 import { ReasoningContentUI, ToolCallPartUI, WebSearchGroupUI } from '../message-parts/ToolCallPartUI'
 import { MessageAttachmentGrid } from './MessageAttachmentGrid'
+import { WhatModelSaw } from '../message-parts/WhatModelSaw'
 import MessageErrTips from './MessageErrTips'
 import MessageStatuses from './MessageLoading'
 
@@ -121,6 +123,8 @@ const _Message: FC<Props> = (props) => {
 
   const [previewArtifact, setPreviewArtifact] = useState(autoPreviewArtifacts)
   const [shouldThrowError, setShouldThrowError] = useState(false)
+  // "What the model saw" is not on the screen until it is asked for from the menu
+  const [showSeen, setShowSeen] = useState(false)
 
   const contentLength = useMemo(() => {
     return getMessageText(msg).length
@@ -390,6 +394,7 @@ const _Message: FC<Props> = (props) => {
   const contentParts = msg.contentParts || []
 
   const groupedContentParts = useMemo(() => groupContentParts(contentParts), [contentParts])
+  const lastActivityGroup = groupedContentParts.findLastIndex((item) => item.type === 'activity_group')
 
   const CollapseButton = (
     <span
@@ -458,6 +463,9 @@ const _Message: FC<Props> = (props) => {
         icon: IconQuoteFilled,
         onClick: quoteMsg,
       },
+      ...(msg.seen && !msg.generating
+        ? [{ text: t('What the model saw'), icon: IconEye, onClick: () => setShowSeen((v) => !v) }]
+        : []),
       { divider: true },
       ...(msg.role === 'assistant' && platform.type === 'mobile'
         ? [
@@ -560,6 +568,11 @@ const _Message: FC<Props> = (props) => {
                     message={msg}
                     live={index === groupedContentParts.length - 1}
                     onCopyReasoningContent={onCopyReasoningContent}
+                    footer={
+                      index === lastActivityGroup && msg.seen && !msg.generating ? (
+                        <WhatModelSaw message={msg} />
+                      ) : undefined
+                    }
                   />
                 ) : 'parts' in item && item.type === 'web_search_group' ? (
                   <WebSearchGroupUI key={`web-search-group-${msg.id}-${index}`} parts={item.parts} />
@@ -660,6 +673,7 @@ const _Message: FC<Props> = (props) => {
             onReport={platform.type === 'mobile' ? onReport : undefined}
           />
         )}
+        {showSeen && msg.seen && <WhatModelSaw message={msg} onClose={() => setShowSeen(false)} />}
         <MessageErrTips
           msg={msg}
           onRetry={msg.role === 'assistant' ? handleRefresh : undefined}

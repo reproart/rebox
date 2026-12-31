@@ -260,6 +260,26 @@ export const CopilotCallSchema = z.object({
   skills: z.array(SkillSchema).optional().catch(undefined),
 })
 
+export const RequestSummarySchema = z.object({
+  messages: z.number(),
+  /** messages of the chapter that did not go */
+  leftOut: z.number(),
+  /** the earlier part went as the summary of a compaction */
+  summarized: z.boolean().optional(),
+  /** messages of the previous chapter that went along */
+  carried: z.number().optional(),
+  files: z.array(z.object({ name: z.string(), how: z.enum(['whole', 'beginning', 'search']) })),
+  recall: z.array(z.object({ kind: z.enum(['chat', 'this', 'note']), title: z.string(), ref: z.string().optional() })),
+  /** results of earlier tool calls that went as a note or cut */
+  shortenedResults: z.number(),
+  /** earlier tool calls that did not go */
+  leftOutCalls: z.number(),
+  tools: z.number(),
+  webSearch: z.boolean(),
+  tokens: z.object({ conversation: z.number(), standing: z.number(), once: z.number() }),
+})
+export type RequestSummary = z.infer<typeof RequestSummarySchema>
+
 export const MessageSchema = z.object({
   id: z.string(),
   role: z.nativeEnum(MessageRoleEnum),
@@ -291,6 +311,8 @@ export const MessageSchema = z.object({
   requestOverhead: z.number().optional(),
   // Rebox: ...and the key of the setup it was measured with (requestSetupKey there)
   requestSetup: z.string().optional(),
+  // Rebox: on an answer, what its request held, in numbers and names (see shared/request-summary.ts)
+  seen: RequestSummarySchema.optional().catch(undefined),
   updatedAt: z.number().optional(),
   isSummary: z.boolean().optional(), // Marks message as a compaction summary
   // Rebox: on a user message, the answer to it gets a second pass (a fresh run checks the draft, see shared/second-pass.ts)

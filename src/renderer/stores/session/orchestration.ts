@@ -5,7 +5,8 @@ import { estimateToolCallTokens, roughTokens, toolHistoryFor } from '@shared/con
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
-import { formatRecall, recallAccess } from '@shared/recall'
+import { allowedHits, formatRecall, recallAccess, recallMark } from '@shared/recall'
+import { summarizeRequest } from '@shared/request-summary'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { mergeSkills } from '@shared/skills'
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
@@ -40,6 +41,7 @@ import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
 import { appRecallDeps, findRecall } from '@/packages/recall'
+import { keepRequest } from '@/packages/request-snapshots'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
@@ -215,6 +217,9 @@ export async function orchestrateGeneration(
       oldToolCalls: toolHistory.oldToolCalls,
       maxContextMessageCount: settings.maxContextMessageCount,
     })
+
+    // as it was built: a search for a model without tools rewrites the newest message below
+    const contextSent = promptMsgs
 
     const infoParts: MessageContentParts = []
 
@@ -466,15 +471,41 @@ export async function orchestrateGeneration(
         overheadBySetup: rememberOverhead(state.overheadBySetup, requestSetup, requestOverhead),
       }))
     }
+    // the text of the attachments is in the messages by now, so it is not counted a second time from the files
+    const textTokens = (list: Message[]) =>
+      estimateTokensFromMessages(list.map((m) => ({ ...m, files: undefined, links: undefined })))
+    const conversationTokens = textTokens(contextSent)
     // what this request holds besides the conversation, the part for this message only included
-    const tokensAround = requestOverhead + roughTokens(tailBlock) - roughTokens(standingText)
+    const tokensAround =
+      requestOverhead +
+      roughTokens(tailBlock) -
+      roughTokens(standingText) +
+      Math.max(0, textTokens(promptMsgs) - conversationTokens)
     targetMsg = {
       ...targetMsg,
       cancel: () => controller.abort(),
       // the counter and the automatic compaction read it from the newest answer
       requestOverhead,
       requestSetup,
+      seen: summarizeRequest({
+        chapter: messages.slice(0, targetMsgIx),
+        context: contextSent,
+        toolHistory,
+        readsFiles: model.isSupportToolUse('read-file'),
+        recall: answeredUserMessage?.recall ? recallMark(allowedHits(answeredUserMessage.recall.hits, access)) : [],
+        toolCount: toolNames.length,
+        webSearch: webBrowsing,
+        tokens: {
+          text: conversationTokens,
+          standing: requestOverhead,
+          once: tokensAround - requestOverhead,
+        },
+      }),
     }
+    keepRequest(targetMsg.id, {
+      messages: coreMessages as { role: string; content: unknown }[],
+      tools: describeToolsForDebug(tools),
+    })
     updateStreamingCache(sessionId, targetMsg)
 
     const maxSteps = getMaxToolSteps()
@@ -665,8 +696,9 @@ export async function orchestrateGeneration(
       // shown when the provider does not say: the text, the tool calls, and what goes around them
       tokensUsed:
         targetMsg.tokensUsed ??
-        estimateTokensFromMessages([...promptMsgs, targetMsg]) +
-          estimateToolCallTokens(promptMsgs, toolResults) +
+        conversationTokens +
+          estimateTokensFromMessages([targetMsg]) +
+          estimateToolCallTokens(contextSent, toolResults) +
           estimateToolCallTokens([targetMsg], 'all') +
           tokensAround,
       status: [],
