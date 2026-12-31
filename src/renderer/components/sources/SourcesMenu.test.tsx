@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   only: vi.fn(),
   remove: vi.fn(),
   allowWrite: vi.fn(),
+  basesSupported: true,
   status: null as null | { state: string; error?: string },
   setBook: vi.fn(),
   book: undefined as undefined | { path: string; title: string; author: string },
@@ -32,6 +33,7 @@ vi.mock('@/packages/mcp/files', () => ({
   shareFolder: h.share,
 }))
 vi.mock('@/hooks/knowledge-base', () => ({
+  useKnowledgeBasesSupported: () => h.basesSupported,
   useKnowledgeBases: () => ({
     data: [
       { id: 1, name: 'Contracts' },
@@ -73,6 +75,7 @@ beforeEach(() => {
   h.ui = { recentBooks: [] }
   h.book = undefined
   h.status = null
+  h.basesSupported = true
   files({}, false)
 })
 afterEach(() => {
@@ -131,6 +134,13 @@ describe('SourcesMenu', () => {
       { id: 1, name: 'Contracts' },
       { id: 2, name: 'Papers' },
     ])
+  })
+
+  it('does not offer knowledge bases where they cannot work (Windows ARM)', async () => {
+    h.basesSupported = false
+    await open()
+    expect(screen.queryByTestId('source-bases')).toBeNull()
+    expect(screen.getByTestId('source-book')).toBeTruthy()
   })
 
   it('does not take the second click of a double click for a choice', async () => {

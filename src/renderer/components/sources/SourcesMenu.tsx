@@ -19,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { type FC, type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useKnowledgeBases } from '@/hooks/knowledge-base'
+import { useKnowledgeBases, useKnowledgeBasesSupported } from '@/hooks/knowledge-base'
 import { useMCPServerStatus } from '@/hooks/mcp'
 import { useZimLibrary } from '@/hooks/zim'
 import { navigateToSettings } from '@/modals/Settings'
@@ -112,6 +112,7 @@ export const SourcesMenu: FC<{
 
   const queryClient = useQueryClient()
   const { data: allBases } = useKnowledgeBases()
+  const basesSupported = useKnowledgeBasesSupported()
   const { status: zim, files: zimFiles } = useZimLibrary()
   const recentBooks = useUIStore((s) => s.recentBooks)
   const { book, setBook } = useChatBook(props.session, props.isNewSession)
@@ -174,7 +175,7 @@ export const SourcesMenu: FC<{
     ...recentBooks.filter((b, n) => n < RECENT_SHOWN || b.path === book?.path),
   ]
 
-  const inChat: Source[] = [
+  const inChatAll: Source[] = [
     {
       id: 'web',
       name: t('Internet'),
@@ -243,6 +244,7 @@ export const SourcesMenu: FC<{
         ]
       : []),
   ]
+  const inChat = inChatAll.filter((s) => s.id !== 'bases' || basesSupported)
   const everywhere: Source[] = [
     ...(desktop
       ? [

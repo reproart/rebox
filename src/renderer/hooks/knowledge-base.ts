@@ -12,6 +12,16 @@ const useKnowledgeBases = () => {
   })
 }
 
+/** There are no knowledge bases on Windows ARM: the database has no build for it. True until it is known. */
+const useKnowledgeBasesSupported = () => {
+  const { data } = useQuery({
+    queryKey: ['knowledge-bases-supported'],
+    queryFn: async () => !((await platform.getPlatform()) === 'win32' && (await platform.getArch()) === 'arm64'),
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+  return data ?? true
+}
+
 const useKnowledgeBaseFilesCount = (kbId: number | null) => {
   const fetchFilesCount = async () => {
     if (!kbId) return 0
@@ -60,4 +70,10 @@ const useKnowledgeBaseFilesActions = () => {
   return { invalidateFiles }
 }
 
-export { useKnowledgeBases, useKnowledgeBaseFilesCount, useKnowledgeBaseFiles, useKnowledgeBaseFilesActions }
+export {
+  useKnowledgeBases,
+  useKnowledgeBasesSupported,
+  useKnowledgeBaseFilesCount,
+  useKnowledgeBaseFiles,
+  useKnowledgeBaseFilesActions,
+}
