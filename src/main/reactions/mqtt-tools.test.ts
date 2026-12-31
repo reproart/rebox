@@ -108,6 +108,15 @@ describe('mqtt_read', () => {
     expect(t.tools.isTemporary('home/door/state')).toBe(false)
   })
 
+  it('a subscription the broker refuses is an answer, not a crash', async () => {
+    const t = setup({ subscribe: () => Promise.reject(new Error('Not authorized')) })
+    expect(await t.tools.read('secret/x')).toEqual({
+      ok: false,
+      error: 'The broker did not let Rebox subscribe to secret/x: Not authorized',
+    })
+    expect(t.tools.isTemporary('secret/x')).toBe(false)
+  })
+
   it('a filter collects what the broker keeps; nothing: says why', async () => {
     const t = setup({}, { 'garden/a': '1', 'garden/b': '2' })
     const out = await t.tools.read('garden/#')

@@ -48,6 +48,8 @@ export interface EngineDeps {
    * subscriptions (Infinity while one is not confirmed yet)
    */
   readsReadyAt(reaction: Reaction): number
+  /** Why some of the topics it reads cannot be read (the broker refused the subscription), if so */
+  readsRefused(reaction: Reaction): string | undefined
   sleep(ms: number): Promise<void>
   log(message: string, err?: unknown): void
 }
@@ -79,7 +81,35 @@ export interface TestStep {
   refused?: string[]
   /** the first script step: the topics the scripts got (payloads cut) */
   topics?: Record<string, string>
+  /** ...those of them given for the test, not taken from the broker */
+  given?: string[]
+  /** ...and what to know about the others */
+  note?: string
+  /** a series of messages: which one this step belongs to, from 1 */
+  message?: number
 }
+
+export type TestDraft = Pick<ReactionInput, 'pre' | 'prompt' | 'post' | 'topic' | 'reads' | 'delivery'>
+
+/** A value for a test: the text, or the text with how old it is and whether the broker had kept it */
+export type GivenTopic = string | { payload: string; retained?: boolean; age_seconds?: number }
+
+export interface TestSample {
+  topic: string
+  payload: string
+  state?: Record<string, unknown>
+  answer?: string
+  topics?: Record<string, GivenTopic>
+  then?: { topic?: string; payload: string }[]
+  /** values read from the broker for this test */
+  live?: ReadonlyMap<string, TopicValue>
+  note?: string
+  /** the reaction tested, when it exists: it is not its own loop */
+  id?: string
+}
+
+/** Messages in one test */
+export const TEST_MESSAGES_MAX = 20
 
 const cut = (text: string, n = 300) => (text.length > n ? `${text.slice(0, n - 1)}…` : text)
 
@@ -104,12 +134,12 @@ export class ReactionEngine {
       const reason = this.gate.skipReason(reaction, event, this.deps.now())
       if (reason) {
         // retained and unchanged messages are not news: only a pause is worth showing
-        if (reason === 'pause') this.record(reaction, { status: 'skipped', topic: event.topic, detail: 'pause' })
+        if (reason === 'pause') this.record(reaction, event, { status: 'skipped', detail: 'pause' })
         continue
       }
       const queue = this.queues.get(reaction.id) ?? []
       if (queue.length >= QUEUE_MAX) {
-        this.record(reaction, { status: 'skipped', topic: event.topic, detail: 'queue full' })
+        this.record(reaction, event, { status: 'skipped', detail: 'queue full' })
         continue
       }
       // the values are taken now, not when the queue gets to the event: what the scripts decide on is what was true
@@ -193,14 +223,18 @@ export class ReactionEngine {
     }
   }
 
-  private record(reaction: Reaction, run: Omit<ReactionRun, 'at'>) {
-    this.deps.saveRun(reaction.id, { at: this.deps.now(), ...run })
+  private record(reaction: Reaction, event: IncomingEvent, run: Omit<ReactionRun, 'at' | 'topic' | 'payload'>) {
+    this.deps.saveRun(reaction.id, {
+      at: this.deps.now(),
+      topic: event.topic,
+      payload: cut(event.payload, 200),
+      ...run,
+    })
   }
 
   private fail(reaction: Reaction, event: IncomingEvent, error: string, sessionId?: string) {
-    this.record(reaction, {
+    this.record(reaction, event, {
       status: 'error',
-      topic: event.topic,
       detail: cut(error, 500),
       ...(sessionId ? { sessionId } : {}),
     })
@@ -251,9 +285,21 @@ export class ReactionEngine {
     let snapshot = taken
     if (reaction.reads?.length && !snapshot) {
       // the event came right after subscribing: the broker's retained messages may still be on their way
-      const wait = Math.min(this.deps.readsReadyAt(reaction) - this.deps.now(), READ_WAIT_MAX_MS)
-      if (wait > 0) await this.deps.sleep(wait)
-      snapshot = this.snapshot(reaction)
+      const until = this.deps.now() + READ_WAIT_MAX_MS
+      while (!this.readsReady(reaction) && this.deps.now() < until) {
+        const ready = this.deps.readsReadyAt(reaction)
+        // not confirmed yet: looked at again in a moment
+        await this.deps.sleep(
+          Math.min(ready === Number.POSITIVE_INFINITY ? 250 : ready - this.deps.now(), READ_SETTLE_MS)
+        )
+      }
+      if (this.readsReady(reaction)) snapshot = this.snapshot(reaction)
+    }
+    // without the values the script would take "not known" for "no value": better no decision than such a one
+    const refused = reaction.reads?.length ? this.deps.readsRefused(reaction) : undefined
+    if (refused) return this.fail(reaction, event, `reads: ${refused}`)
+    if (reaction.reads?.length && !snapshot) {
+      return this.fail(reaction, event, 'reads: the broker has not confirmed the subscription to the topics it reads')
     }
     if (snapshot && !snapshot.ok) return this.fail(reaction, event, `reads: ${snapshot.error}`)
     const topics = snapshot?.ok ? scriptTopics(snapshot.topics) : {}
@@ -269,9 +315,8 @@ export class ReactionEngine {
       this.deps.saveState(reaction.id, state)
       if (status !== 'error') this.failing.delete(reaction.id)
       const extra = [published ? `published ${published}` : '', ...problems].filter(Boolean).join('; ')
-      this.record(reaction, {
+      this.record(reaction, event, {
         status,
-        topic: event.topic,
         detail: cut([detail, extra].filter(Boolean).join(' · '), 500),
         ...(sessionId ? { sessionId } : {}),
       })
@@ -330,21 +375,59 @@ export class ReactionEngine {
   /**
    * Runs a reaction's scripts on a sample message without publishing or delivering anything and without keeping the
    * state: what the editor's "Test" and the model's reaction_test show. The model is not asked: `answer` stands in
-   * for its answer (by default, what the pre script gave). The topics it reads are the ones kept now, with
-   * `sample.topics` over them (an empty text removes one). What it would publish is checked as a real run checks it.
+   * for its answer (by default, what the pre script gave). The topics it reads are the ones kept now (`live` adds
+   * those of a draft, which nothing reads yet), with `sample.topics` over them (an empty text removes one). What it
+   * would publish is checked as a real run checks it. `sample.then`: more messages after the first, one after
+   * another, each with the state the one before left, for a hysteresis or a counter.
    */
-  async test(
-    reaction: Pick<ReactionInput, 'pre' | 'prompt' | 'post' | 'topic' | 'reads' | 'delivery'>,
-    sample: {
-      topic: string
-      payload: string
-      state?: Record<string, unknown>
-      answer?: string
-      topics?: Record<string, string>
-      /** the reaction tested, when it exists: it is not its own loop */
-      id?: string
+  async test(reaction: TestDraft, sample: TestSample): Promise<TestStep[]> {
+    const now = this.deps.now()
+    const values = new Map([...this.values, ...(sample.live ?? [])])
+    const given = new Set<string>()
+    for (const [name, value] of Object.entries(sample.topics ?? {})) {
+      const v = typeof value === 'object' && value !== null ? value : { payload: value }
+      const payload = String(v.payload ?? '')
+      if (payload === '') values.delete(name)
+      else {
+        const age = Math.max(0, Number(v.age_seconds) || 0) * 1000
+        values.set(name, { payload, at: now - age, retained: v.retained === true })
+        given.add(name)
+      }
     }
-  ): Promise<TestStep[]> {
+    const messages = [{ topic: sample.topic, payload: sample.payload }, ...(sample.then ?? [])].slice(
+      0,
+      TEST_MESSAGES_MAX
+    )
+    let state = sample.state ?? {}
+    const steps: TestStep[] = []
+    for (const [n, m] of messages.entries()) {
+      const topic = m.topic?.trim() || sample.topic
+      const reads = (reaction.reads ?? []).filter((f): f is string => typeof f === 'string' && f.trim() !== '')
+      // a message on a topic it reads changes the value, as in a real run
+      if (reads.some((f) => topicMatches(f, topic))) {
+        if (m.payload === '') values.delete(topic)
+        else values.set(topic, { payload: m.payload, at: now, retained: false })
+        given.add(topic)
+      }
+      const one = await this.testMessage(
+        reaction,
+        { ...sample, topic, payload: m.payload },
+        { values, reads, given, state }
+      )
+      state = one.state
+      steps.push(...one.steps.map((step) => (messages.length > 1 ? { ...step, message: n + 1 } : step)))
+    }
+    if (steps[0] && sample.note) steps[0].note = sample.note
+    return steps
+  }
+
+  private async testMessage(
+    reaction: TestDraft,
+    sample: TestSample,
+    from: { values: Map<string, TopicValue>; reads: string[]; given: Set<string>; state: Record<string, unknown> }
+  ): Promise<{ steps: TestStep[]; state: Record<string, unknown> }> {
+    const { reads } = from
+    let state = from.state
     const now = this.deps.now()
     const event: IncomingEvent = {
       source: 'mqtt',
@@ -354,17 +437,18 @@ export class ReactionEngine {
       at: now,
     }
     const sEvent = scriptEvent(event)
-    const values = new Map(this.values)
-    for (const [name, payload] of Object.entries(sample.topics ?? {})) {
-      if (String(payload) === '') values.delete(name)
-      else values.set(name, { payload: String(payload), at: now, retained: false })
-    }
-    const reads = (reaction.reads ?? []).filter((f): f is string => typeof f === 'string' && f.trim() !== '')
-    const snapshot = readsSnapshot(values, reads)
-    if (!snapshot.ok) return [{ step: 'pre', ok: false, error: `reads: ${snapshot.error}` }]
+    const steps: TestStep[] = []
+    const done = (...more: TestStep[]) => ({ steps: [...steps, ...more], state })
+    const snapshot = readsSnapshot(from.values, reads)
+    if (!snapshot.ok) return done({ step: 'pre', ok: false, error: `reads: ${snapshot.error}` })
     const topics = scriptTopics(snapshot.topics)
     const seen = reads.length
-      ? { topics: Object.fromEntries(Object.entries(snapshot.topics).map(([k, v]) => [k, cut(v.payload, 200)])) }
+      ? {
+          topics: Object.fromEntries(Object.entries(snapshot.topics).map(([k, v]) => [k, cut(v.payload, 200)])),
+          ...(Object.keys(snapshot.topics).some((k) => from.given.has(k))
+            ? { given: Object.keys(snapshot.topics).filter((k) => from.given.has(k)) }
+            : {}),
+        }
       : {}
     const loops = [
       ...this.deps.reactions().filter((r) => r.id !== sample.id),
@@ -383,16 +467,14 @@ export class ReactionEngine {
       result,
       ...(reaction.delivery?.mqttTopic ? refused([{ topic: reaction.delivery.mqttTopic, payload: result }]) : {}),
     })
-    let state = sample.state ?? {}
-    const steps: TestStep[] = []
     let text = sample.payload
     if (reaction.pre?.trim()) {
       const out = await this.deps.runScript(reaction.pre, { event: sEvent, topics, state })
-      if (!out.ok) return [...steps, { step: 'pre', ok: false, error: out.error, log: out.log, ...seen }]
+      if (!out.ok) return done({ step: 'pre', ok: false, error: out.error, log: out.log, ...seen })
       state = out.state
       const d = readDecision(out.value, sample.payload)
       if ('error' in d) {
-        return [...steps, { step: 'pre', ok: false, error: d.error, log: out.log, result: out.value, ...seen }]
+        return done({ step: 'pre', ok: false, error: d.error, log: out.log, result: out.value, ...seen })
       }
       steps.push({
         step: 'pre',
@@ -404,8 +486,8 @@ export class ReactionEngine {
         ...refused(d.publish),
         ...seen,
       })
-      if (d.send !== undefined) return [...steps, delivered(d.send)]
-      if (d.skip) return steps
+      if (d.send !== undefined) return done(delivered(d.send))
+      if (d.skip) return done()
       text = d.text ?? sample.payload
     }
     let answer = text
@@ -423,11 +505,11 @@ export class ReactionEngine {
     if (reaction.post?.trim()) {
       const first = reaction.pre?.trim() ? {} : seen
       const out = await this.deps.runScript(reaction.post, { event: sEvent, topics, state, answer })
-      if (!out.ok) return [...steps, { step: 'post', ok: false, error: out.error, log: out.log, ...first }]
+      if (!out.ok) return done({ step: 'post', ok: false, error: out.error, log: out.log, ...first })
       state = out.state
       const d = readDecision(out.value, answer)
       if ('error' in d) {
-        return [...steps, { step: 'post', ok: false, error: d.error, log: out.log, result: out.value, ...first }]
+        return done({ step: 'post', ok: false, error: d.error, log: out.log, result: out.value, ...first })
       }
       steps.push({
         step: 'post',
@@ -441,9 +523,9 @@ export class ReactionEngine {
       })
       const final = d.send ?? (d.skip ? undefined : d.text)
       if (final !== undefined) steps.push(delivered(final))
-      return steps
+      return done()
     }
     steps.push(delivered(answer))
-    return steps
+    return done()
   }
 }

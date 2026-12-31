@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addRun,
   brokerUrlError,
   checkTopicFilter,
   cleanMqttSettings,
   cleanReactions,
   Gate,
   type IncomingEvent,
-  MODEL_RUNS_PER_HOUR,
   makeReaction,
+  MODEL_RUNS_PER_HOUR,
   modelMessage,
   publishAllowed,
   publishLevel,
   reactionInputError,
+  type ReactionRun,
   readDecision,
   readsSnapshot,
-  type TopicValue,
+  RUNS_MAX,
+  shownRun,
   topicMatches,
+  type TopicValue,
 } from './reactions'
 
 const event = (payload: string, extra: Partial<IncomingEvent> = {}): IncomingEvent => ({
@@ -176,5 +180,45 @@ describe('the model publishing (mqtt_publish)', () => {
     const no = publishLevel('office/light', settings)
     expect(no.ok === false && no.error).toMatch(/Allowed: home\/#, home\/door\/#, garage\/set/)
     expect(publishLevel('home/+/set', settings).ok).toBe(false)
+  })
+})
+
+describe('the journal of a reaction', () => {
+  const run = (at: number, over: Partial<ReactionRun> = {}): ReactionRun => ({
+    at,
+    status: 'silent',
+    detail: '',
+    ...over,
+  })
+
+  it("keeps last night's error under a sensor that speaks every second", () => {
+    let runs = addRun(undefined, run(1, { status: 'error', detail: 'broken' }))
+    for (let at = 2; at <= 500; at++) runs = addRun(runs, run(at, { payload: String(at) }))
+    expect(runs).toEqual([
+      { at: 500, status: 'silent', detail: '', payload: '500', count: 499, since: 2 },
+      { at: 1, status: 'error', detail: 'broken' },
+    ])
+  })
+
+  it('counts together only what is the same, and keeps a limited number', () => {
+    let runs = addRun(undefined, run(1, { status: 'skipped', detail: 'pause' }))
+    runs = addRun(runs, run(2, { status: 'skipped', detail: 'queue full' }))
+    runs = addRun(runs, run(3, { status: 'delivered', detail: 'ON' }))
+    runs = addRun(runs, run(4, { status: 'delivered', detail: 'ON' }))
+    expect(runs).toHaveLength(4)
+    for (let at = 5; at < 50; at++) runs = addRun(runs, run(at, { status: 'delivered' }))
+    expect(runs).toHaveLength(RUNS_MAX)
+  })
+
+  it('a message in the pause does not hide the last real run', () => {
+    const real = run(1, { status: 'delivered', detail: 'ON' })
+    expect(shownRun(real, run(2, { status: 'skipped', detail: 'pause' }))).toBe(real)
+    expect(shownRun(real, run(2, { status: 'error' })).status).toBe('error')
+  })
+
+  it('is read back from the storage, without what is not a run', () => {
+    const runs = [run(3, { count: 2, since: 1, payload: 'x' }), { status: 'silent' }, 'junk']
+    const [r] = cleanReactions([{ id: 'a', name: 'A', topic: 'home/x', pre: 'null', runs }])
+    expect(r.runs).toEqual([{ at: 3, status: 'silent', detail: '', count: 2, since: 1, payload: 'x' }])
   })
 })

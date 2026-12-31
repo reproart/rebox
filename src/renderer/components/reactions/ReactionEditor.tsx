@@ -69,6 +69,10 @@ export function ReactionEditor(props: {
   const [sample, setSample] = useState('')
   const [sampleTopic, setSampleTopic] = useState('')
   const [steps, setSteps] = useState<TestStep[]>()
+  const [startState, setStartState] = useState('')
+  const [testError, setTestError] = useState<string | null>(null)
+  const [testing, setTesting] = useState(false)
+  const usesState = /\bstate\b/.test(`${pre} ${post}`)
 
   const readList = reads
     .split(/[\n,]/)
@@ -93,12 +97,21 @@ export function ReactionEditor(props: {
 
   const test = async () => {
     const concrete = sampleTopic.trim() || topic.replace(/\/#$/, '/test').replace(/\+/g, 'test')
-    setSteps(
-      await reactionsApi.test(
-        { topic, reads: readList, pre, prompt, post, delivery: input.delivery },
-        { topic: concrete, payload: sample, id: r?.id }
+    const state = usesState && startState.trim() ? jsonObject(startState) : undefined
+    if (state === null) return setTestError(t('The state must be a JSON object, like {"on": true}.'))
+    setTestError(null)
+    const [first = '', ...more] = sampleMessages(sample)
+    setTesting(true)
+    try {
+      setSteps(
+        await reactionsApi.test(
+          { topic, reads: readList, pre, prompt, post, delivery: input.delivery },
+          { topic: concrete, payload: first, id: r?.id, state, then: more.map((payload) => ({ payload })) }
+        )
       )
-    )
+    } finally {
+      setTesting(false)
+    }
   }
 
   return (
@@ -268,8 +281,11 @@ export function ReactionEditor(props: {
               onChange={(e) => setSampleTopic(e.currentTarget.value)}
               w={220}
             />
-            <TextInput
+            <Textarea
               label={t('Message')}
+              autosize
+              minRows={1}
+              maxRows={8}
               placeholder='{"temp": 30}'
               value={sample}
               onChange={(e) => setSample(e.currentTarget.value)}
@@ -282,12 +298,25 @@ export function ReactionEditor(props: {
               mb={4}
               leftSection={<ScalableIcon icon={IconFlask} size={14} />}
               disabled={!topic.trim() || !topicError.ok}
+              loading={testing}
               onClick={() => void test()}
             >
               {t('Test')}
             </Button>
           </Flex>
+          {usesState && (
+            <TextInput
+              label={t('State at the start')}
+              placeholder='{"on": true}'
+              value={startState}
+              onChange={(e) => setStartState(e.currentTarget.value)}
+              styles={mono}
+              mt="xs"
+              error={testError}
+            />
+          )}
           <Text size="xs" c="chatbox-tertiary" mt={4}>
+            {t('Several messages, one a line, run one after another and keep the state between them.')}{' '}
             {t('Only the scripts run; the model is not asked, nothing is sent or published, the state is not kept.')}
           </Text>
           {steps && <TestSteps steps={steps} />}
@@ -318,6 +347,30 @@ export function ReactionEditor(props: {
   )
 }
 
+/** The messages of the test: one a line, but a JSON text over several lines is one message */
+export function sampleMessages(text: string): string[] {
+  try {
+    JSON.parse(text)
+    return [text]
+  } catch {
+    const lines = text
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    return lines.length ? lines : [text]
+  }
+}
+
+/** The object, or null when the text is not one */
+function jsonObject(text: string): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(text)
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
 const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 1))
 
 /** What each step of a test run gave */
@@ -335,6 +388,11 @@ export function TestSteps(props: { steps: TestStep[] }) {
     <Stack gap={4} mt="xs">
       {props.steps.map((s, i) => (
         <div key={i}>
+          {s.message && s.message !== props.steps[i - 1]?.message && (
+            <Text size="xs" c="chatbox-tertiary" mt={i ? 6 : 0}>
+              {t('Message {{n}}', { n: s.message })}
+            </Text>
+          )}
           <Text size="xs" fw={600} c={s.ok ? undefined : 'red'}>
             {names[s.step]}
             {s.ok ? '' : ` — ${t('error')}`}
@@ -352,9 +410,14 @@ export function TestSteps(props: { steps: TestStep[] }) {
               topics:{' '}
               {Object.keys(s.topics).length
                 ? Object.entries(s.topics)
-                    .map(([k, v]) => `${k} = ${v}`)
+                    .map(([k, v]) => `${k} = ${v}${s.given?.includes(k) ? ` (${t('given')})` : ''}`)
                     .join('; ')
                 : t('no value yet')}
+            </Text>
+          )}
+          {s.note && (
+            <Text size="xs" c="chatbox-tertiary">
+              {s.note}
             </Text>
           )}
           {(s.publish?.length ?? 0) > 0 && (

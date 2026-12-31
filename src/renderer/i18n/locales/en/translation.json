@@ -1936,5 +1936,11 @@
   "Done: {{done}} of {{total}}": "Done: {{done}} of {{total}}",
   "Put it into a new chat": "Put it into a new chat",
   "Puts the prompt into the input. ↑↓ choose, Enter pick, Esc close": "Puts the prompt into the input. ↑↓ choose, Enter pick, Esc close",
-  "A prompt": "Prompt"
+  "A prompt": "Prompt",
+  "Last runs": "Last runs",
+  "State at the start": "State at the start",
+  "Several messages, one a line, run one after another and keep the state between them.": "Several messages, one a line, run one after another and keep the state between them.",
+  "Message {{n}}": "Message {{n}}",
+  "given": "given",
+  "The state must be a JSON object, like {\"on\": true}.": "The state must be a JSON object, like {\"on\": true}."
 }

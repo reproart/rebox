@@ -35,7 +35,9 @@ Each step is optional; a reaction needs at least one of the three middle ones.
 3. **After the model (script).** Gets the answer as `answer` and decides what goes out, or `null` to stay silent ("only when the answer starts with URGENT").
 4. **Where it goes:** your Telegram (*⚡ Name*), a notification of the system, an MQTT topic, or several of them. With none, the result is only shown on the card.
 
-The scripts run in the app's **sandbox**: no files, no network, no programs, two seconds and 32 MB at most. So they run without asking you: what they can do is return a decision, and publishing still goes only to the topics you allowed. **Test on a message** in the editor runs the scripts on a sample (the model is not asked, nothing is sent, the state is not kept) and shows what each step gave, the topics the script got, and what would be refused: a topic not allowed, or one that starts a reaction.
+The scripts run in the app's **sandbox**: no files, no network, no programs, two seconds and 32 MB at most. So they run without asking you: what they can do is return a decision, and publishing still goes only to the topics you allowed. **Test on a message** in the editor runs the scripts on a sample (the model is not asked, nothing is sent, the state is not kept) and shows what each step gave, the topics the script got, and what would be refused: a topic not allowed, or one that starts a reaction. The topics read are taken from the broker even when the reaction is not saved yet; values you gave are marked. Several messages, one a line, run one after another with a common `state`, and you can set what it holds at the start: that is how to check a hysteresis or a counter.
+
+**Last runs** (the clock on the card): 20 lines, what came, what was done, what was refused, and when. Runs in a row that did nothing, or were skipped, are one line with a count, so last night's error is not lost under a sensor's messages. The model can look at this journal too, when you ask why a reaction did not work.
 
 ## Other topics: if/then/else without the model
 
@@ -52,8 +54,8 @@ Each value is `{ payload, json, time, retained }`; a topic with no message yet i
 
 - **The broker's stored (retained) messages are there from the start**, also a setpoint published once a month ago. These topics never start the reaction, and they are not counted as a loop: the reaction may publish to one of them.
 - **The values are those of the moment the message came**, not of the moment its turn came in the queue.
-- **Right after connecting**, a message waits (at most 1.5 s) until the broker has sent its stored messages, so the script does not decide on a value still on its way.
-- **An empty message removes a value**, as on the broker. After a reconnection only what the broker keeps counts; `time` tells how old a value is.
+- **Right after connecting**, a message waits (at most 1.5 s) until the broker has sent its stored messages, so the script does not decide on a value still on its way. If the broker has not confirmed the subscription to the topics it reads, or refused it, the run ends with an **error**: "not known" is not the same as "no value".
+- **An empty message removes a value**, as on the broker. After a reconnection only what the broker keeps counts; `time` is when Rebox got the value. For one kept by the broker (`retained: true`) that is when it connected; how old it really is the broker does not tell. If it matters, let the sensor put the time into its message.
 - A filter that holds **more than 100 topics** (or more than 256 KB of text) fails the run instead of deciding on a part of them. At most 10 topics or filters per reaction.
 - Keep the topic that starts the reaction narrow (`home/boiler/check`, not `home/#`): Rebox never publishes to a topic that starts a reaction.
 

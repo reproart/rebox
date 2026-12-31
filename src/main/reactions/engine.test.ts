@@ -13,7 +13,12 @@ import { runReactionScript } from './sandbox'
 
 function setup(
   inputs: ReactionInput[],
-  opts: { allowed?: string[]; model?: (req: ModelRequest) => string | Error; readyAt?: () => number } = {}
+  opts: {
+    allowed?: string[]
+    model?: (req: ModelRequest) => string | Error
+    readyAt?: () => number
+    refused?: string
+  } = {}
 ) {
   const reactions: Reaction[] = inputs.map((i, n) => makeReaction(i, `r${n}`, 0)!)
   const runs: Record<string, ReactionRun[]> = {}
@@ -52,6 +57,7 @@ function setup(
     },
     now: () => now,
     readsReadyAt: () => (opts.readyAt ? opts.readyAt() : 0),
+    readsRefused: () => opts.refused,
     sleep: async (ms) => {
       slept.push(ms)
       now += ms
@@ -248,6 +254,32 @@ describe('a reaction that reads other topics', () => {
     expect(t.published).toHaveLength(1)
   })
 
+  it('decides nothing while the broker has not confirmed the subscription, or refused it', async () => {
+    const silent = setup([boiler], { allowed: ['home/boiler/pump'], readyAt: () => Number.POSITIVE_INFINITY })
+    await silent.send('now', 'home/boiler/check')
+    expect(silent.last()).toMatchObject({ status: 'error', detail: expect.stringMatching(/not confirmed/) })
+    // the script would have said "no data", as if there were none
+    expect(silent.desktop).toEqual([expect.stringMatching(/failed.*not confirmed/)])
+    expect(silent.slept.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(3_000)
+    const no = setup([boiler], { refused: 'the broker refused the subscription to home/mode' })
+    await no.send('now', 'home/boiler/check')
+    expect(no.last()).toMatchObject({
+      status: 'error',
+      detail: 'reads: the broker refused the subscription to home/mode',
+    })
+  })
+
+  it('waits on when the confirmation comes during the wait', async () => {
+    let ready = Number.POSITIVE_INFINITY
+    const t = setup([boiler], { allowed: ['home/boiler/pump'], readyAt: () => ready })
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/check', payload: 'x', retained: false, at: t.at() })
+    ready = t.at() + 700
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/mode', payload: 'auto', retained: true, at: t.at() })
+    t.engine.onEvent({ source: 'mqtt', topic: 'home/boiler/temp', payload: '{"t":31}', retained: true, at: t.at() })
+    await t.engine.idle()
+    expect(t.published).toHaveLength(1)
+  })
+
   it('a filter that holds too many topics fails the run instead of deciding on a part', async () => {
     const t = setup([{ ...boiler, reads: ['home/#'] }], { allowed: ['home/boiler/pump'] })
     for (let i = 0; i < 101; i++)
@@ -297,6 +329,52 @@ describe('a test run', () => {
     expect(steps[2].publish).toEqual([{ topic: 'home/fan/set', payload: 'ON' }])
     expect(t.published).toEqual([])
     expect(t.states).toEqual({})
+  })
+
+  it('runs a series with the state going from one message to the next, as a hysteresis needs', async () => {
+    const t = setup([])
+    const heater = {
+      topic: 'home/temp',
+      pre: `
+        const v = Number(event.payload)
+        if (v < 20) state.on = true
+        if (v > 22) state.on = false
+        state.on ? 'ON' : 'OFF'
+      `,
+    }
+    const steps = await t.engine.test(heater, {
+      topic: 'home/temp',
+      payload: '21',
+      state: { on: true },
+      then: [{ payload: '23' }, { payload: '21' }, { payload: '19' }],
+    })
+    expect(steps.filter((s) => s.step === 'pre').map((s) => [s.message, s.result])).toEqual([
+      [1, 'ON'],
+      [2, 'OFF'],
+      [3, 'OFF'],
+      [4, 'ON'],
+    ])
+    expect(t.states).toEqual({})
+  })
+
+  it('tells real values from given ones, and lets a given one be old', async () => {
+    const t = setup([])
+    const steps = await t.engine.test(
+      {
+        topic: 'home/check',
+        reads: ['home/+'],
+        pre: `const m = topics['home/mode']; [m.payload, m.retained, Date.parse(event.time) - Date.parse(m.time)].join()`,
+      },
+      {
+        topic: 'home/check',
+        payload: 'x',
+        live: new Map([['home/temp', { payload: '20', at: 0, retained: true }]]),
+        topics: { 'home/mode': { payload: 'auto', retained: true, age_seconds: 60 } },
+        note: 'a note',
+      }
+    )
+    expect(steps[0]).toMatchObject({ result: 'auto,true,60000', given: ['home/check', 'home/mode'], note: 'a note' })
+    expect(steps[0].topics).toMatchObject({ 'home/temp': '20', 'home/mode': 'auto' })
   })
 
   it('shows where a script breaks', async () => {

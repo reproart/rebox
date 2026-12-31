@@ -1,11 +1,12 @@
 import { ActionIcon, Button, Flex, Paper, Switch, Text, Tooltip } from '@mantine/core'
-import type { Reaction } from '@shared/reactions'
+import type { Reaction, ReactionRun } from '@shared/reactions'
 import {
   IconAlertTriangle,
   IconCheck,
   IconEdit,
   IconExternalLink,
   IconEyeOff,
+  IconHistory,
   IconPlayerSkipForward,
   IconRefresh,
   IconTrash,
@@ -14,6 +15,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { formatDateTime } from '@/components/tasks/schedule-text'
+
+/** When a run of the journal was, to the second; for several in a row, from the first to the last */
+function journalTime(run: ReactionRun, lang: string): string {
+  const day = (at: number) => new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short' })
+  const time = (at: number) => new Date(at).toLocaleTimeString(lang)
+  if (run.since === undefined) return `${day(run.at)}, ${time(run.at)}`
+  return `${day(run.since)}, ${time(run.since)} – ${day(run.since) === day(run.at) ? '' : `${day(run.at)}, `}${time(run.at)}`
+}
 
 /** A reaction: what it listens to, its steps, where the result goes, how the last event went */
 export function ReactionCard(props: {
@@ -30,6 +39,7 @@ export function ReactionCard(props: {
   const { reaction: r } = props
   const { t, i18n } = useTranslation()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [journal, setJournal] = useState(false)
   const steps = [r.pre ? t('script') : null, r.prompt ? t('model') : null, r.post ? t('script') : null].filter(Boolean)
   const targets = [
     r.delivery.telegram ? 'Telegram' : null,
@@ -115,6 +125,25 @@ export function ReactionCard(props: {
           )}
         </Flex>
       )}
+      {journal && (
+        <div className="mt-2 max-h-64 overflow-y-auto" data-testid="reaction-journal">
+          {(r.runs ?? []).map((x) => (
+            <Text
+              key={`${x.at}-${x.since ?? ''}`}
+              size="xs"
+              c={x.status === 'error' ? 'chatbox-error' : 'chatbox-tertiary'}
+              mb={2}
+              className="break-words"
+            >
+              {journalTime(x, i18n.language)} · {statusText[x.status]}
+              {x.count ? ` ×${x.count}` : ''}
+              {x.topic ? ` · ${x.topic}` : ''}
+              {x.payload ? ` = ${x.payload}` : ''}
+              {x.detail ? ` — ${x.detail}` : ''}
+            </Text>
+          ))}
+        </div>
+      )}
       <Flex gap={2} mt="xs" align="center">
         {confirmDelete ? (
           <>
@@ -141,6 +170,20 @@ export function ReactionCard(props: {
                 <ScalableIcon icon={IconEdit} size={16} />
               </ActionIcon>
             </Tooltip>
+            {!!r.runs?.length && (
+              <Tooltip label={t('Last runs')} withArrow openDelay={400}>
+                <ActionIcon
+                  variant="subtle"
+                  color="chatbox-tertiary"
+                  size="md"
+                  aria-label={t('Last runs') ?? 'Last runs'}
+                  aria-expanded={journal}
+                  onClick={() => setJournal(!journal)}
+                >
+                  <ScalableIcon icon={IconHistory} size={16} />
+                </ActionIcon>
+              </Tooltip>
+            )}
             {(r.pre || r.post) && (
               <Tooltip label={t('Forget what the scripts remembered (state)')} withArrow openDelay={400}>
                 <ActionIcon

@@ -70,6 +70,32 @@ export interface ReactionRun {
   detail?: string
   /** the chat the model answered in */
   sessionId?: string
+  /** the message that came (cut) */
+  payload?: string
+  /** in the journal: this many like it in a row, the first of them at `since`; `at` and `payload` are the last one's */
+  count?: number
+  since?: number
+}
+
+/** Runs kept for each reaction */
+export const RUNS_MAX = 20
+
+/**
+ * The journal with a run added, the newest first. A sensor that speaks every second would push out last night's error
+ * in half a minute, so runs in a row that did nothing, for the same reason, are one line with a count.
+ */
+export function addRun(runs: ReactionRun[] | undefined, run: ReactionRun): ReactionRun[] {
+  const [last, ...rest] = runs ?? []
+  const quiet = run.status === 'silent' || run.status === 'skipped'
+  if (quiet && last && last.status === run.status && last.detail === run.detail && !last.sessionId && !run.sessionId) {
+    return [{ ...run, count: (last.count ?? 1) + 1, since: last.since ?? last.at }, ...rest]
+  }
+  return [run, ...(runs ?? [])].slice(0, RUNS_MAX)
+}
+
+/** The run the card shows: a message skipped in the pause must not hide what the last real run did */
+export function shownRun(before: ReactionRun | undefined, run: ReactionRun): ReactionRun {
+  return run.status === 'skipped' && run.detail === 'pause' && before ? before : run
 }
 
 export interface Reaction {
@@ -98,7 +124,10 @@ export interface Reaction {
   onlyChanges: boolean
   createdAt: number
   createdBy?: 'model'
+  /** the last run, but for messages skipped in the pause */
   lastRun?: ReactionRun
+  /** the journal: the last runs, the newest first (see addRun) */
+  runs?: ReactionRun[]
 }
 
 export interface ReactionInput {
@@ -303,6 +332,9 @@ function cleanRun(raw: unknown): ReactionRun | undefined {
     ...(typeof r.topic === 'string' ? { topic: r.topic.slice(0, 1000) } : {}),
     ...(typeof r.detail === 'string' ? { detail: r.detail.slice(0, 500) } : {}),
     ...(typeof r.sessionId === 'string' ? { sessionId: r.sessionId } : {}),
+    ...(typeof r.payload === 'string' ? { payload: r.payload.slice(0, 200) } : {}),
+    ...(typeof r.count === 'number' && r.count > 1 ? { count: r.count } : {}),
+    ...(typeof r.since === 'number' ? { since: r.since } : {}),
   }
 }
 
@@ -410,7 +442,13 @@ export function cleanReactions(raw: unknown): Reaction[] {
     if (!made) continue
     seen.add(r.id)
     const run = cleanRun(r.lastRun)
-    out.push({ ...made, enabled: r.enabled !== false, ...(run ? { lastRun: run } : {}) })
+    const runs = Array.isArray(r.runs) ? r.runs.flatMap((x) => cleanRun(x) ?? []).slice(0, RUNS_MAX) : []
+    out.push({
+      ...made,
+      enabled: r.enabled !== false,
+      ...(run ? { lastRun: run } : {}),
+      ...(runs.length ? { runs } : {}),
+    })
   }
   return out.slice(0, REACTIONS_MAX)
 }
@@ -517,7 +555,7 @@ export function readsSnapshot(
   if (names.length > READ_TOPICS_MAX) {
     return {
       ok: false,
-      error: `the topics it reads hold ${names.length} topics, more than ${READ_TOPICS_MAX}: narrow the filters`,
+      error: `the filters it reads cover more than ${READ_TOPICS_MAX} topics: narrow them`,
     }
   }
   let chars = 0
@@ -611,7 +649,8 @@ export const PRE_SCRIPT_HELP = `Pre script: JavaScript, run for each event befor
   event  { source: 'mqtt', topic, payload (text), json (the payload parsed, or null), time (ISO) }
   topics the last message on each topic the reaction reads (reads), as it was when the event came:
          topics['home/mode'] → { payload, json, time, retained } (retained: the broker's stored message);
-         a topic with no message yet is missing, so check it; time tells how old a value is
+         a topic with no message yet is missing, so check it; time is when Rebox got it, so a retained
+         value can be much older than that
   state  an object kept between events (change it to remember; at most ${STATE_MAX_CHARS} characters as JSON)
 and returns (the value of the last expression, or with return):
   null / false        nothing happens

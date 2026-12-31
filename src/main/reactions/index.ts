@@ -2,25 +2,30 @@ import { randomUUID } from 'node:crypto'
 import { app, type BrowserWindow, ipcMain, Notification, safeStorage } from 'electron'
 import mqtt, { type MqttClient } from 'mqtt'
 import {
+  addRun,
   brokerUrlError,
+  checkTopicFilter,
   cleanMqttSettings,
   cleanReactions,
   type IncomingEvent,
+  makeReaction,
   type MqttSettings,
   type MqttStatus,
-  makeReaction,
   PAYLOAD_MAX_BYTES,
+  type Reaction,
   REACTION_MODEL_TIMEOUT_MS,
+  type ReactionInput,
+  reactionInputError,
+  type ReactionRun,
   REACTIONS_MAX,
   READ_SETTLE_MS,
-  type Reaction,
-  type ReactionInput,
-  type ReactionRun,
-  reactionInputError,
+  READ_TOPICS_MAX,
+  READS_MAX,
+  shownRun,
 } from '../../shared/reactions'
 import { getSettings, store } from '../store-node'
 import { getLogger } from '../util'
-import { type ModelRequest, type ModelResult, ReactionEngine } from './engine'
+import { type ModelRequest, type ModelResult, ReactionEngine, type TestDraft, type TestSample } from './engine'
 import { MqttTools } from './mqtt-tools'
 import { runReactionScript } from './sandbox'
 
@@ -86,6 +91,8 @@ export function initReactions(deps: {
   let subscribed = new Set<string>()
   /** when the broker confirmed each filter read for the reactions (it sends the retained messages then) */
   const readSince = new Map<string, number>()
+  /** the filters the broker would not let us read, and why */
+  const readRefused = new Map<string, string>()
   const pending = new Map<string, (result: ModelResult) => void>()
   let saveTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -163,13 +170,21 @@ export function initReactions(deps: {
     },
     runModel: (req) => runModel(req),
     saveRun: (id, run: ReactionRun) => {
-      stored.reactions = stored.reactions.map((r) => (r.id === id ? { ...r, lastRun: run } : r))
+      stored.reactions = stored.reactions.map((r) =>
+        r.id === id ? { ...r, lastRun: shownRun(r.lastRun, run), runs: addRun(r.runs, run) } : r
+      )
       persist()
       changed()
     },
     now: () => Date.now(),
     readsReadyAt: (reaction) =>
       Math.max(...(reaction.reads ?? []).map((f) => (readSince.get(f) ?? Number.POSITIVE_INFINITY) + READ_SETTLE_MS)),
+    readsRefused: (reaction) => {
+      const no = (reaction.reads ?? []).filter((f) => readRefused.has(f))
+      return no.length
+        ? `the broker refused the subscription to ${no.map((f) => `${f} (${readRefused.get(f)})`).join(', ')}`
+        : undefined
+    },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (message, err) => log.warn(message, err),
   })
@@ -220,12 +235,22 @@ export function initReactions(deps: {
       })
     }
     if (addReads.length) {
-      c.subscribe(addReads, { qos: 0 }, (err) => {
-        if (err) log.warn('reactions: subscribe to the topics read failed', err)
-        const at = Date.now()
-        for (const t of addReads) readSince.set(t, at)
-        triggers()
-      })
+      // one by one: an error of a common subscription does not say which filter it is about
+      const one = (filter: string) =>
+        new Promise<void>((resolve) => {
+          c.subscribe(filter, { qos: 0 }, (err) => {
+            if (c === client) {
+              readRefused.delete(filter)
+              const answer = (err as { packet?: { cmd?: string } } | null)?.packet
+              if (!err) readSince.set(filter, Date.now())
+              // the broker answered, with a no; any other error is a lost connection, and a new one asks again
+              else if (answer) readRefused.set(filter, err.message)
+              if (err) log.warn(`reactions: subscribe to ${filter} failed`, err)
+            }
+            resolve()
+          })
+        })
+      void Promise.all(addReads.map(one)).then(triggers)
     } else triggers()
     subscribed = want
     setStatus({ ...status, subscribed: [...want] })
@@ -239,6 +264,7 @@ export function initReactions(deps: {
     }
     subscribed = new Set()
     readSince.clear()
+    readRefused.clear()
   }
 
   function connect() {
@@ -263,6 +289,7 @@ export function initReactions(deps: {
     c.on('connect', () => {
       subscribed = new Set()
       readSince.clear()
+      readRefused.clear()
       // the broker sends its retained messages again; a value removed meanwhile must not stay
       engine.clearValues()
       setStatus({ state: 'connected', subscribed: [] })
@@ -315,7 +342,9 @@ export function initReactions(deps: {
       existing?.createdAt ?? Date.now()
     )
     if (!made) return { ok: false as const, error: 'The reaction could not be made.' }
-    const reaction = existing ? { ...made, enabled: existing.enabled, lastRun: existing.lastRun } : made
+    const reaction = existing
+      ? { ...made, enabled: existing.enabled, lastRun: existing.lastRun, runs: existing.runs }
+      : made
     save(
       existing ? stored.reactions.map((r) => (r.id === existing.id ? reaction : r)) : [...stored.reactions, reaction]
     )
@@ -334,22 +363,57 @@ export function initReactions(deps: {
     persist(true)
   })
   ipcMain.handle('reactions:state', (_e, id: string) => stored.state[id] ?? {})
-  ipcMain.handle(
-    'reactions:test',
-    (
-      _e,
-      draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
-      sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
-    ) =>
-      engine.test(draft, {
-        topic: String(sample?.topic ?? draft.topic ?? ''),
-        payload: String(sample?.payload ?? ''),
-        ...(typeof sample?.answer === 'string' ? { answer: sample.answer } : {}),
-        ...(sample?.id ? { id: String(sample.id) } : {}),
-        ...(sample?.topics && typeof sample.topics === 'object' ? { topics: sample.topics } : {}),
-        ...(sample?.id && stored.state[sample.id] ? { state: structuredClone(stored.state[sample.id]) } : {}),
-      })
-  )
+  /** What the broker has on the topics a draft reads: a new reaction is not subscribed to them yet */
+  async function liveValues(
+    reads: string[],
+    given: string[]
+  ): Promise<Pick<TestSample, 'live' | 'note'> & { refused?: string }> {
+    const known = wantedReads()
+    const ask = reads.filter((f) => !known.includes(f) && !given.includes(f))
+    if (!ask.length) return {}
+    if (!client?.connected) {
+      return { note: 'Not connected to the broker: of the topics read only the values given for the test are there.' }
+    }
+    // one more than a run may read, so that a filter that is too wide is found now
+    const found = await Promise.all(ask.map((f) => tools.read(f, READ_TOPICS_MAX + 1)))
+    const refused = found.flatMap((r) => (r.ok ? [] : [r.error]))
+    if (refused.length) return { refused: refused.join(' ') }
+    return {
+      live: new Map(
+        found
+          .flatMap((r) => (r.ok ? r.messages : []))
+          .map((m) => [m.topic, { payload: m.payload, at: m.at, retained: m.retained }] as const)
+      ),
+    }
+  }
+  ipcMain.handle('reactions:test', async (_e, draft: TestDraft, sample: TestSample) => {
+    const topics = sample?.topics && typeof sample.topics === 'object' ? sample.topics : undefined
+    const reads = (Array.isArray(draft?.reads) ? draft.reads : [])
+      .filter((f) => checkTopicFilter(f).ok)
+      .slice(0, READS_MAX)
+    const kept = sample?.id ? stored.state[sample.id] : undefined
+    const state = sample?.state && typeof sample.state === 'object' ? sample.state : kept && structuredClone(kept)
+    const { refused, ...values } = await liveValues(reads, Object.keys(topics ?? {}))
+    // as a real run would end
+    if (refused) return [{ step: 'pre', ok: false, error: `reads: ${refused}` }]
+    return engine.test(draft, {
+      topic: String(sample?.topic ?? draft.topic ?? ''),
+      payload: String(sample?.payload ?? ''),
+      ...(typeof sample?.answer === 'string' ? { answer: sample.answer } : {}),
+      ...(sample?.id ? { id: String(sample.id) } : {}),
+      ...(topics ? { topics } : {}),
+      ...(state ? { state } : {}),
+      ...(Array.isArray(sample?.then)
+        ? {
+            then: sample.then.map((m) => ({
+              topic: m?.topic ? String(m.topic) : undefined,
+              payload: String(m?.payload ?? ''),
+            })),
+          }
+        : {}),
+      ...values,
+    })
+  })
   ipcMain.handle('reactions:model-done', (_e, runId: string, result: ModelResult) => {
     pending.get(runId)?.(result)
   })

@@ -139,14 +139,15 @@ export class MqttTools {
    * (its current state) if the broker keeps one, and whatever comes meanwhile.
    */
   async read(
-    raw: string
+    raw: string,
+    max = READ_MAX
   ): Promise<{ ok: true; messages: SeenMessage[]; note?: string } | { ok: false; error: string }> {
     const checked = checkTopicFilter(raw)
     if (!checked.ok) return checked
     const filter = checked.topic
     if (!this.deps.connected())
       return { ok: false, error: 'Not connected to the MQTT broker (Tasks → On events → MQTT connection).' }
-    const matching = () => [...this.seen.values()].filter((m) => topicMatches(filter, m.topic)).slice(-READ_MAX)
+    const matching = () => [...this.seen.values()].filter((m) => topicMatches(filter, m.topic)).slice(-max)
     const exactTopic = !/[+#]/.test(filter)
     // listened to already: one topic under a reaction's filter, or the same filter (or everything)
     const covered = this.deps
@@ -167,6 +168,11 @@ export class MqttTools {
         await this.deps.subscribe(filter)
         // one topic: until its message comes; a filter: the whole wait, to collect what the broker keeps
         await Promise.race([exact ? arrived : new Promise<void>(() => undefined), this.deps.sleep(READ_WAIT_MS)])
+      } catch (err) {
+        return {
+          ok: false,
+          error: `The broker did not let Rebox subscribe to ${filter}: ${err instanceof Error ? err.message : String(err)}`,
+        }
       } finally {
         this.listeners.delete(listener)
         this.temp.delete(filter)

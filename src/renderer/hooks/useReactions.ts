@@ -15,10 +15,8 @@ export const reactionsApi = {
   remove: (id: string) => invoke<boolean>('reactions:delete', id),
   resetState: (id: string) => invoke<void>('reactions:reset-state', id),
   state: (id: string) => invoke<Record<string, unknown>>('reactions:state', id),
-  test: (
-    draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>,
-    sample: { topic: string; payload: string; answer?: string; id?: string; topics?: Record<string, string> }
-  ) => invoke<TestStep[]>('reactions:test', draft, sample),
+  test: (draft: Pick<ReactionInput, 'topic' | 'reads' | 'pre' | 'prompt' | 'post' | 'delivery'>, sample: TestSample) =>
+    invoke<TestStep[]>('reactions:test', draft, sample),
   mqtt: () => invoke<MqttSettings>('reactions:mqtt-get'),
   saveMqtt: (input: {
     url: string
@@ -30,6 +28,18 @@ export const reactionsApi = {
   }) => invoke<{ ok: true; settings: MqttSettings } | { ok: false; error: string }>('reactions:mqtt-save', input),
   status: () => invoke<MqttStatus>('reactions:status'),
   publishLog: () => invoke<PublishLogEntry[]>('mqtt:log'),
+}
+
+/** What a test runs on (see main/reactions/engine.ts) */
+export interface TestSample {
+  topic: string
+  payload: string
+  answer?: string
+  id?: string
+  state?: Record<string, unknown>
+  topics?: Record<string, string | { payload: string; retained?: boolean; age_seconds?: number }>
+  /** more messages after the first, each with the state the one before left */
+  then?: { topic?: string; payload: string }[]
 }
 
 export interface TestStep {
@@ -44,6 +54,11 @@ export interface TestStep {
   refused?: string[]
   /** the topics the scripts got (payloads cut) */
   topics?: Record<string, string>
+  /** ...those given for the test, not taken from the broker */
+  given?: string[]
+  note?: string
+  /** in a series: the message this step belongs to, from 1 */
+  message?: number
 }
 
 export function useReactions() {

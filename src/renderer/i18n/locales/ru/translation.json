@@ -1936,5 +1936,11 @@
   "Done: {{done}} of {{total}}": "Сделано: {{done}} из {{total}}",
   "Put it into a new chat": "Вставить в новый чат",
   "Puts the prompt into the input. ↑↓ choose, Enter pick, Esc close": "Вставляет промпт в поле ввода. ↑↓ выбор, Enter вставить, Esc закрыть",
-  "A prompt": "Промпт"
+  "A prompt": "Промпт",
+  "Last runs": "Последние запуски",
+  "State at the start": "Состояние (state) в начале",
+  "Several messages, one a line, run one after another and keep the state between them.": "Несколько сообщений, по одному в строке, выполняются подряд, и state между ними сохраняется.",
+  "Message {{n}}": "Сообщение {{n}}",
+  "given": "подставлено",
+  "The state must be a JSON object, like {\"on\": true}.": "state должен быть объектом JSON, например {\"on\": true}."
 }
