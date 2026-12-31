@@ -8,6 +8,7 @@ export function getToolName(toolName: string): string {
     read_file_chunks: t('Read File Chunks'),
     list_files: t('List Files'),
     web_search: t('Web Search'),
+    need_web_search: t('Web search is needed'),
     file_search: t('File Search'),
     code_search: t('Code Search'),
     terminal: t('Terminal'),

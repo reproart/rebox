@@ -33,6 +33,8 @@ const HELPER_TOOLS = new Set([
   'reaction_create',
   'reaction_update',
   'mqtt_publish',
+  // it searches nothing: it asks the user to switch the search on
+  'need_web_search',
 ])
 
 /**

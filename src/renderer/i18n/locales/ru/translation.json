@@ -1850,5 +1850,14 @@
   "On schedule": "По расписанию",
   "On events": "По событиям",
   "Default": "По умолчанию",
-  "Bing Search (Free)": "Bing (бесплатно)"
+  "Bing Search (Free)": "Bing (бесплатно)",
+  "This release came without a checksum, so Rebox does not download and install it itself. Check it on its page.": "У этого выпуска нет контрольной суммы, поэтому Rebox не скачивает и не устанавливает его сам. Проверьте его на странице выпуска.",
+  "The note is saved": "Заметка сохранена",
+  "May the model search your notes when you refer to them?": "Разрешить модели искать в ваших заметках, когда вы на них ссылаетесь?",
+  "What it reads is sent to the model provider like any message. You can change this at any time in Settings → Chat Settings.": "Прочитанное уходит поставщику модели, как любое сообщение. Изменить это можно в любой момент: Настройки → Настройки чата.",
+  "Web search is off in this chat.": "Веб-поиск в этом чате выключен.",
+  "Turn on search and answer again": "Включить поиск и ответить снова",
+  "Web search is needed": "Нужен веб-поиск",
+  "Not now": "Не сейчас",
+  "Allow": "Разрешить"
 }

@@ -13,6 +13,7 @@ import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { FolderNotes } from '@/components/notes/FolderNotes'
 import { NotesControls, NotesTitle, useChosenTagList } from '@/components/notes/NotesChrome'
 import { useNotes } from '@/hooks/useNotes'
+import { askAboutNotesOnce } from '@/packages/notes-access'
 import { useViewPaging } from '@/hooks/useViewPaging'
 import { useNoteAi } from '@/packages/note-ai/useNoteAi'
 import { copyToClipboard } from '@/packages/navigator'
@@ -109,7 +110,7 @@ function ReboxNotes() {
           }
           onSave={(text) => {
             if (edited) void update(edited.id, text)
-            else void add(text)
+            else void add(text).then((note) => note && askAboutNotesOnce())
             setEditing(null)
           }}
           onCancel={() => setEditing(null)}

@@ -7,6 +7,7 @@ import { settingsStore } from '@/stores/settingsStore'
 import { uiStore } from '@/stores/uiStore'
 import { documentMarksKey } from '@shared/highlight-context'
 import { saveNote } from '@/hooks/useNotes'
+import { askAboutNotesOnce } from '@/packages/notes-access'
 
 const call = <T>(channel: string, ...args: unknown[]) => window.electronAPI.invoke(channel, ...args) as Promise<T>
 
@@ -70,9 +71,12 @@ export function saveFileToNotesFolder(content: string, fileBase: string): Promis
 export async function saveNoteToCurrentSource(text: string, source?: NoteSource): Promise<boolean> {
   if (folderIsActive() && text.trim()) {
     await notesFolder.create(text.replace(/\r\n?/g, '\n').trim())
+    askAboutNotesOnce()
     return true
   }
-  return !!(await saveNote(text, source))
+  const saved = !!(await saveNote(text, source))
+  if (saved) askAboutNotesOnce()
+  return saved
 }
 
 /**

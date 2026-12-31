@@ -260,6 +260,27 @@ describe('buildToolsForSession without tools that bring in data', () => {
     expect(instructions).not.toContain('Large tool results')
   })
 
+  it('lets the model say that web search is needed only while the search is off and someone can switch it on', async () => {
+    const model = {
+      name: 'mock',
+      modelId: 'mock-model',
+      isSupportVision: () => false,
+      isSupportToolUse: () => true,
+      isSupportSystemMessage: () => true,
+    } as unknown as ModelInterface
+    const names = async (options: { webBrowsing: boolean; offerWebSearch?: boolean }) => {
+      const { tools, agentTools } = await buildToolsForSession(model, { ...options, messages: [] })
+      expect(Object.keys(agentTools)).not.toContain('need_web_search')
+      return Object.keys(tools)
+    }
+    const off = await names({ webBrowsing: false, offerWebSearch: true })
+    expect(off).toContain('need_web_search')
+    // it brings in no outside text, so it does not bring the rules about sources or read_tool_result either
+    expect(off).not.toContain('read_tool_result')
+    expect(await names({ webBrowsing: true, offerWebSearch: true })).not.toContain('need_web_search')
+    expect(await names({ webBrowsing: false })).not.toContain('need_web_search')
+  })
+
   it('offers it when the chat holds a long result of a tool that is off now: the note about it names the tool', async () => {
     const model = {
       name: 'mock',

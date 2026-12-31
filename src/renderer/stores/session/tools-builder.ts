@@ -4,6 +4,7 @@ import type { ModelInterface } from '@shared/models/types'
 import type { Note } from '@shared/notes'
 import type { Skill } from '@shared/skills'
 import type { CompactionPoint, Message } from '@shared/types'
+import { NEED_WEB_SEARCH_TOOL } from '@shared/web-offer'
 import type { ToolSet } from 'ai'
 import { mcpController } from '@/packages/mcp/controller'
 import { hasLongResultTools } from '@/packages/model-calls/tool-kinds'
@@ -26,6 +27,7 @@ import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@
 import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-calls/toolsets/tasks'
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
+import { getWebOfferToolSet } from '@/packages/model-calls/toolsets/web-offer'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
 import { canReadPages } from '@/packages/web-search'
 import platform from '@/platform'
@@ -34,6 +36,8 @@ import { settingsStore } from '@/stores/settingsStore'
 
 export interface BuildToolsOptions {
   webBrowsing: boolean
+  /** web search is off, and the user is there to switch it on: the model may say that it is needed */
+  offerWebSearch?: boolean
   /** knowledge bases attached to the chat (several are searched together) */
   knowledgeBases?: SessionKnowledgeBase[]
   /** ZIM books selected for the session (offline Wikipedia, MedlinePlus…) */
@@ -131,6 +135,7 @@ export async function buildToolsForSession(
 ): Promise<BuildToolsResult> {
   const {
     webBrowsing,
+    offerWebSearch,
     knowledgeBases,
     zimBooks,
     book,
@@ -284,6 +289,10 @@ export async function buildToolsForSession(
     }
   }
 
+  if (offerWebSearch && !webBrowsing && toolsOk) {
+    tools = { ...tools, ...getWebOfferToolSet() }
+  }
+
   if (chatHistoryToolSet) {
     tools = { ...tools, ...chatHistoryToolSet.tools }
   }
@@ -375,7 +384,14 @@ export async function buildToolsForSession(
   const agentTools: ToolSet = { ...tools }
   for (const name of Object.keys(chatHistoryToolSet?.tools ?? {})) delete agentTools[name]
   // an agent that reads a long document can read and write its map too: that is what a delegated read is for
-  for (const name of [...ARTIFACT_TOOLS, ...TASK_TOOLS, ...REACTION_TOOLS, ...MQTT_TOOLS, APP_HELP_TOOL])
+  for (const name of [
+    ...ARTIFACT_TOOLS,
+    ...TASK_TOOLS,
+    ...REACTION_TOOLS,
+    ...MQTT_TOOLS,
+    APP_HELP_TOOL,
+    NEED_WEB_SEARCH_TOOL,
+  ])
     delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
   for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet, mqttToolSet]) {

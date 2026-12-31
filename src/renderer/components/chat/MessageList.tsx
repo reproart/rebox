@@ -62,6 +62,7 @@ import { BlockCodeCollapsedStateProvider } from '../Markdown'
 import Message from './Message'
 import MessageNavigation, { ScrollToBottomButton } from './MessageNavigation'
 import SummaryMessage from './SummaryMessage'
+import { WebSearchOffer } from './WebSearchOffer'
 
 // LRU-like cache with max size to prevent unbounded memory growth
 const MAX_SCROLL_CACHE_SIZE = 100
@@ -424,6 +425,7 @@ const MessageList = forwardRef<MessageListRef, MessageListProps>((props, ref) =>
               />
             )}
           </ErrorBoundary>
+          {options.isLastItem && msg.role === 'assistant' && <WebSearchOffer session={currentSession} msg={msg} />}
           {currentSession.messageForksHash?.[msg.id] && currentSession.messageForksHash[msg.id].lists.length > 1 && (
             <Flex justify="flex-end" pr="md" mr="md" className="self-end">
               <ForkNav

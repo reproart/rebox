@@ -262,6 +262,12 @@ export async function orchestrateGeneration(
     const toolMedia: 'media' | 'note' = model.isSupportVision() && model.isSupportToolResultMedia?.() ? 'media' : 'note'
     const { tools, instructions, agentTools, agentInstructions } = await buildToolsForSession(model, {
       webBrowsing,
+      // under the answer to a message typed in the window (see shared/web-offer.ts)
+      offerWebSearch:
+        !answeredUserMessage?.telegram &&
+        !answeredUserMessage?.scheduled &&
+        !answeredUserMessage?.api &&
+        copilotCall?.profile?.webBrowsing === undefined,
       knowledgeBases,
       zimBooks,
       book: session.book,

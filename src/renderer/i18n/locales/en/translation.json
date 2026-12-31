@@ -1850,5 +1850,14 @@
   "On schedule": "On schedule",
   "On events": "On events",
   "Default": "Default",
-  "Bing Search (Free)": "Bing Search (Free)"
+  "Bing Search (Free)": "Bing Search (Free)",
+  "This release came without a checksum, so Rebox does not download and install it itself. Check it on its page.": "This release came without a checksum, so Rebox does not download and install it itself. Check it on its page.",
+  "The note is saved": "The note is saved",
+  "May the model search your notes when you refer to them?": "May the model search your notes when you refer to them?",
+  "What it reads is sent to the model provider like any message. You can change this at any time in Settings → Chat Settings.": "What it reads is sent to the model provider like any message. You can change this at any time in Settings → Chat Settings.",
+  "Web search is off in this chat.": "Web search is off in this chat.",
+  "Turn on search and answer again": "Turn on search and answer again",
+  "Web search is needed": "Web search is needed",
+  "Not now": "Not now",
+  "Allow": "Allow"
 }

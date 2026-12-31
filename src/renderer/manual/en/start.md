@@ -58,4 +58,4 @@ Under **Settings → Keyboard Shortcuts** you can see and change the keys. By de
 
 ## Updates
 
-Rebox checks this project's releases page once a day and shows a banner in the sidebar when a new version is out. Downloading and installing is up to you (**About → Download**). You can turn the check off in **Settings → General**.
+Rebox checks this project's releases page once a day and shows a banner in the sidebar when a new version is out. Downloading and installing is up to you (**About → Download**). The download is checked against the checksum that GitHub publishes; without one Rebox installs nothing itself and opens the page of the release. You can turn the check off in **Settings → General**.
