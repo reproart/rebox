@@ -349,6 +349,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
     // Rebox: a copilot called for the next message with `/` (see useCopilotSlash.ts)
     const copilotSlash = useCopilotSlash({
       clearInput: () => messageInputFieldRef.current?.setValue(''),
+      setInput: (text) => messageInputFieldRef.current?.setValue(text),
       focusInput: () => dom.focusMessageInput(),
     })
     const copilotSlashRef = useRef(copilotSlash)

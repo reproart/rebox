@@ -57,7 +57,7 @@ export function getNotesToolSet(getNotes: () => Promise<Note[]> | Note[], folder
   const description = `
 
 ## The user's notes
-The user keeps notes: passages of conversations and answers that they chose to save. When they refer to what they saved ("my notes", "I noted that", "the one I saved about …") or ask you to recall something they kept, look it up with ${SEARCH_NOTES_TOOL} (keywords, or a tag written like #work) and read a whole note with ${READ_NOTE_TOOL}. A note is something the user wanted to keep, but it is a quote of an earlier answer and may be out of date. Do not search the notes for questions that do not point to them.${folder ? FOLDER_INSTRUCTION(folder.folderName, folder.canWrite) : ''}${folder?.highlights ? HIGHLIGHTS_INSTRUCTION : ''}`
+The user keeps notes (the app calls them fragments): passages of conversations and answers that they chose to save. When they refer to what they saved ("my notes", "my fragments", "I noted that", "the one I saved about …") or ask you to recall something they kept, look it up with ${SEARCH_NOTES_TOOL} (keywords, or a tag written like #work) and read a whole note with ${READ_NOTE_TOOL}. A note is something the user wanted to keep, but it is a quote of an earlier answer and may be out of date. Do not search the notes for questions that do not point to them.${folder ? FOLDER_INSTRUCTION(folder.folderName, folder.canWrite) : ''}${folder?.highlights ? HIGHLIGHTS_INSTRUCTION : ''}`
 
   return {
     description,

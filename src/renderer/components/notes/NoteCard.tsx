@@ -1,4 +1,5 @@
 import { ActionIcon, Button, Flex, Text, Tooltip } from '@mantine/core'
+import { countTasks, fragmentKind } from '@shared/fragments'
 import type { TagSuggestion } from '@shared/note-ai'
 import { displayName, tokenizeName, withoutTrailingTagLine } from '@shared/tags'
 import type { Note } from '@shared/notes'
@@ -62,6 +63,10 @@ export interface NoteCardProps {
   ai?: NoteAiApi
   /** the tags the user chose from the suggestions: put them at the end of the note */
   onAddTags?: (tags: string[]) => void
+  /** ticks or clears the box on this line of the text */
+  onToggleTask?: (line: number) => void
+  /** for a prompt: its text goes into the input of a new chat */
+  onUsePrompt?: () => void
 }
 
 /** A saved passage, with what can be done with it under it */
@@ -109,6 +114,8 @@ export function NoteCard(props: NoteCardProps) {
   // a line of tags at the end of the text is shown once, as the buttons under it
   const shownText = withoutTrailingTagLine(note.text)
   const cut = tall && !expanded
+  const kind = fragmentKind(note.text)
+  const tasks = countTasks(note.text)
   const toggleExpanded = () => {
     if (expanded) openedNotes.delete(note.id)
     else openedNotes.add(note.id)
@@ -129,6 +136,8 @@ export function NoteCard(props: NoteCardProps) {
       <Flex justify="space-between" align="center" gap="xs" mb={6}>
         <Text size="xs" c="chatbox-tertiary">
           {date}
+          {kind === 'prompt' && ` · ${t('A prompt')}`}
+          {kind === 'todo' && ` · ${t('Done: {{done}} of {{total}}', { done: tasks.done, total: tasks.total })}`}
         </Text>
         {note.source &&
           (props.sourceExists ? (
@@ -155,7 +164,7 @@ export function NoteCard(props: NoteCardProps) {
           data-testid="note-body"
           data-cut={cut ? 'true' : undefined}
         >
-          <NoteText id={note.id} text={shownText} />
+          <NoteText id={note.id} text={shownText} onToggleTask={props.onToggleTask} />
         </div>
         {cut && (
           <div
@@ -230,7 +239,11 @@ export function NoteCard(props: NoteCardProps) {
               />
             )}
             <NoteAction icon={IconCopy} label={t('Copy')} onClick={props.onCopy} />
-            <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
+            {kind === 'prompt' && props.onUsePrompt ? (
+              <NoteAction icon={IconMessagePlus} label={t('Put it into a new chat')} onClick={props.onUsePrompt} />
+            ) : (
+              <NoteAction icon={IconMessagePlus} label={t('Start a chat with this')} onClick={props.onStartChat} />
+            )}
             <NoteAction icon={IconFileDownload} label={t('Save as file')} onClick={props.onSaveFile} />
             {props.ai?.modelName && (
               <NoteAction

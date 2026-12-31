@@ -111,6 +111,8 @@ function Markdown(props: {
   onInternalLink?: (href: string) => void
   /** told, as the text is read, the line of the source each of its blocks starts at */
   onBlockLines?: (lines: number[]) => void
+  /** makes the boxes of `- [ ]` lines clickable: told the line of the source (from 1) */
+  onToggleTask?: (line: number) => void
 }) {
   const {
     children,
@@ -125,6 +127,7 @@ function Markdown(props: {
     onPreviewWebpage,
     onInternalLink,
     onBlockLines,
+    onToggleTask,
   } = props
 
   const codeFences = useMemo(() => (children.match(/```/g) || []).length, [children])
@@ -163,6 +166,20 @@ function Markdown(props: {
             )
           },
           img: ({ src, alt }) => <AnswerImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
+          ...(onToggleTask
+            ? {
+                li: ({ node, ...props }) => (
+                  <TaskLineContext.Provider value={node?.position?.start.line}>
+                    {/* the box is mark enough, a dot beside it is one too many */}
+                    <li
+                      {...props}
+                      style={props.className?.includes('task-list-item') ? { listStyle: 'none' } : undefined}
+                    />
+                  </TaskLineContext.Provider>
+                ),
+                input: (props) => <TaskBox checked={!!props.checked} onToggle={onToggleTask} />,
+              }
+            : {}),
           a: ({ node, ...props }) => {
             const internal = !!onInternalLink && !!props.href?.startsWith('#')
             return (
@@ -191,6 +208,7 @@ function Markdown(props: {
           onCodeCopy,
           onPreviewWebpage,
           onInternalLink,
+          onToggleTask,
         ]
       )}
     >
@@ -200,6 +218,25 @@ function Markdown(props: {
 }
 
 export default memo(Markdown)
+
+/** The line of the source a list item stands on, for the box inside it */
+const TaskLineContext = createContext<number | undefined>(undefined)
+
+function TaskBox({ checked, onToggle }: { checked: boolean; onToggle: (line: number) => void }) {
+  const line = useContext(TaskLineContext)
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={() => line !== undefined && onToggle(line)}
+      // the text around it folds and selects by clicks
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="cursor-pointer w-4 h-4 mr-1.5 align-[-3px]"
+      style={{ accentColor: 'var(--chatbox-tint-brand)' }}
+    />
+  )
+}
 
 export const CodeRenderer = memo(
   (props: {

@@ -22,6 +22,7 @@ import {
   IconLayoutColumns,
   IconLink,
   IconList,
+  IconListCheck,
   IconListNumbers,
   IconQuote,
   IconSourceCode,
@@ -351,6 +352,11 @@ export function NoteEditor(props: {
           icon={IconListNumbers}
           label={t('Numbered list')}
           onClick={() => run((s) => toggleLinePrefix(s, '1. '))}
+        />
+        <ToolButton
+          icon={IconListCheck}
+          label={t('To-do list')}
+          onClick={() => run((s) => toggleLinePrefix(s, '- [ ] '))}
         />
         <ToolButton icon={IconQuote} label={t('Quote')} onClick={() => run((s) => toggleLinePrefix(s, '> '))} />
         <Sep />

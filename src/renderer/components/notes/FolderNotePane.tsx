@@ -63,6 +63,8 @@ export function FolderNotePane(props: {
   onDelete: () => void
   onRename: (name: string) => void
   onAddTags: (tags: string[]) => void
+  /** ticks or clears the box on this line of the text */
+  onToggleTask: (line: number) => void
 }) {
   const { note } = props
   const { t } = useTranslation()
@@ -247,7 +249,11 @@ export function FolderNotePane(props: {
               </Flex>
             ) : (
               // a line of tags at the end of the text is shown once, as the tags above
-              <NoteText id={`file-${note.id}`} text={withoutTrailingTagLine(props.text)} />
+              <NoteText
+                id={`file-${note.id}`}
+                text={withoutTrailingTagLine(props.text)}
+                onToggleTask={props.onToggleTask}
+              />
             )}
           </div>
         </div>

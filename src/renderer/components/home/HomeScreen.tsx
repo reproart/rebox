@@ -27,6 +27,7 @@ import { useNavigate } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { type FC, type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Chip } from '@/components/common/Chip'
 import { useNotes } from '@/hooks/useNotes'
 import { useSeenRuns } from '@/hooks/useSeenRuns'
 import { useTasks } from '@/hooks/useTasks'
@@ -145,26 +146,13 @@ const Tags: FC<{ tags: { tag: string }[]; chosen?: string; onTag: (tag?: string)
   const first = tags.slice(0, TAGS_SHOWN)
   // the chosen one is always there
   const shown = all ? tags : first.some((x) => x.tag === chosen) || !chosen ? first : [...first, { tag: chosen }]
-  const chip = (key: string, label: string, on: boolean, pick: () => void, pressed = true) => (
-    <UnstyledButton
-      key={key}
-      aria-pressed={pressed ? on : undefined}
-      onClick={pick}
-      className={clsx(
-        'h-8 px-3 rounded-full text-sm transition-colors',
-        on
-          ? 'bg-chatbox-background-brand-secondary text-chatbox-tint-primary'
-          : 'text-chatbox-tint-tertiary hover:bg-[var(--rebox-hover)]'
-      )}
-    >
-      {label}
-    </UnstyledButton>
-  )
   return (
     <Flex wrap="wrap" gap={4} role="group" aria-label={t('Tags') ?? 'Tags'} data-testid="home-tags">
-      {chip('', t('Everything'), !chosen, () => onTag(undefined))}
-      {shown.map(({ tag }) => chip(tag, `#${tag}`, tag === chosen, () => onTag(tag === chosen ? undefined : tag)))}
-      {tags.length > TAGS_SHOWN && !all && chip('…', t('All tags'), false, () => setAll(true), false)}
+      <Chip label={t('Everything') ?? ''} on={!chosen} onClick={() => onTag(undefined)} />
+      {shown.map(({ tag }) => (
+        <Chip key={tag} label={`#${tag}`} on={tag === chosen} onClick={() => onTag(tag === chosen ? undefined : tag)} />
+      ))}
+      {tags.length > TAGS_SHOWN && !all && <Chip label={t('All tags') ?? ''} onClick={() => setAll(true)} />}
     </Flex>
   )
 }

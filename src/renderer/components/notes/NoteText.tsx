@@ -5,12 +5,18 @@ import Markdown, { BlockCodeCollapsedStateProvider } from '@/components/Markdown
 const knownNothing = () => new Set<string>()
 
 /** A note's Markdown as it is drawn in the list and in the editor's preview */
-export function NoteText(props: { id: string; text: string; onBlockLines?: (lines: number[]) => void }) {
+export function NoteText(props: {
+  id: string
+  text: string
+  onBlockLines?: (lines: number[]) => void
+  /** ticks or clears the box on this line of the text */
+  onToggleTask?: (line: number) => void
+}) {
   return (
     <KnownImagesProvider known={knownNothing}>
       <BlockCodeCollapsedStateProvider>
         <div className="msg-content break-words">
-          <Markdown uniqueId={`note-${props.id}`} onBlockLines={props.onBlockLines}>
+          <Markdown uniqueId={`note-${props.id}`} onBlockLines={props.onBlockLines} onToggleTask={props.onToggleTask}>
             {props.text}
           </Markdown>
         </div>

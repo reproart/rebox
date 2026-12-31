@@ -34,7 +34,7 @@ Documents are split by **headings** into small pieces, and each piece remembers 
 The **Sources** button (a stack) under the input box holds everything the model may look in:
 
 - **In this chat:** *Internet*, *Knowledge bases*, *Libraries (ZIM)* and *Book*. Another chat has its own choice.
-- **In all chats:** *Folders* ([Files](#files)) and *My notes* ([Chats](#chats)). These settings are shared.
+- **In all chats:** *Folders* ([Files](#files)) and *Fragments and notes* ([Chats](#chats)). These settings are shared.
 
 The icons next to the button show what is on. If the system asked about a folder and you said no, the folders say *no access*; **Allow reading only** opens them without the right to change files.
 

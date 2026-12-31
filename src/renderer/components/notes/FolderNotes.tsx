@@ -1,4 +1,5 @@
 import { ActionIcon, Flex, Loader, ScrollArea, Text, Tooltip } from '@mantine/core'
+import { fragmentKind, promptText, toggleTaskLine } from '@shared/fragments'
 import { documentMarksKey } from '@shared/highlight-context'
 import { appendTags } from '@shared/note-ai'
 import type { FolderNote, FolderNoteFound, FolderNoteList } from '@shared/notes-folder'
@@ -441,7 +442,7 @@ export function FolderNotes() {
                 }}
                 onStartChat={() => {
                   if (openText === null) return
-                  setQuote(formatSelectionQuote(openText))
+                  setQuote(fragmentKind(openText) === 'prompt' ? promptText(openText) : formatSelectionQuote(openText))
                   void navigate({ to: '/' })
                 }}
                 onEdit={() => void openEditor(selected)}
@@ -463,6 +464,20 @@ export function FolderNotes() {
                       setSelected(entry)
                     })
                     .catch(report)
+                }}
+                onToggleTask={(line) => {
+                  void (async () => {
+                    try {
+                      const { text: body, mtimeMs } = await notesFolder.read(selected.id)
+                      // the file may have changed since it was drawn: then the box is not where it was clicked
+                      const next = body === openText ? toggleTaskLine(body, line) : null
+                      const res = next === null ? { ok: false } : await notesFolder.write(selected.id, next, mtimeMs)
+                      if (!res.ok) toastActions.add(t('This note was changed outside Rebox; try again.'), 4000)
+                      void refresh()
+                    } catch (e) {
+                      report(e)
+                    }
+                  })()
                 }}
                 onAddTags={(tags) => {
                   void (async () => {

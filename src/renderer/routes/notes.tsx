@@ -1,4 +1,5 @@
-import { Stack, Text } from '@mantine/core'
+import { Flex, Stack, Text } from '@mantine/core'
+import { type FragmentKind, fragmentKind, promptText, toggleTaskLine } from '@shared/fragments'
 import { displayName } from '@shared/tags'
 import { appendTags } from '@shared/note-ai'
 import { hasAllTags, tagCounts } from '@shared/tags'
@@ -8,6 +9,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NoteEditor } from '@/components/notes/NoteEditor'
 import { NoteCard } from '@/components/notes/NoteCard'
+import { Chip } from '@/components/common/Chip'
 import Page from '@/components/layout/Page'
 import { formatSelectionQuote } from '@/components/chat/SelectionReply'
 import { FolderNotes } from '@/components/notes/FolderNotes'
@@ -51,6 +53,7 @@ function ReboxNotes() {
   const setQuote = useUIStore((s) => s.setQuote)
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
+  const [kind, setKind] = useState<FragmentKind | null>(null)
   const widthFull = useUIStore((s) => s.widthFull)
   // up and down move by a page, a click beside the column of notes turns it
   const sheet = useRef<HTMLDivElement>(null)
@@ -66,9 +69,14 @@ function ReboxNotes() {
   const chatIds = useMemo(() => new Set((chats ?? []).map((c) => c.id)), [chats])
 
   const shown = useMemo(
-    () => searchNotes(notes, query).filter((n) => hasAllTags(n.text, tagFilter)),
-    [notes, query, tagFilter]
+    () =>
+      searchNotes(notes, query).filter(
+        (n) => hasAllTags(n.text, tagFilter) && (kind === null || fragmentKind(n.text) === kind)
+      ),
+    [notes, query, tagFilter, kind]
   )
+  // the choice of a kind is there once there is more than one
+  const kinds = useMemo(() => new Set(notes.map((n) => fragmentKind(n.text))), [notes])
 
   const startChat = (text: string) => {
     // the same quote as "Reply" makes: the note goes into the input of a new chat, ready to be asked about
@@ -144,6 +152,27 @@ function ReboxNotes() {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the arrows do the same from the keyboard */}
       <div ref={sheet} className="min-h-full" {...paging}>
         <Stack ref={column} className={widthFull ? 'w-full' : 'max-w-narrow mx-auto w-full'} px="md" py="xs" gap={0}>
+          {(kinds.size > 1 || kind !== null) && (
+            <Flex
+              gap={4}
+              wrap="wrap"
+              pb="xs"
+              role="group"
+              aria-label={t('Kind') ?? 'Kind'}
+              data-testid="fragment-kinds"
+            >
+              {(
+                [
+                  [null, t('Everything')],
+                  ['note', t('Plain notes')],
+                  ['prompt', t('Prompts')],
+                  ['todo', t('To-do lists')],
+                ] as const
+              ).map(([value, label]) => (
+                <Chip key={label} label={label ?? ''} on={kind === value} onClick={() => setKind(value)} />
+              ))}
+            </Flex>
+          )}
           {notes.length === 0 ? (
             <Text c="chatbox-tertiary" size="sm" ta="center" py="xl">
               {t(
@@ -173,6 +202,14 @@ function ReboxNotes() {
                 onEdit={() => setEditing(note.id)}
                 ai={ai}
                 onAddTags={(tags) => void update(note.id, appendTags(note.text, tags))}
+                onUsePrompt={() => {
+                  setQuote(promptText(note.text))
+                  void navigate({ to: '/' })
+                }}
+                onToggleTask={(line) => {
+                  const next = toggleTaskLine(note.text, line)
+                  if (next !== null) void update(note.id, next)
+                }}
                 onDelete={() => void remove(note.id)}
               />
             ))
