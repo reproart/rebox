@@ -95,7 +95,11 @@ export default class CustomOpenAI extends AbstractAISDKModel {
   }
 
   protected getImageModel() {
-    // Custom OpenAI providers typically don't support image generation
-    return null
+    // only what the user marked as a picture model: most servers of this kind have chat models alone
+    if (this.options.model.type !== 'image') return null
+    const provider = this.getProvider({}, async (input, init) =>
+      createFetchWithProxy(this.options.useProxy, this.dependencies)(input, init)
+    )
+    return provider.imageModel(this.options.model.modelId)
   }
 }

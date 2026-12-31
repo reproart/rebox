@@ -1997,5 +1997,21 @@
   "Go on working when the window is closed": "Go on working when the window is closed",
   "Not chosen yet: closing the window will ask, if there is anything to go on with.": "Not chosen yet: closing the window will ask, if there is anything to go on with.",
   "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.": "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.",
-  "Started so, with something to work on, it does not bring up the window.": "Started so, with something to work on, it does not bring up the window."
+  "Started so, with something to work on, it does not bring up the window.": "Started so, with something to work on, it does not bring up the window.",
+  "Drawing a picture": "Drawing a picture",
+  "Picture not wanted": "Picture not wanted",
+  "The picture was not drawn": "The picture was not drawn",
+  "from your picture": "from your picture",
+  "Change the picture?": "Change the picture?",
+  "Draw a picture?": "Draw a picture?",
+  "Picture model": "Picture model",
+  "The provider of the model charges for each picture.": "The provider of the model charges for each picture.",
+  "Do not ask again in this chat until the app is restarted": "Do not ask again in this chat until the app is restarted",
+  "No": "No",
+  "Change": "Change",
+  "Draw": "Draw",
+  "Picture model for chats": "Picture model for chats",
+  "The model of a chat may draw pictures when you ask for them": "The model of a chat may draw pictures when you ask for them",
+  "It asks you before it draws, as the provider charges for each picture.": "It asks you before it draws, as the provider charges for each picture.",
+  "No picture model is set up. OpenAI and Gemini have one with their key; with OpenRouter or a server of your own, add a model of the type \"image\".": "No picture model is set up. OpenAI and Gemini have one with their key; with OpenRouter or a server of your own, add a model of the type \"image\"."
 }

@@ -370,6 +370,15 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
     })
     .optional()
     .catch(undefined),
+  // Pictures drawn in a chat (Core's draw_picture): the picture model (unset: the first there is), and false: no drawing
+  chatPictureModel: z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+    })
+    .optional()
+    .catch(undefined),
+  picturesInChat: z.boolean().optional().catch(undefined),
   // Model for the sub-agent the chat hands bulky work to (delegate_task); unset = the chat's model
   agentModel: z
     .object({

@@ -9,7 +9,7 @@ import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeGoogleThinkingConfig } from '../../../utils/google-thinking'
 import { normalizeGeminiHost } from '../../../utils/llm_utils'
-import { buildGeminiImageConfig } from '../gemini-types'
+import { buildGeminiImageConfig, geminiPaintContent } from '../gemini-types'
 import { isGeminiImageModel } from '../image-models'
 
 interface Options {
@@ -137,7 +137,7 @@ export default class Gemini extends AbstractAISDKModel {
 
       const result = await generateText({
         model,
-        messages: [{ role: 'user', content: params.prompt }],
+        messages: [{ role: 'user', content: geminiPaintContent(params.prompt, params.images) }],
         abortSignal: signal,
         providerOptions: {
           google: providerOptions,

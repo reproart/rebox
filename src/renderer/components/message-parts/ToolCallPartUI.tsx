@@ -1,5 +1,6 @@
 import { ActionIcon, Box, Code, Group, Paper, Stack, Text } from '@mantine/core'
 import type { FilesUndoInfo } from '@shared/mcp-files'
+import { isDrawing } from '@shared/pictures'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { mediaParts, resultText } from '@shared/tool-media'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
@@ -22,6 +23,7 @@ import { artifactPanelStore } from '@/stores/artifactPanelStore'
 import { getToolName } from '@/packages/tools'
 import type { SearchResultItem } from '@/packages/web-search'
 import { AgentTaskUI, ExpertUI, SecondPassUI } from './AgentToolCallUI'
+import { DrawnPictureUI } from './DrawnPictureUI'
 import { QuietRow } from './QuietRow'
 import { RevertFileChange } from './RevertFileChange'
 import { ImageInStorage } from '@/components/Image'
@@ -371,6 +373,9 @@ export const ToolCallPartUI: FC<{ part: MessageToolCallPart }> = ({ part }) => {
   }
   if (part.toolName === ARTIFACT_CREATE_TOOL || part.toolName === ARTIFACT_EDIT_TOOL) {
     return <ArtifactCardUI part={part} />
+  }
+  if (isDrawing(part)) {
+    return <DrawnPictureUI part={part} />
   }
   if (part.toolName === 'web_search') {
     return <WebSearchGroupUI parts={[part]} />

@@ -1,10 +1,43 @@
 import { SystemProviders } from '@shared/defaults'
 import { isUsingOAuth, mergeSharedOAuthProviderSettings } from '@shared/oauth'
-import { ModelProviderEnum, type ProviderInfo } from '@shared/types'
+import { ModelProviderEnum, type ProviderInfo, type Settings } from '@shared/types'
 import { useCallback, useMemo } from 'react'
 import { enrichModelsFromRegistry, useModelRegistryVersion } from '@/packages/model-registry'
 import platform from '@/platform'
 import { useSettingsStore } from '@/stores/settingsStore'
+
+/** The providers that can be used: with a key, a sign-in, or models of their own */
+export function setUpProviders({
+  customProviders,
+  providers: providerSettingsMap,
+}: Pick<Settings, 'customProviders' | 'providers'>): ProviderInfo[] {
+  return [...SystemProviders(), ...(customProviders || [])]
+    .map((p) => {
+      const providerSettings = mergeSharedOAuthProviderSettings(p.id, providerSettingsMap)
+      // Rebox: the Chatbox AI provider (license, cloud models) is not offered
+      if (p.id === ModelProviderEnum.ChatboxAI) {
+        return null
+      } else if (
+        (!p.isCustom &&
+          (providerSettings?.apiKey ||
+            isUsingOAuth(providerSettings || {}, platform.type) ||
+            (p.id === ModelProviderEnum.Bedrock && providerSettings?.accessKey && providerSettings?.secretKey))) ||
+        ((p.isCustom || p.id === ModelProviderEnum.Ollama || p.id === ModelProviderEnum.LMStudio) &&
+          providerSettings?.models?.length)
+      ) {
+        const baseModels = providerSettings?.models || p.defaultSettings?.models || []
+        return {
+          ...p,
+          ...providerSettings,
+          // 如果没有自定义 models 列表，使用 defaultSettings，否则被自定义的列表（可能有添加或删除部分 model）覆盖, 不能包含用户排除过的 models
+          models: enrichModelsFromRegistry(baseModels, p.id),
+        } as ProviderInfo
+      } else {
+        return null
+      }
+    })
+    .filter((p) => !!p)
+}
 
 export const useProviders = () => {
   useModelRegistryVersion()
@@ -12,39 +45,9 @@ export const useProviders = () => {
   const { setSettings, ...settings } = useSettingsStore((state) => state)
   const providerSettingsMap = settings.providers
 
-  const allProviderBaseInfos = useMemo(
-    () => [...SystemProviders(), ...(settings.customProviders || [])],
-    [settings.customProviders]
-  )
   const providers = useMemo(
-    () =>
-      allProviderBaseInfos
-        .map((p) => {
-          const providerSettings = mergeSharedOAuthProviderSettings(p.id, providerSettingsMap)
-          // Rebox: the Chatbox AI provider (license, cloud models) is not offered
-          if (p.id === ModelProviderEnum.ChatboxAI) {
-            return null
-          } else if (
-            (!p.isCustom &&
-              (providerSettings?.apiKey ||
-                isUsingOAuth(providerSettings || {}, platform.type) ||
-                (p.id === ModelProviderEnum.Bedrock && providerSettings?.accessKey && providerSettings?.secretKey))) ||
-            ((p.isCustom || p.id === ModelProviderEnum.Ollama || p.id === ModelProviderEnum.LMStudio) &&
-              providerSettings?.models?.length)
-          ) {
-            const baseModels = providerSettings?.models || p.defaultSettings?.models || []
-            return {
-              ...p,
-              ...providerSettings,
-              // 如果没有自定义 models 列表，使用 defaultSettings，否则被自定义的列表（可能有添加或删除部分 model）覆盖, 不能包含用户排除过的 models
-              models: enrichModelsFromRegistry(baseModels, p.id),
-            } as ProviderInfo
-          } else {
-            return null
-          }
-        })
-        .filter((p) => !!p),
-    [providerSettingsMap, allProviderBaseInfos]
+    () => setUpProviders({ customProviders: settings.customProviders, providers: providerSettingsMap }),
+    [providerSettingsMap, settings.customProviders]
   )
 
   const favoritedModels = useMemo(

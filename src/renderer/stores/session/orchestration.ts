@@ -29,6 +29,7 @@ import { copilotAnswerNote, resourcesForCall, settingsForCall } from '@/packages
 import { docMapAccessFor } from '@/packages/core/doc-map-access'
 import { mqttAccess, mqttToolsAvailable } from '@/packages/core/mqtt-access'
 import { reactionsAccess } from '@/packages/core/reactions-access'
+import { picturesAccessFor } from '@/packages/core/pictures-access'
 import { tasksAccess } from '@/packages/core/tasks-access'
 import { captureRequest } from '@/packages/local-api/debug-capture'
 import { describeToolsForDebug } from '@/packages/local-api/describe-tools'
@@ -344,6 +345,17 @@ export async function orchestrateGeneration(
         !answeredUserMessage?.scheduled &&
         !answeredUserMessage?.api
           ? reactionsAccess()
+          : undefined,
+      // Core: pictures by the user's picture model, for their yes (each costs money): only where they are there to give it
+      pictures:
+        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+        !answeredUserMessage?.telegram &&
+        !answeredUserMessage?.scheduled &&
+        !answeredUserMessage?.api
+          ? picturesAccessFor(session.id, [
+              ...(session.threads ?? []).flatMap((thread) => thread.messages),
+              ...messages.slice(0, targetMsgIx),
+            ])
           : undefined,
       // MQTT: while connected and some topic is allowed; never for a reaction (its scripts publish); from Telegram, a
       // task or the API without the topics that need the user's yes (nobody is there to give it)

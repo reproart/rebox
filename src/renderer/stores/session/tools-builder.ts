@@ -1,4 +1,5 @@
 import { type ChapterHistory, getCompactedHistory, getHiddenHistory } from '@shared/chat-history'
+import { DRAW_PICTURE_TOOL } from '@shared/pictures'
 import { hasLongToolResults } from '@shared/context/tool-history'
 import type { ModelInterface } from '@shared/models/types'
 import type { Note } from '@shared/notes'
@@ -22,6 +23,7 @@ import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/package
 import { getMqttToolSet, MQTT_TOOLS, type MqttAccess } from '@/packages/model-calls/toolsets/mqtt'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
 import { getNotesProtocolToolSet } from '@/packages/model-calls/toolsets/notes-protocol'
+import { getPicturesToolSet, type PicturesAccess } from '@/packages/model-calls/toolsets/pictures'
 import { getReactionsToolSet, REACTION_TOOLS, type ReactionsAccess } from '@/packages/model-calls/toolsets/reactions'
 import { getToolSet as getSessionAttachmentRagToolSet } from '@/packages/model-calls/toolsets/session-attachment-rag'
 import { getSkillsToolSet, type ScriptRunners, type SystemScriptRunner } from '@/packages/model-calls/toolsets/skills'
@@ -86,6 +88,8 @@ export interface BuildToolsOptions {
   tasks?: TasksAccess
   /** Core: reactions to events (see shared/reactions.ts), on the same terms as tasks */
   reactions?: ReactionsAccess
+  /** Core: pictures drawn by a picture model; unset without one, and for a message nobody is there to answer for */
+  pictures?: PicturesAccess
   /** MQTT: publish and read (see toolsets/mqtt.ts); unset where not connected, nothing allowed, or for a reaction */
   mqtt?: MqttAccess
   /** Limits the chat to these tool servers (ids), of those that are on in the settings; unset: all of them */
@@ -157,6 +161,7 @@ export async function buildToolsForSession(
     docMaps,
     tasks: tasksAccess,
     reactions: reactionsAccess,
+    pictures: picturesAccess,
     mqtt: mqttAccess,
     readOnlyTools,
   } = options
@@ -362,6 +367,11 @@ export async function buildToolsForSession(
     instructions += reactionsToolSet.description
     tools = { ...tools, ...reactionsToolSet.tools }
   }
+  const picturesToolSet = toolsOk && picturesAccess ? getPicturesToolSet(picturesAccess) : null
+  if (picturesToolSet) {
+    instructions += picturesToolSet.description
+    tools = { ...tools, ...picturesToolSet.tools }
+  }
   const mqttToolSet = toolsOk && mqttAccess ? getMqttToolSet(mqttAccess) : null
   if (mqttToolSet) {
     instructions += mqttToolSet.description
@@ -396,11 +406,12 @@ export async function buildToolsForSession(
     ...REACTION_TOOLS,
     ...MQTT_TOOLS,
     APP_HELP_TOOL,
+    DRAW_PICTURE_TOOL,
     NEED_WEB_SEARCH_TOOL,
   ])
     delete agentTools[name]
   let agentInstructions = chatHistoryToolSet ? instructions.replace(chatHistoryToolSet.description, '') : instructions
-  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet, mqttToolSet]) {
+  for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet, picturesToolSet, mqttToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
   const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)

@@ -14,6 +14,17 @@ When the model makes a page, a small app, a diagram or a longer document that yo
 
 Artifacts are made only in chats where Core is on (a copilot's profile can leave it out) and not for messages from Telegram, where nobody could see the panel.
 
+## Pictures in a chat
+
+Ask in words: "draw…", "make the sky lighter". The chat model writes the description, a **picture model** makes the picture, and it stands right in the answer.
+
+- **You are asked first:** the window shows the description, the picture that is to be changed, if there is one, and the model, which you can change there. The provider charges for each picture. *Do not ask again in this chat* holds until the app is restarted.
+- **What can be changed:** the pictures drawn here (each has its name under it: p1, p2…) and the last one you attached yourself. The earlier one stays in the chat.
+- **Press a picture** to see it whole; the button to save it is there. The line under it opens the description. A picture is kept, exported and deleted with its chat; it is not on the page of pictures.
+- **Which model draws:** **Settings → Default Models → Picture model for chats**; drawing is switched off there too. OpenAI and Gemini have such a model with their key; with OpenRouter or a server of your own, add a model of the type "image". Whether a server can change a picture depends on it.
+- **At most 4 pictures** in one answer. There is no drawing for messages from Telegram, tasks and the local API: nobody is there to agree.
+- The chat model does not see the picture itself, it only knows what it asked for.
+
 ## Questions about Rebox itself
 
 When you ask how Rebox works or how to set something up ("how do I link Telegram?", "where is the API token?"), the model looks it up in this manual (it finds the sections that fit your words, in your language) and answers from it instead of from memory.
@@ -43,4 +54,4 @@ When a long document lies in a folder shared with the **Files** tools (a book, a
 
 ## What Core costs
 
-Its tools (artifacts, the manual, tasks, and the document maps when a folder is shared) add about 800 to 1 100 tokens to every request while Core is on. Switch it off if you never need it.
+Its tools (artifacts, the manual, tasks, and the document maps when a folder is shared) add about 800 to 1 100 tokens to every request while Core is on. Drawing, when there is a picture model, adds about 350 more. Switch it off if you never need it.

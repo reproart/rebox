@@ -18,6 +18,12 @@ export function isGeminiImageModel(modelId: string): boolean {
   return getImageModelFamily(modelId) === 'gemini'
 }
 
+/** GPT Image takes a size, not a ratio; undefined (the model chooses) for "auto" and for models of other makers */
+export function openAIImageSize(modelId: string, ratio: string | undefined): `${number}x${number}` | undefined {
+  if (getImageModelFamily(modelId) !== 'openai') return undefined
+  return ratio === '1:1' ? '1024x1024' : ratio === '3:2' ? '1536x1024' : ratio === '2:3' ? '1024x1536' : undefined
+}
+
 export function getRatioOptionsForModel(modelId: string): string[] {
   return RATIO_OPTIONS[getImageModelFamily(modelId)] ?? RATIO_OPTIONS.default
 }

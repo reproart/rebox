@@ -2,6 +2,7 @@ import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import { resultStandIn, unfinishedReplyIndex } from '@shared/context/tool-history'
 import { isSecondPassPart } from '@shared/second-pass'
+import { isDrawing } from '@shared/pictures'
 import { hasMedia, type MediaModelOutput, mediaModelOutput } from '@shared/tool-media'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
@@ -204,7 +205,8 @@ async function emitAssistantMessages(
           : media
             ? await mediaModelOutput(
                 result,
-                options?.toolMedia === 'media' && !options.omitLargeToolResults ? 'media' : 'note',
+                // a picture it had drawn is told in words: it knows what it asked for, and each one is paid for again
+                options?.toolMedia === 'media' && !options.omitLargeToolResults && !isDrawing(tc) ? 'media' : 'note',
                 async (key) => (await resolveImageData(key, dependencies))?.base64Data ?? null
               )
             : { type: 'json' as const, value: (result ?? null) as JSONValue }

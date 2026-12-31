@@ -5,6 +5,7 @@ import ReactDOMServer from 'react-dom/server'
 import Markdown, { BlockCodeCollapsedStateProvider } from '@/components/Markdown'
 import * as base64 from '@/packages/base64'
 import storage from '@/storage'
+import { drawnPictures, isDrawing } from '@shared/pictures'
 import type { Message, MessageToolCallPart, SessionThread } from '../../shared/types'
 import { getMessageText } from '../../shared/utils/message'
 import { BRAND, REPO_URL } from '@shared/brand'
@@ -134,12 +135,31 @@ function withSources(msg: Message): Message {
   return list ? { ...msg, contentParts: [...msg.contentParts, { type: 'text', text: list }] } : msg
 }
 
+/** A picture the model drew goes as a picture with what was asked for, not as the call of a tool */
+export function withPictures(msg: Message): Message {
+  if (!msg.contentParts?.some(isDrawing)) return msg
+  return {
+    ...msg,
+    contentParts: msg.contentParts.flatMap((part): Message['contentParts'] => {
+      const [picture] = drawnPictures([{ ...msg, contentParts: [part] }])
+      if (!picture || part.type !== 'tool-call') return [part]
+      const asked = String((part.args as { prompt?: unknown } | undefined)?.prompt ?? '')
+      return [
+        { type: 'info', text: `[${picture.id}: ${asked}]` },
+        { type: 'image', storageKey: picture.storageKey },
+      ]
+    }),
+  }
+}
+
+const forExport = (msg: Message) => withPictures(withSources(msg))
+
 export function formatChatAsMarkdown(sessionName: string, threads: SessionThread[]) {
   let content = `# ${sessionName}\n\n`
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `## ${i + 1}. ${thread.name}\n\n`
-    for (const msg of thread.messages.map(withSources)) {
+    for (const msg of thread.messages.map(forExport)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()
@@ -207,7 +227,7 @@ export function formatChatAsTxt(sessionName: string, threads: SessionThread[]) {
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `\n\n------------------------------ [${i + 1}. ${thread.name}] ------------------------------\n\n`
-    for (const msg of thread.messages.map(withSources)) {
+    for (const msg of thread.messages.map(forExport)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()
@@ -272,7 +292,7 @@ export async function formatChatAsHtml(sessionName: string, threads: SessionThre
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `<h2>${i + 1}. ${thread.name}</h2>\n`
-    for (const msg of thread.messages.map(withSources)) {
+    for (const msg of thread.messages.map(forExport)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()

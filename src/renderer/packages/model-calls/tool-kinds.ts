@@ -28,6 +28,7 @@ const HELPER_TOOLS = new Set([
   'task_list',
   'task_create',
   'task_update',
+  'draw_picture',
   'reaction_list',
   'reaction_test',
   'reaction_create',

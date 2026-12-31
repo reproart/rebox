@@ -29,6 +29,7 @@ import type {
   StreamTextResult,
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
+import { openAIImageSize } from '../providers/definitions/image-models'
 import { ApiError, ChatboxAIAPIError, NetworkError } from './errors'
 import {
   effortAfterRejection,
@@ -499,10 +500,14 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     if (!imageModel) {
       throw new ApiError('Provider doesnt support image generation')
     }
+    const size = openAIImageSize(typeof imageModel === 'string' ? imageModel : imageModel.modelId, params.aspectRatio)
     const result = await generateImage({
       model: imageModel,
-      prompt: params.prompt,
-      // images 暂时不支持
+      // with pictures to go by, the provider changes them (the "edits" of OpenAI's API) instead of drawing anew
+      prompt: params.images?.length
+        ? { text: params.prompt, images: params.images.map((i) => i.imageUrl) }
+        : params.prompt,
+      ...(size ? { size } : {}),
       n: params.num,
       abortSignal: signal,
       // Image generation is billable; network-error retries could double-charge.

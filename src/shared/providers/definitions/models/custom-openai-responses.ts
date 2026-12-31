@@ -98,6 +98,11 @@ export default class CustomOpenAIResponses extends AbstractAISDKModel {
   }
 
   protected getImageModel() {
-    return null
+    // only what the user marked as a picture model: most servers of this kind have chat models alone
+    if (this.options.model.type !== 'image') return null
+    const provider = this.getProvider({}, (input, init) =>
+      createFetchWithProxy(this.options.useProxy, this.dependencies)(input, init)
+    )
+    return provider.image(this.options.model.modelId)
   }
 }

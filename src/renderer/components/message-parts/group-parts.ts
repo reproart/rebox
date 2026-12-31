@@ -1,3 +1,4 @@
+import { isDrawing } from '@shared/pictures'
 import type { MessageContentParts, MessageToolCallPart } from '@shared/types'
 
 /**
@@ -12,7 +13,8 @@ export type StepItem = WebSearchGroup | Part
 export type ActivityGroup = { type: 'activity_group'; items: StepItem[] }
 export type DisplayItem = ActivityGroup | StepItem
 
-const isStep = (p: Part) => p.type === 'reasoning' || p.type === 'tool-call'
+/** A drawn picture is what the user asked for, not a step on the way: it is not folded away */
+const isStep = (p: Part) => p.type === 'reasoning' || (p.type === 'tool-call' && !isDrawing(p))
 const isSearch = (p: Part): p is MessageToolCallPart => p.type === 'tool-call' && p.toolName === 'web_search'
 
 /** Steps of one run, with consecutive searches merged */

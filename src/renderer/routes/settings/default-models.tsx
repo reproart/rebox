@@ -6,7 +6,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { forwardRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import { ImageModelSelect } from '@/components/ImageModelSelect'
 import ModelSelector from '@/components/ModelSelector'
+import { useImageModelGroups } from '@/hooks/useImageModelGroups'
+import { chatPictureModel } from '@/packages/image-models'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { DEFAULT_EXPERT_CALLS_PER_DAY } from '@/packages/model-calls/toolsets/expert'
 import { enrichModelsFromRegistry, useModelRegistryVersion } from '@/packages/model-registry'
@@ -170,6 +173,8 @@ export function RouteComponent() {
         </Text>
       </Stack>
 
+      <ChatPictureModel />
+
       <Stack gap="xs">
         <Text fw={600}>{t('Agent Model')}</Text>
 
@@ -331,3 +336,55 @@ const ModelSelectContent = forwardRef<
     </Flex>
   )
 })
+
+/** The model that draws in a chat, chosen from the picture models that are set up */
+function ChatPictureModel() {
+  const { t } = useTranslation()
+  const groups = useImageModelGroups()
+  const chosen = useSettingsStore((s) => s.chatPictureModel)
+  const on = useSettingsStore((s) => s.picturesInChat !== false)
+  const setSettings = useSettingsStore((s) => s.setSettings)
+  const model = chatPictureModel(groups, chosen)
+  return (
+    <Stack gap="xs" data-testid="chat-picture-model">
+      <Text fw={600}>{t('Picture model for chats')}</Text>
+      {model ? (
+        <>
+          <ImageModelSelect
+            modelGroups={groups}
+            position="bottom-start"
+            width={320}
+            onSelect={(provider, m) => setSettings({ chatPictureModel: { provider, model: m } })}
+          >
+            <Flex
+              px={12}
+              py={6}
+              align="center"
+              c="chatbox-tertiary"
+              w={320}
+              className="border-solid border border-chatbox-border-primary rounded-sm cursor-pointer bg-transparent"
+            >
+              <Text span flex={1} className="text-left">
+                {`${groups.find((g) => g.providerId === model.provider)?.label ?? model.provider}/${model.name}`}
+              </Text>
+              <ScalableIcon icon={IconSelector} className="text-inherit" />
+            </Flex>
+          </ImageModelSelect>
+          <Switch
+            size="sm"
+            label={t('The model of a chat may draw pictures when you ask for them')}
+            checked={on}
+            onChange={(e) => setSettings({ picturesInChat: e.currentTarget.checked })}
+          />
+        </>
+      ) : null}
+      <Text c="chatbox-tertiary" size="xs">
+        {model
+          ? t('It asks you before it draws, as the provider charges for each picture.')
+          : t(
+              'No picture model is set up. OpenAI and Gemini have one with their key; with OpenRouter or a server of your own, add a model of the type "image".'
+            )}
+      </Text>
+    </Stack>
+  )
+}

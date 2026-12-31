@@ -40,6 +40,7 @@ export interface RequestSetup {
     visualHints?: boolean
     injectDefaultMetadata?: boolean
     toolResultsInHistory?: string
+    picturesInChat?: boolean
   }
   /** the servers a chat is limited to */
   chatServers?: string[]
@@ -66,6 +67,7 @@ export function requestSetupKey({ settings, ...setup }: RequestSetup): string {
     settings.visualHints !== false,
     settings.injectDefaultMetadata !== false,
     settings.toolResultsInHistory === 'always',
+    settings.picturesInChat !== false,
   ])
   // short, because it is kept with every answer (FNV-1a)
   let hash = 0x811c9dc5

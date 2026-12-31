@@ -1997,5 +1997,21 @@
   "Go on working when the window is closed": "Продолжать работу, когда окно закрыто",
   "Not chosen yet: closing the window will ask, if there is anything to go on with.": "Ещё не выбрано: при закрытии окна будет вопрос, если есть что продолжать.",
   "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.": "Только если есть задачи, реакции, Telegram или локальный API: тогда окно прячется. Без них оно закрывается как обычно.",
-  "Started so, with something to work on, it does not bring up the window.": "При таком запуске окно не появляется, если есть над чем работать."
+  "Started so, with something to work on, it does not bring up the window.": "При таком запуске окно не появляется, если есть над чем работать.",
+  "Drawing a picture": "Рисую картинку",
+  "Picture not wanted": "Картинка не понадобилась",
+  "The picture was not drawn": "Картинка не нарисована",
+  "from your picture": "из вашей картинки",
+  "Change the picture?": "Изменить картинку?",
+  "Draw a picture?": "Нарисовать картинку?",
+  "Picture model": "Модель картинок",
+  "The provider of the model charges for each picture.": "Провайдер модели берёт деньги за каждую картинку.",
+  "Do not ask again in this chat until the app is restarted": "Больше не спрашивать в этом чате, до перезапуска приложения",
+  "No": "Нет",
+  "Change": "Изменить",
+  "Draw": "Нарисовать",
+  "Picture model for chats": "Модель картинок для чатов",
+  "The model of a chat may draw pictures when you ask for them": "Модель в чате может рисовать картинки, когда вы просите",
+  "It asks you before it draws, as the provider charges for each picture.": "Перед рисованием она спросит: провайдер берёт деньги за каждую картинку.",
+  "No picture model is set up. OpenAI and Gemini have one with their key; with OpenRouter or a server of your own, add a model of the type \"image\".": "Модель картинок не настроена. У OpenAI и Gemini она есть сразу с ключом; для OpenRouter или своего сервера добавьте модель с типом «image»."
 }

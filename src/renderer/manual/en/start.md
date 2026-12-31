@@ -95,7 +95,7 @@ We measure in centimetres.
 | keep a backup | Settings → General → Data Backup ([Backups](#backup)) |
 | see what Rebox sends over the network | [Privacy and network](#privacy) |
 | create reusable instructions | the *My Copilots* icon in the sidebar ([Chats](#chats)) |
-| generate pictures | the image button next to **New Chat** (needs an image model in a provider) |
+| generate pictures | ask in a chat (see [Core](#core)) or the image button next to **New Chat** (needs an image model in a provider) |
 | write to a chat from my phone | Settings → Telegram ([Telegram](#telegram)) |
 
 ## Updates

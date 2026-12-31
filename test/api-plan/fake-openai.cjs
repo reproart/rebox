@@ -14,6 +14,7 @@
  *   - [[tool:NAME:{"a":1}]]      first asks for the tool NAME with those arguments, and after the tool's result answers
  *                                "TOOL-RESULT-SEEN: <the first 60 characters of the result>"
  *   - the last message is a tool result: answers as above.
+ *   - /images/generations and /images/edits answer with the picture in $FAKE_IMAGE (default: one grey pixel)
  * Every request it receives is also written, one JSON per line, to $FAKE_OPENAI_LOG (default ./fake-openai.log).
  */
 const http = require('node:http')
@@ -57,6 +58,20 @@ http
       if (req.url.endsWith('/models')) {
         res.writeHead(200, { 'content-type': 'application/json' })
         return res.end(JSON.stringify({ object: 'list', data: [{ id: 'fake', object: 'model' }] }))
+      }
+      if (/\/images\/(generations|edits)$/.test(req.url)) {
+        // the bytes of an uploaded picture are not logged, only how many there were
+        const words = /name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(body)
+        const asked = body.startsWith('{') ? JSON.parse(body) : { prompt: words && words[1], bytes: body.length }
+        fs.appendFileSync(logFile, `${JSON.stringify({ url: req.url, ...asked })}\n`)
+        if (/\[\[refuse\]\]/.test(asked.prompt || '')) {
+          res.writeHead(400, { 'content-type': 'application/json' })
+          return res.end(JSON.stringify({ error: { message: 'Your request was rejected by the safety system.' } }))
+        }
+        const grey = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNsaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg=='
+        const picture = process.env.FAKE_IMAGE ? fs.readFileSync(process.env.FAKE_IMAGE).toString('base64') : grey
+        res.writeHead(200, { 'content-type': 'application/json' })
+        return res.end(JSON.stringify({ created: 1, data: [{ b64_json: picture }] }))
       }
       let json = {}
       try {

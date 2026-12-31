@@ -9,6 +9,7 @@ import type { Message } from './types'
 const OWN: Record<string, string> = {
   web_search: 'web search',
   query_knowledge_base: 'knowledge base',
+  draw_picture: 'picture drawing',
 }
 
 /** "files" for mcp__files__read_file; the other tools of the app have no switch worth telling about */

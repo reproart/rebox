@@ -17,3 +17,10 @@ export function buildGeminiImageConfig(
   }
   return undefined
 }
+
+/** What a picture is drawn from: the words, and the pictures to go by when there are some */
+export function geminiPaintContent(prompt: string, images: { imageUrl: string }[] | undefined) {
+  return images?.length
+    ? [...images.map((i) => ({ type: 'image' as const, image: i.imageUrl })), { type: 'text' as const, text: prompt }]
+    : prompt
+}
