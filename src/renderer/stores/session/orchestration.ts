@@ -1,7 +1,7 @@
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
-import { estimateRequestOverhead } from '@shared/context/request-overhead'
-import { toolHistoryFor } from '@shared/context/tool-history'
+import { estimateRequestOverhead, rememberOverhead, requestSetupKey } from '@shared/context/request-overhead'
+import { estimateToolCallTokens, roughTokens, toolHistoryFor } from '@shared/context/tool-history'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import { isToolsUnsupportedError } from '@shared/models/tool-support-error'
 import type { ChatStreamOptions, ModelStreamPart } from '@shared/models/types'
@@ -446,11 +446,34 @@ export async function orchestrateGeneration(
       tail: tailBlock,
     }))
 
+    const standingText = buildTailBlock(standingTail)
+    const requestOverhead = estimateRequestOverhead(standingText, describeToolsForDebug(tools))
+    // Telegram, a task and the API get fewer tools than the next message typed here, so their size is not remembered
+    const typedHere =
+      !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api && !copilotCall
+    const requestSetup = typedHere
+      ? requestSetupKey({
+          modelUsesTools: model.isSupportToolUse(),
+          webBrowsing,
+          knowledgeBases: knowledgeBases?.length ?? 0,
+          zimBooks: zimBooks?.length ?? 0,
+          settings: globalSettings,
+          chatServers: settings.mcpServers,
+        })
+      : undefined
+    if (requestSetup) {
+      uiStore.setState((state) => ({
+        overheadBySetup: rememberOverhead(state.overheadBySetup, requestSetup, requestOverhead),
+      }))
+    }
+    // what this request holds besides the conversation, the part for this message only included
+    const tokensAround = requestOverhead + roughTokens(tailBlock) - roughTokens(standingText)
     targetMsg = {
       ...targetMsg,
       cancel: () => controller.abort(),
       // the counter and the automatic compaction read it from the newest answer
-      requestOverhead: estimateRequestOverhead(buildTailBlock(standingTail), describeToolsForDebug(tools)),
+      requestOverhead,
+      requestSetup,
     }
     updateStreamingCache(sessionId, targetMsg)
 
@@ -639,7 +662,13 @@ export async function orchestrateGeneration(
         ...processorState.contentParts,
         ...getStepLimitInfoPart(processorState.finishReason, maxSteps),
       ],
-      tokensUsed: targetMsg.tokensUsed ?? estimateTokensFromMessages([...promptMsgs, targetMsg]),
+      // shown when the provider does not say: the text, the tool calls, and what goes around them
+      tokensUsed:
+        targetMsg.tokensUsed ??
+        estimateTokensFromMessages([...promptMsgs, targetMsg]) +
+          estimateToolCallTokens(promptMsgs, toolResults) +
+          estimateToolCallTokens([targetMsg], 'all') +
+          tokensAround,
       status: [],
       finishReason: processorState.finishReason,
       usage: processorState.usage,

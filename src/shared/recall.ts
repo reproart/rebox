@@ -13,7 +13,11 @@ import { getMessageText } from './utils/message'
  * settings allow at that moment.
  */
 
-/** Phrases that point back to an earlier conversation, in Russian and English; deliberately few, to be right when they fire */
+/**
+ * Phrases that point back to an earlier conversation; deliberately few, to be right when they fire. Russian and English,
+ * then "do you remember" and "we discussed / decided" in the other languages of the app that part words by spaces.
+ * Chinese, Japanese, Korean and Arabic are left out: the search by words would find little there.
+ */
 const TRIGGERS: RegExp[] = [
   /(?<![\p{L}\p{N}])помни(?:шь|те)(?![\p{L}\p{N}])/iu,
   /(?<![\p{L}\p{N}])мы\s+(?:же\s+|уже\s+)?(?:обсуждали|говорили|разбирали|договаривались|договорились|решили|выбирали|писали|смотрели)/iu,
@@ -29,11 +33,29 @@ const TRIGGERS: RegExp[] = [
   /(?<![\p{L}\p{N}])last\s+time/iu,
   /(?<![\p{L}\p{N}])in\s+(?:another|a\s+previous|the\s+other|an\s+earlier)\s+(?:chat|conversation)/iu,
   /(?<![\p{L}\p{N}])you\s+(?:recommended|suggested|advised)/iu,
+  // German
+  /(?<!\p{L})(?:erinnerst\s+du\s+dich|erinnern\s+Sie\s+sich)(?!\p{L})/iu,
+  /(?<!\p{L})(?:wir\s+haben|haben\s+wir|hatten\s+wir|wir\s+hatten)(?=.*\s(?:besprochen|entschieden|vereinbart)(?!\p{L}))/iu,
+  // French
+  /(?<!\p{L})(?:tu\s+te\s+souviens|te\s+souviens-tu|vous\s+(?:vous\s+)?souvenez(?:-vous)?)(?!\p{L})/iu,
+  /(?<!\p{L})(?:on|nous)\s+(?:a|avait|avons|avions)\s+(?:discuté|décidé|parlé|convenu)(?!\p{L})/iu,
+  // Spanish
+  /(?<!\p{L})(?:te\s+acuerdas|recuerdas)(?!\p{L})/iu,
+  /(?<!\p{L})(?:hemos|habíamos)\s+(?:hablado|decidido|acordado|discutido)(?!\p{L})/iu,
+  // Italian
+  /(?<!\p{L})(?:ti\s+ricordi|si\s+ricorda)(?!\p{L})/iu,
+  /(?<!\p{L})(?:abbiamo|avevamo)\s+(?:discusso|deciso|parlato|concordato)(?!\p{L})/iu,
+  // Portuguese
+  /(?<!\p{L})(?:lembras-te|te\s+lembras|(?:você\s+)?se\s+lembra)(?!\p{L})/iu,
+  /(?<!\p{L})(?:tínhamos|temos)\s+(?:discutido|decidido|falado|combinado)(?!\p{L})/iu,
+  // Swedish, Norwegian
+  /(?<!\p{L})(?:minns|kommer)\s+du\s+(?:ihåg|att|när|vad)(?!\p{L})/iu,
+  /(?<!\p{L})husker\s+du(?!\p{L})/iu,
 ]
 
 /** Words of a message that say nothing to search for once the trigger is cut out */
 const FILLER = new Set(
-  'а и ну вот слушай скажи напомни мне мы ты это про что как же уже обсуждали говорили разбирали договаривались договорились решили выбирали писали смотрели помнишь помните советовал рекомендовал предлагал прошлый раз the and you we me that what how about tell remind please hey did do discussed talked decided agreed remember recommended suggested advised last time'.split(
+  'а и ну вот слушай скажи напомни мне мы ты это про что как же уже обсуждали говорили разбирали договаривались договорились решили выбирали писали смотрели помнишь помните советовал рекомендовал предлагал прошлый раз the and you we me that what how about tell remind please hey did do discussed talked decided agreed remember recommended suggested advised last time wir haben hatten besprochen entschieden vereinbart dass was über on nous avait avons discuté décidé parlé que quoi sur de la le les hemos habíamos hablado decidido sobre el cuando qué abbiamo avevamo discusso deciso parlato che del della tínhamos discutido falado quando att vad när om vi har at hva når'.split(
     ' '
   )
 )

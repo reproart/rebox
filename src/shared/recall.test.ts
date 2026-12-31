@@ -19,6 +19,26 @@ describe('recallQuery', () => {
     expect(recallQuery('What did we decide about the migration plan last time?')).toContain('migration plan')
   })
 
+  it.each([
+    ['Erinnerst du dich, was wir über Hetzner Server besprochen haben?', 'Hetzner Server'],
+    ['Tu te souviens du contrat de location à Paphos ?', 'contrat'],
+    ['¿Te acuerdas del contrato de alquiler?', 'contrato'],
+    ['Ti ricordi il piano di migrazione?', 'piano'],
+    ['Você se lembra do contrato de aluguel?', 'contrato'],
+    ['Minns du att servern hette Hetzner?', 'Hetzner'],
+    ['Husker du leiekontrakten?', 'leiekontrakten'],
+  ])('fires in the other languages of the app: %s', (text, expected) => {
+    expect(recallQuery(text)).toContain(expected)
+  })
+
+  it.each([
+    'Wir haben heute schönes Wetter',
+    'Nous avons un problème avec le serveur',
+    'Temos um problema no servidor',
+    'Abbiamo un problema con il server',
+    'Kommer du hem snart?',
+  ])('stays quiet on an ordinary sentence: %s', (text) => expect(recallQuery(text)).toBeNull())
+
   it('stays quiet on a message that does not point back, and on a pointer with nothing to look for', () => {
     expect(recallQuery('Объясни, как работает кэш промпта')).toBeNull()
     expect(recallQuery('Remember that I prefer short answers')).toBeNull()

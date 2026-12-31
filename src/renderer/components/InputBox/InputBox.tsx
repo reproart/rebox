@@ -21,7 +21,7 @@ import {
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
 import { cacheDrop, recentCache } from '@shared/cache-stats'
-import { requestOverheadOf } from '@shared/context/request-overhead'
+import { expectedOverhead, requestSetupKey } from '@shared/context/request-overhead'
 import { toolHistoryFor } from '@shared/context/tool-history'
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { nextField, type Starter, type StarterAction, type TemplateFill, unresolvedFields } from '@shared/starter'
@@ -674,7 +674,19 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       toolHistory,
     })
     // the rules and the tools go with every request, once; what the tail holds for one message only is not counted
-    const overheadTokens = useMemo(() => requestOverheadOf(currentSession), [currentSession])
+    const knownOverheads = useUIStore((state) => state.overheadBySetup)
+    const requestSetup = requestSetupKey({
+      modelUsesTools,
+      webBrowsing: webBrowsingMode,
+      knowledgeBases: knowledgeBases.length,
+      zimBooks: zimBooks.length,
+      settings: globalSettings,
+      chatServers: currentSessionMergedSettings?.mcpServers,
+    })
+    const overheadTokens = useMemo(
+      () => expectedOverhead(currentSession, requestSetup, knownOverheads),
+      [currentSession, requestSetup, knownOverheads]
+    )
     const totalTokens = conversationTokens + overheadTokens
     const [isCompacting, setIsCompacting] = useState(false)
 

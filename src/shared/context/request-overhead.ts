@@ -22,18 +22,94 @@ export function estimateRequestOverhead(standingTail: string, tools: unknown[]):
   return roughTokens(standingTail) + roughTokens(descriptions)
 }
 
-const newest = (messages: Message[]) => {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].requestOverhead !== undefined) return messages[i].requestOverhead
+/** What decides the rules and tools of a request, as far as the input box can know it before one is built */
+export interface RequestSetup {
+  modelUsesTools: boolean
+  webBrowsing: boolean
+  knowledgeBases: number
+  zimBooks: number
+  settings: {
+    mcp?: {
+      enabledBuiltinServers?: string[]
+      servers?: { id: string; enabled?: boolean }[]
+      fileAccess?: { folders?: string[]; allowWrite?: boolean }
+    }
+    notesForModel?: boolean
+    notesProtocol?: boolean
+    workingRules?: boolean
+    visualHints?: boolean
+    injectDefaultMetadata?: boolean
+    toolResultsInHistory?: string
   }
+  /** the servers a chat is limited to */
+  chatServers?: string[]
+}
+
+/** The same setup gives the same key, and so the same size, near enough to show before the first answer of a chat */
+export function requestSetupKey({ settings, ...setup }: RequestSetup): string {
+  const allowed = (id: string) => !setup.chatServers || setup.chatServers.includes(id)
+  const text = JSON.stringify([
+    setup.modelUsesTools,
+    setup.webBrowsing,
+    setup.knowledgeBases > 0,
+    setup.zimBooks > 0,
+    (settings.mcp?.enabledBuiltinServers ?? []).filter(allowed).sort(),
+    (settings.mcp?.servers ?? [])
+      .filter((s) => s.enabled && allowed(s.id))
+      .map((s) => s.id)
+      .sort(),
+    (settings.mcp?.fileAccess?.folders ?? []).length > 0,
+    settings.mcp?.fileAccess?.allowWrite === true,
+    settings.notesForModel === true,
+    settings.notesProtocol === true,
+    settings.workingRules !== false,
+    settings.visualHints !== false,
+    settings.injectDefaultMetadata !== false,
+    settings.toolResultsInHistory === 'always',
+  ])
+  // short, because it is kept with every answer (FNV-1a)
+  let hash = 0x811c9dc5
+  for (let n = 0; n < text.length; n++) hash = Math.imul(hash ^ text.charCodeAt(n), 0x01000193)
+  return (hash >>> 0).toString(36)
+}
+
+export const KNOWN_SETUPS_MAX = 20
+
+/** The sizes known by setup, with this one added; the oldest go */
+export function rememberOverhead(known: Record<string, number>, setup: string, tokens: number): Record<string, number> {
+  if (known[setup] === tokens) return known
+  const rest = Object.entries(known).filter(([key]) => key !== setup)
+  return Object.fromEntries([...rest, [setup, tokens]].slice(-KNOWN_SETUPS_MAX))
+}
+
+const newest = (messages: Message[]) => {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].requestOverhead !== undefined) return messages[i]
   return undefined
 }
 
-/** The overhead of the chat's last request; a chapter without an answer yet takes that of the chapter before it */
-export function requestOverheadOf(session: Pick<Session, 'messages' | 'threads'> | null | undefined): number {
-  if (!session) return 0
-  const own = newest(session.messages)
-  if (own !== undefined) return own
+type Chat = Pick<Session, 'messages' | 'threads'>
+
+function lastMeasured(session: Chat | null | undefined): Message | undefined {
+  if (!session) return undefined
   const threads = session.threads ?? []
-  return threads.length > 0 ? (newest(threads[threads.length - 1].messages) ?? 0) : 0
+  return newest(session.messages) ?? (threads.length > 0 ? newest(threads[threads.length - 1].messages) : undefined)
+}
+
+/** The overhead of the chat's last request; a chapter without an answer yet takes that of the chapter before it */
+export function requestOverheadOf(session: Chat | null | undefined): number {
+  return lastMeasured(session)?.requestOverhead ?? 0
+}
+
+/**
+ * The overhead of the request the user is about to make: that of the last one while nothing was switched, else what
+ * the same setup took in any chat, else the last one all the same.
+ */
+export function expectedOverhead(
+  session: Chat | null | undefined,
+  setup: string,
+  known: Record<string, number>
+): number {
+  const last = lastMeasured(session)
+  if (last?.requestOverhead !== undefined && last.requestSetup === setup) return last.requestOverhead
+  return known[setup] ?? last?.requestOverhead ?? 0
 }
