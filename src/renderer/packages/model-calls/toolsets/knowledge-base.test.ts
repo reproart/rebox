@@ -3,12 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const controller = vi.hoisted(() => ({
   search: vi.fn(),
   getFilesMeta: vi.fn(async () => []),
+  readFileChunks: vi.fn(async () => [{ fileId: 11, filename: 'doc-1.md', chunkIndex: 0, text: 'text 1' }]),
+  readSection: vi.fn(async (_kb: number, _file: number, section: string) =>
+    section === 'none'
+      ? { found: false, outline: [] }
+      : { found: true, filename: 'doc-1.md', section, chunkIndexes: [4, 5], text: 'a section', truncated: false }
+  ),
   listFilesPaginated: vi.fn(async (kbId: number) => [
     { id: kbId * 10 + 1, filename: `doc-${kbId}.md`, status: 'done', chunk_count: 3 },
   ]),
 }))
 vi.mock('@/platform', () => ({ default: { getKnowledgeBaseController: () => controller } }))
 
+import { createSourceRegistry } from '@shared/sources'
 import { getToolSet, makeScope, pickKb } from './knowledge-base'
 
 const hit = (kb: number, score: number) => ({
@@ -74,6 +81,18 @@ describe('knowledge base toolset', () => {
     expect(await run(set.tools.get_files_meta, { fileIds: [21] })).toMatch(/Say which knowledge base/)
     await run(set.tools.get_files_meta, { fileIds: [21], knowledge_base: 'Manuals' })
     expect(controller.getFilesMeta).toHaveBeenCalledWith(2, [21])
+  })
+
+  it('gives each passage a number, the same one however it is found, and tells how to use it', async () => {
+    controller.search.mockResolvedValue([hit(1, 0.9)])
+    const set = await getToolSet([{ id: 1, name: 'Notes' }], createSourceRegistry([]))
+    expect(set.description).toContain('source number')
+    const numbers = (r: unknown) => (r as { source?: number }[]).map((x) => x.source)
+    expect(numbers(await run(set.tools.query_knowledge_base, { query: 'q' }))).toEqual([1])
+    const chunks = { chunks: [{ fileId: 11, chunkIndex: 0 }] }
+    expect(numbers(await run(set.tools.read_file_chunks, chunks))).toEqual([1])
+    expect(await run(set.tools.read_section, { fileId: 11, section: 'A' })).toMatchObject({ source: 2, fileId: 11 })
+    expect(await run(set.tools.read_section, { fileId: 11, section: 'none' })).toEqual({ found: false, outline: [] })
   })
 
   it('tells knowledge bases with the same name apart', () => {

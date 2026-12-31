@@ -1,3 +1,4 @@
+import { withSourceList } from '@shared/sources'
 import type { TelegramIncoming, TelegramReply, TelegramStatus } from '@shared/telegram'
 import { createMessage, type Message } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
@@ -29,7 +30,9 @@ export function replyText(reply: Pick<ReplyDone, 'message' | 'status'>): string 
   if (reply.status === 'error' || reply.message.error || reply.message.errorCode) {
     return `⚠️ ${reply.message.error || 'The answer failed.'}`
   }
-  return clean(getMessageText(reply.message, false, false)) || '(The answer has no text.)'
+  return (
+    clean(withSourceList(getMessageText(reply.message, false, false), reply.message)) || '(The answer has no text.)'
+  )
 }
 
 export function createTelegramBridge(deps: BridgeDeps) {

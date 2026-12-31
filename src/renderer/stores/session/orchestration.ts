@@ -265,7 +265,7 @@ export async function orchestrateGeneration(
 
     // a picture in a tool's result goes as a picture only where the provider takes it and the model sees it
     const toolMedia: 'media' | 'note' = model.isSupportVision() && model.isSupportToolResultMedia?.() ? 'media' : 'note'
-    const { tools, instructions, agentTools, agentInstructions } = await buildToolsForSession(model, {
+    const { tools, instructions, agentTools, agentInstructions, sources } = await buildToolsForSession(model, {
       webBrowsing,
       // under the answer to a message typed in the window (see shared/web-offer.ts)
       offerWebSearch:
@@ -705,6 +705,8 @@ export async function orchestrateGeneration(
       finishReason: processorState.finishReason,
       usage: processorState.usage,
     }
+    // a number of an earlier answer's source is kept with what it means
+    targetMsg = { ...targetMsg, sources: sources?.takenBy(targetMsg) }
 
     await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
     appleAppStore.tickAfterMessageGenerated()

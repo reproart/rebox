@@ -1,3 +1,4 @@
+import type { SourceRegistry } from '@shared/sources'
 import type { KnowledgeBaseSearchResult } from '@shared/types'
 import { tool } from 'ai'
 import { z } from 'zod'
@@ -18,12 +19,30 @@ export interface KbScope {
   kbs: SessionKnowledgeBase[]
   /** names the model uses, unique (a duplicate gets its id) */
   labels: string[]
+  /** numbers the passages, so that the answer can name them */
+  sources?: SourceRegistry
 }
 
-export function makeScope(kbs: SessionKnowledgeBase[]): KbScope {
+/** A passage as the model gets it, with its number first */
+type Passage = {
+  fileId: number
+  filename: string
+  section?: string
+  text: string
+  chunkIndex?: number
+  chunkIndexes?: number[]
+}
+function numbered<T extends Passage>(scope: KbScope, passage: T): T & { source?: number } {
+  const { fileId, filename, section, text } = passage
+  const chunks = passage.chunkIndexes ?? (passage.chunkIndex === undefined ? [] : [passage.chunkIndex])
+  if (!scope.sources || chunks.length === 0) return passage
+  return { source: scope.sources.add({ fileId, filename, section, text, chunks }), ...passage }
+}
+
+export function makeScope(kbs: SessionKnowledgeBase[], sources?: SourceRegistry): KbScope {
   const count = new Map<string, number>()
   for (const kb of kbs) count.set(kb.name, (count.get(kb.name) ?? 0) + 1)
-  return { kbs, labels: kbs.map((kb) => ((count.get(kb.name) ?? 0) > 1 ? `${kb.name} (#${kb.id})` : kb.name)) }
+  return { kbs, sources, labels: kbs.map((kb) => ((count.get(kb.name) ?? 0) > 1 ? `${kb.name} (#${kb.id})` : kb.name)) }
 }
 
 const many = (scope: KbScope) => scope.kbs.length > 1
@@ -65,13 +84,16 @@ export async function searchScope(scope: KbScope, query: string, only?: string) 
       return found.slice(0, perKb).map((r) => (many(scope) ? { ...r, knowledge_base: label } : r))
     })
   )
-  return lists.flat().sort((a, b) => b.score - a.score)
+  return lists
+    .flat()
+    .sort((a, b) => b.score - a.score)
+    .map((r) => numbered(scope, r))
 }
 
 export const queryKnowledgeBaseTool = (scope: KbScope) => {
   return tool({
     description:
-      'Search the knowledge base by meaning and by exact words. Returns the relevant sections: file, heading path and text. An empty result means the documents do not cover the query.',
+      'Search the knowledge base by meaning and by exact words. Returns the relevant sections: source number, file, heading path and text. An empty result means the documents do not cover the query.',
     inputSchema: z.object({
       query: z.string().describe('The search query - rephrase the user question for better semantic matching'),
       ...kbShape(scope, false),
@@ -129,7 +151,8 @@ export function readFileChunksTool(scope: KbScope) {
       const kb = pickKb(scope, input.knowledge_base)
       if (typeof kb === 'string') return kb
       const knowledgeBaseController = platform.getKnowledgeBaseController()
-      return await knowledgeBaseController.readFileChunks(kb.id, input.chunks)
+      const chunks = await knowledgeBaseController.readFileChunks(kb.id, input.chunks)
+      return Array.isArray(chunks) ? chunks.map((c) => numbered(scope, c)) : chunks
     },
   })
 }
@@ -167,7 +190,9 @@ export function readSectionTool(scope: KbScope) {
       if (typeof kb === 'string') return kb
       const controller = platform.getKnowledgeBaseController()
       if (!controller.readSection) return 'Reading sections is not available on this platform.'
-      return await controller.readSection(kb.id, input.fileId, input.section)
+      const read = await controller.readSection(kb.id, input.fileId, input.section)
+      const section = read as (Omit<Passage, 'fileId'> & { found: boolean }) | undefined
+      return section?.found ? numbered(scope, { fileId: input.fileId, ...section }) : read
     },
   })
 }
@@ -196,6 +221,11 @@ export function listFilesTool(scope: KbScope) {
   })
 }
 
+const CITING = `
+### Naming the source:
+Every passage has a source number. Right after a statement that rests on a passage put its number in square brackets: "The deposit is returned in 10 days [3]." Two passages: [3][5]. Use only numbers you were given (earlier ones of this conversation stay valid), only for what the passage really says, and do not add a list of sources at the end: the app shows it.
+`
+
 async function getToolSetDescription(scope: KbScope) {
   // preload the file list so the model knows what the knowledge base holds
   const knowledgeBaseController = platform.getKnowledgeBaseController()
@@ -221,7 +251,7 @@ You have access to a knowledge base containing these documents:
 ${sections[0].list}
 
 Search with query_knowledge_base (returns whole sections); for a long document use get_file_outline, then read_section.
-
+${CITING}
 ### When to search:
 - Search when the user's question is related to these documents and searching would help you answer accurately.
 - For greetings, small talk, or questions clearly unrelated to the knowledge base, answer directly without searching.
@@ -237,7 +267,7 @@ You have access to these knowledge bases and their documents:
 ${sections.map((x) => `### "${x.label}"\n${x.list}`).join('\n\n')}
 
 query_knowledge_base searches all of them at once (each result names its knowledge_base) or one of them when you pass knowledge_base. Every other tool needs knowledge_base: pass the name of the knowledge base the file is in. File ids belong to one knowledge base. For a long document use get_file_outline, then read_section.
-
+${CITING}
 ### When to search:
 - Search when the user's question is related to these documents and searching would help you answer accurately.
 - For greetings, small talk, or questions clearly unrelated to the knowledge bases, answer directly without searching.
@@ -245,8 +275,8 @@ query_knowledge_base searches all of them at once (each result names its knowled
 `
 }
 
-export async function getToolSet(kbs: SessionKnowledgeBase[]) {
-  const scope = makeScope(kbs)
+export async function getToolSet(kbs: SessionKnowledgeBase[], sources?: SourceRegistry) {
+  const scope = makeScope(kbs, sources)
   return {
     description: await getToolSetDescription(scope),
     tools: {

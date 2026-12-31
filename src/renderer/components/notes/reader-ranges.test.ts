@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { findInTexts } from '@shared/search'
 import { describe, expect, it } from 'vitest'
-import { rangesOf } from './reader-tools'
+import { nearestSentence, rangesOf } from './reader-tools'
 
 const found = (html: string, words: string) => {
   const root = document.createElement('div')
@@ -20,5 +20,20 @@ describe('rangesOf', () => {
   })
   it('finds nothing in an empty text', () => {
     expect(rangesOf(document.createElement('div'), /a/g)).toEqual([])
+  })
+})
+
+describe('nearestSentence', () => {
+  const root = document.createElement('div')
+  root.innerHTML =
+    '<p>The lease runs until August. The rest of the <b>deposit</b> is returned within 10 working days.</p><p>Pets are allowed with a permission.</p>'
+  it('is the one that says most of the statement', () => {
+    expect(nearestSentence(root, 'You get the deposit back in 10 working days')?.toString()).toContain(
+      'returned within 10'
+    )
+  })
+  it('is none when nothing comes near', () => {
+    expect(nearestSentence(root, 'Der Vertrag')).toBeUndefined()
+    expect(nearestSentence(document.createElement('div'), 'deposit')).toBeUndefined()
   })
 })

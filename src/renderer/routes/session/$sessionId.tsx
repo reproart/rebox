@@ -16,6 +16,7 @@ import { InputBoxFold } from '@/components/InputBox/InputBoxFold'
 import Header from '@/components/layout/Header'
 import Page from '@/components/layout/Page'
 import { ArtifactPanel } from '@/components/session/ArtifactPanel'
+import { SourcePanel } from '@/components/sources/SourcePanel'
 import { SelectionSearchPanel } from '@/components/session/SelectionSearchPanel'
 import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import { useProviders } from '@/hooks/useProviders'
@@ -78,6 +79,7 @@ function RouteComponent() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's id is the trigger
   useEffect(() => {
     uiStore.getState().closeSelectionSearch()
+    uiStore.getState().closeSource()
     // so does the search in it; one that was opened together with the chat stays
     const { chatFind, closeChatFind } = uiStore.getState()
     if (chatFind && chatFind.sessionId !== currentSessionId) closeChatFind()
@@ -297,6 +299,7 @@ function RouteComponent() {
         </div>
         {showArtifacts && artifacts && <ArtifactPanel sessionId={currentSession.id} artifacts={artifacts} />}
         {!isSmallScreen && <SelectionSearchPanel />}
+        <SourcePanel session={currentSession} />
       </div>
       <ThreadHistoryDrawer session={currentSession} />
     </div>

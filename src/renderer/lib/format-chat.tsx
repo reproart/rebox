@@ -1,3 +1,4 @@
+import { withSourceList } from '@shared/sources'
 import { MantineProvider } from '@mantine/core'
 import { escape as escapeHtml } from 'lodash'
 import ReactDOMServer from 'react-dom/server'
@@ -127,12 +128,18 @@ function renderToolCallHtml(summary: ToolCallSummary): string {
   return html
 }
 
+/** Outside the app the numbers of sources mean nothing without what they stand for */
+function withSources(msg: Message): Message {
+  const list = msg.role === 'assistant' ? withSourceList('', msg).trim() : ''
+  return list ? { ...msg, contentParts: [...msg.contentParts, { type: 'text', text: list }] } : msg
+}
+
 export function formatChatAsMarkdown(sessionName: string, threads: SessionThread[]) {
   let content = `# ${sessionName}\n\n`
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `## ${i + 1}. ${thread.name}\n\n`
-    for (const msg of thread.messages) {
+    for (const msg of thread.messages.map(withSources)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()
@@ -200,7 +207,7 @@ export function formatChatAsTxt(sessionName: string, threads: SessionThread[]) {
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `\n\n------------------------------ [${i + 1}. ${thread.name}] ------------------------------\n\n`
-    for (const msg of thread.messages) {
+    for (const msg of thread.messages.map(withSources)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()
@@ -265,7 +272,7 @@ export async function formatChatAsHtml(sessionName: string, threads: SessionThre
   for (let i = 0; i < threads.length; i++) {
     const thread = threads[i]
     content += `<h2>${i + 1}. ${thread.name}</h2>\n`
-    for (const msg of thread.messages) {
+    for (const msg of thread.messages.map(withSources)) {
       const attachments = getAttachmentNames(msg)
       const toolCallSummaries = collectToolCallSummaries(msg)
       const renderedToolCalls = new Set<string>()

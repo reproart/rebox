@@ -1,3 +1,4 @@
+import { rankTexts } from '@shared/search'
 /** Pure helpers of the reading mode (see DocumentReader): the list of headings, the search in the drawn text, the sizes of type */
 
 export type DocHeading = { level: number; text: string }
@@ -55,8 +56,8 @@ export function collectMatches(root: Node, query: string): Range[] {
   return ranges
 }
 
-/** The place of each match of `pattern` in the text under `root`; a match may run over several text nodes */
-export function rangesOf(root: Node, pattern: RegExp): Range[] {
+/** The text under `root` as one string, and the way from a place in it back to the page */
+function drawnText(root: Node) {
   const doc = root.ownerDocument ?? document
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes: { node: Node; from: number }[] = []
@@ -71,17 +72,47 @@ export function rangesOf(root: Node, pattern: RegExp): Range[] {
     while (i > 0 && nodes[i].from > at) i--
     return { node: nodes[i].node, offset: Math.min(at - nodes[i].from, nodes[i].node.nodeValue?.length ?? 0) }
   }
-  const ranges: Range[] = []
-  for (const m of text.matchAll(pattern)) {
-    if (!m[0]) continue
-    const range = doc.createRange()
-    const start = place(m.index)
-    const end = place(m.index + m[0].length - 1)
-    range.setStart(start.node, start.offset)
-    range.setEnd(end.node, Math.min(end.offset + 1, end.node.nodeValue?.length ?? 0))
-    ranges.push(range)
+  const range = (at: number, length: number) => {
+    const r = doc.createRange()
+    const start = place(at)
+    const end = place(at + length - 1)
+    r.setStart(start.node, start.offset)
+    r.setEnd(end.node, Math.min(end.offset + 1, end.node.nodeValue?.length ?? 0))
+    return r
   }
-  return ranges
+  return { text, range }
+}
+
+/** The place of each match of `pattern` in the text under `root`; a match may run over several text nodes */
+export function rangesOf(root: Node, pattern: RegExp): Range[] {
+  const { text, range } = drawnText(root)
+  return [...text.matchAll(pattern)].filter((m) => m[0]).map((m) => range(m.index, m[0].length))
+}
+
+/** The sentence under `root` that has most of the words of `statement`; none when nothing comes near it */
+export function nearestSentence(root: Node, statement: string): Range | undefined {
+  const { text, range } = drawnText(root)
+  const sentences = [...text.matchAll(/[^.!?…]+[.!?…]*/g)]
+    .map((m) => ({ at: m.index + (/^\s*/.exec(m[0])?.[0].length ?? 0), text: m[0].trim() }))
+    .filter((s) => s.text.length > 15)
+  const [best] = rankTexts(
+    sentences.map((s) => s.text),
+    statement,
+    () => 0,
+    0
+  )
+  if (!best || best.score < 0.25) return undefined
+  const { at, text: found } = sentences[best.index]
+  return range(at, found.length)
+}
+
+/** The browser marks the places under a name of its own (see static/index.css); the page itself is not changed */
+export function paintAs(name: string, ranges: Range[]) {
+  const api = highlights()
+  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
+  if (!api || !Highlight) return
+  if (ranges.length === 0) api.delete(name)
+  else api.set(name, new Highlight(...ranges))
 }
 
 type HighlightApi = { set: (name: string, h: unknown) => void; delete: (name: string) => void }
@@ -90,13 +121,8 @@ const highlights = (): HighlightApi | undefined =>
 
 /** The browser marks what a search found, the current match stronger; the page itself is not changed */
 export function paint(all: Range[], current: Range | undefined) {
-  const api = highlights()
-  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
-  if (!api || !Highlight) return
-  if (all.length === 0) api.delete('reader-search')
-  else api.set('reader-search', new Highlight(...all))
-  if (current) api.set('reader-search-current', new Highlight(current))
-  else api.delete('reader-search-current')
+  paintAs('reader-search', all)
+  paintAs('reader-search-current', current ? [current] : [])
 }
 
 /** The sizes of type the reader offers, in px; 17 is where it starts */

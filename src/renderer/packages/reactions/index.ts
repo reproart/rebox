@@ -1,3 +1,4 @@
+import { withoutCitations } from '@shared/sources'
 import type { CopilotDetail } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
 import platform from '@/platform'
@@ -47,7 +48,7 @@ export async function initReactions() {
       const session = await chatStore.getSession(sessionId)
       for (const m of session?.messages ?? []) m?.cancel?.()
     },
-    answerText: (message) => getMessageText(message, false, false).trim(),
+    answerText: (message) => withoutCitations(getMessageText(message, false, false), message).trim(),
     formatDate: (at) =>
       new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
   })

@@ -1970,5 +1970,15 @@
   "Fragments and files": "Фрагменты и файлы",
   "Tasks and knowledge bases": "Задачи и базы знаний",
   "main chat": "главный чат",
-  "{{n}} more": "Ещё {{n}}"
+  "{{n}} more": "Ещё {{n}}",
+  "Source {{n}}": "Источник {{n}}",
+  "The model read:": "Модель прочитала:",
+  "Read by the model": "Прочитано моделью",
+  "Previous source": "Предыдущий источник",
+  "Next source": "Следующий источник",
+  "Open the file": "Открыть файл",
+  "This document is no longer in the base. Below is what the model read.": "Этого документа в базе больше нет. Ниже то, что прочитала модель.",
+  "The document has changed since. Below is what the model read.": "Документ с тех пор изменился. Ниже то, что прочитала модель.",
+  "The file is not where it was. It may have been moved or deleted.": "Файла нет на прежнем месте. Возможно, его переместили или удалили.",
+  "Could not open the file: {{error}}": "Не удалось открыть файл: {{error}}"
 }

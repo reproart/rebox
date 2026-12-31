@@ -1,4 +1,4 @@
-import type { KbSourceInfo, KbSourcePick, KbSyncSummary } from '@shared/knowledge-base'
+import type { KbPassage, KbSourceInfo, KbSourcePick, KbSyncSummary } from '@shared/knowledge-base'
 import type {
   FileMeta,
   KnowledgeBase,
@@ -67,6 +67,10 @@ export interface KnowledgeBaseController {
   sourceRestoreExcluded?(sourceId: number): Promise<{ ok: true; summary: KbSyncSummary } | { ok: false; error: string }>
   /** Sections of a file in order (desktop only) */
   getFileOutline?(kbId: number, fileId: number): Promise<{ section: string; chunks: number[]; chars: number }[]>
+  /** Where a passage stands in its document now; null when the document is not in a base any more (desktop only) */
+  readPassage?(fileId: number, chunks: number[]): Promise<KbPassage | null>
+  /** Opens the file in its own program; why it could not, else nothing (desktop only) */
+  openFile?(fileId: number): Promise<{ error?: string }>
   /** A whole section by heading path (desktop only) */
   readSection?(kbId: number, fileId: number, section: string): Promise<unknown>
 }

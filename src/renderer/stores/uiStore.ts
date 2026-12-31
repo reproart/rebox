@@ -69,6 +69,9 @@ export const uiStore = createStore(
         inputCollapsed: false,
         // Rebox: the panel of "Search" next to a selection in a message (see components/session/SelectionSearchPanel.tsx)
         selectionSearch: null as { query: string; nonce: number } | null,
+        // Rebox: the source of an answer shown beside the chat (see components/sources/SourcePanel.tsx): the `at`-th of those
+        // the answer has; `claim`: the statement it was opened from
+        source: null as { sessionId: string; messageId: string; at: number; claim: string } | null,
         // Rebox: the tags the chat list is filtered by (see shared/tags.ts); every chosen tag narrows the list
         tagFilter: [] as string[],
         // Rebox: which notes the notes page shows when a notes folder is chosen: the app's own, or the folder's
@@ -220,7 +223,11 @@ export const uiStore = createStore(
           set((state) => ({ recentBooks: state.recentBooks.filter((b) => b.path !== path) })),
         setReaderWidthFull: (readerWidthFull: boolean) => set({ readerWidthFull }),
 
-        openSelectionSearch: (query: string) => set({ selectionSearch: { query, nonce: Date.now() } }),
+        // one panel at a time beside the chat
+        openSelectionSearch: (query: string) => set({ selectionSearch: { query, nonce: Date.now() }, source: null }),
+        openSource: (source: { sessionId: string; messageId: string; at: number; claim: string }) =>
+          set({ source, selectionSearch: null }),
+        closeSource: () => set({ source: null }),
         closeSelectionSearch: () => set({ selectionSearch: null }),
 
         setInputCollapsed: (inputCollapsed: boolean) => set({ inputCollapsed }),

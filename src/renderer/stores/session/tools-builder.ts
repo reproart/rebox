@@ -17,6 +17,7 @@ import { type ChatMemoryScope, getChatMemoryToolSet } from '@/packages/model-cal
 import { type DocMapAccess, getDocMapToolSet } from '@/packages/model-calls/toolsets/doc-map'
 import { getExpertToolSet } from '@/packages/model-calls/toolsets/expert'
 import fileToolSet from '@/packages/model-calls/toolsets/file'
+import { createSourceRegistry, type SourceRegistry } from '@shared/sources'
 import { getToolSet as getKBToolSet, type SessionKnowledgeBase } from '@/packages/model-calls/toolsets/knowledge-base'
 import { getMqttToolSet, MQTT_TOOLS, type MqttAccess } from '@/packages/model-calls/toolsets/mqtt'
 import { type FolderNotesAccess, getNotesToolSet } from '@/packages/model-calls/toolsets/notes'
@@ -104,6 +105,8 @@ export interface BuildToolsResult {
   /** What a sub-agent gets: the same tools without the ones that need the conversation or an agent */
   agentTools: ToolSet
   agentInstructions: string
+  /** The numbers of the passages found for this answer; unset without a knowledge base */
+  sources?: SourceRegistry
 }
 
 function getSessionAttachmentRagIds(messages: Message[]): number[] {
@@ -170,9 +173,12 @@ export async function buildToolsForSession(
   const includeParseLinkTool = webSupported && canReadPages(searchProvider)
 
   let kbToolSet: Awaited<ReturnType<typeof getKBToolSet>> | null = null
+  let sources: SourceRegistry | undefined
   if (knowledgeBases?.length && kbSupported) {
     try {
-      kbToolSet = await getKBToolSet(knowledgeBases)
+      // the answers as they are kept, and what of an earlier chapter came along
+      sources = createSourceRegistry([...messages, ...(history?.messages ?? [])])
+      kbToolSet = await getKBToolSet(knowledgeBases, sources)
     } catch (err) {
       console.error('Failed to load knowledge base toolset:', err)
     }
@@ -403,5 +409,5 @@ export async function buildToolsForSession(
     tools = { ...tools, ...agentToolSet.tools }
   }
 
-  return { tools, instructions, agentTools, agentInstructions }
+  return { tools, instructions, agentTools, agentInstructions, ...(kbToolSet ? { sources } : {}) }
 }

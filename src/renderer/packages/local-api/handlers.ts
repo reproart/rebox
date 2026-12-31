@@ -1,3 +1,4 @@
+import { withoutCitations } from '@shared/sources'
 import { type Artifact, artifactSummary, currentVersion } from '@shared/artifacts'
 import { hasAllTags, normalizeTag } from '@shared/tags'
 import { type Note, searchNotes } from '@shared/notes'
@@ -60,7 +61,7 @@ const BUSY = 'An answer is being given in this chat. Wait for it, or use another
 
 /** What the model said, without its reasoning */
 export function answerText(message: Message): string {
-  return getMessageText(message, false, false)
+  return withoutCitations(getMessageText(message, false, false), message)
     .replace(/<think>[\s\S]*?(<\/think>|$)/g, '')
     .trim()
 }

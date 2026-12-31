@@ -1,3 +1,4 @@
+import { SourceSchema } from '../sources'
 import type { LanguageModelUsage } from 'ai'
 import { z } from 'zod'
 import { ArtifactSchema } from '../artifacts'
@@ -313,6 +314,8 @@ export const MessageSchema = z.object({
   requestSetup: z.string().optional(),
   // Rebox: on an answer, what its request held, in numbers and names (see shared/request-summary.ts)
   seen: RequestSummarySchema.optional().catch(undefined),
+  // Rebox: on an answer, the sources it names that were found for an earlier one (see shared/sources.ts)
+  sources: z.array(SourceSchema).optional().catch(undefined),
   updatedAt: z.number().optional(),
   isSummary: z.boolean().optional(), // Marks message as a compaction summary
   // Rebox: on a user message, the answer to it gets a second pass (a fresh run checks the draft, see shared/second-pass.ts)

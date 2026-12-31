@@ -459,7 +459,7 @@ export async function startWorkerLoop() {
 const corpusCache = new Map<number, { key: string; corpus: CorpusChunk[]; ids: Map<string, number>; bm25: Bm25Index }>()
 
 /** All chunks of a knowledge base, in a stable order, with a BM25 index; rebuilt when the table changes. */
-async function loadCorpus(kbId: number) {
+export async function loadCorpus(kbId: number) {
   const vectorStore = getVectorStore()
   const turso = (vectorStore as any).turso
   const indexName = `kb_${kbId}`

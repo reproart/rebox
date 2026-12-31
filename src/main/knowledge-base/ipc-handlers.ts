@@ -6,6 +6,7 @@ import { isPathGranted } from '../granted-paths'
 import { getLogger } from '../util'
 import { getDatabase, getVectorStore, parseSQLiteTimestamp, withTransaction } from './db'
 import { abortFileProcessing, getFileOutline, readChunks, readSection, searchKnowledgeBase } from './file-loaders'
+import { openKbFile, readPassage } from './passage'
 import { MineruParser, testMineruConnection } from './parsers'
 import { deleteStaged, stageName } from './vector-swap'
 
@@ -398,6 +399,11 @@ export function registerKnowledgeBaseHandlers() {
     if (!kbId || kbId <= 0 || !fileId) throw new Error('Invalid knowledge base or file ID')
     return getFileOutline(kbId, fileId)
   })
+
+  ipcMain.handle('kb:file:passage', async (_event, fileId: unknown, chunks: unknown) =>
+    readPassage(Number(fileId), Array.isArray(chunks) ? chunks.map(Number).filter(Number.isInteger) : [])
+  )
+  ipcMain.handle('kb:file:open', async (_event, fileId: unknown) => openKbFile(Number(fileId)))
 
   ipcMain.handle('kb:file:read-section', async (_event, kbId: number, fileId: number, section: string) => {
     if (!kbId || kbId <= 0 || !fileId) throw new Error('Invalid knowledge base or file ID')

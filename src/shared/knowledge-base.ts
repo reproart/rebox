@@ -46,6 +46,18 @@ export function kbMimeType(extension: string): string {
   return KB_MIME_TYPES[extension.toLowerCase()] ?? 'text/plain'
 }
 
+/** A passage of a document with what stands around it, for a look at the source of an answer */
+export interface KbPassage {
+  /** the base the document is in */
+  base: string
+  /** the passage as it is now; '' when the document has no such piece any more */
+  text: string
+  before: string
+  after: string
+  /** the file is still where it was */
+  canOpen: boolean
+}
+
 /** What one scan of a folder source did (see src/main/knowledge-base/source-sync.ts) */
 export interface KbSyncSummary {
   added: number

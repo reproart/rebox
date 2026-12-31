@@ -114,6 +114,14 @@ class DesktopKnowledgeBaseController implements KnowledgeBaseController {
     return this.ipc.invoke('kb:file:outline', kbId, fileId)
   }
 
+  async readPassage(fileId: number, chunks: number[]) {
+    return this.ipc.invoke('kb:file:passage', fileId, chunks)
+  }
+
+  async openFile(fileId: number) {
+    return this.ipc.invoke('kb:file:open', fileId)
+  }
+
   async readSection(kbId: number, fileId: number, section: string) {
     return this.ipc.invoke('kb:file:read-section', kbId, fileId, section)
   }

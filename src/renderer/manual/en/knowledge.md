@@ -44,6 +44,16 @@ Under *Knowledge bases* tick one or several bases (ZIM libraries have a line of 
 
 With several knowledge bases the model's search looks in all of them at once and each result says which one it is from (a few best results of each, so one large knowledge base does not crowd out the others); the model can also search one by name, and it reads a file from the knowledge base the result names. The model sees the list of files of every attached knowledge base, so each costs a little of the context: attach what the question needs.
 
+## Where the model has it from
+
+When an answer rests on a knowledge base, a small **source number** stands next to the statement, and a line under the answer names the documents.
+
+- **Press the number**: the document opens beside the chat at that very place. The part the model read is set off, and in it the sentence nearest to the statement is marked. The arrows lead to the other sources of the answer; **Open the file** opens the document in its own program (at its beginning: a base does not keep page numbers).
+- The number shows **what the model refers to**, and does not prove that it understood it: that is what the one click is for. A number in brackets that was not among what was found does not become a link.
+- When the model gives no numbers (small models forget them), the line under the answer says **The model read: …**, without tying it to the statements.
+- When the document has changed since, or is no longer in the base, you see what the model read, with a note about it.
+- When you copy an answer, save it as a fragment or a file, or it is sent to Telegram, the text gets a list of its sources.
+
 ## Connected folders: a knowledge base that follows your files
 
 In a knowledge base, the **Folders** block connects a folder (a vault of notes, an archive of contracts). **Add folder**:

@@ -57,7 +57,8 @@ import {
   IconWorldUpload,
 } from '@tabler/icons-react'
 import clsx from 'clsx'
-import { visit } from 'unist-util-visit'
+import { splitCitations } from '@shared/sources'
+import { SKIP, visit } from 'unist-util-visit'
 import { useCopied } from '@/hooks/useCopied'
 import { deployHtmlToEdgeOne } from '../packages/edgeone'
 import { highlight, highlightSync, type ShikiTheme } from '../packages/shiki'
@@ -80,6 +81,50 @@ function remarkAddCodeIndex() {
       node.data.hProperties['data-code-index'] = counter++
     })
   }
+}
+
+const SOURCE_LINK = '#source-'
+
+/** Turns the numbers of known sources in the words ("[3]") into links; not in code, formulas or other links */
+function remarkSources(options: { known: Set<number> }) {
+  // biome-ignore lint/suspicious/noExplicitAny: remark AST nodes lack a friendly type here
+  return (tree: any) => {
+    // biome-ignore lint/suspicious/noExplicitAny: remark AST nodes lack a friendly type here
+    visit(tree, (node: any, index, parent: any) => {
+      if (node.type === 'link' || node.type === 'linkReference') return SKIP
+      if (node.type !== 'text' || !parent || index === undefined) return
+      const parts = splitCitations(node.value, (n) => options.known.has(n))
+      if (parts.every((p) => typeof p === 'string')) return
+      const nodes = parts.map((p) =>
+        typeof p === 'string'
+          ? { type: 'text', value: p }
+          : { type: 'link', url: `${SOURCE_LINK}${p}`, children: [{ type: 'text', value: String(p) }] }
+      )
+      parent.children.splice(index, 1, ...nodes)
+      return [SKIP, index + nodes.length]
+    })
+  }
+}
+
+/** The number of a source at the end of a statement. Not taken along when the text is selected and copied. */
+function SourceNumber({ n, onOpen }: { n: number; onOpen: (n: number, at: HTMLElement) => void }) {
+  const { t } = useTranslation()
+  return (
+    <a
+      href={`${SOURCE_LINK}${n}`}
+      role="button"
+      aria-label={t('Source {{n}}', { n }) ?? `Source ${n}`}
+      data-source={n}
+      className="source-number"
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onOpen(n, e.currentTarget)
+      }}
+    >
+      {n}
+    </a>
+  )
 }
 
 /** Tells which line of the source each block of the text starts at (what a preview beside an editor scrolls by) */
@@ -113,6 +158,8 @@ function Markdown(props: {
   onBlockLines?: (lines: number[]) => void
   /** makes the boxes of `- [ ]` lines clickable: told the line of the source (from 1) */
   onToggleTask?: (line: number) => void
+  /** the numbers of sources that become links, and what a click on one does (see shared/sources.ts) */
+  sources?: { known: Set<number>; onOpen: (n: number, at: HTMLElement) => void }
 }) {
   const {
     children,
@@ -128,6 +175,7 @@ function Markdown(props: {
     onInternalLink,
     onBlockLines,
     onToggleTask,
+    sources,
   } = props
 
   const codeFences = useMemo(() => (children.match(/```/g) || []).length, [children])
@@ -141,6 +189,7 @@ function Markdown(props: {
         remarkBreaks,
         remarkAddCodeIndex,
         ...(onBlockLines ? [[remarkBlockLines, { onBlockLines }] as never] : []),
+        ...(sources ? [[remarkSources, { known: sources.known }] as never] : []),
       ]}
       rehypePlugins={[rehypeKatex]}
       className={`break-words [overflow-wrap:anywhere] ${className || ''}`}
@@ -181,6 +230,8 @@ function Markdown(props: {
               }
             : {}),
           a: ({ node, ...props }) => {
+            const n = sources && props.href?.startsWith(SOURCE_LINK) ? Number(props.href.slice(SOURCE_LINK.length)) : 0
+            if (sources?.known.has(n)) return <SourceNumber n={n} onOpen={sources.onOpen} />
             const internal = !!onInternalLink && !!props.href?.startsWith('#')
             return (
               <a
@@ -209,6 +260,7 @@ function Markdown(props: {
           onPreviewWebpage,
           onInternalLink,
           onToggleTask,
+          sources,
         ]
       )}
     >

@@ -3,6 +3,7 @@ import { ActionIcon, type ActionIconProps, Flex, Image as Img, Loader, Text, Too
 import { Box, Grid, useTheme } from '@mui/material'
 import type { Message, MessagePicture, MessageToolCallPart, SessionType } from '@shared/types'
 import { recallMark } from '@shared/recall'
+import { withSourceList } from '@shared/sources'
 import { getMessageText } from '@shared/utils/message'
 import {
   IconArrowDown,
@@ -63,6 +64,7 @@ import { AssistantAvatar, SystemAvatar, UserAvatar } from '../common/Avatar'
 import { ScalableIcon } from '../common/ScalableIcon'
 import Loading from '../icons/Loading'
 import { shortModelName } from '@/utils/model-name'
+import { AnswerSources, useAnswerSources } from '@/components/sources/AnswerSources'
 import { ActivityGroupUI } from '../message-parts/ActivityGroup'
 import { groupContentParts } from '../message-parts/group-parts'
 import { ReasoningContentUI, ToolCallPartUI, WebSearchGroupUI } from '../message-parts/ToolCallPartUI'
@@ -163,8 +165,11 @@ const _Message: FC<Props> = (props) => {
     generateMore(sessionId, msg.id)
   }, [sessionId, msg.id])
 
+  // the sources the answer names: numbers in its text that open them
+  const sources = useAnswerSources(sessionId, msg)
+
   const onCopyMsg = useCallback(() => {
-    copyToClipboard(getMessageText(msg, true, false))
+    copyToClipboard(withSourceList(getMessageText(msg, true, false), msg))
     toastActions.add(t('copied to clipboard'), 2000)
   }, [msg, t])
 
@@ -172,7 +177,7 @@ const _Message: FC<Props> = (props) => {
   // system's save dialog asks where
   const folderForMarkdown = platform.type === 'desktop' && !!notesFolderSetting?.trim()
   const onSaveMarkdown = useCallback(async () => {
-    const text = tidyToolGaps(getMessageText(msg, false, false))
+    const text = withSourceList(tidyToolGaps(getMessageText(msg, false, false)), msg)
     // pictures of an offline library go into the file as data: outside the app their address means nothing
     const content =
       platform.type === 'desktop'
@@ -201,7 +206,7 @@ const _Message: FC<Props> = (props) => {
   // the whole message as a note (a selected passage is saved from the button next to Reply)
   const onSaveNote = useCallback(async () => {
     const chat = await getSession(sessionId).catch(() => null)
-    const saved = await saveNoteToCurrentSource(tidyToolGaps(getMessageText(msg, false, false)), {
+    const saved = await saveNoteToCurrentSource(withSourceList(tidyToolGaps(getMessageText(msg, false, false)), msg), {
       sessionId,
       sessionName: chat?.name ?? '',
       messageId: msg.id,
@@ -590,6 +595,7 @@ const _Message: FC<Props> = (props) => {
                         generating={msg.generating}
                         onCodeCopy={onCodeCopy}
                         onPreviewWebpage={onPreviewWebpage}
+                        sources={sources}
                       >
                         {item.text || ''}
                       </Markdown>
@@ -673,6 +679,7 @@ const _Message: FC<Props> = (props) => {
             onReport={platform.type === 'mobile' ? onReport : undefined}
           />
         )}
+        {msg.role === 'assistant' && !msg.generating && <AnswerSources sessionId={sessionId} message={msg} />}
         {showSeen && msg.seen && <WhatModelSaw message={msg} onClose={() => setShowSeen(false)} />}
         <MessageErrTips
           msg={msg}

@@ -221,6 +221,30 @@ html[data-theme="light"] {
   color: inherit;
 }
 
+/* The number of a source in an answer (components/Markdown.tsx): inline, so that it never goes to a line of its own */
+a.source-number {
+  margin: 0 1px 0 3px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background-color: var(--chatbox-background-brand-secondary);
+  color: var(--chatbox-tint-brand);
+  font-size: 0.72em;
+  line-height: 1;
+  vertical-align: 2px;
+  text-decoration: none;
+  user-select: none;
+}
+a.source-number:hover,
+a.source-number:focus-visible {
+  background-color: var(--chatbox-tint-brand);
+  color: #fff;
+}
+/* The sentence of a source that is nearest to the statement (components/sources/SourcePanel.tsx) */
+::highlight(source-match) {
+  background-color: rgba(255, 213, 0, 0.35);
+  color: inherit;
+}
+
 /* The text of an EPUB book in its reader (components/books/BookReader.tsx): what a book needs, in the reader's type */
 .book-text {
   overflow-wrap: break-word;
