@@ -35,7 +35,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
   {
     id: CORE_SERVER_ID,
     name: 'Core',
-    label: 'Core: Rebox Features',
+    label: 'Core: App Features',
     get description() {
       return i18n.t(
         "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks."

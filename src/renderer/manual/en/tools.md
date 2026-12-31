@@ -12,7 +12,7 @@ In the chat, what the model did while preparing an answer (thinking, searches, p
 
 | Server | What it gives the model | Off by default? |
 |---|---|---|
-| **Core: Rebox Features** | Rebox's own functions: artifacts (pages, diagrams, documents) in a panel next to the chat, answers from the manual, scheduled tasks (you confirm) | on in a new profile |
+| **Core: App Features** | Rebox's own functions: artifacts (pages, diagrams, documents) in a panel next to the chat, answers from the manual, scheduled tasks (you confirm) | on in a new profile |
 | **Files & Folders** | read, search and (if you allow) change files in folders you choose; run small scripts on them | on once you add a folder |
 | **Shell & Python** | run commands and Python on your computer | yes |
 | **Docs: Search & Read** | a list of the documents, fast ranked search and reading by section in the notes and documents of the Files folders | yes |
