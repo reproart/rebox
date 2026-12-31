@@ -19,6 +19,7 @@ import { SelectionSearchPanel } from '@/components/session/SelectionSearchPanel'
 import ThreadHistoryDrawer from '@/components/session/ThreadHistoryDrawer'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { useChatRunsSeen } from '@/hooks/useSeenRuns'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
 import * as remote from '@/packages/remote'
 import { updateSession as updateSessionStore, useSession } from '@/stores/chatStore'
@@ -69,6 +70,8 @@ function RouteComponent() {
 
   // the spinner on this chat's row (set when it was clicked in the list) goes once the chat is drawn
   useOpeningSessionDone(currentSessionId, !!currentSession && currentSession.id === currentSessionId)
+
+  useChatRunsSeen(currentSessionId)
 
   // the search panel beside a selection belongs to the chat it was opened in
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's id is the trigger

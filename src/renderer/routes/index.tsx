@@ -3,6 +3,7 @@ import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stac
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { cleanSkills, type Skill } from '@shared/skills'
 import { cleanStarter, fillTemplate } from '@shared/starter'
+import { withTags } from '@shared/tags'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
 import { IconBook2, IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
@@ -18,6 +19,7 @@ import { WelcomeCard } from '@/components/common/WelcomeCard'
 import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
+import { HomeScreen } from '@/components/home/HomeScreen'
 import Page from '@/components/layout/Page'
 import { useKnowledgeBases } from '@/hooks/knowledge-base'
 import { useMyCopilots, useRemoteCopilotsByCursor } from '@/hooks/useCopilots'
@@ -42,6 +44,9 @@ export const Route = createFileRoute('/')({
       copilotId: z.string().optional(),
       copilot: z.string().optional(),
       settings: z.string().optional(),
+      // the start screen (a click on the app's name), and the tag chosen there
+      home: z.boolean().optional(),
+      tag: z.string().optional(),
     })
   ),
 })
@@ -54,6 +59,8 @@ function skillsOf(skills: Skill[] | undefined): Skill[] | undefined {
 
 function Index() {
   const { t } = useTranslation()
+  const { home, tag } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const isSmallScreen = useIsSmallScreen()
   const messageLayout = useSettingsStore((s) => s.messageLayout)
   const [tempMessageLayout, setTempMessageLayout] = useState<'left' | 'bubble' | undefined>(undefined)
@@ -197,7 +204,8 @@ function Index() {
   const handleSubmit = useCallback(
     async ({ constructedMessage, needGenerating = true, onUserMessageReady }: InputBoxPayload) => {
       const newSession = await createSessionStore({
-        name: session.name,
+        // a chat begun among the things of a tag gets it; the title made later keeps it (see naming.ts)
+        name: home && tag ? withTags(session.name, [tag]) : session.name,
         type: 'chat',
         assistantAvatarKey: session.assistantAvatarKey,
         picUrl: session.picUrl,
@@ -253,6 +261,8 @@ function Index() {
       sessionWebBrowsingMap,
       setSessionWebBrowsing,
       clearSessionWebBrowsing,
+      home,
+      tag,
     ]
   )
 
@@ -291,16 +301,31 @@ function Index() {
     return true
   }, [session])
 
+  const greeting = (hint?: string | null) => (
+    <Stack align="center" justify="center" gap="sm" flex={1}>
+      <HomepageIcon className="h-8" />
+      <Text fw="600" size={isSmallScreen ? 'sm' : 'md'}>
+        {t('What can I help you with today?')}
+      </Text>
+      {hint && (
+        <Text size="sm" c="chatbox-tertiary" ta="center">
+          {hint}
+        </Text>
+      )}
+    </Stack>
+  )
+
   return (
     <Page title="">
       <div className="p-0 flex flex-col h-full">
-        {messageLayout || welcomeCardMode !== 'none' ? (
-          <Stack align="center" justify="center" gap="sm" flex={1}>
-            <HomepageIcon className="h-8" />
-            <Text fw="600" size={isSmallScreen ? 'sm' : 'md'}>
-              {t('What can I help you with today?')}
-            </Text>
-          </Stack>
+        {home && messageLayout && welcomeCardMode === 'none' ? (
+          <HomeScreen
+            tag={tag}
+            onTag={(next) => void navigate({ search: { home: true, tag: next }, replace: true })}
+            empty={greeting(t('The results of your tasks and what you were busy with will be here.'))}
+          />
+        ) : messageLayout || welcomeCardMode !== 'none' ? (
+          greeting()
         ) : (
           <Stack align="center" justify="center" gap="sm" flex={1} p="sm">
             <Stack
@@ -429,6 +454,14 @@ function Index() {
             showCopilotsInNewSession && (
               <CopilotPicker onSelect={(copilot) => setSession((old) => ({ ...old, copilotId: copilot?.id }))} />
             )
+          )}
+
+          {home && tag && (
+            <Box px="md">
+              <Text size="xs" c="chatbox-tertiary" className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}>
+                {t('A new chat gets the tag #{{tag}}', { tag })}
+              </Text>
+            </Box>
           )}
 
           <InputBox

@@ -1,5 +1,5 @@
 import { ApiError, NetworkError } from '@shared/models/errors'
-import { hashtagsFromUserText, withTags } from '@shared/tags'
+import { extractTags, hashtagsFromUserText, nameWithoutTags, withTags } from '@shared/tags'
 import type { ModelProvider } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
 import * as Sentry from '@shared/utils/sentry'
@@ -66,13 +66,14 @@ async function _generateName(sessionId: string, modifyName: (sessionId: string, 
     name = promptFormat.cleanConversationTitle(name)
     if (!name) return
     // a tag the user wrote in the conversation is on the title even if the model left it out
-    name = withTags(
-      name,
-      session.messages
+    name = withTags(name, [
+      // the tag the chat was begun with, on the start screen
+      ...(nameWithoutTags(session.name) === 'Untitled' ? extractTags(session.name) : []),
+      ...session.messages
         .filter((m) => m.role === 'user')
         .slice(0, 2)
-        .flatMap((m) => hashtagsFromUserText(getMessageText(m, false, false)))
-    )
+        .flatMap((m) => hashtagsFromUserText(getMessageText(m, false, false))),
+    ])
     await modifyName(sessionId, name)
   } catch (e: unknown) {
     if (!(e instanceof ApiError || e instanceof NetworkError)) {

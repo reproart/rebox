@@ -1,0 +1,395 @@
+import { Flex, Stack, Text, UnstyledButton } from '@mantine/core'
+import {
+  excerpt,
+  type HomeChat,
+  homeTags,
+  nextTask,
+  noteTitle,
+  type TaggedItem,
+  taggedItems,
+  unseenRuns,
+  whereStopped,
+} from '@shared/home'
+import { displayName } from '@shared/tags'
+import type { SessionMetaRecord } from '@shared/types'
+import { getMessageText } from '@shared/utils/message'
+import {
+  IconAlertCircle,
+  IconBook2,
+  IconCalendarClock,
+  IconFileText,
+  IconMessage,
+  IconNote,
+  type TablerIcon,
+} from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import clsx from 'clsx'
+import { type FC, type ReactNode, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNotes } from '@/hooks/useNotes'
+import { useSeenRuns } from '@/hooks/useSeenRuns'
+import { useTasks } from '@/hooks/useTasks'
+import { notesFolder } from '@/packages/notes-folder'
+import { runTaskNow } from '@/packages/tasks'
+import platform from '@/platform'
+import { getSession, useAllSessionMeta } from '@/stores/chatStore'
+import { switchCurrentSession } from '@/stores/sessionActions'
+import { useSettingsStore } from '@/stores/settingsStore'
+import * as toastActions from '@/stores/toastActions'
+import { useUIStore } from '@/stores/uiStore'
+import { activityGroup } from '@/utils/session-groups'
+
+const TAGS_SHOWN = 10
+const ITEMS_SHOWN = 30
+
+/** The last words of a chat: of its answer, or of the question when there is no answer */
+function useLastWords(chatId: string | undefined, at: number) {
+  const { data } = useQuery({
+    queryKey: ['home-last-words', chatId, at],
+    enabled: !!chatId,
+    queryFn: async () => {
+      const session = await getSession(chatId as string)
+      const said = (session?.messages ?? []).filter((m) => m.role !== 'system' && !m.isSummary)
+      for (let i = said.length - 1; i >= 0; i--) {
+        const text = excerpt(getMessageText(said[i], false, false))
+        if (text) return text
+      }
+      return ''
+    },
+  })
+  return data ?? ''
+}
+
+/** 08:31 today, "Yesterday", else the day; a moment to come has its time too */
+function useWhen() {
+  const { t, i18n } = useTranslation()
+  return (at: number, now = new Date()) => {
+    const date = new Date(at)
+    const time = date.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+    if (date.toDateString() === now.toDateString()) return time
+    const day = date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
+    if (at > now.getTime()) return `${day}, ${time}`
+    return activityGroup(at, now) === 'yesterday' ? t('Yesterday') : day
+  }
+}
+
+/**
+ * What the chat list does not show: results that came while the user was away, where they stopped, what is next; and
+ * with a tag chosen, all that carries it. A part with nothing in it is left out. The input box under it is that of a
+ * new chat (see routes/index.tsx).
+ */
+export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty: ReactNode }> = ({
+  tag,
+  onTag,
+  empty,
+}) => {
+  const { t } = useTranslation()
+  const { tasks } = useTasks()
+  const { notes } = useNotes()
+  const books = useUIStore((s) => s.recentBooks)
+  const byActivity = useSettingsStore((s) => s.chatListSort !== 'manual')
+  const meta = useAllSessionMeta(true)
+  const chats = useMemo<HomeChat[] | null>(
+    () =>
+      meta &&
+      meta
+        .filter((s: SessionMetaRecord) => !s.hidden)
+        // in a list ordered by hand the order says nothing about time
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          hasTelegram: s.hasTelegram,
+          at: byActivity ? s.sortOrder : s.createdAt,
+        })),
+    [meta, byActivity]
+  )
+
+  const folder = useSettingsStore((s) => (platform.type === 'desktop' ? s.notesFolder?.trim() : ''))
+  const { data: files } = useQuery({
+    queryKey: ['home-notes-folder', folder, tag],
+    enabled: !!folder,
+    // a folder that is gone is told about on the notes page
+    queryFn: () => notesFolder.list('', tag ? [tag] : []).catch(() => null),
+    placeholderData: (before) => before,
+  })
+
+  const tags = useMemo(
+    () => homeTags({ chats: chats ?? [], notes, tasks, folderTags: files?.tags ?? [] }),
+    [chats, notes, tasks, files]
+  )
+  // the chats are read in a moment: until then neither a list nor a greeting is right
+  if (!chats) return null
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto" data-testid="home-screen">
+      <Stack gap="xl" className="w-full max-w-narrow mx-auto min-h-full" px="md" py="lg">
+        {tags.length > 0 && <Tags tags={tags} chosen={tag} onTag={onTag} />}
+        {tag ? (
+          <Tagged tag={tag} items={taggedItems(tag, { chats, notes, tasks, files: files?.notes ?? [] })} />
+        ) : (
+          <Overview chats={chats} tasks={tasks} notes={notes} books={books} empty={empty} />
+        )}
+      </Stack>
+    </div>
+  )
+}
+
+const Tags: FC<{ tags: { tag: string }[]; chosen?: string; onTag: (tag?: string) => void }> = ({
+  tags,
+  chosen,
+  onTag,
+}) => {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const first = tags.slice(0, TAGS_SHOWN)
+  // the chosen one is always there
+  const shown = all ? tags : first.some((x) => x.tag === chosen) || !chosen ? first : [...first, { tag: chosen }]
+  const chip = (key: string, label: string, on: boolean, pick: () => void, pressed = true) => (
+    <UnstyledButton
+      key={key}
+      aria-pressed={pressed ? on : undefined}
+      onClick={pick}
+      className={clsx(
+        'h-8 px-3 rounded-full text-sm transition-colors',
+        on
+          ? 'bg-chatbox-background-brand-secondary text-chatbox-tint-primary'
+          : 'text-chatbox-tint-tertiary hover:bg-[var(--rebox-hover)]'
+      )}
+    >
+      {label}
+    </UnstyledButton>
+  )
+  return (
+    <Flex wrap="wrap" gap={4} role="group" aria-label={t('Tags') ?? 'Tags'} data-testid="home-tags">
+      {chip('', t('Everything'), !chosen, () => onTag(undefined))}
+      {shown.map(({ tag }) => chip(tag, `#${tag}`, tag === chosen, () => onTag(tag === chosen ? undefined : tag)))}
+      {tags.length > TAGS_SHOWN && !all && chip('…', t('All tags'), false, () => setAll(true), false)}
+    </Flex>
+  )
+}
+
+const Section: FC<{ name: string; action?: ReactNode; children: ReactNode }> = ({ name, action, children }) => (
+  <section aria-label={name}>
+    <Flex justify="space-between" align="center" mb={4}>
+      <Text size="xs" fw={500} c="chatbox-tertiary">
+        {name}
+      </Text>
+      {action}
+    </Flex>
+    {children}
+  </section>
+)
+
+/** One line: an icon, a name, a few grey words, a time. `more` stands under it. */
+const Row: FC<{
+  icon: TablerIcon
+  name: string
+  words?: string
+  when?: string
+  more?: ReactNode
+  error?: boolean
+  onOpen: () => void
+}> = ({ icon: Icon, name, words, when, more, error, onOpen }) => (
+  <Flex gap="sm" px="xs" mx={-8} className="rounded-md hover:bg-[var(--rebox-hover)]">
+    <Icon
+      size={16}
+      className={clsx('flex-none mt-[9px]', error ? 'text-chatbox-tint-error' : 'text-chatbox-tint-tertiary')}
+    />
+    <div className="flex-1 min-w-0">
+      <UnstyledButton onClick={onOpen} className="w-full" py={6}>
+        <Flex align="baseline" gap="sm">
+          <Text size="sm" fw={500} truncate="end" className={words ? 'flex-none max-w-[60%]' : 'flex-1 min-w-0'}>
+            {name}
+          </Text>
+          {words !== undefined && words !== '' && (
+            <Text size="sm" c="chatbox-tertiary" truncate="end" className="flex-1 min-w-0">
+              {words}
+            </Text>
+          )}
+          {when && (
+            <Text size="xs" c="chatbox-tertiary" className="flex-none ml-auto">
+              {when}
+            </Text>
+          )}
+        </Flex>
+      </UnstyledButton>
+      {more}
+    </div>
+  </Flex>
+)
+
+const Overview: FC<{
+  chats: HomeChat[]
+  tasks: ReturnType<typeof useTasks>['tasks']
+  notes: ReturnType<typeof useNotes>['notes']
+  books: { path: string; title: string; progress: number; openedAt: number }[]
+  empty: ReactNode
+}> = ({ chats, tasks, notes, books, empty }) => {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const when = useWhen()
+  const { seen, markSeen } = useSeenRuns()
+  // one moment for the whole screen
+  const [now] = useState(() => Date.now())
+  const runs = unseenRuns(tasks, seen, Math.max(now, ...tasks.map((x) => x.lastRun?.at ?? 0)))
+  const { chat, book, note } = whereStopped({ chats, books, notes, runs }, now)
+  const next = nextTask(tasks, now)
+  const words = useLastWords(chat?.id, chat?.at ?? 0)
+
+  if (runs.length === 0 && !chat && !book && !note && !next) return empty
+  return (
+    <>
+      {runs.length > 0 && (
+        <Section
+          name={t('While you were away')}
+          action={
+            <UnstyledButton onClick={() => markSeen(runs)}>
+              <Text size="xs" c="chatbox-tertiary">
+                {t('Mark as seen')}
+              </Text>
+            </UnstyledButton>
+          }
+        >
+          {runs.map((task) => (
+            <RunRow key={task.id} task={task} when={when(task.lastRun.at)} onSeen={() => markSeen([task])} />
+          ))}
+        </Section>
+      )}
+      {(chat || book || note) && (
+        <Section name={t('Pick up where you left off')}>
+          {chat && (
+            <Row
+              icon={IconMessage}
+              name={displayName(chat.name)}
+              words={words}
+              when={when(chat.at)}
+              onOpen={() => switchCurrentSession(chat.id)}
+            />
+          )}
+          {book && (
+            <Row
+              icon={IconBook2}
+              name={book.title}
+              words={t('{{percent}}% read', { percent: Math.round(book.progress * 100) }) ?? ''}
+              when={when(book.openedAt)}
+              onOpen={() => void navigate({ to: '/books', search: { open: book.path } })}
+            />
+          )}
+          {note && (
+            <Row
+              icon={IconNote}
+              name={noteTitle(note.text)}
+              when={when(note.updatedAt ?? note.createdAt)}
+              onOpen={() => void navigate({ to: '/notes', search: { open: note.id } })}
+            />
+          )}
+        </Section>
+      )}
+      {next && (
+        <Text size="sm" c="chatbox-tertiary">
+          {t('Next: {{name}}, {{when}}', { name: displayName(next.name), when: when(next.nextRunAt) })}
+        </Text>
+      )}
+    </>
+  )
+}
+
+const RunRow: FC<{ task: ReturnType<typeof unseenRuns>[number]; when: string; onSeen: () => void }> = ({
+  task,
+  when,
+  onSeen,
+}) => {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { status, sessionId, error, at } = task.lastRun
+  const failed = status === 'error'
+  const words = useLastWords(failed ? undefined : sessionId, at)
+  return (
+    <Row
+      icon={failed ? IconAlertCircle : IconCalendarClock}
+      error={failed}
+      name={displayName(task.name)}
+      when={when}
+      onOpen={() => {
+        onSeen()
+        if (sessionId) switchCurrentSession(sessionId)
+        else void navigate({ to: '/tasks' })
+      }}
+      more={
+        failed ? (
+          <Text size="sm" c="chatbox-error" pb={6} className="break-words" lineClamp={2}>
+            {error || t('It did not work.')}{' '}
+            <UnstyledButton
+              onClick={async () => {
+                if (await runTaskNow(task.id)) onSeen()
+                else toastActions.add(t('Another task is running. Try again when it is done.'), 4000)
+              }}
+            >
+              <Text span size="sm" c="chatbox-brand">
+                {t('Retry')}
+              </Text>
+            </UnstyledButton>
+          </Text>
+        ) : (
+          words && (
+            <Text size="sm" c="chatbox-secondary" pb={6} lineClamp={2}>
+              {words}
+            </Text>
+          )
+        )
+      }
+    />
+  )
+}
+
+const ICONS: Record<TaggedItem['kind'], TablerIcon> = {
+  chat: IconMessage,
+  note: IconNote,
+  file: IconFileText,
+  task: IconCalendarClock,
+}
+
+const Tagged: FC<{ tag: string; items: TaggedItem[] }> = ({ tag, items }) => {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const when = useWhen()
+  const setNotesSource = useUIStore((s) => s.setNotesSource)
+  const setTagFilter = useUIStore((s) => s.setTagFilter)
+  const [all, setAll] = useState(false)
+  const open = (item: TaggedItem) => {
+    if (item.kind === 'chat') switchCurrentSession(item.id)
+    else if (item.kind === 'task') void navigate({ to: '/tasks' })
+    else {
+      setNotesSource(item.kind === 'file' ? 'folder' : 'rebox')
+      // the page of the folder has no address for one note: it opens with the notes of this tag
+      if (item.kind === 'file') setTagFilter([tag])
+      void navigate({ to: '/notes', search: item.kind === 'note' ? { open: item.id } : {} })
+    }
+  }
+  return (
+    <Section name={t('With the tag #{{tag}}', { tag })}>
+      {(all ? items : items.slice(0, ITEMS_SHOWN)).map((item) => (
+        <Row
+          key={`${item.kind}-${item.id}`}
+          icon={ICONS[item.kind]}
+          name={item.title}
+          when={item.at === null ? undefined : when(item.at)}
+          onOpen={() => open(item)}
+        />
+      ))}
+      {items.length === 0 && (
+        <Text size="sm" c="chatbox-tertiary">
+          {t('Nothing has this tag any more.')}
+        </Text>
+      )}
+      {items.length > ITEMS_SHOWN && !all && (
+        <UnstyledButton py={6} onClick={() => setAll(true)}>
+          <Text size="sm" c="chatbox-brand">
+            {t('Show more')}
+          </Text>
+        </UnstyledButton>
+      )}
+    </Section>
+  )
+}

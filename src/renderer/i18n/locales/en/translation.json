@@ -1914,5 +1914,18 @@
   "The text of the files is then sent to this provider.": "The text of the files is then sent to this provider.",
   "no access": "no access",
   "Allow reading only": "Allow reading only",
-  "You did not allow it in the window of the system, so the model does not see the folders.": "You did not allow it in the window of the system, so the model does not see the folders."
+  "You did not allow it in the window of the system, so the model does not see the folders.": "You did not allow it in the window of the system, so the model does not see the folders.",
+  "Start screen": "Start screen",
+  "Everything": "Everything",
+  "All tags": "All tags",
+  "While you were away": "While you were away",
+  "Mark as seen": "Mark as seen",
+  "Pick up where you left off": "Pick up where you left off",
+  "{{percent}}% read": "{{percent}}% read",
+  "Next: {{name}}, {{when}}": "Next: {{name}}, {{when}}",
+  "It did not work.": "It did not work.",
+  "With the tag #{{tag}}": "With the tag #{{tag}}",
+  "Nothing has this tag any more.": "Nothing has this tag any more.",
+  "A new chat gets the tag #{{tag}}": "A new chat gets the tag #{{tag}}",
+  "The results of your tasks and what you were busy with will be here.": "The results of your tasks and what you were busy with will be here."
 }

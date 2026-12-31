@@ -26,14 +26,20 @@ import { answerFileName, embedLibraryPictures, markdownFileContent, type Picture
 
 export const Route = createFileRoute('/notes')({
   component: NotesPage,
+  /** `open`: the note to open, by its id (from the start screen) */
+  validateSearch: (search: Record<string, unknown>): { open?: string } => ({
+    open: typeof search.open === 'string' ? search.open : undefined,
+  }),
 })
 
 function NotesPage() {
   const folder = useSettingsStore((s) => s.notesFolder)
   const source = useUIStore((s) => s.notesSource)
+  const { open } = Route.useSearch()
   // the folder's notes stand beside the app's own: shown only when a folder is chosen and the switch is on it
   if (platform.type === 'desktop' && folder?.trim() && source === 'folder') return <FolderNotes />
-  return <ReboxNotes />
+  // a new page for each note that is opened from elsewhere
+  return <ReboxNotes key={open ?? ''} />
 }
 
 function ReboxNotes() {
@@ -54,7 +60,8 @@ function ReboxNotes() {
     column: () => column.current,
   })
   /** the note the editor is open on: 'new' for a note being written, a note's id, or none */
-  const [editing, setEditing] = useState<'new' | string | null>(null)
+  const { open } = Route.useSearch()
+  const [editing, setEditing] = useState<'new' | string | null>(open ?? null)
   const chats = useAllSessionMeta(true)
   const chatIds = useMemo(() => new Set((chats ?? []).map((c) => c.id)), [chats])
 

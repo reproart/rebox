@@ -1914,5 +1914,18 @@
   "The text of the files is then sent to this provider.": "Тогда текст файлов отправляется этому провайдеру.",
   "no access": "нет доступа",
   "Allow reading only": "Разрешить только чтение",
-  "You did not allow it in the window of the system, so the model does not see the folders.": "Вы не дали разрешение в системном окне, поэтому модель не видит папки."
+  "You did not allow it in the window of the system, so the model does not see the folders.": "Вы не дали разрешение в системном окне, поэтому модель не видит папки.",
+  "Start screen": "Стартовый экран",
+  "Everything": "Всё",
+  "All tags": "Все теги",
+  "While you were away": "Пока вас не было",
+  "Mark as seen": "Отметить просмотренным",
+  "Pick up where you left off": "Продолжить",
+  "{{percent}}% read": "прочитано {{percent}}%",
+  "Next: {{name}}, {{when}}": "Скоро: {{name}}, {{when}}",
+  "It did not work.": "Не получилось.",
+  "With the tag #{{tag}}": "С тегом #{{tag}}",
+  "Nothing has this tag any more.": "Этого тега больше нигде нет.",
+  "A new chat gets the tag #{{tag}}": "Новый чат получит тег #{{tag}}",
+  "The results of your tasks and what you were busy with will be here.": "Здесь появятся результаты задач и то, на чём вы остановились."
 }

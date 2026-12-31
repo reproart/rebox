@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { ActionIcon, Box, Button, Flex, NavLink, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Box, Button, Flex, NavLink, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core'
 import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import {
   IconArchive,
@@ -203,11 +203,19 @@ export default function Sidebar() {
                 <IconLayoutSidebarLeftCollapse />
               </ActionIcon>
             </Tooltip>
-            <Flex align="center" onClick={() => navigate({ to: '/about' })} style={{ cursor: 'pointer' }}>
+            {/* the start screen; "About" has its own icon at the bottom */}
+            <UnstyledButton
+              aria-label={t('Start screen') ?? 'Start screen'}
+              data-testid="home-button"
+              onClick={() => {
+                void navigate({ to: '/', search: { home: true } })
+                if (isSmallScreen) setShowSidebar(false)
+              }}
+            >
               <Text span c="chatbox-secondary" size="xl" lh={1.2} fw="700">
                 {BRAND.name}
               </Text>
-            </Flex>
+            </UnstyledButton>
             {FORCE_ENABLE_DEV_PAGES && <ThemeSwitchButton size="xs" />}
           </Flex>
 

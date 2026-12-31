@@ -8,7 +8,7 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { scheduleGenerateNameAndThreadName, scheduleGenerateThreadName } from '@/stores/sessionActions'
 import * as settingActions from '@/stores/settingActions'
-import { displayName } from '@shared/tags'
+import { displayName, nameWithoutTags } from '@shared/tags'
 import { threadBadgeName } from '@/utils/session-utils'
 import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
@@ -39,7 +39,8 @@ export default function Header(props: { session: Session }) {
       return
     }
 
-    if (currentSession.name === 'Untitled') {
+    // a chat begun from a tag has it already: "Untitled #work"
+    if (nameWithoutTags(currentSession.name) === 'Untitled') {
       scheduleGenerateNameAndThreadName(currentSession.id)
     } else if (!currentSession.threadName) {
       scheduleGenerateThreadName(currentSession.id)

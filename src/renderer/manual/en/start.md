@@ -42,6 +42,20 @@ Press **New Chat**, type in the box at the bottom and press **Enter**. The row o
 
 Under **Settings → Keyboard Shortcuts** you can see and change the keys. By default: `Ctrl/Cmd+N` new chat, `Ctrl/Cmd+K` search, `Ctrl/Cmd+E` web search on or off, `Ctrl/Cmd+I` focus the input, `Ctrl+Enter` send without asking for a reply.
 
+## The start screen
+
+Click the **name of the app** above the chat list. The screen shows what the list does not:
+
+- **While you were away:** the results of tasks you have not opened yet, with the first words of the answer; a failed task has its reason and **Retry**. A result leaves when you have opened its chat or pressed *Mark as seen*, and after a week.
+- **Pick up where you left off:** the last chat with the words you stopped at, the book you have not finished, and the last note.
+- **Next:** the nearest task.
+
+At the top is a row of **tags** from the names of chats and tasks and from the text of notes (the notes folder counts too). Choose a tag, and the screen gathers everything that carries it: chats, notes, files, tasks. Of the chats a task makes at each run only the last is shown. A new chat begun from here gets the tag by itself.
+
+A tag only gathers things. It **does not open** folders or notes to the model: **Sources** are for that.
+
+The input box at the bottom starts a new chat. **New Chat** still opens a clean page, and *About* opens with the **i** icon at the bottom of the sidebar.
+
 ## Where things are
 
 | I want to… | Go to |

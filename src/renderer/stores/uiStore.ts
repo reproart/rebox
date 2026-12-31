@@ -128,6 +128,8 @@ export const uiStore = createStore(
         // Rebox: the size of the rules and tools by setup, for the counter of a chat without an answer yet
         // (see shared/context/request-overhead.ts)
         overheadBySetup: {} as Record<string, number>,
+        // Rebox: the last result of each task the user has seen, by its time (see shared/home.ts)
+        seenRuns: {} as Record<string, number>,
       },
       (set, get) => ({
         addToast: (content: string, duration?: number) => {
@@ -409,6 +411,7 @@ export const uiStore = createStore(
         hideSidebarAfterChoice: state.hideSidebarAfterChoice,
         narrowWidth: state.narrowWidth,
         overheadBySetup: state.overheadBySetup,
+        seenRuns: state.seenRuns,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,
       }),
       storage: safeStorage,

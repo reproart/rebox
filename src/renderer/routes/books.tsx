@@ -16,6 +16,10 @@ import { type RecentBook, uiStore, useUIStore } from '@/stores/uiStore'
 
 export const Route = createFileRoute('/books')({
   component: BooksPage,
+  /** `open`: the file of the book to open (from the start screen) */
+  validateSearch: (search: Record<string, unknown>): { open?: string } => ({
+    open: typeof search.open === 'string' ? search.open : undefined,
+  }),
 })
 
 function BooksPage() {
@@ -96,6 +100,12 @@ function BooksPage() {
       setBusy(null)
     }
   }
+  const { open } = Route.useSearch()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opened once for each address, not when the page redraws
+  useEffect(() => {
+    // only a book that was opened here before: the address must not be a way to open any file
+    if (open && uiStore.getState().recentBooks.some((b) => b.path === open)) void openPath(open)
+  }, [open])
   // a new chat that is about the book: the model gets tools to look in it (see toolsets/book.ts)
   const ask = (path: string, title: string, author: string) => {
     setNewSessionState((prev) => ({ ...prev, book: { path, title, author } }))
