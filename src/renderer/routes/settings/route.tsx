@@ -49,7 +49,7 @@ const ITEMS = [
     ? [
         {
           key: 'mcp',
-          label: 'MCP',
+          label: 'Tools (MCP)',
           icon: <IconCircleDottedLetterM className="w-full h-full" />,
         },
       ]

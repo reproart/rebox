@@ -19,7 +19,7 @@ const ServerCard: FC<{
     <Paper shadow="xs" radius="md" withBorder p="sm">
       <Flex justify="space-between" align="center">
         <Text size="sm" fw={600}>
-          {props.config.name}
+          {props.config.label}
         </Text>
         <Switch
           size="xs"

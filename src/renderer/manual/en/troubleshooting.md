@@ -4,7 +4,7 @@
 
 - The model must support **tool use**. Rebox turns it on for models it does not know and turns it off after a server rejects tools (for vLLM start the server with `--enable-auto-tool-choice`). Check it in the model's settings under the provider.
 - Look at the **hammer** in the input box: is the server on for this chat?
-- A reply that stops with *tool step limit reached*: answer "continue", or raise the limit in Settings → MCP → Tool Permissions.
+- A reply that stops with *tool step limit reached*: answer "continue", or raise the limit in Settings → Tools (MCP) → Tool Permissions.
 
 ## An empty reply from a small model
 

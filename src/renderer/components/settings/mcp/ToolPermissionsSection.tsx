@@ -3,7 +3,7 @@ import { DEFAULT_MAX_TOOL_STEPS } from '@shared/types'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { revokeAllowedTool, trustServer, untrustServer } from '@/packages/mcp/approval'
-import { BUILTIN_MCP_SERVERS } from '@/packages/mcp/builtin'
+import { builtinServerLabel } from '@/packages/mcp/builtin'
 import { useMcpSettings, useSettingsStore } from '@/stores/settingsStore'
 
 export const ToolPermissionsSection: FC = () => {
@@ -11,8 +11,7 @@ export const ToolPermissionsSection: FC = () => {
   const mcp = useMcpSettings()
   const setSettings = useSettingsStore((state) => state.setSettings)
 
-  const serverName = (id: string) =>
-    mcp.servers.find((s) => s.id === id)?.name ?? BUILTIN_MCP_SERVERS.find((s) => s.id === id)?.name ?? id
+  const serverName = (id: string) => mcp.servers.find((s) => s.id === id)?.name ?? builtinServerLabel(id) ?? id
   const allowed = Object.entries(mcp.allowedTools ?? {}).filter(([, tools]) => tools.length > 0)
 
   return (

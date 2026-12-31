@@ -48,7 +48,7 @@ Under **Settings → Keyboard Shortcuts** you can see and change the keys. By de
 | I want to… | Go to |
 |---|---|
 | change the model, add a provider | Settings → Model Provider |
-| let the model read files in a folder | Settings → MCP → Files ([Files](#files)) |
+| let the model read files in a folder | Settings → Tools (MCP) → Files ([Files](#files)) |
 | search my notes and documents | Settings → Knowledge Base ([Knowledge bases](#knowledge)) |
 | keep a backup | Settings → General → Data Backup ([Backups](#backup)) |
 | see what Rebox sends over the network | [Privacy and network](#privacy) |

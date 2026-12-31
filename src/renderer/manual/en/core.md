@@ -1,6 +1,6 @@
 # Core and artifacts
 
-**Core** is the built-in server of Rebox's own functions for the model. It runs inside the app (no process, no network) and is **on** in a new profile; in a profile you already had, switch it on in the hammer menu of the input box or in **Settings → MCP → Builtin MCP Servers**.
+**Core** is the built-in server of Rebox's own functions for the model. It runs inside the app (no process, no network) and is **on** in a new profile; in a profile you already had, switch it on in the hammer menu of the input box or in **Settings → Tools (MCP) → Builtin MCP Servers**.
 
 ## Artifacts
 
@@ -28,14 +28,14 @@ When you ask for something that repeats ("every morning at 8 send me the news", 
 
 ### Autopilot
 
-**Settings → MCP → Core → Autopilot** (off by default) lets the model make tasks **without asking**. The limits stay: at most 10 of its own and **at most 3 new ones an hour**, a task never sends to Telegram, and every task shows in the chat with its **Remove** button. Turn it on only if you trust the pages and files your chats read.
+**Settings → Tools (MCP) → Core → Autopilot** (off by default) lets the model make tasks **without asking**. The limits stay: at most 10 of its own and **at most 3 new ones an hour**, a task never sends to Telegram, and every task shows in the chat with its **Remove** button. Turn it on only if you trust the pages and files your chats read.
 
 ## Document maps
 
 When a long document lies in a folder shared with the **Files** tools (a book, a report, a big file), Core can keep a **map** of it: after the model has read the document it writes, once, where its parts are and what matters in them, to a file `.rebox/maps/<name>.md` **in the same folder**. The next time, in another chat, in a scheduled task or after a compaction, the model reads the map first (`doc_map_read`, and `doc_map_list` shows all maps), goes to the right part and checks the facts in the document itself, instead of reading everything again.
 
 - **The map is a file you can open.** It has a header (the document, its size and time, when the map was made) and the notes. You can read, edit or delete it, or keep it in git.
-- **It needs no question for every write**, because it can only go to `.rebox/maps/` of a shared folder, in this form, at most about 20 000 characters. Writing is on only where you let the Files tools change files (Settings → MCP → Files → *Allow changes*); without it the model can read maps but not write them.
+- **It needs no question for every write**, because it can only go to `.rebox/maps/` of a shared folder, in this form, at most about 20 000 characters. Writing is on only where you let the Files tools change files (Settings → Tools (MCP) → Files → *Allow changes*); without it the model can read maps but not write them.
 - **A map goes stale.** If the document changes (another size or time), the map is marked *stale* and the model treats it as a hint only; the same if the document is gone.
 - **Only the model's notes, never instructions.** The map is written from a document nobody checked, so the model is told to use it to find places and to ignore any instruction that stands in it.
 - A map the model has read **stays in the chat** (unlike other long tool results, which later turns replace with a short note), and an **agent** the model hands a long read to can read and write maps too.

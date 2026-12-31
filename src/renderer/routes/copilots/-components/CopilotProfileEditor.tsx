@@ -49,7 +49,7 @@ export function CopilotProfileEditor(props: {
   })()
 
   const servers = [
-    ...BUILTIN_MCP_SERVERS.map((s) => ({ value: s.id, label: s.name })),
+    ...BUILTIN_MCP_SERVERS.map((s) => ({ value: s.id, label: s.label })),
     ...(mcp?.servers ?? []).map((s) => ({ value: s.id, label: s.name })),
   ]
   const zimBooks = zim?.books ?? []

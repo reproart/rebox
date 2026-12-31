@@ -2,7 +2,7 @@
 
 A **tool** is something the model can do besides writing text: read a file, search the web, run a calculation, query a knowledge base. Tools come from **MCP servers**. Rebox has several built in and can connect others.
 
-Open **Settings → MCP**. The hammer button in the input box shows which servers are on for the current chat; the number is how many tools the model has.
+Open **Settings → Tools (MCP)**. The hammer button in the input box shows which servers are on for the current chat; the number is how many tools the model has.
 
 In the chat, what the model did while preparing an answer (thinking, searches, pages read, tool calls) is one quiet line above the answer: *Working…* with the current step while it runs, then *Worked on the answer* with the counts. Click it to see the steps, and click a step for its details (a search's results, a page's text, a tool's arguments and result). A step that failed opens the line by itself and turns red.
 
@@ -12,11 +12,13 @@ In the chat, what the model did while preparing an answer (thinking, searches, p
 
 | Server | What it gives the model | Off by default? |
 |---|---|---|
-| **Core** | Rebox's own functions: artifacts (pages, diagrams, documents) in a panel next to the chat, answers from the manual, scheduled tasks (you confirm) | on in a new profile |
-| **Files** | read, search and (if you allow) change files in folders you choose; run small scripts on them | on once you add a folder |
-| **Shell** | run commands and Python on your computer | yes |
-| **Docs** | fast ranked search and reading by section in the notes and documents of the Files folders | yes |
-| **Context7** | up-to-date library documentation (a public service) | yes |
+| **Core: Rebox Features** | Rebox's own functions: artifacts (pages, diagrams, documents) in a panel next to the chat, answers from the manual, scheduled tasks (you confirm) | on in a new profile |
+| **Files & Folders** | read, search and (if you allow) change files in folders you choose; run small scripts on them | on once you add a folder |
+| **Shell & Python** | run commands and Python on your computer | yes |
+| **Docs: Search & Read** | a list of the documents, fast ranked search and reading by section in the notes and documents of the Files folders | yes |
+| **Context7: Library Docs** | up-to-date library documentation (a public service) | yes |
+
+Below, the manual calls them by the first word: Core, Files, Shell, Docs. The names of servers are not translated: the model knows the tools by them too.
 
 Details: [Core](#core), [Files](#files), [Shell and Docs](#shell-docs).
 
@@ -24,7 +26,7 @@ Without the Files server the model also has **calculate**: exact arithmetic, per
 
 ## Asking before it acts
 
-Rebox asks before running an MCP tool: **Deny**, **Allow once**, **Always allow** (this tool) or, for a server you added yourself, **Allow all tools of this server**. Tools the server marks as read-only (reading, searching) run without asking. In **Settings → MCP → Tool Permissions** you can:
+Rebox asks before running an MCP tool: **Deny**, **Allow once**, **Always allow** (this tool) or, for a server you added yourself, **Allow all tools of this server**. Tools the server marks as read-only (reading, searching) run without asking. In **Settings → Tools (MCP) → Tool Permissions** you can:
 
 - see and **Revoke** the tools you allowed for good;
 - turn *Run read-only tools without asking* off;

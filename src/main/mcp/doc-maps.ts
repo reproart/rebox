@@ -57,7 +57,10 @@ export async function writeDocMap(
     const { root, real, rel } = locate(sandbox, source, true)
     if (rel.startsWith('.rebox/')) return { ok: false, error: 'That is a map itself, not a document.' }
     if (!canWrite(root)) {
-      return { ok: false, error: 'The user has not allowed changing files in that folder (Settings → MCP → Files).' }
+      return {
+        ok: false,
+        error: 'The user has not allowed changing files in that folder (Settings → Tools (MCP) → Files).',
+      }
     }
     const text = body.trim()
     if (!text) return { ok: false, error: 'The map is empty.' }

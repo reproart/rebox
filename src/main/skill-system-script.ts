@@ -249,7 +249,9 @@ export async function runSystemScript(run: SystemScriptRun, deps: SystemScriptDe
 
   const folder = run.workdir === 'folder' ? deps.sharedFolder() : null
   if (run.workdir === 'folder' && !folder) {
-    return { error: 'This script works in a shared folder, and none is shared. Add one in Settings → MCP → Files.' }
+    return {
+      error: 'This script works in a shared folder, and none is shared. Add one in Settings → Tools (MCP) → Files.',
+    }
   }
   if (folder && !(await fsp.stat(folder).catch(() => null))?.isDirectory()) return { error: `Not a folder: ${folder}` }
 

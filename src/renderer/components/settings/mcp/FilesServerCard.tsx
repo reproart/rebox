@@ -4,7 +4,7 @@ import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useMCPServerStatus } from '@/hooks/mcp'
-import { DEFAULT_FILE_ACCESS } from '@/packages/mcp/builtin'
+import { builtinServerLabel, DEFAULT_FILE_ACCESS } from '@/packages/mcp/builtin'
 import { addSharedFolder, removeSharedFolder, setFilesAllowWrite, shareFolder } from '@/packages/mcp/files'
 import platform from '@/platform'
 import { useMcpSettings } from '@/stores/settingsStore'
@@ -47,7 +47,7 @@ export const FilesServerCard: FC<{
     >
       <Flex justify="space-between" align="center">
         <Text size="sm" fw={600}>
-          {t('Files')}
+          {builtinServerLabel(FILES_SERVER_ID)}
         </Text>
         <Switch
           size="xs"

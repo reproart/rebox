@@ -9,7 +9,13 @@ import type { MCPServerConfig } from './types'
 
 export interface BuildinMCPServerConfig {
   id: string
+  /** part of the names of its tools (`mcp__files__read_file`): the model, permissions and old chats know it, never change it */
   name: string
+  /**
+   * What the screen shows: the name with a few words more. English in every language, like the name, and it begins
+   * with the name, so that the manual, a search and people's habit still find it.
+   */
+  label: string
   /** in the language of the app at the moment it is read (the list is made before the language is known) */
   readonly description: string
   /** remote servers; absent for servers that run inside Rebox */
@@ -29,6 +35,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
   {
     id: CORE_SERVER_ID,
     name: 'Core',
+    label: 'Core: Rebox Features',
     get description() {
       return i18n.t(
         "Functions of Rebox itself for the model: documents (artifacts) in a panel next to the chat, the app's manual, scheduled tasks."
@@ -41,6 +48,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
         {
           id: FILES_SERVER_ID,
           name: 'Files',
+          label: 'Files & Folders',
           get description() {
             return i18n.t('Files in the folders you choose.')
           },
@@ -48,6 +56,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
         {
           id: DOCS_SERVER_ID,
           name: 'Docs',
+          label: 'Docs: Search & Read',
           get description() {
             return i18n.t(
               'Ranked search and reading by section in the notes and documentation (markdown and text files) of the folders shared with Files. Read-only.'
@@ -57,6 +66,7 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
         {
           id: SHELL_SERVER_ID,
           name: 'Shell',
+          label: 'Shell & Python',
           get description() {
             return i18n.t(
               'Shell commands and Python on this computer, with your rights. Every run is shown to you first in a separate window.'
@@ -68,12 +78,18 @@ export const BUILTIN_MCP_SERVERS: BuildinMCPServerConfig[] = [
   {
     id: 'context7',
     name: 'Context7',
+    label: 'Context7: Library Docs',
     get description() {
       return i18n.t('Retrieves up-to-date documentation and code examples for any library.')
     },
     url: 'https://mcp.context7.com/mcp',
   },
 ]
+
+/** What the screen calls a built-in server; undefined for any other */
+export function builtinServerLabel(id: string): string | undefined {
+  return BUILTIN_MCP_SERVERS.find((s) => s.id === id)?.label
+}
 
 export function getBuiltinServerConfig(id: string, mcp?: Pick<Settings['mcp'], 'fileAccess'>): MCPServerConfig | null {
   const config = BUILTIN_MCP_SERVERS.find((s) => s.id === id)

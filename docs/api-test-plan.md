@@ -13,7 +13,7 @@ What the API cannot reach is listed in section 10.
 
 1. **A separate profile.** Copy a profile or make a new one; never point the plan at the user's own. In it, by hand and once:
    - a provider **OpenAI-compatible** (type OpenAI) with the API host `http://127.0.0.1:8899` and a model named `fake` (any key), set as **Default Models → chat model**;
-   - **Settings → MCP → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
+   - **Settings → Tools (MCP) → Files**: one folder, `/tmp/rebox-plan` (the tests read a big file there); *Allow changes* on;
    - **Settings → Chat Settings → Default Settings for New Conversation → Prompt**: any short text (for example `You are a test assistant.`), so that the request has a system message for C5;
    - Core on (hammer menu of the input box; it is on in a new profile) for AR and CT;
    - Local API on (or start Rebox with the variables below).
@@ -239,7 +239,7 @@ The panel itself (it opens on a new artifact, hides with its cross, opens again 
 | CT6 | `say` `[[tool:task_create:{"name":"xx-ct6","prompt":"y","repeat":"daily","time":"08:00"}]]` through the API anyway | the model has no such tool: the reply text is `TOOL-RESULT-SEEN: Model tried to call unavailable tool 'task_create'…`, and `GET /v1/tasks` has no task `xx-ct6` |
 | CT7 | take `core` out of the enabled built-in servers; `say`; `lastreq` | none of `app_help`, `task_*`, `artifact_*` and none of the three sections |
 
-By hand, in the window (the dialog is a window matter, see section 10): type the `task_create` line above in a chat. **Expect** a dialog "Core wants to run Make a scheduled task" with the name, the schedule in words, `send to Telegram: no` and the prompt, and **no** "Always allow"; **Deny** → no task and the model is told not to retry; **Allow once** → a task `createdBy:"model"` in `GET /v1/tasks`, a line *Task made* in the chat whose trash button removes it. With **Settings → MCP → Core → Autopilot** on: no dialog; a `telegram:true` request still makes a task without Telegram; a 4th task within an hour is refused ("On the autopilot at most 3 tasks an hour…"); an 11th task of the model is refused with "You have already made 10 tasks". `[[tool:task_update:{"id":"<id>","action":"pause"}]]` (also `resume`, `delete`) works on a task the model made (`createdBy:"model"`), and on one of the user's answers `That task is the user's own`; nothing changes.
+By hand, in the window (the dialog is a window matter, see section 10): type the `task_create` line above in a chat. **Expect** a dialog "Core wants to run Make a scheduled task" with the name, the schedule in words, `send to Telegram: no` and the prompt, and **no** "Always allow"; **Deny** → no task and the model is told not to retry; **Allow once** → a task `createdBy:"model"` in `GET /v1/tasks`, a line *Task made* in the chat whose trash button removes it. With **Settings → Tools (MCP) → Core → Autopilot** on: no dialog; a `telegram:true` request still makes a task without Telegram; a 4th task within an hour is refused ("On the autopilot at most 3 tasks an hour…"); an 11th task of the model is refused with "You have already made 10 tasks". `[[tool:task_update:{"id":"<id>","action":"pause"}]]` (also `resume`, `delete`) works on a task the model made (`createdBy:"model"`), and on one of the user's answers `That task is the user's own`; nothing changes.
 
 ## 8e. DM: document maps (Core)
 

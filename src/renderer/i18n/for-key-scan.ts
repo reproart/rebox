@@ -148,7 +148,7 @@ function _otherI18nKeys(t: (key: string) => string) {
   t('Model Provider')
   t('Default Models')
   t('Web Search')
-  t('MCP')
+  t('Tools (MCP)')
   t('Knowledge Base')
   t('Skills')
   t('Document Parser')

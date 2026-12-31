@@ -34,7 +34,7 @@ const TEXT = {
     runAlways: 'Run without asking',
     autoRunTitle: 'Run Shell commands without asking?',
     autoRun:
-      'From now on the model will run commands and Python on this computer without showing them to you first. You can turn the questions back on in Settings → MCP → Shell.',
+      'From now on the model will run commands and Python on this computer without showing them to you first. You can turn the questions back on in Settings → Tools (MCP) → Shell.',
     allow: 'Allow',
     cancel: 'Cancel',
     scriptTitle: 'Run this script?',
@@ -71,7 +71,7 @@ const TEXT = {
     runAlways: 'Выполнять без вопросов',
     autoRunTitle: 'Выполнять команды Shell без вопросов?',
     autoRun:
-      'С этого момента модель будет запускать команды и Python на этом компьютере, не показывая их вам. Вопросы можно снова включить в Settings → MCP → Shell.',
+      'С этого момента модель будет запускать команды и Python на этом компьютере, не показывая их вам. Вопросы можно снова включить в Settings → Tools (MCP) → Shell.',
     allow: 'Разрешить',
     cancel: 'Отмена',
     scriptTitle: 'Запустить этот скрипт?',
@@ -173,7 +173,7 @@ export async function askToRunSkillScript(ask: SystemScriptAsk): Promise<Decisio
   return answer === 2 ? 'always' : answer === 1 ? 'once' : 'deny'
 }
 
-/** Settings → MCP → Shell: asking again is one click; not asking needs a native confirmation */
+/** Settings → Tools (MCP) → Shell: asking again is one click; not asking needs a native confirmation */
 export function registerShellAutoRunHandlers() {
   ipcMain.handle('shell:get-auto-run', () => getMcpTrust().shellAutoRun)
   ipcMain.handle('shell:set-auto-run', async (_event, on: unknown) => {

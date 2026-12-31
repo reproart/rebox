@@ -65,7 +65,7 @@ const MCPMenu: FC<{ children: (enabledTools: number) => ReactNode }> = ({ childr
       <Menu.Target>{children(enabledToolsCount)}</Menu.Target>
       <Menu.Dropdown>
         <Flex justify="space-between" align="center">
-          <Menu.Label fw={600}>MCP</Menu.Label>
+          <Menu.Label fw={600}>{t('Tools (MCP)')}</Menu.Label>
           <Menu.Label>
             <ActionIcon
               variant="subtle"
@@ -85,7 +85,7 @@ const MCPMenu: FC<{ children: (enabledTools: number) => ReactNode }> = ({ childr
             key={server.id}
             item={{
               id: server.id,
-              name: server.name,
+              name: server.label,
               enabled: mcp.enabledBuiltinServers.includes(server.id),
             }}
             onEnabledChange={onEnabledChange}

@@ -33,7 +33,7 @@ import { registerStrictTool } from './tool-args'
 
 /**
  * Built-in "Files" MCP server (see src/shared/mcp-files.ts): reads, searches and, when allowed,
- * edits files in the folders the user picked in Settings → MCP. Every path is resolved through
+ * edits files in the folders the user picked in Settings → Tools (MCP). Every path is resolved through
  * realpath and must stay inside one of those folders, so `..` and symlinks can't lead out.
  * There is no delete tool. Images are read through the OCR model, ZIP archives can be listed and
  * read from, and files or folders compared (file-inspect.ts). Read tools are annotated readOnlyHint (approved automatically by
@@ -123,7 +123,7 @@ export class FolderSandbox {
     const resolved = path.join(real, ...rest)
     if (!this.contains(resolved)) {
       throw new Error(
-        `Access denied: ${input} is outside the shared folders (${this.roots.join(', ')}). Ask the user to share that folder in Settings → MCP → Files, or use the Shell tools if they are turned on.`
+        `Access denied: ${input} is outside the shared folders (${this.roots.join(', ')}). Ask the user to share that folder in Settings → Tools (MCP) → Files, or use the Shell tools if they are turned on.`
       )
     }
     return resolved
@@ -245,7 +245,7 @@ export async function createFilesServer(opts: {
       run(async () =>
         sandbox.roots.length
           ? `Shared folders${opts.allowWrite ? '' : ' (read-only)'}:\n${sandbox.roots.join('\n')}`
-          : 'No folders are shared. Ask the user to add one in Settings → MCP → Files.'
+          : 'No folders are shared. Ask the user to add one in Settings → Tools (MCP) → Files.'
       )
   )
 
