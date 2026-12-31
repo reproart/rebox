@@ -1,7 +1,7 @@
 /**
  * Scheduled tasks: a prompt that Rebox runs by itself at the times the user chose, in a new chat each time, and
  * (when asked) sends the answer to the linked Telegram account. The chat is run by the window (see
- * src/renderer/packages/tasks), so a task runs only while Rebox is open on the computer. Times are the computer's
+ * src/renderer/packages/tasks), so a task runs only while Rebox is running; closing the window hides it when there are tasks (see background.ts). Times are the computer's
  * local time.
  */
 
@@ -50,6 +50,14 @@ export interface ScheduledTask {
   /** when it runs next; null: never again (a task that ran once) */
   nextRunAt: number | null
   lastRun?: TaskRun
+}
+
+/** What waits for its time, for the main process: closing the window asks about it, the tray menu names the next one */
+export function waitingTasks(tasks: ScheduledTask[]): { count: number; next?: { name: string; at: number } } {
+  const waiting = tasks
+    .flatMap((t) => (t.enabled && t.nextRunAt !== null ? [{ name: t.name, at: t.nextRunAt }] : []))
+    .sort((a, b) => a.at - b.at)
+  return { count: waiting.length, ...(waiting[0] ? { next: waiting[0] } : {}) }
 }
 
 export const TASK_NAME_MAX = 120

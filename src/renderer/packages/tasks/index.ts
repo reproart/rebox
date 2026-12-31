@@ -1,4 +1,5 @@
 import { createStore, useStore } from 'zustand'
+import { waitingTasks } from '@shared/tasks'
 import type { CopilotDetail } from '@shared/types'
 import platform from '@/platform'
 import storage, { StorageKey } from '@/storage'
@@ -14,6 +15,7 @@ export const useRunningTask = () => useStore(runningStore, (s) => s.taskId)
 
 type Scheduler = ReturnType<typeof createScheduler>
 let scheduler: Promise<Scheduler> | undefined
+let watching: (() => void) | undefined
 
 async function build(): Promise<Scheduler> {
   const [
@@ -70,10 +72,15 @@ async function build(): Promise<Scheduler> {
       if (outcome === 'busy') return outcome
       try {
         // a quiet note from the system, for someone who is not looking at the window
-        new Notification(task.name, {
+        const note = new Notification(task.name, {
           body: outcome.status === 'done' ? 'Done' : (outcome.error ?? 'Failed'),
           silent: true,
         })
+        note.onclick = () => {
+          void invoke('background:show')
+          const { sessionId } = outcome
+          if (sessionId) void import('@/stores/session/crud').then((m) => m.switchCurrentSession(sessionId))
+        }
       } catch {
         /* notifications are not available */
       }
@@ -89,6 +96,11 @@ export async function initTaskScheduler() {
   if (platform.type !== 'desktop') return
   scheduler ??= build()
   ;(await scheduler).start()
+  // the main process decides by them whether closing the window may only hide it
+  const { watchTasks } = await import('@/hooks/useTasks')
+  watching ??= watchTasks((tasks) => {
+    void window.electronAPI.invoke('background:tasks', waitingTasks(tasks)).catch(() => {})
+  })
 }
 
 /** "Run now" on the tasks page; false when another task is running */

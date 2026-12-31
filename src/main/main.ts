@@ -14,7 +14,19 @@ import './legacy-database-migration'
  */
 
 import fs from 'node:fs'
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, session, shell, Tray } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  Notification,
+  nativeTheme,
+  session,
+  shell,
+  Tray,
+} from 'electron'
 import electronDebug from 'electron-debug'
 import log from 'electron-log/main'
 import os from 'os'
@@ -30,7 +42,6 @@ import { handleDeepLink } from './deeplinks'
 import { parseFile } from './file-parser'
 import { grantPath } from './granted-paths'
 import { registerKnowledgeBaseSourceHandlers } from './knowledge-base/source-ipc'
-import Locale from './locales'
 import { registerFilesHandlers } from './mcp/files-ipc'
 import * as mcpIpc from './mcp/ipc-stdio-transport'
 import { getMcpTrust, registerShellAutoRunHandlers } from './mcp/mcp-trust-electron'
@@ -48,9 +59,9 @@ import {
   settingsSecrets,
   store,
 } from './store-node'
-import { initLocalApi } from './local-api'
-import { initReactions } from './reactions'
-import { initTelegram } from './telegram'
+import { initLocalApi, localApiWanted } from './local-api'
+import { initReactions, reactionsWaiting } from './reactions'
+import { initTelegram, telegramWanted } from './telegram'
 import { isAppMicrophoneRequest, isAppNavigation, isOpenableLink } from './util'
 import * as windowState from './window_state'
 import { setOcrCacheDir } from './pdf/ocr-cache'
@@ -61,6 +72,19 @@ import { registerNotesFolderHandlers } from './notes-folder-ipc'
 import { registerOpenFolderHandlers } from './open-folder'
 import { registerVoiceHandlers } from './voice'
 import { registerZimHandlers, stopKiwix } from './zim'
+import {
+  type BackgroundWork,
+  backgroundStatus,
+  cleanTasksReport,
+  closeAction,
+  closeQuestion,
+  firstTimeNote,
+  hasWork,
+  langOf,
+  type OnClose,
+  type StoredBackground,
+  trayTexts,
+} from '../shared/background'
 import { BRAND, isDeepLinkArg } from '../shared/brand'
 
 const knowledgeBaseInitPromise = import('./knowledge-base/index.js')
@@ -252,8 +276,24 @@ function unregisterShortcuts() {
 
 // --------- Tray 图标 ---------
 
+function trayMenu() {
+  const texts = trayTexts(language(), background().tasks, Date.now())
+  return Menu.buildFromTemplate([
+    ...(texts.next ? [{ label: texts.next, enabled: false }, { type: 'separator' as const }] : []),
+    {
+      label: texts.show,
+      click: showOrHideWindow,
+      accelerator: getSettings().shortcuts.quickToggle,
+    },
+    {
+      label: texts.exit,
+      click: () => app.quit(),
+      accelerator: 'Command+Q',
+    },
+  ])
+}
+
 function createTray() {
-  const locale = new Locale()
   let iconPath = getAssetPath('icon.png')
   if (process.platform === 'darwin') {
     // 生成 iconTemplate.png 的命令
@@ -265,20 +305,8 @@ function createTray() {
     iconPath = getAssetPath('icon.ico')
   }
   tray = new Tray(iconPath)
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: locale.t('Show/Hide'),
-      click: showOrHideWindow,
-      accelerator: getSettings().shortcuts.quickToggle,
-    },
-    {
-      label: locale.t('Exit'),
-      click: () => app.quit(),
-      accelerator: 'Command+Q',
-    },
-  ])
   tray.setToolTip(BRAND.name)
-  tray.setContextMenu(contextMenu)
+  tray.setContextMenu(trayMenu())
   tray.on('double-click', showOrHideWindow)
   return tray
 }
@@ -335,6 +363,88 @@ if (isDebug) {
 //         .catch(console.log)
 // }
 
+// --------- Working with the window closed (see shared/background.ts) ---------
+
+const BACKGROUND_KEY = 'background' as never
+/** set when the app is on its way out: no window may stand in the way then */
+let quitting = false
+/** the first window of an app that was started with the computer need not come up */
+let startedQuietly = false
+
+const background = () => (store.get(BACKGROUND_KEY) as StoredBackground | undefined) ?? {}
+const saveBackground = (change: Partial<StoredBackground>) =>
+  store.set(BACKGROUND_KEY, { ...background(), ...change } as never)
+const language = () => langOf(getSettings().language)
+
+function backgroundWork(): BackgroundWork {
+  return {
+    tasks: background().tasks?.count ?? 0,
+    reactions: reactionsWaiting(),
+    telegram: telegramWanted(),
+    api: localApiWanted(),
+  }
+}
+
+const onWindowClose = () =>
+  closeAction({ platform: process.platform, quitting, onClose: background().onClose, work: backgroundWork() })
+
+function hideWindow(win: BrowserWindow) {
+  // hidden in full screen, macOS leaves a black screen behind
+  if (process.platform === 'darwin' && win.isFullScreen()) {
+    win.once('leave-full-screen', () => win.hide())
+    win.setFullScreen(false)
+  } else win.hide()
+}
+
+/** The first time only: that the app goes on, with what, and how to quit it */
+function tellItGoesOn() {
+  if (background().told) return
+  saveBackground({ told: true })
+  try {
+    if (!Notification.isSupported()) return
+    const note = new Notification({ ...firstTimeNote(backgroundWork(), language(), process.platform), silent: true })
+    note.on('click', () => showWindow())
+    note.show()
+  } catch (e) {
+    log.warn('background: the note was not shown', e)
+  }
+}
+
+let asking = false
+async function askOnClose(win: BrowserWindow) {
+  if (asking) return
+  asking = true
+  try {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'question',
+      ...closeQuestion(backgroundWork(), language()),
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    })
+    // closed without an answer: the window stays, and closing it asks again
+    if (response !== 0 && response !== 1) return
+    // the answer said it all, no note is needed
+    saveBackground({ onClose: response === 0 ? 'stay' : 'quit', told: true })
+    if (response === 1) app.quit()
+    else if (!win.isDestroyed()) hideWindow(win)
+  } finally {
+    asking = false
+  }
+}
+
+/** A page nobody sees gets its timers once a minute; what works in it must not be slowed down */
+function keepPageAwake(win: BrowserWindow, awake: boolean) {
+  if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(!awake)
+}
+
+function showWindow() {
+  if (!mainWindow) return void createWindow()
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
 // --------- 窗口管理 ---------
 
 async function createWindow() {
@@ -386,7 +496,11 @@ async function createWindow() {
     if (!mainWindow) {
       throw new Error('"mainWindow" is not defined')
     }
-    if (process.env.START_MINIMIZED) {
+    if (startedQuietly && onWindowClose() === 'hide') {
+      // started with the computer and has work to do: it does it without coming up
+      if (state.mode === windowState.WindowMode.Maximized) mainWindow.once('show', () => mainWindow?.maximize())
+      keepPageAwake(mainWindow, true)
+    } else if (process.env.START_MINIMIZED) {
       mainWindow.minimize()
     } else {
       if (state.mode === windowState.WindowMode.Maximized) {
@@ -397,13 +511,32 @@ async function createWindow() {
       }
       mainWindow.show()
     }
+    startedQuietly = false
   })
 
   // 窗口关闭时保存窗口大小与位置
-  mainWindow.on('close', () => {
-    if (mainWindow) {
-      windowState.saveState(mainWindow)
-    }
+  mainWindow.on('close', (event) => {
+    if (!mainWindow) return
+    windowState.saveState(mainWindow)
+    const action = onWindowClose()
+    if (action === 'close') return
+    event.preventDefault()
+    if (action === 'ask') return void askOnClose(mainWindow)
+    hideWindow(mainWindow)
+    tellItGoesOn()
+  })
+
+  for (const event of ['hide', 'minimize'] as const)
+    mainWindow.on(event as 'hide', () => {
+      if (mainWindow) keepPageAwake(mainWindow, hasWork(backgroundWork()))
+    })
+  for (const event of ['show', 'restore'] as const)
+    mainWindow.on(event as 'show', () => {
+      if (mainWindow) keepPageAwake(mainWindow, false)
+    })
+  // Windows is shutting down: a hidden window must not hold it up
+  mainWindow.on('query-session-end', () => {
+    quitting = true
   })
 
   mainWindow.on('closed', () => {
@@ -532,6 +665,10 @@ async function showOrHideWindow() {
 
 // --------- 应用管理 ---------
 
+app.on('before-quit', () => {
+  quitting = true
+})
+
 const gotTheLock = app.isPackaged ? app.requestSingleInstanceLock() : true
 
 if (!gotTheLock) {
@@ -577,7 +714,8 @@ if (!gotTheLock) {
     // On Linux the tray is often invisible (e.g. GNOME without the AppIndicator extension),
     // so a window-less background process can't be reached or quit; it also blocks new
     // launches via the single-instance lock. Hiding the window (quick-toggle shortcut,
-    // tray "Show/Hide") still keeps the app running; only closing the window quits.
+    // tray "Show/Hide") still keeps the app running, and so does closing it, when the user has said
+    // so and there is work to do (see shared/background.ts); a window that really closes quits.
     if (process.platform === 'linux') {
       app.quit()
     }
@@ -591,7 +729,14 @@ if (!gotTheLock) {
       registerImageProtocol()
       // recognized pages of scanned PDFs are kept here (pdf/ocr-cache.ts), so nothing is paid for twice
       setOcrCacheDir(path.join(app.getPath('userData'), 'ocr-cache'))
+      startedQuietly = autoLauncher.startedAtLogin()
       await createWindow()
+      if (!isDebug && !background().loginEntry) {
+        void autoLauncher
+          .refreshEntry()
+          .then(() => saveBackground({ loginEntry: true }))
+          .catch((e) => log.warn('auto launch: the entry was not refreshed', e))
+      }
       telegramConnector = initTelegram(() => mainWindow)
       initLocalApi(() => mainWindow)
       initReactions({
@@ -981,6 +1126,19 @@ ipcMain.handle('dialog:openDirectory', async () => {
   getMcpTrust().trustFolder(result.filePaths[0])
   return { canceled: false, path: result.filePaths[0] }
 })
+
+ipcMain.handle('background:status', () => backgroundStatus(background(), process.platform, backgroundWork()))
+ipcMain.handle('background:choose', (_event, onClose: OnClose) => {
+  if (onClose === 'stay' || onClose === 'quit') saveBackground({ onClose })
+  return backgroundStatus(background(), process.platform, backgroundWork())
+})
+ipcMain.handle('background:tasks', (_event, raw: unknown) => {
+  const tasks = cleanTasksReport(raw)
+  if (!tasks) return
+  saveBackground({ tasks })
+  tray?.setContextMenu(trayMenu())
+})
+ipcMain.handle('background:show', () => showWindow())
 
 ipcMain.handle('window:minimize', () => {
   mainWindow?.minimize()

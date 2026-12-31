@@ -3,6 +3,7 @@ import type { ConfigBackupInfo } from '@shared/config-backups'
 import { type Language, Theme } from '@shared/types'
 import { formatFileSize } from '@shared/utils'
 import { IconInfoCircle } from '@tabler/icons-react'
+import { BackgroundSwitches } from '@/components/settings/BackgroundSwitches'
 import { createFileRoute } from '@tanstack/react-router'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
@@ -198,15 +199,7 @@ export function RouteComponent() {
           <Divider />
 
           <Stack gap="xl">
-            <Switch
-              label={t('Launch at system startup')}
-              checked={settings.autoLaunch}
-              onChange={(e) =>
-                setSettings({
-                  autoLaunch: e.currentTarget.checked,
-                })
-              }
-            />
+            <BackgroundSwitches />
             <Switch
               label={t('Automatic updates')}
               checked={settings.autoUpdate}

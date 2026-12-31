@@ -1174,7 +1174,6 @@
   "Show in the file manager": "Show in the file manager",
   "Tasks": "Tasks",
   "New task": "New task",
-  "Rebox runs these while it is open, each time in a new chat.": "Rebox runs these while it is open, each time in a new chat.",
   "No tasks yet. Press + to set one up: a question that Rebox asks by itself at the time you choose.": "No tasks yet. Press + to set one up: a question that Rebox asks by itself at the time you choose.",
   "Another task is running. Try again when it is done.": "Another task is running. Try again when it is done.",
   "Every day at {{time}}": "Every day at {{time}}",
@@ -1993,5 +1992,10 @@
   "How to compact": "How to compact",
   "For a model trained on your notes": "For a model trained on your notes",
   "Text width and the look of all chats": "Text width and the look of all chats",
-  "Appearance": "Appearance"
+  "Appearance": "Appearance",
+  "These run by themselves at their time, each time in a new chat.": "These run by themselves at their time, each time in a new chat.",
+  "Go on working when the window is closed": "Go on working when the window is closed",
+  "Not chosen yet: closing the window will ask, if there is anything to go on with.": "Not chosen yet: closing the window will ask, if there is anything to go on with.",
+  "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.": "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.",
+  "Started so, with something to work on, it does not bring up the window.": "Started so, with something to work on, it does not bring up the window."
 }

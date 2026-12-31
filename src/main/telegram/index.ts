@@ -25,6 +25,9 @@ function readStored(): StoredTelegram {
   return (store.get(STORE_KEY) as StoredTelegram | undefined) ?? { persisted: {} }
 }
 
+/** Whether messages may come at any time (see background.ts) */
+export const telegramWanted = () => readStored().persisted?.enabled === true
+
 function loadState(): { persisted: PersistedTelegram; token?: string } {
   const stored = readStored()
   let token = stored.tokenPlain

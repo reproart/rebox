@@ -1,4 +1,4 @@
-import { ActionIcon, Flex, Stack, Tabs, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Divider, Flex, Stack, Tabs, Text, Tooltip } from '@mantine/core'
 import { displayName } from '@shared/tags'
 import type { TaskInput } from '@shared/tasks'
 import { IconBolt, IconCalendarClock, IconPlus } from '@tabler/icons-react'
@@ -11,6 +11,7 @@ import { TaskCard } from '@/components/tasks/TaskCard'
 import { TaskEditor } from '@/components/tasks/TaskEditor'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { useTasks } from '@/hooks/useTasks'
+import { BackgroundSwitches } from '@/components/settings/BackgroundSwitches'
 import { runTaskNow, useRunningTask } from '@/packages/tasks'
 import { useTelegramStatus } from '@/packages/telegram/useTelegramStatus'
 import { useAllSessionMeta } from '@/stores/chatStore'
@@ -78,7 +79,7 @@ function TasksPage() {
           <>
             <Flex justify="space-between" align="center" gap="xs">
               <Text size="xs" c="chatbox-tertiary">
-                {t('Rebox runs these while it is open, each time in a new chat.')}
+                {t('These run by themselves at their time, each time in a new chat.')}
               </Text>
               <Tooltip label={t('New task')} withArrow openDelay={400}>
                 <ActionIcon
@@ -134,6 +135,8 @@ function TasksPage() {
             )}
           </>
         )}
+        <Divider mt="md" />
+        <BackgroundSwitches size="xs" />
       </Stack>
     </Page>
   )

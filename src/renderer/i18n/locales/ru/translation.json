@@ -1174,7 +1174,6 @@
   "Show in the file manager": "Показать в файловом менеджере",
   "Tasks": "Задачи",
   "New task": "Новая задача",
-  "Rebox runs these while it is open, each time in a new chat.": "Rebox выполняет их, пока он открыт, каждый раз в новом чате.",
   "No tasks yet. Press + to set one up: a question that Rebox asks by itself at the time you choose.": "Задач пока нет. Нажмите +, чтобы создать: вопрос, который Rebox задаст сам в выбранное время.",
   "Another task is running. Try again when it is done.": "Сейчас выполняется другая задача. Попробуйте, когда она закончится.",
   "Every day at {{time}}": "Каждый день в {{time}}",
@@ -1993,5 +1992,10 @@
   "How to compact": "Как сжимать",
   "For a model trained on your notes": "Для модели, обученной на ваших заметках",
   "Text width and the look of all chats": "Ширина текста и вид всех чатов",
-  "Appearance": "Вид"
+  "Appearance": "Вид",
+  "These run by themselves at their time, each time in a new chat.": "Они выполняются сами в своё время, каждый раз в новом чате.",
+  "Go on working when the window is closed": "Продолжать работу, когда окно закрыто",
+  "Not chosen yet: closing the window will ask, if there is anything to go on with.": "Ещё не выбрано: при закрытии окна будет вопрос, если есть что продолжать.",
+  "Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.": "Только если есть задачи, реакции, Telegram или локальный API: тогда окно прячется. Без них оно закрывается как обычно.",
+  "Started so, with something to work on, it does not bring up the window.": "При таком запуске окно не появляется, если есть над чем работать."
 }

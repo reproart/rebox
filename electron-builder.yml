@@ -39,6 +39,8 @@ mac:
   type: distribution
   hardenedRuntime: true
   extendInfo:
+    # tasks run while the window is hidden; App Nap would hold their timers back
+    LSAppNapIsDisabled: true
     NSMicrophoneUsageDescription: Rebox uses the microphone for voice input, only when you press the microphone button. Recognition runs on this computer.
     NSLocalNetworkUsageDescription: Rebox connects to the model servers and other services you set up on your own network.
   entitlements: assets/entitlements.mac.plist

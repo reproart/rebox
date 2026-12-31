@@ -15,7 +15,7 @@ You can also just ask for it in a chat: the model makes the task after you confi
 
 ## What to know
 
-- **Rebox must be open.** The window runs the tasks; with the window closed nothing runs. A minimized window or the tray is fine. If a task was due while Rebox was closed or the computer slept, it runs **once** when Rebox is open again (marked *late*), not once for every missed time.
+- **Rebox must be running, but its window may be closed.** While there are tasks that are on, reactions, Telegram or the local API, a closed window is only hidden, and the work goes on. On Linux Rebox asks once first. To get the window back: the icon in the dock or the tray, or start Rebox again. **To quit altogether:** Cmd+Q, or *Exit* in the menu of the tray icon, which also shows the next task. The switch *Go on working when the window is closed* is at the bottom of this page and in Settings → General, next to *Launch at system startup*: without that one, tasks wait after a restart of the computer until you open Rebox. If a task was due while Rebox was not running or the computer slept, it runs **once** when Rebox is open again (marked *late*), not once for every missed time.
 - **One task at a time.** If several are due, they run one after another.
 - **No Shell and no file changes.** Nobody is there to confirm, so a task works like a message from Telegram: it keeps only the tools that are read-only (web, reading files, knowledge bases, calculation). The first version has no switch to allow more.
 - **A run that takes longer than 20 minutes is stopped** and reported as failed. A failure (no model, network, an error of the provider) is shown on the card and sent to Telegram too.
@@ -86,7 +86,7 @@ The model of a reaction gets neither tool: a message on a topic should not switc
 
 ## What to know
 
-- **Rebox must be open**, as for scheduled tasks. Messages that come while it is closed are not kept for later, and the messages the broker stored earlier (retained) are skipped on connecting: they are not news.
+- **Rebox must be running**, as for scheduled tasks; its window may be closed. Messages that come while it is closed are not kept for later, and the messages the broker stored earlier (retained) are skipped on connecting: they are not news.
 - **Anyone who can write to the topic writes to the model.** So the model of a reaction gets neither your notes nor your other chats, and never Shell or file changes, unless you switch on **Trust the messages** (notes and other chats; still no Shell).
 - **The model runs at most 30 times an hour per reaction**, so a broken sensor cannot spend your money; scripts have no such limit. At most 20 messages wait for the model; more are skipped, and the card says so.
 - **Pause between runs** and **Only when the message changes** skip messages before any script runs.

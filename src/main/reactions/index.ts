@@ -35,7 +35,7 @@ const log = getLogger('reactions')
  * Reactions in the main process (see shared/reactions.ts): the list, their state, the MQTT connection, the sandbox
  * and the deliveries live here; only the model's answer comes from the window (`reactions:run-model` there and
  * `reactions:model-done` back), because chats run in the window. Like scheduled tasks, nothing happens while Rebox is
- * closed, and events are not kept for later.
+ * not running (a closed window is only hidden, see shared/background.ts), and events are not kept for later.
  */
 
 interface Stored {
@@ -71,6 +71,12 @@ function password(stored: Stored): string | undefined {
     }
   }
   return stored.passwordPlain
+}
+
+/** How many reactions wait for events (see background.ts) */
+export function reactionsWaiting(): number {
+  const { mqtt, reactions } = read()
+  return mqtt.enabled ? reactions.filter((r) => r.enabled).length : 0
 }
 
 /** The text of a message, or why it is not read */

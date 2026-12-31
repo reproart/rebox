@@ -12,6 +12,15 @@ export async function getTasks(): Promise<ScheduledTask[]> {
   return cleanTasks(await getDefaultStore().get(tasksAtom))
 }
 
+/** Calls back with the tasks as they are now and after every change; returns how to stop */
+export function watchTasks(onChange: (tasks: ScheduledTask[]) => void): () => void {
+  const store = getDefaultStore()
+  const tell = () => void Promise.resolve(store.get(tasksAtom)).then((tasks) => onChange(cleanTasks(tasks)))
+  const stop = store.sub(tasksAtom, tell)
+  tell()
+  return stop
+}
+
 /** Adds a task made outside the page (the model's task_create); null when the input is not a task */
 export async function addTaskNow(input: TaskInput): Promise<ScheduledTask | null> {
   const task = makeTask(input, uuidv4())

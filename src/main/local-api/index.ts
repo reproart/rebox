@@ -50,6 +50,9 @@ function readSettings(): { settings: LocalApiSettings; forced: boolean } {
   }
 }
 
+/** Whether programs may call in at any time (see background.ts) */
+export const localApiWanted = () => readSettings().settings.enabled
+
 function saveSettings(change: Partial<Stored>) {
   const saved = (store.get(STORE_KEY) as Stored | undefined) ?? {}
   store.set(STORE_KEY, { ...saved, ...change } as never)
