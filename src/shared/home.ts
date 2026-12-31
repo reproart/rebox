@@ -1,5 +1,5 @@
 import type { Note } from './notes'
-import { extractTags, hasAllTags, nameWithoutTags, tagCounts } from './tags'
+import { displayName, extractTags, hasAllTags, isProjectTag, nameWithoutTags, tagCounts } from './tags'
 import type { ScheduledTask, TaskRun } from './tasks'
 import { nameForTags, TELEGRAM_TAG } from './telegram-tag'
 
@@ -134,7 +134,8 @@ export function withoutOlderRuns(chats: HomeChat[]): HomeChat[] {
 }
 
 export type TaggedItem =
-  | { kind: 'chat'; id: string; title: string; at: number }
+  /** `main`: #project is in its name too, so it is the one the project is talked over in */
+  | { kind: 'chat'; id: string; title: string; at: number; main?: boolean }
   | { kind: 'note'; id: string; title: string; at: number }
   | { kind: 'file'; id: string; title: string; at: number }
   | { kind: 'task'; id: string; title: string; at: number | null }
@@ -156,11 +157,17 @@ export function taggedItems(
   const dated = [
     ...(tag === 'task' ? data.chats : withoutOlderRuns(data.chats))
       .filter((c) => hasAllTags(nameForTags(c), [tag]))
-      .map((c) => ({ kind: 'chat' as const, id: c.id, title: nameWithoutTags(c.name) || c.name, at: c.at })),
+      .map((c) => ({
+        kind: 'chat' as const,
+        id: c.id,
+        title: displayName(c.name),
+        at: c.at,
+        ...(extractTags(c.name).some(isProjectTag) ? { main: true } : {}),
+      })),
     ...data.notes
       .filter((n) => hasAllTags(n.text, [tag]))
       .map((n) => ({ kind: 'note' as const, id: n.id, title: noteTitle(n.text), at: noteTime(n) })),
-    ...data.files.map((f) => ({ kind: 'file' as const, id: f.id, title: f.name, at: f.mtimeMs })),
+    ...data.files.map((f) => ({ kind: 'file' as const, id: f.id, title: displayName(f.name), at: f.mtimeMs })),
   ].sort((a, b) => b.at - a.at)
   return [
     ...dated,
@@ -169,13 +176,23 @@ export function taggedItems(
       .map((t) => ({
         kind: 'task' as const,
         id: t.id,
-        title: nameWithoutTags(t.name) || t.name,
+        title: displayName(t.name),
         at: t.enabled ? t.nextRunAt : null,
       })),
     ...(data.bases ?? [])
       .filter((b) => hasAllTags(b.name, [tag]))
-      .map((b) => ({ kind: 'base' as const, id: String(b.id), title: nameWithoutTags(b.name) || b.name, at: null })),
+      .map((b) => ({ kind: 'base' as const, id: String(b.id), title: displayName(b.name), at: null })),
   ]
+}
+
+/** The same by kind, each a list of its own: a chat is not looked for among documents. The main chat stands first. */
+export function byKind(items: TaggedItem[]): { chats: TaggedItem[]; texts: TaggedItem[]; others: TaggedItem[] } {
+  const chats = items.filter((x) => x.kind === 'chat')
+  return {
+    chats: [...chats.filter((x) => x.main), ...chats.filter((x) => !x.main)],
+    texts: items.filter((x) => x.kind === 'note' || x.kind === 'file'),
+    others: items.filter((x) => x.kind === 'task' || x.kind === 'base'),
+  }
 }
 
 /** Markdown as one plain line, for a short look at a text */

@@ -78,6 +78,7 @@ We measure in centimetres.
 #project #home
 ```
 
+- The **chats** of the project are a list of their own above the fragments and files. A chat with both `#project` and the tag in its name (*Audio #project #audio*) is the **main chat**: it always stands first.
 - The **goal** is the text under the name. The **instructions** are the section *Instructions*. **Things to do** are the lines `- [ ]`.
 - Tick and add things to do right on the project's screen. In a chat of the project select a part of an answer and press **To do**: it goes on the list.
 - A **new chat** begun from the project's screen gets the tag, the goal and the instructions (you see them as the first message of the chat). The to-do list is not sent to the model. When you change the project later, chats that have begun stay as they are.

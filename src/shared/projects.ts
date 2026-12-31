@@ -1,7 +1,7 @@
 import { toggleTaskLine } from './fragments'
 import { excerpt } from './home'
 import { createMessage, type Message } from './types'
-import { extractTags, isTagLine, nameWithoutTags, normalizeTag, tokenizeName } from './tags'
+import { extractTags, isProjectTag, isTagLine, nameWithoutTags, tokenizeName } from './tags'
 
 /**
  * A project is not a container and not a setting: it is a tag that has a fragment of its own. The fragment has the tag
@@ -20,7 +20,6 @@ import { extractTags, isTagLine, nameWithoutTags, normalizeTag, tokenizeName } f
  * gets the goal and the instructions, which the user wrote for that.
  */
 
-export const PROJECT_TAGS = ['project', 'проект']
 const INSTRUCTIONS = /^(instructions?|указания|инструкци[яи])(?![\p{L}\p{N}])/iu
 const TO_DO = /^(to-?\s?do|tasks|дела|список дел)(?![\p{L}\p{N}])/iu
 /** What of the instructions a chat gets at most */
@@ -47,11 +46,9 @@ export interface Project {
   tasks: ProjectTask[]
 }
 
-export const isProjectTag = (tag: string) => PROJECT_TAGS.includes(normalizeTag(tag))
-
 /** The project a text is, or null: it needs #project and one more tag; the first of the others is the one */
 export function parseProject(text: string): Project | null {
-  const tags = extractTags(withoutCode(text))
+  const tags = extractTags(text)
   const tag = tags.find((t) => !isProjectTag(t))
   if (!tag || !tags.some(isProjectTag)) return null
   let name = ''
@@ -98,8 +95,6 @@ export function parseProject(text: string): Project | null {
     tasks,
   }
 }
-
-const withoutCode = (text: string) => text.replace(/```[\s\S]*?(```|$)/g, ' ')
 
 /** The fragment of a new project: headings to fill in, which tell where the goal, the rules and the list go */
 export function projectText(tag: string, words: { instructions: string; todo: string; project: string }): string {

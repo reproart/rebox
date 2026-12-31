@@ -219,7 +219,7 @@ export function foundFile(hit: FolderNoteFound, words: string): FoundItem {
     key: `file:${hit.note.id}`,
     kind: 'file',
     id: hit.note.id,
-    title: hit.note.name,
+    title: displayName(hit.note.name),
     text: hit.snippet,
     at: hit.note.mtimeMs,
   }

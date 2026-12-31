@@ -52,6 +52,9 @@ export const ProjectView: FC<{ tag: string; project?: StoredProject; children: R
           <Title order={3} className="break-words min-w-0">
             {project.name}
           </Title>
+          <Text size="xs" c="chatbox-tertiary">
+            #{tag}
+          </Text>
           <Quiet label={t('Edit')} onClick={edit} />
           <Quiet
             label={t('Unpin')}

@@ -2,7 +2,7 @@
  * Tags of a chat live in its name: "Sales report #work". There is no field and no library of tags: the user writes them
  * (or asks the model to), and the list of tags is whatever the names hold. A tag is `#` at the start of a word, then a
  * letter and at least one more letter, digit, `_` or `-`; so `#1`, `C#` and `a#b` are not tags. Tags are compared
- * without regard to case.
+ * without regard to case. Texts have tags too (fragments, files of the notes folder); what stands in code is not one.
  */
 
 const TAG = /(^|\s)#(\p{L}[\p{L}\p{N}_-]+)/gu
@@ -18,7 +18,6 @@ const NOT_TAGS = new Set([
   'else',
   'elif',
   'undef',
-  'region',
   'endregion',
 ])
 
@@ -31,6 +30,7 @@ export function tokenizeName(name: string): NameToken[] {
   const tokens: NameToken[] = []
   let last = 0
   for (const m of name.matchAll(TAG)) {
+    if (NOT_TAGS.has(normalizeTag(m[2]))) continue
     const start = (m.index ?? 0) + m[1].length
     if (start > last) tokens.push({ type: 'text', value: name.slice(last, start) })
     tokens.push({ type: 'tag', value: `#${m[2]}`, tag: normalizeTag(m[2]) })
@@ -40,10 +40,16 @@ export function tokenizeName(name: string): NameToken[] {
   return tokens
 }
 
-/** The tags of a name, lower case, each once, in the order they stand */
+const withoutCode = (text: string) =>
+  text.includes('`') ? text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ') : text
+
+/**
+ * The tags of a name or of a text, lower case, each once, in the order they stand: not those inside code (a fence or
+ * `inline`), and not the words that are code even outside it (`#include`)
+ */
 export function extractTags(name: string): string[] {
   const out: string[] = []
-  for (const t of tokenizeName(name)) if (t.type === 'tag' && !out.includes(t.tag)) out.push(t.tag)
+  for (const t of tokenizeName(withoutCode(name))) if (t.type === 'tag' && !out.includes(t.tag)) out.push(t.tag)
   return out
 }
 
@@ -73,14 +79,9 @@ export function tagCounts(names: string[]): { tag: string; count: number }[] {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
-/**
- * The tags the user wrote in a message, to put in the chat's title: not those inside code (a fence or `inline`), and
- * not the words that are code even outside it (`#include`).
- */
-export function hashtagsFromUserText(text: string): string[] {
-  const prose = text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ')
-  return extractTags(prose).filter((t) => !NOT_TAGS.has(t))
-}
+/** Next to another tag these say that it is a project (see projects.ts) */
+export const PROJECT_TAGS = ['project', 'проект']
+export const isProjectTag = (tag: string) => PROJECT_TAGS.includes(normalizeTag(tag))
 
 /** The title with those of `tags` it does not have yet added at the end */
 export function withTags(title: string, tags: string[]): string {

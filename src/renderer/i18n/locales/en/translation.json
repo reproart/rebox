@@ -1917,7 +1917,6 @@
   "{{percent}}% read": "{{percent}}% read",
   "Next: {{name}}, {{when}}": "Next: {{name}}, {{when}}",
   "It did not work.": "It did not work.",
-  "With the tag #{{tag}}": "With the tag #{{tag}}",
   "Nothing has this tag any more.": "Nothing has this tag any more.",
   "A new chat gets the tag #{{tag}}": "A new chat gets the tag #{{tag}}",
   "The results of your tasks and what you were busy with will be here.": "The results of your tasks and what you were busy with will be here.",
@@ -1966,5 +1965,10 @@
   "↑↓ choose": "↑↓ choose",
   "Enter open": "Enter open",
   "Tab where to search": "Tab where to search",
-  "#tag inside a topic": "#tag inside a topic"
+  "#tag inside a topic": "#tag inside a topic",
+  "Chats": "Chats",
+  "Fragments and files": "Fragments and files",
+  "Tasks and knowledge bases": "Tasks and knowledge bases",
+  "main chat": "main chat",
+  "{{n}} more": "{{n}} more"
 }

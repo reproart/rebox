@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   excerpt,
   type HomeChat,
+  byKind,
   homeTags,
   markRunsSeen,
   nextTask,
@@ -113,6 +114,22 @@ describe('tags', () => {
       ['chat', 'Tiles'],
       ['task', 'Prices'],
     ])
+  })
+})
+
+describe('the lists of a project', () => {
+  it('keep the chats apart from documents, the one with #project first', () => {
+    const items = taggedItems('audio', {
+      chats: [chat('new', 9, 'Codec #audio'), chat('main', 2, 'Audio #project #audio'), chat('old', 1, 'ESP32 #audio')],
+      notes: [note('n', 'Splines #audio', 8)],
+      tasks: [task('t', { name: 'News #audio' })],
+      files: [{ id: 'f.md', name: 'to fix #audio', mtimeMs: 10 }],
+      bases: [{ id: 1, name: 'Papers #audio' }],
+    })
+    const { chats, texts, others } = byKind(items)
+    expect(chats.map((x) => x.id)).toEqual(['main', 'new', 'old'])
+    expect(texts.map((x) => x.title)).toEqual(['to fix', 'Splines'])
+    expect(others.map((x) => x.kind)).toEqual(['task', 'base'])
   })
 })
 

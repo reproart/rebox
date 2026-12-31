@@ -1,5 +1,6 @@
 import { Flex, Stack, Text, UnstyledButton } from '@mantine/core'
 import {
+  byKind,
   excerpt,
   type HomeChat,
   homeTags,
@@ -10,8 +11,7 @@ import {
   unseenRuns,
   whereStopped,
 } from '@shared/home'
-import { isProjectTag } from '@shared/projects'
-import { displayName } from '@shared/tags'
+import { displayName, isProjectTag } from '@shared/tags'
 import type { SessionMetaRecord } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
 import {
@@ -21,6 +21,7 @@ import {
   IconFileText,
   IconMessage,
   IconNote,
+  IconPin,
   IconVocabulary,
   type TablerIcon,
 } from '@tabler/icons-react'
@@ -48,7 +49,8 @@ import { useUIStore } from '@/stores/uiStore'
 import { ProjectView } from './ProjectView'
 
 const TAGS_SHOWN = 10
-const ITEMS_SHOWN = 30
+/** Of each kind; the rest comes with a click */
+const ITEMS_SHOWN = 10
 
 /** The last words of a chat: of its answer, or of the question when there is no answer */
 function useLastWords(chatId: string | undefined, at: number) {
@@ -129,7 +131,8 @@ export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty
         {tag ? (
           <ProjectView tag={tag} project={project}>
             <Tagged
-              tag={tag}
+              // the lists of another tag begin short again
+              key={tag}
               items={taggedItems(tag, { chats, notes, tasks, files: files?.notes ?? [], bases }).filter(
                 // the text of the project is what stands beside the list
                 (x) => !(project && x.kind === project.from.kind && x.id === project.from.id)
@@ -361,12 +364,33 @@ const ICONS: Record<TaggedItem['kind'], TablerIcon> = {
   base: IconVocabulary,
 }
 
-const Tagged: FC<{ tag: string; items: TaggedItem[] }> = ({ tag, items }) => {
+/** All that has the tag, each kind in a list of its own */
+const Tagged: FC<{ items: TaggedItem[] }> = ({ items }) => {
+  const { t } = useTranslation()
+  const { chats, texts, others } = byKind(items)
+  if (items.length === 0) {
+    return (
+      <Text size="sm" c="chatbox-tertiary">
+        {t('Nothing has this tag any more.')}
+      </Text>
+    )
+  }
+  return (
+    <Stack gap="lg">
+      <TaggedList name={t('Chats')} items={chats} />
+      <TaggedList name={t('Fragments and files')} items={texts} />
+      <TaggedList name={t('Tasks and knowledge bases')} items={others} />
+    </Stack>
+  )
+}
+
+const TaggedList: FC<{ name: string; items: TaggedItem[] }> = ({ name, items }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const when = useWhen()
   const setNotesSource = useUIStore((s) => s.setNotesSource)
   const [all, setAll] = useState(false)
+  if (items.length === 0) return null
   const open = (item: TaggedItem) => {
     if (item.kind === 'chat') switchCurrentSession(item.id)
     else if (item.kind === 'task') void navigate({ to: '/tasks' })
@@ -377,25 +401,24 @@ const Tagged: FC<{ tag: string; items: TaggedItem[] }> = ({ tag, items }) => {
     }
   }
   return (
-    <Section name={t('With the tag #{{tag}}', { tag })}>
-      {(all ? items : items.slice(0, ITEMS_SHOWN)).map((item) => (
-        <Row
-          key={`${item.kind}-${item.id}`}
-          icon={ICONS[item.kind]}
-          name={item.title}
-          when={item.at === null ? undefined : when(item.at)}
-          onOpen={() => open(item)}
-        />
-      ))}
-      {items.length === 0 && (
-        <Text size="sm" c="chatbox-tertiary">
-          {t('Nothing has this tag any more.')}
-        </Text>
-      )}
+    <Section name={name}>
+      {(all ? items : items.slice(0, ITEMS_SHOWN)).map((item) => {
+        const main = item.kind === 'chat' && item.main
+        return (
+          <Row
+            key={`${item.kind}-${item.id}`}
+            icon={main ? IconPin : ICONS[item.kind]}
+            name={item.title}
+            words={main ? (t('main chat') ?? '') : undefined}
+            when={item.at === null ? undefined : when(item.at)}
+            onOpen={() => open(item)}
+          />
+        )
+      })}
       {items.length > ITEMS_SHOWN && !all && (
         <UnstyledButton py={6} onClick={() => setAll(true)}>
-          <Text size="sm" c="chatbox-brand">
-            {t('Show more')}
+          <Text size="sm" c="chatbox-tertiary" className="hover:underline">
+            {t('{{n}} more', { n: items.length - ITEMS_SHOWN })}
           </Text>
         </UnstyledButton>
       )}

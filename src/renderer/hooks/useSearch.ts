@@ -1,5 +1,5 @@
 import { hasTagsBeginning, parseQuery } from '@shared/search'
-import { extractTags } from '@shared/tags'
+import { displayName, extractTags } from '@shared/tags'
 import { nameForTags, TELEGRAM_TAG } from '@shared/telegram-tag'
 import type { SessionMetaRecord } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
@@ -132,7 +132,7 @@ export function useSearch(options: {
               key: `file:${f.id}`,
               kind: 'file' as const,
               id: f.id,
-              title: f.name,
+              title: displayName(f.name),
               text: f.preview,
               at: f.mtimeMs,
             })),

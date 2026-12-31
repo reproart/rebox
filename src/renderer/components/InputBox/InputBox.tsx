@@ -927,6 +927,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
           },
         }
 
+        // whoever takes the message removes the draft; a save that comes later would bring it back
+        messageInputFieldRef.current?.settleDraft()
         await onSubmit?.(params)
 
         trackingEvent('send_message', { event_category: 'user' })
@@ -2226,6 +2228,7 @@ export type MessageInputFieldRef = {
   getValue: () => string
   setValue: (val: string | ((prev: string) => string)) => void
   clearDraft: () => void
+  settleDraft: () => void
   getElement: () => HTMLTextAreaElement | null
 }
 
@@ -2261,7 +2264,7 @@ const MessageInputField = memo(
       },
       ref
     ) => {
-      const { messageInput, setMessageInput, clearDraft } = useMessageInput('', { isNewSession })
+      const { messageInput, setMessageInput, clearDraft, settleDraft } = useMessageInput('', { isNewSession })
       const inputRef = useRef<HTMLTextAreaElement | null>(null)
       const messageInputRef = useRef(messageInput)
       messageInputRef.current = messageInput
@@ -2276,9 +2279,10 @@ const MessageInputField = memo(
           getValue: () => messageInputRef.current,
           setValue: (val) => setMessageInput(val),
           clearDraft: () => clearDraft(),
+          settleDraft: () => settleDraft(),
           getElement: () => inputRef.current,
         }),
-        [setMessageInput, clearDraft]
+        [setMessageInput, clearDraft, settleDraft]
       )
 
       const onChange = useCallback(

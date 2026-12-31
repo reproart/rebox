@@ -1,5 +1,5 @@
 import { ApiError, NetworkError } from '@shared/models/errors'
-import { extractTags, hashtagsFromUserText, nameWithoutTags, withTags } from '@shared/tags'
+import { extractTags, nameWithoutTags, withTags } from '@shared/tags'
 import type { ModelProvider } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
 import * as Sentry from '@shared/utils/sentry'
@@ -72,7 +72,7 @@ async function _generateName(sessionId: string, modifyName: (sessionId: string, 
       ...session.messages
         .filter((m) => m.role === 'user')
         .slice(0, 2)
-        .flatMap((m) => hashtagsFromUserText(getMessageText(m, false, false))),
+        .flatMap((m) => extractTags(getMessageText(m, false, false))),
     ])
     await modifyName(sessionId, name)
   } catch (e: unknown) {

@@ -1917,7 +1917,6 @@
   "{{percent}}% read": "прочитано {{percent}}%",
   "Next: {{name}}, {{when}}": "Скоро: {{name}}, {{when}}",
   "It did not work.": "Не получилось.",
-  "With the tag #{{tag}}": "С тегом #{{tag}}",
   "Nothing has this tag any more.": "Этого тега больше нигде нет.",
   "A new chat gets the tag #{{tag}}": "Новый чат получит тег #{{tag}}",
   "The results of your tasks and what you were busy with will be here.": "Здесь появятся результаты задач и то, на чём вы остановились.",
@@ -1966,5 +1965,10 @@
   "↑↓ choose": "↑↓ выбор",
   "Enter open": "Enter открыть",
   "Tab where to search": "Tab где искать",
-  "#tag inside a topic": "#тег внутри темы"
+  "#tag inside a topic": "#тег внутри темы",
+  "Chats": "Чаты",
+  "Fragments and files": "Фрагменты и файлы",
+  "Tasks and knowledge bases": "Задачи и базы знаний",
+  "main chat": "главный чат",
+  "{{n}} more": "Ещё {{n}}"
 }

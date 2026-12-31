@@ -1,4 +1,5 @@
-import { PROJECT_TAGS, type Project, parseProject, projectText, withoutProjectTag } from '@shared/projects'
+import { type Project, parseProject, projectText, withoutProjectTag } from '@shared/projects'
+import { PROJECT_TAGS } from '@shared/tags'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'

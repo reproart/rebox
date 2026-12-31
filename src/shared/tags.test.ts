@@ -3,7 +3,6 @@ import {
   displayName,
   extractTags,
   hasAllTags,
-  hashtagsFromUserText,
   isTagLine,
   nameWithoutTags,
   normalizeTag,
@@ -76,10 +75,10 @@ describe('the filter by tags', () => {
 
 describe('tags the user asks for in a message', () => {
   it('are taken from the prose, not from code, and not the words of C preprocessor lines', () => {
-    expect(hashtagsFromUserText('Help me with the report #Work please #q4')).toEqual(['work', 'q4'])
-    expect(hashtagsFromUserText('```c\n#include <stdio.h>\n#define X 1\n```\nwhy? #ctips')).toEqual(['ctips'])
-    expect(hashtagsFromUserText('use `#fff` as the color, and #include here')).toEqual([])
-    expect(hashtagsFromUserText('```\n#unclosed code #notatag')).toEqual([])
+    expect(extractTags('Help me with the report #Work please #q4')).toEqual(['work', 'q4'])
+    expect(extractTags('```c\n#include <stdio.h>\n#define X 1\n```\nwhy? #ctips')).toEqual(['ctips'])
+    expect(extractTags('use `#fff` as the color, and #include here')).toEqual([])
+    expect(extractTags('```\n#unclosed code #notatag')).toEqual([])
   })
 
   it('are added to the title when the title lacks them, and only those it lacks', () => {

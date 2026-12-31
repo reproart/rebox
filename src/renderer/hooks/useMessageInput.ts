@@ -66,6 +66,14 @@ export function useMessageInput(initialMessage = '', _options: Partial<Options> 
     _debouncedStoreDraft.cancel()
   }, [draftStorageKey, _debouncedStoreDraft])
 
+  /**
+   * Saves what is typed now and leaves nothing to be saved later. A message is sent right after its last letter: the
+   * save that was still waiting came after the draft had been removed, and "New chat" showed the sent text again.
+   */
+  const settleDraft = useCallback(() => {
+    _debouncedStoreDraft.flush()
+  }, [_debouncedStoreDraft])
+
   useEffect(() => {
     if (options.saveDraft) {
       restoreDraft()
@@ -76,6 +84,7 @@ export function useMessageInput(initialMessage = '', _options: Partial<Options> 
     messageInput,
     setMessageInput,
     clearDraft,
+    settleDraft,
     storeDraft,
     restoreDraft,
   }
