@@ -7,7 +7,7 @@ import { keptRequest, SNAPSHOTS_KEPT } from '@/packages/request-snapshots'
 import { QUIET_CARD, QuietRow } from './QuietRow'
 
 const Line: FC<{ name: string; children: ReactNode }> = ({ name, children }) => (
-  <Text size="xs" c="chatbox-tertiary" lh="22px" className="break-words">
+  <Text component="div" size="xs" c="chatbox-tertiary" lh="22px" className="break-words">
     <Text span inherit fw={500}>
       {name}:
     </Text>{' '}
@@ -113,7 +113,7 @@ export const WhatModelSaw: FC<{
             .filter(Boolean)
             .join(' · ')}
         </Line>
-        <Text size="xs" c="chatbox-tertiary" lh="22px" mt={4}>
+        <Text component="div" size="xs" c="chatbox-tertiary" lh="22px" mt={4}>
           {full ? (
             <Anchor
               component="button"
