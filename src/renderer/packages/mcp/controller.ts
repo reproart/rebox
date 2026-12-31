@@ -135,47 +135,71 @@ export const mcpController = {
     }
   },
 
-  async startServer(serverConfig: MCPServerConfig) {
-    if (!serverConfig.enabled) {
-      return
-    }
-    const server = new MCPServer(serverConfig.transport)
-    this.servers.set(serverConfig.id, { instance: server, config: serverConfig })
+  /** What is asked for, by server; null: off */
+  _wanted: new Map<string, MCPServerConfig | null>(),
+  /** What really runs, also while it is being stopped and is not in `servers` any more */
+  _running: new Map<string, { instance: MCPServer; config: MCPServerConfig }>(),
+  _settling: new Map<string, Promise<void>>(),
 
-    // 如果有订阅者，重新连接他们
-    const subscribers = this._statusSubscribers.get(serverConfig.id)
-    if (subscribers) {
-      subscribers.forEach((subscriber) => {
-        server.on('status', subscriber)
-      })
-    }
-
-    await server.start()
+  startServer(serverConfig: MCPServerConfig): Promise<void> {
+    return serverConfig.enabled ? this.updateServer(serverConfig) : Promise.resolve()
   },
 
-  async stopServer(id: string) {
-    const server = this.servers.get(id)
+  stopServer(id: string): Promise<void> {
+    // its tools are gone at once, whatever the process still does
     this.servers.delete(id)
-    await server?.instance.stop()
-    server?.instance.clearListeners()
+    this._wanted.set(id, null)
+    return this._settle(id)
   },
 
-  async updateServer(serverConfig: MCPServerConfig) {
-    if (!serverConfig.enabled) {
-      await this.stopServer(serverConfig.id)
-      return
+  updateServer(serverConfig: MCPServerConfig): Promise<void> {
+    const { id } = serverConfig
+    if (!serverConfig.enabled) return this.stopServer(id)
+    const server = this.servers.get(id)
+    // the tools of the old settings (a folder that was taken off) are not offered while it starts anew
+    if (server && !isEqual(server.config.transport, serverConfig.transport)) this.servers.delete(id)
+    this._wanted.set(id, serverConfig)
+    return this._settle(id)
+  },
+
+  /**
+   * Brings a server to what was asked for last. Starting and stopping take time (a process, a question of the system),
+   * and the user may have changed their mind meanwhile: one step at a time, or a server that was switched off would be
+   * started by a restart that had begun before.
+   */
+  _settle(id: string): Promise<void> {
+    const busy = this._settling.get(id)
+    if (busy) return busy
+    const work = async () => {
+      let done: MCPServerConfig | null | undefined
+      while (this._wanted.get(id) !== done) {
+        const want = this._wanted.get(id) ?? null
+        done = want
+        const running = this._running.get(id)
+        if (want && running?.instance.status.state === 'running' && isEqual(running.config.transport, want.transport)) {
+          running.config = want
+          this.servers.set(id, running)
+          continue
+        }
+        if (running) {
+          this.servers.delete(id)
+          await running.instance.stop().catch((err) => console.error('mcp:client:stop', err))
+          running.instance.clearListeners()
+          this._running.delete(id)
+        }
+        // changed while it was stopping
+        if (!want || this._wanted.get(id) !== want) continue
+        const next = { instance: new MCPServer(want.transport), config: want }
+        this._running.set(id, next)
+        this.servers.set(id, next)
+        // 如果有订阅者，重新连接他们
+        for (const subscriber of this._statusSubscribers.get(id) ?? []) next.instance.on('status', subscriber)
+        await next.instance.start()
+      }
     }
-    const server = this.servers.get(serverConfig.id)
-    if (!server) {
-      await this.startServer(serverConfig)
-      return
-    }
-    if (isEqual(server.config.transport, serverConfig.transport)) {
-      server.config = serverConfig
-    } else {
-      await this.stopServer(serverConfig.id)
-      await this.startServer(serverConfig)
-    }
+    const promise = work().finally(() => this._settling.delete(id))
+    this._settling.set(id, promise)
+    return promise
   },
 
   getServer(id: string): MCPServer | undefined {

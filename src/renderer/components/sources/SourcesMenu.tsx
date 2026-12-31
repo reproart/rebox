@@ -31,6 +31,7 @@ import {
   onlySharedFolder,
   removeSharedFolder,
   setFilesAllowWrite,
+  setFoldersOn,
   shareFolder,
 } from '@/packages/mcp/files'
 import { chooseZimFiles } from '@/packages/zim'
@@ -67,6 +68,8 @@ interface Source {
   toggle?: () => void
   /** a source to choose from */
   items?: Item[]
+  /** all of what was chosen on or off at once; the choice is kept */
+  switchAll?: (on: boolean) => void
   none?: string
   detail?: string
   add?: { label: string; run: () => void }
@@ -255,8 +258,9 @@ export const SourcesMenu: FC<{
             icon: IconFolder,
             on: filesOn && filesHere && !filesFailed && shared.length > 0,
             none: t('none'),
+            // off: still there, in grey, to be switched on again
             detail: !filesOn
-              ? undefined
+              ? shared.map(folderLabel).join(', ')
               : !filesHere
                 ? t('off in this chat')
                 : filesFailed
@@ -269,6 +273,7 @@ export const SourcesMenu: FC<{
               on: filesOn && shared.includes(f),
               pick: () => toggleFolder(f),
             })),
+            switchAll: shared.length > 0 ? setFoldersOn : undefined,
             add: { label: t('Add a folder…'), run: () => void addSharedFolder().catch(failed) },
             fix:
               filesFailed && mcp.fileAccess?.allowWrite !== false
@@ -395,45 +400,60 @@ const SourceRow: FC<{
   const color = source.on ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'
   return (
     <>
-      <Menu.Item
-        role={source.toggle ? 'menuitemcheckbox' : 'menuitem'}
-        aria-checked={source.toggle ? source.on : undefined}
-        aria-expanded={source.toggle ? undefined : expanded}
-        title={source.title}
-        data-testid={`source-${source.id}`}
-        onClick={source.toggle ?? onExpand}
-      >
-        <Line>
-          <Icon size={18} strokeWidth={1.5} className={clsx('flex-none', color)} />
-          <Text size="sm" className="flex-none">
-            {source.name}
-          </Text>
-          <Text
-            size="xs"
-            ta="right"
-            truncate="end"
-            c={source.on ? 'chatbox-brand' : 'chatbox-tertiary'}
-            className="flex-1 min-w-0"
-          >
-            {source.toggle ? '' : source.detail || source.none}
-          </Text>
-          {source.toggle ? (
-            <Switch
+      <Flex align="center">
+        <Menu.Item
+          className="flex-1 min-w-0"
+          role={source.toggle ? 'menuitemcheckbox' : 'menuitem'}
+          aria-checked={source.toggle ? source.on : undefined}
+          aria-expanded={source.toggle ? undefined : expanded}
+          title={source.title}
+          data-testid={`source-${source.id}`}
+          onClick={source.toggle ?? onExpand}
+        >
+          <Line>
+            <Icon size={18} strokeWidth={1.5} className={clsx('flex-none', color)} />
+            <Text size="sm" className="flex-none">
+              {source.name}
+            </Text>
+            <Text
               size="xs"
-              checked={source.on}
-              readOnly
-              tabIndex={-1}
-              aria-hidden
-              className="flex-none pointer-events-none"
-            />
-          ) : (
-            <IconChevronRight
-              size={14}
-              className={clsx('flex-none text-[var(--rebox-icon)] transition-transform', expanded && 'rotate-90')}
-            />
-          )}
-        </Line>
-      </Menu.Item>
+              ta="right"
+              truncate="end"
+              c={source.on ? 'chatbox-brand' : 'chatbox-tertiary'}
+              className="flex-1 min-w-0"
+            >
+              {source.toggle ? '' : source.detail || source.none}
+            </Text>
+            {source.toggle ? (
+              <Switch
+                size="xs"
+                checked={source.on}
+                readOnly
+                tabIndex={-1}
+                aria-hidden
+                className="flex-none pointer-events-none"
+              />
+            ) : (
+              <IconChevronRight
+                size={14}
+                className={clsx('flex-none text-[var(--rebox-icon)] transition-transform', expanded && 'rotate-90')}
+              />
+            )}
+          </Line>
+        </Menu.Item>
+        {source.switchAll && (
+          <Switch
+            size="xs"
+            ml={4}
+            mr={12}
+            checked={source.on}
+            onChange={(e) => source.switchAll?.(e.currentTarget.checked)}
+            aria-label={source.name}
+            className="flex-none"
+            data-testid={`source-switch-${source.id}`}
+          />
+        )}
+      </Flex>
       {expanded && (
         <div className="ml-5 mb-1 pl-2 border-0 border-l border-solid border-chatbox-border-primary">
           {items?.map((item) => (

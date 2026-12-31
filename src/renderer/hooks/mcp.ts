@@ -2,7 +2,7 @@ import { cloneDeep } from 'lodash'
 import { useCallback, useEffect, useState } from 'react'
 import { BUILTIN_MCP_SERVERS, getBuiltinServerConfig } from '@/packages/mcp/builtin'
 import { mcpController } from '@/packages/mcp/controller'
-import { addSharedFolder } from '@/packages/mcp/files'
+import { addSharedFolder, setFoldersOn } from '@/packages/mcp/files'
 import type { MCPServerConfig, MCPServerStatus } from '@/packages/mcp/types'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { trackEvent } from '@/utils/track'
@@ -32,6 +32,11 @@ export function useToggleMCPServer() {
       // Files without a shared folder has nothing to offer: ask for one first (it turns Files on)
       if (id === FILES_SERVER_ID && enabled && !settingsStore.getState().mcp.fileAccess?.folders.length) {
         void addSharedFolder()
+        return
+      }
+      if (id === FILES_SERVER_ID) {
+        setFoldersOn(enabled)
+        trackEvent('toggle_mcp_server', { id, enabled })
         return
       }
       // Docs reads the Files folders too: choose one first, then turn Docs on

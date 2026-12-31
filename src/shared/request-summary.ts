@@ -24,6 +24,8 @@ export interface SummarizeRequestInput {
   readsFiles: boolean
   recall: RecallMarkHit[]
   toolCount: number
+  /** the groups the tools are of (see tool-servers.ts) */
+  servers?: string[]
   webSearch: boolean
   tokens: {
     /** the text of the messages, attachments included */
@@ -89,6 +91,7 @@ export function summarizeRequest(input: SummarizeRequestInput): RequestSummary {
     shortenedResults: shortened,
     leftOutCalls: left,
     tools: input.toolCount,
+    ...(input.servers?.length ? { servers: input.servers } : {}),
     webSearch: input.webSearch,
     tokens: {
       conversation: input.tokens.text + estimateToolCallTokens(input.context, input.toolHistory.toolResults),

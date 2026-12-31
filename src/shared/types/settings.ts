@@ -316,6 +316,8 @@ const MCPSettingsSchema = z.object({
     .catch(undefined),
   // Folders that were shared before and taken off (newest first), to share them again with one click
   recentFolders: z.array(z.string()).optional().catch(undefined),
+  // Docs was on when the folders were switched off: it reads the same folders, and comes back with them
+  docsWithFolders: z.boolean().optional().catch(undefined),
 })
 
 export const DEFAULT_MAX_TOOL_STEPS = 30

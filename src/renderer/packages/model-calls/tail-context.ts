@@ -62,6 +62,8 @@ export function buildTailBlock(options: {
   answerNotes?: string
   /** what was found in the user's other chats and notes for this message (see shared/recall.ts) */
   recall?: string
+  /** tools the conversation had before and has not now (see shared/tool-servers.ts) */
+  switchedOff?: string[]
   /** the current date and time (Settings → Chat → "Inject default metadata") */
   includeMetadata: boolean
   /** Tools with bulky results are offered and their results are ephemeral: tell the model to state what it needs */
@@ -76,6 +78,11 @@ export function buildTailBlock(options: {
   const instructions = options.instructions?.trim()
   if (instructions) {
     lines.push(instructions)
+  }
+  if (options.switchedOff?.length) {
+    lines.push(
+      `Not available any more, though earlier in this conversation they were: the tools of ${options.switchedOff.join(', ')}. Whatever was said or done before, do not call them and do not name them as available.`
+    )
   }
   if (options.ephemeralToolResults) {
     lines.push(EPHEMERAL_TOOL_RESULTS_NOTE)

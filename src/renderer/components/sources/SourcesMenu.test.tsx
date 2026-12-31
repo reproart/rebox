@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   only: vi.fn(),
   remove: vi.fn(),
   allowWrite: vi.fn(),
+  foldersOn: vi.fn(),
   basesSupported: true,
   status: null as null | { state: string; error?: string },
   setBook: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@/packages/mcp/files', () => ({
   onlySharedFolder: h.only,
   removeSharedFolder: h.remove,
   setFilesAllowWrite: h.allowWrite,
+  setFoldersOn: h.foldersOn,
   shareFolder: h.share,
 }))
 vi.mock('@/hooks/knowledge-base', () => ({
@@ -158,6 +160,19 @@ describe('SourcesMenu', () => {
     expect(h.remove).toHaveBeenCalledWith('/home/me/Office')
     fireEvent.click(screen.getByTitle('/home/me/Old'))
     expect(h.share).toHaveBeenCalledWith('/home/me/Old')
+  })
+
+  it('has one switch for all the folders', async () => {
+    files({ fileAccess: { folders: ['/a/One', '/a/Two'], allowWrite: true } })
+    await open()
+    fireEvent.click(screen.getByTestId('source-switch-folders'))
+    expect(h.foldersOn).toHaveBeenCalledWith(false)
+    // the row itself still unfolds the list
+    expect(screen.queryByTitle('/a/One')).toBeNull()
+    cleanup()
+    files({ fileAccess: { folders: [], allowWrite: true } }, false)
+    await open()
+    expect(screen.queryByTestId('source-switch-folders')).toBeNull()
   })
 
   it('lets the model into one folder only, when Files was off with several folders kept', async () => {

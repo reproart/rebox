@@ -276,6 +276,8 @@ export const RequestSummarySchema = z.object({
   /** earlier tool calls that did not go */
   leftOutCalls: z.number(),
   tools: z.number(),
+  /** the groups they are of: tool servers, the web, the knowledge base (see shared/tool-servers.ts) */
+  servers: z.array(z.string()).optional(),
   webSearch: z.boolean(),
   tokens: z.object({ conversation: z.number(), standing: z.number(), once: z.number() }),
 })

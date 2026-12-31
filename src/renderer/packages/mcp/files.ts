@@ -8,28 +8,38 @@ import { mcpController } from './controller'
 
 type FileAccess = NonNullable<Settings['mcp']['fileAccess']>
 
-/** Restarts the Files server with the current folders, or stops it when it is off. */
+/** Brings the servers that read the shared folders, Files and Docs, to what the settings say */
 export async function syncFilesServer() {
-  const { mcp } = settingsStore.getState()
-  if (!mcp.enabledBuiltinServers.includes(FILES_SERVER_ID)) {
-    await mcpController.stopServer(FILES_SERVER_ID)
-    return
-  }
-  const config = getBuiltinServerConfig(FILES_SERVER_ID, mcp)
-  if (config) await mcpController.updateServer(config)
-  await syncDocsServer()
+  await Promise.all([FILES_SERVER_ID, DOCS_SERVER_ID].map(syncFolderServer))
 }
 
-/** The Docs server reads the Files folders: restart it when they change, stop it when none are left. */
-async function syncDocsServer() {
+function syncFolderServer(id: string): Promise<void> {
   const { mcp } = settingsStore.getState()
-  if (!mcp.enabledBuiltinServers.includes(DOCS_SERVER_ID)) return
-  if (!mcp.fileAccess?.folders.length) {
-    await mcpController.stopServer(DOCS_SERVER_ID)
-    return
+  const on = mcp.enabledBuiltinServers.includes(id) && (id === FILES_SERVER_ID || !!mcp.fileAccess?.folders.length)
+  const config = on ? getBuiltinServerConfig(id, mcp) : null
+  return config ? mcpController.updateServer(config) : mcpController.stopServer(id)
+}
+
+/** Files on or off in the settings; Docs reads the same folders, so it goes with them and comes back with them */
+function switchFiles(mcp: Settings['mcp'], on: boolean) {
+  const has = (id: string) => mcp.enabledBuiltinServers.includes(id)
+  if (on === has(FILES_SERVER_ID) && (on || !has(DOCS_SERVER_ID))) return
+  if (on) {
+    mcp.enabledBuiltinServers.push(FILES_SERVER_ID)
+    if (mcp.docsWithFolders && !has(DOCS_SERVER_ID)) mcp.enabledBuiltinServers.push(DOCS_SERVER_ID)
+    mcp.docsWithFolders = undefined
+  } else {
+    mcp.docsWithFolders = has(DOCS_SERVER_ID) || undefined
+    mcp.enabledBuiltinServers = mcp.enabledBuiltinServers.filter(
+      (id) => id !== FILES_SERVER_ID && id !== DOCS_SERVER_ID
+    )
   }
-  const config = getBuiltinServerConfig(DOCS_SERVER_ID, mcp)
-  if (config) await mcpController.updateServer(config)
+}
+
+/** One switch for all the shared folders; which ones they are is kept */
+export function setFoldersOn(on: boolean) {
+  settingsStore.getState().setSettings((draft) => switchFiles(draft.mcp, on))
+  void syncFilesServer()
 }
 
 function updateFileAccess(update: (access: FileAccess) => void) {
@@ -43,14 +53,8 @@ function updateFileAccess(update: (access: FileAccess) => void) {
       draft.mcp.recentFolders = rememberFolder(draft.mcp.recentFolders, gone)
     }
     if (draft.mcp.recentFolders) draft.mcp.recentFolders = draft.mcp.recentFolders.filter((f) => !now.includes(f))
-    const enabled = draft.mcp.enabledBuiltinServers
-    const index = enabled.indexOf(FILES_SERVER_ID)
     // sharing a folder turns Files on; removing the last one turns it off
-    if (draft.mcp.fileAccess.folders.length > 0 && index === -1) enabled.push(FILES_SERVER_ID)
-    if (draft.mcp.fileAccess.folders.length === 0 && index !== -1) enabled.splice(index, 1)
-    // Docs reads the same folders: without any it has nothing to offer
-    const docs = enabled.indexOf(DOCS_SERVER_ID)
-    if (draft.mcp.fileAccess.folders.length === 0 && docs !== -1) enabled.splice(docs, 1)
+    switchFiles(draft.mcp, now.length > 0)
   })
   void syncFilesServer()
 }

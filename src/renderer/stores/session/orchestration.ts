@@ -1,3 +1,4 @@
+import { switchedOff, toolServers } from '@shared/tool-servers'
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
 import { estimateRequestOverhead, rememberOverhead, requestSetupKey } from '@shared/context/request-overhead'
@@ -370,6 +371,7 @@ export async function orchestrateGeneration(
     // so the system prompt and history stay byte-identical and the prompt cache holds.
     const { toolResults } = toolHistory
     const toolNames = Object.keys(tools)
+    const servers = toolServers(toolNames)
     const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
     // not for a Telegram reply: tables render there, diagrams and pictures from the app's own scheme do not
     const visualHints =
@@ -415,6 +417,7 @@ export async function orchestrateGeneration(
     }
     const tailBlock = buildTailBlock({
       ...standingTail,
+      switchedOff: switchedOff(messagesForPrompt, servers),
       answerNotes: [
         answeredUserMessage?.telegram?.prompt,
         answeredUserMessage?.scheduled?.prompt,
@@ -494,6 +497,7 @@ export async function orchestrateGeneration(
         readsFiles: model.isSupportToolUse('read-file'),
         recall: answeredUserMessage?.recall ? recallMark(allowedHits(answeredUserMessage.recall.hits, access)) : [],
         toolCount: toolNames.length,
+        servers,
         webSearch: webBrowsing,
         tokens: {
           text: conversationTokens,

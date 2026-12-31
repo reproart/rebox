@@ -36,6 +36,8 @@ The **Sources** button (a stack) under the input box holds everything the model 
 - **In this chat:** *Internet*, *Knowledge bases*, *Libraries (ZIM)* and *Book*. Another chat has its own choice.
 - **In all chats:** *Folders* ([Files](#files)) and *Fragments and notes* ([Chats](#chats)). These settings are shared.
 
+The switch in the row *Folders* turns them all off at once; the list of folders is kept. The Docs server goes off with them, as it reads the same folders. The model is told of it with the very next message.
+
 The icons next to the button show what is on. If the system asked about a folder and you said no, the folders say *no access*; **Allow reading only** opens them without the right to change files.
 
 **New base from files…** in the *Knowledge bases* line makes a base without the settings: choose the files, correct the name, and the base is on in this chat at once (its files are read in the background). If the offline model is not downloaded yet, the window offers to download it or to choose a provider's model; in the second case the text of the files is sent to that provider.

@@ -62,6 +62,18 @@
 }
 
 /* // markdown table */
+/* A cell breaks between words, not inside them; a table wider than the text scrolls by itself */
+.msg-block table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.msg-block table th,
+.msg-block table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
 html[data-theme="light"] .msg-block {
   table {
     background-color: #f8f8f8;
