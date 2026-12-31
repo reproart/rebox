@@ -35,6 +35,7 @@ import { useNotes } from '@/hooks/useNotes'
 import { type StoredProject, useProjects } from '@/hooks/useProjects'
 import { useSeenRuns } from '@/hooks/useSeenRuns'
 import { useTasks } from '@/hooks/useTasks'
+import { useWhen } from '@/hooks/useWhen'
 import { navigateToSettings } from '@/modals/Settings'
 import { notesFolder } from '@/packages/notes-folder'
 import { runTaskNow } from '@/packages/tasks'
@@ -44,7 +45,6 @@ import { switchCurrentSession } from '@/stores/sessionActions'
 import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
-import { activityGroup } from '@/utils/session-groups'
 import { ProjectView } from './ProjectView'
 
 const TAGS_SHOWN = 10
@@ -66,19 +66,6 @@ function useLastWords(chatId: string | undefined, at: number) {
     },
   })
   return data ?? ''
-}
-
-/** 08:31 today, "Yesterday", else the day; a moment to come has its time too */
-function useWhen() {
-  const { t, i18n } = useTranslation()
-  return (at: number, now = new Date()) => {
-    const date = new Date(at)
-    const time = date.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
-    if (date.toDateString() === now.toDateString()) return time
-    const day = date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })
-    if (at > now.getTime()) return `${day}, ${time}`
-    return activityGroup(at, now) === 'yesterday' ? t('Yesterday') : day
-  }
 }
 
 /**

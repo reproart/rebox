@@ -55,6 +55,50 @@ export function collectMatches(root: Node, query: string): Range[] {
   return ranges
 }
 
+/** The place of each match of `pattern` in the text under `root`; a match may run over several text nodes */
+export function rangesOf(root: Node, pattern: RegExp): Range[] {
+  const doc = root.ownerDocument ?? document
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes: { node: Node; from: number }[] = []
+  let text = ''
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    nodes.push({ node, from: text.length })
+    // the words of two paragraphs are not one word
+    text += `${node.nodeValue ?? ''}\n`
+  }
+  const place = (at: number) => {
+    let i = nodes.length - 1
+    while (i > 0 && nodes[i].from > at) i--
+    return { node: nodes[i].node, offset: Math.min(at - nodes[i].from, nodes[i].node.nodeValue?.length ?? 0) }
+  }
+  const ranges: Range[] = []
+  for (const m of text.matchAll(pattern)) {
+    if (!m[0]) continue
+    const range = doc.createRange()
+    const start = place(m.index)
+    const end = place(m.index + m[0].length - 1)
+    range.setStart(start.node, start.offset)
+    range.setEnd(end.node, Math.min(end.offset + 1, end.node.nodeValue?.length ?? 0))
+    ranges.push(range)
+  }
+  return ranges
+}
+
+type HighlightApi = { set: (name: string, h: unknown) => void; delete: (name: string) => void }
+const highlights = (): HighlightApi | undefined =>
+  typeof CSS !== 'undefined' ? (CSS as unknown as { highlights?: HighlightApi }).highlights : undefined
+
+/** The browser marks what a search found, the current match stronger; the page itself is not changed */
+export function paint(all: Range[], current: Range | undefined) {
+  const api = highlights()
+  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
+  if (!api || !Highlight) return
+  if (all.length === 0) api.delete('reader-search')
+  else api.set('reader-search', new Highlight(...all))
+  if (current) api.set('reader-search-current', new Highlight(current))
+  else api.delete('reader-search-current')
+}
+
 /** The sizes of type the reader offers, in px; 17 is where it starts */
 export const READER_FONT_SIZES = [14, 15, 16, 17, 18, 20, 22, 24, 28] as const
 export const READER_FONT_DEFAULT = 17

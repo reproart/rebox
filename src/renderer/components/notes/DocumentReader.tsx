@@ -30,6 +30,7 @@ import { NoteText } from './NoteText'
 import {
   collectMatches,
   documentHeadings,
+  paint,
   READER_FONT_AUTO_CSS,
   READER_FONT_DEFAULT,
   stepFontSize,
@@ -38,23 +39,6 @@ import {
 /** "Ctrl+Shift+R", or "⌘⇧R" on a Mac: the keys that start and end the reading mode */
 export function readerShortcutLabel(): string {
   return getOS() === 'Mac' ? '⌘⇧R' : 'Ctrl+Shift+R'
-}
-
-type HighlightApi = { set: (name: string, h: unknown) => void; delete: (name: string) => void }
-const highlights = (): HighlightApi | undefined =>
-  typeof CSS !== 'undefined' ? (CSS as unknown as { highlights?: HighlightApi }).highlights : undefined
-
-export function paint(all: Range[], current: Range | undefined) {
-  const api = highlights()
-  const Highlight = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
-  if (!api || !Highlight) return
-  if (all.length === 0) {
-    api.delete('reader-search')
-    api.delete('reader-search-current')
-    return
-  }
-  api.set('reader-search', new Highlight(...all))
-  if (current) api.set('reader-search-current', new Highlight(current))
 }
 
 /**

@@ -26,7 +26,7 @@ import { PAGE_FIELD, PageButtons, useReaderPaging } from '@/components/books/use
 import { NoteText } from '@/components/notes/NoteText'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import WindowControls from '@/components/layout/WindowControls'
-import { paint } from '@/components/notes/DocumentReader'
+import { paint } from '@/components/notes/reader-tools'
 import {
   collectMatches,
   READER_FONT_AUTO_CSS,

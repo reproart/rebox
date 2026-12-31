@@ -227,7 +227,7 @@ export default function Sidebar() {
                   color="chatbox-tertiary"
                   size={20}
                   aria-label={t('Search') ?? 'Search'}
-                  onClick={() => setOpenSearchDialog(true, true)}
+                  onClick={() => setOpenSearchDialog(true)}
                 >
                   <IconSearch />
                 </ActionIcon>

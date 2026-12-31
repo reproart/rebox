@@ -25,6 +25,32 @@ export async function scrollToMessage(
   return true
 }
 
+let jumping = false
+/** A chat is being opened at one of its messages (see showMessage): it must not go to its end meanwhile */
+export const isJumping = () => jumping
+
+/** Shows a message of a chat that has just been opened: tries until the list is there */
+export async function showMessage(sessionId: string, msgId: string): Promise<void> {
+  jumping = true
+  try {
+    for (let i = 0; i < 12; i++) {
+      await scrollToMessage(sessionId, msgId)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      const list = uiStore.getState().messageListElement?.current
+      // once more after it is there: the heights of the messages above are known only now
+      if (list?.querySelector(`[data-message-id="${CSS.escape(msgId)}"]`)) {
+        await scrollToMessage(sessionId, msgId)
+        return
+      }
+    }
+  } finally {
+    // longer than the jump to the end waits when the page of the chats opens
+    setTimeout(() => {
+      jumping = false
+    }, 300)
+  }
+}
+
 export function scrollToIndex(
   index: number | 'LAST',
   align: 'start' | 'center' | 'end' = 'start',

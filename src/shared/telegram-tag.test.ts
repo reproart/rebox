@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatHasTelegram, isTelegramMessage, nameForTags, parseTelegramTag } from './telegram-tag'
+import { chatHasTelegram, isTelegramMessage, nameForTags } from './telegram-tag'
 import { type Message, createMessage } from './types'
 
 const user = (over: Partial<Message> = {}): Message => ({ ...createMessage('user', 'q'), ...over })
@@ -28,22 +28,6 @@ describe('chatHasTelegram', () => {
       chatHasTelegram({ messages: [user(), answer()], threads: [{ messages: [answer({ sentToTelegram: true })] }] })
     ).toBe(true)
     expect(chatHasTelegram({})).toBe(false)
-  })
-})
-
-describe('parseTelegramTag', () => {
-  it('takes #telegram out of the words of a search', () => {
-    expect(parseTelegramTag('#telegram modbus rtu')).toEqual({ text: 'modbus rtu', telegram: true })
-    expect(parseTelegramTag('modbus #Telegram')).toEqual({ text: 'modbus', telegram: true })
-    expect(parseTelegramTag('#telegram')).toEqual({ text: '', telegram: true })
-  })
-
-  it('leaves a search without the tag, and words that only contain it, as they are', () => {
-    expect(parseTelegramTag('modbus rtu')).toEqual({ text: 'modbus rtu', telegram: false })
-    expect(parseTelegramTag('#telegrams and x#telegram')).toEqual({
-      text: '#telegrams and x#telegram',
-      telegram: false,
-    })
   })
 })
 

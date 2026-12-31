@@ -29,19 +29,21 @@ import { answerFileName, embedLibraryPictures, markdownFileContent, type Picture
 export const Route = createFileRoute('/notes')({
   component: NotesPage,
   /** `open`: the note to open, by its id, or the file of the notes folder (from the start screen) */
-  validateSearch: (search: Record<string, unknown>): { open?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { open?: string; at?: number } => ({
     open: typeof search.open === 'string' ? search.open : undefined,
+    // the search window may open the same one again
+    at: typeof search.at === 'number' ? search.at : undefined,
   }),
 })
 
 function NotesPage() {
   const folder = useSettingsStore((s) => s.notesFolder)
   const source = useUIStore((s) => s.notesSource)
-  const { open } = Route.useSearch()
+  const { open, at } = Route.useSearch()
   // the folder's notes stand beside the app's own: shown only when a folder is chosen and the switch is on it
-  if (platform.type === 'desktop' && folder?.trim() && source === 'folder') return <FolderNotes open={open} />
+  if (platform.type === 'desktop' && folder?.trim() && source === 'folder') return <FolderNotes open={open} at={at} />
   // a new page for each note that is opened from elsewhere
-  return <ReboxNotes key={open ?? ''} />
+  return <ReboxNotes key={`${open ?? ''}${at ?? ''}`} />
 }
 
 function ReboxNotes() {

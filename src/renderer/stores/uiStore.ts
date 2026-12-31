@@ -74,7 +74,8 @@ export const uiStore = createStore(
         // Rebox: which notes the notes page shows when a notes folder is chosen: the app's own, or the folder's
         notesSource: 'rebox' as 'rebox' | 'folder',
         openSearchDialog: false,
-        searchDialogGlobalOnly: false, // 是否只显示全局搜索（用于对话列表）
+        // Rebox: the bar "find in this chat" (see components/chat/ChatFindBar.tsx); `at`: the message to begin with
+        chatFind: null as { sessionId: string; query: string; at?: string; nonce: number } | null,
         openAboutDialog: false, // 是否展示相关信息的窗口
         inputBoxWebBrowsingMode: false,
         sessionWebBrowsingMap: {} as Record<string, boolean | undefined>,
@@ -241,8 +242,20 @@ export const uiStore = createStore(
               : [...state.tagFilter, tag],
           })),
 
-        setOpenSearchDialog: (openSearchDialog: boolean, globalOnly = false) => {
-          set({ openSearchDialog, searchDialogGlobalOnly: globalOnly })
+        openChatFind: (sessionId: string, query?: string, at?: string) => {
+          set(({ chatFind: now }) => ({
+            chatFind: {
+              sessionId,
+              query: query ?? (now?.sessionId === sessionId ? now.query : ''),
+              at,
+              nonce: (now?.nonce ?? 0) + 1,
+            },
+          }))
+        },
+        closeChatFind: () => set({ chatFind: null }),
+
+        setOpenSearchDialog: (openSearchDialog: boolean) => {
+          set({ openSearchDialog })
         },
 
         setOpenAboutDialog: (openAboutDialog: boolean) => {

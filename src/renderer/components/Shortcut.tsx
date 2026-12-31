@@ -166,6 +166,10 @@ export function ShortcutConfig(props: {
       keys: shortcuts.dialogOpenSearch,
     },
     {
+      label: t('Find in this chat'),
+      keys: 'mod+f',
+    },
+    {
       label: t('Navigate to the Previous Option (in search dialog)'),
       // name: 'optionNavUp',
       keys: shortcuts.optionNavUp,

@@ -1,323 +1,352 @@
-import { Dialog, DialogContent, useTheme } from '@mui/material'
-import type { Session } from '@shared/types'
-import { useAtomValue } from 'jotai'
-import { Loader2, ScanSearch } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Flex, Loader, Modal, Text } from '@mantine/core'
+import {
+  IconFileText,
+  IconMessage,
+  IconMessageCircle,
+  IconNote,
+  IconQuote,
+  IconSearch,
+  type TablerIcon,
+} from '@tabler/icons-react'
+import { useNavigate, useParams } from '@tanstack/react-router'
+import clsx from 'clsx'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import Message from '@/components/chat/Message'
-import Mark from '@/components/common/Mark'
-import { BlockCodeCollapsedStateProvider } from '@/components/Markdown'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Chip } from '@/components/common/Chip'
+import { Marked } from '@/components/common/Marked'
+import { GetLocalModel } from '@/components/knowledge-base/GetLocalModel'
+import { focusMessageInput } from '@/hooks/dom'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
-import { cn } from '@/lib/utils'
-import { currentSessionIdAtom } from '@/stores/atoms'
-import { type MeaningHit, searchByMeaning } from '@/packages/meaning-search'
-import { searchSessions } from '@/stores/sessionHelpers'
+import { type SearchScope, useSearch } from '@/hooks/useSearch'
+import { useWhen } from '@/hooks/useWhen'
+import { type FoundItem, RESULTS_SHOWN } from '@/packages/search'
+import platform from '@/platform'
+import * as scrollActions from '@/stores/scrollActions'
+import { switchCurrentSession } from '@/stores/sessionActions'
 import { useUIStore } from '@/stores/uiStore'
-import * as scrollActions from '../stores/scrollActions'
-import { switchCurrentSession } from '../stores/sessionActions'
 
-type Props = {}
+const ICONS: Record<FoundItem['kind'], TablerIcon> = {
+  chat: IconMessage,
+  message: IconMessageCircle,
+  note: IconNote,
+  prompt: IconQuote,
+  file: IconFileText,
+}
+/** With this many results nobody misses the search by meaning */
+const ENOUGH = 5
 
-export default function SearchDialog(props: Props) {
+/**
+ * The search window: results come while you type, words and meaning in one list, the best first. With nothing typed it
+ * is a quick way to a recent chat or fragment.
+ */
+export default function SearchDialog() {
+  const { t } = useTranslation()
   const isSmallScreen = useIsSmallScreen()
   const open = useUIStore((s) => s.openSearchDialog)
   const setOpen = useUIStore((s) => s.setOpenSearchDialog)
-  const globalOnly = useUIStore((s) => s.searchDialogGlobalOnly)
-  const [mode, setMode] = useState<'command' | 'search-result'>('command')
-  const [loading, setLoading] = useState<boolean>(false)
-  const [searchInput, _setSearchInput] = useState('')
-  const [searchResult, setSearchResult] = useState<Session[]>([])
-  const [searchResultMarks, setSearchResultMarks] = useState<string[]>([])
-  // messages that say the thing in other words, found after the ones with the very words
-  const [meaning, setMeaning] = useState<{ hits: MeaningHit[]; status: 'idle' | 'running' | 'done' | 'no-model' }>({
-    hits: [],
-    status: 'idle',
-  })
-  // the number of the search that is wanted: what an earlier one still finds is dropped
-  const run = useRef(0)
-  const theme = useTheme()
-  const { t } = useTranslation()
-  const ref = useRef<HTMLInputElement>(null)
+  const openChatFind = useUIStore((s) => s.openChatFind)
+  const closeChatFind = useUIStore((s) => s.closeChatFind)
+  const setNotesSource = useUIStore((s) => s.setNotesSource)
+  const { sessionId: chatId } = useParams({ strict: false }) as { sessionId?: string }
+  const navigate = useNavigate()
+  const when = useWhen()
 
-  const currentSessionId = useAtomValue(currentSessionIdAtom)
+  // what was typed stays for the next time
+  const [input, setInput] = useState('')
+  const [wanted, setScope] = useState<SearchScope>('all')
+  const [modelNonce, setModelNonce] = useState(0)
+  const scope = wanted === 'chat' && !chatId ? 'all' : wanted
+  const result = useSearch({ open, input, scope, chatId, modelNonce })
+  const { rows } = result
+  const current = result.input === input && result.scope === scope
 
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => {
-        ref.current?.focus()
-        ref.current?.select() // 全选
-      }, 200) // 延迟200毫秒，等待组件元素挂载完成
-    }
-  }, [open])
-  useEffect(() => {
-    if (!open) run.current++
-  }, [open])
-  const onSearchInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.currentTarget.value
-    run.current++
-    setMode('command')
-    _setSearchInput(input)
+  // the chosen row is kept by what it is: results that come later do not move the choice to another one
+  const [chosen, setChosen] = useState<string | null>(null)
+  const index = Math.max(
+    0,
+    rows.findIndex((r) => r.key === chosen)
+  )
+  const field = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const enterWaits = useRef(false)
+
+  const change = (next: string) => {
+    enterWaits.current = false
+    setInput(next)
+    setChosen(null)
   }
-  const onSearchClick = async (flag: 'current-session' | 'global') => {
-    if (!searchInput.trim()) return
-    const mine = ++run.current
-    const stale = () => run.current !== mine
-    setMode('search-result')
-    setSearchResult([])
-    setMeaning({ hits: [], status: 'idle' })
-    setLoading(true)
-    if (flag === 'current-session' && !currentSessionId) {
-      setLoading(false)
-      return
-    }
-    const sessionId = flag === 'current-session' ? (currentSessionId ?? undefined) : undefined
-    const shown = new Set<string>()
-    const byWords = searchSessions(searchInput, sessionId, (batches) => {
-      if (stale()) return
-      for (const found of batches) for (const m of found.messages) shown.add(`${found.id}:${m.id}`)
-      setSearchResult((prev) => [...prev, ...batches])
-    })
-    setSearchResultMarks([searchInput])
-    setLoading(false)
-    ref.current?.select() // 搜索后全选输入框，方便删除回退
-    try {
-      await byWords
-      if (stale()) return
-      setMeaning({ hits: [], status: 'running' })
-      const status = await searchByMeaning(searchInput, {
-        sessionId,
-        exclude: shown,
-        stale,
-        onResult: (hits) => !stale() && setMeaning({ hits, status: 'running' }),
-      })
-      if (!stale()) setMeaning((prev) => ({ ...prev, status }))
-    } catch (e) {
-      console.error('search failed', e)
-      if (!stale()) setMeaning((prev) => ({ ...prev, status: 'done' }))
-    }
+  const choose = (i: number) => {
+    const next = Math.min(rows.length - 1, Math.max(0, i))
+    if (!rows[next]) return
+    setChosen(rows[next].key)
+    list.current?.querySelector(`#search-result-${next}`)?.scrollIntoView({ block: 'nearest' })
   }
-  /** shows the message that was found, in its chat */
-  const jumpTo = (targetSessionId: string, targetMessageId: string) => {
-    const needsSwitch = currentSessionId !== targetSessionId
+  const changeScope = (next: SearchScope) => {
+    setScope(next)
+    setChosen(null)
+  }
+  const scopes: { value: SearchScope; label: string }[] = [
+    ...(chatId ? [{ value: 'chat' as const, label: t('This chat') }] : []),
+    { value: 'all', label: t('Everywhere') },
+    { value: 'fragments', label: t('Notes') },
+  ]
 
-    if (needsSwitch) {
-      switchCurrentSession(targetSessionId)
-    }
-
+  const close = () => {
+    enterWaits.current = false
     setOpen(false)
+  }
 
-    // Scroll with retry mechanism to ensure message is visible
-    const tryScroll = async (attempt = 0, maxAttempts = 10) => {
-      const delay = needsSwitch ? (attempt === 0 ? 300 : 200) : 100
-      await new Promise((resolve) => setTimeout(resolve, delay))
-
-      const success = await scrollActions.scrollToMessage(targetSessionId, targetMessageId)
-
-      if (!success && attempt < maxAttempts) {
-        tryScroll(attempt + 1, maxAttempts)
+  const openRow = (row: FoundItem) => {
+    close()
+    if (row.kind === 'chat') switchCurrentSession(row.id)
+    else if (row.kind === 'message' && row.messageId) {
+      // the words are marked in the chat, and the bar there leads to the others
+      if (result.words && !row.near) openChatFind(row.id, result.words, row.messageId)
+      else {
+        closeChatFind()
+        void scrollActions.showMessage(row.id, row.messageId)
       }
+      if (row.id !== chatId) switchCurrentSession(row.id)
+    } else {
+      setNotesSource(row.kind === 'file' ? 'folder' : 'rebox')
+      void navigate({ to: '/notes', search: { open: row.id, at: Date.now() } })
     }
+  }
 
-    tryScroll()
-  }
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (globalOnly && e.key === 'Enter' && searchInput.trim()) {
+  // Enter pressed before the results of the last letters came opens the first of them, not one of the list before
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when what was asked for is there
+  useEffect(() => {
+    if (!open || !enterWaits.current || !current) return
+    if (rows[0]) openRow(rows[0])
+    else if (!result.running) enterWaits.current = false
+  }, [result])
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      onSearchClick('global')
+      choose(index + (e.key === 'ArrowDown' ? 1 : -1))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (!current) enterWaits.current = true
+      else if (rows[index]) openRow(rows[index])
+    } else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      // Shift+Tab goes to the buttons of the window as usual
+      e.preventDefault()
+      const at = scopes.findIndex((s) => s.value === scope)
+      changeScope(scopes[(at + 1) % scopes.length].value)
     }
   }
+
+  const words = result.words
+  const nothing = current && !result.running && rows.length === 0 && input.trim() !== ''
+
   return (
-    // 通过显隐的方式控制组件，避免组件重复卸载挂载导致的状态丢失，主要是希望保持搜索结果的选中状态，这样用户体验会好很多
-    <Dialog
-      open={open}
-      // what was found stays for the next time. It was "open" all the time and hidden with a style: while a dialog is
-      // open the rest of the page is hidden from screen readers, so for them the app had no buttons at all.
-      keepMounted
-      transitionDuration={0}
-      onClose={() => setOpen(false)}
-      fullWidth
-      maxWidth={mode === 'search-result' ? 'md' : 'sm'}
+    <Modal
+      opened={open}
+      onClose={() => {
+        close()
+        if (!isSmallScreen) setTimeout(focusMessageInput, 0)
+      }}
+      onEnterTransitionEnd={() => field.current?.select()}
+      withCloseButton={false}
+      returnFocus={false}
+      fullScreen={isSmallScreen}
+      size={680}
+      yOffset="9vh"
+      padding={0}
+      radius="lg"
+      zIndex={1300}
+      transitionProps={{ duration: 0 }}
+      title={undefined}
+      aria-label={t('Search') ?? 'Search'}
+      classNames={{
+        content: 'border border-solid border-chatbox-border-primary flex flex-col overflow-hidden',
+        body: 'flex flex-col min-h-0 flex-1',
+      }}
+      data-testid="search-window"
     >
-      <DialogContent sx={{ padding: '0.5rem' }}>
-        <Command shouldFilter={false} filter={(value, search) => 1}>
-          <CommandInput
-            ref={ref}
-            autoFocus={!isSmallScreen}
-            value={searchInput}
-            onInput={onSearchInput}
-            onKeyDown={onKeyDown}
-            className={cn('border-none', 'shadow-none', theme.palette.mode === 'dark' ? 'text-white' : 'text-black')}
-            placeholder={globalOnly ? t('Search conversations') + '...' : t('Type a command or search') + '...'}
+      <Flex
+        align="center"
+        gap="sm"
+        px="md"
+        className="h-[54px] flex-none border-0 border-b border-solid border-chatbox-border-primary"
+      >
+        <IconSearch size={18} className="flex-none text-chatbox-tint-tertiary" />
+        <input
+          ref={field}
+          data-autofocus
+          role="combobox"
+          aria-expanded={rows.length > 0}
+          aria-controls="search-results"
+          aria-activedescendant={rows[index] ? `search-result-${index}` : undefined}
+          aria-autocomplete="list"
+          aria-label={t('Search') ?? 'Search'}
+          placeholder={(platform.type === 'desktop' ? t('Search by words and by meaning') : t('Search...')) ?? ''}
+          value={input}
+          onChange={(e) => change(e.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          className="flex-1 min-w-0 border-0 outline-none bg-transparent text-base text-chatbox-tint-primary placeholder:text-chatbox-tint-placeholder"
+          style={{ font: 'inherit', fontSize: 16 }}
+        />
+        {/* it is seen only when the search takes a while */}
+        {result.running && <Loader size={14} color="chatbox-tertiary" />}
+        {!!result.total && (
+          <Text size="xs" c="chatbox-tertiary" data-testid="search-total">
+            {result.total}
+          </Text>
+        )}
+      </Flex>
+      <Flex
+        gap={4}
+        wrap="wrap"
+        px="sm"
+        pt="xs"
+        className="flex-none"
+        role="group"
+        aria-label={t('Where to search') ?? ''}
+      >
+        {scopes.map((s) => (
+          <Chip
+            key={s.value}
+            label={s.label}
+            on={s.value === scope}
+            onClick={() => {
+              changeScope(s.value)
+              field.current?.focus()
+            }}
           />
-          {mode === 'command' && !globalOnly && (
-            <CommandList>
-              <CommandEmpty>{t('No results found')}</CommandEmpty>
-              <CommandGroup heading={t('Search')}>
-                <CommandItem
-                  value="search-current-session"
-                  className={cn(
-                    theme.palette.mode === 'dark' ? 'aria-selected:bg-slate-500' : 'aria-selected:bg-slate-100'
-                  )}
-                  onSelect={() => onSearchClick('current-session')}
-                >
-                  <ScanSearch className="mr-2 h-4 w-4" />
-                  <span>
-                    {t('Search in Current Conversation')}
-                    {searchInput.length > 0 ? ` "${searchInput}"` : ''}
-                  </span>
-                </CommandItem>
-                <CommandItem
-                  value="search-global"
-                  className={cn(
-                    theme.palette.mode === 'dark' ? 'aria-selected:bg-slate-500' : 'aria-selected:bg-slate-100'
-                  )}
-                  onSelect={() => onSearchClick('global')}
-                >
-                  <ScanSearch className="mr-2 h-4 w-4" />
-                  <span>
-                    {t('Search All Conversations')}
-                    {searchInput.length > 0 ? ` "${searchInput}"` : ''}
-                  </span>
-                </CommandItem>
-              </CommandGroup>
-              {/* <CommandGroup heading="对话">
-                            <CommandItem>
-                                <ScanSearch className="mr-2 h-4 w-4" />
-                                <span>创建新对话</span>
-                            </CommandItem>
-                            <CommandItem>
-                                <ScanSearch className="mr-2 h-4 w-4" />
-                                <span>清空当前对话</span>
-                            </CommandItem>
-                        </CommandGroup>
-                        <CommandSeparator />
-                        <CommandGroup heading="Settings">
-                            <CommandItem>
-                                <User className="mr-2 h-4 w-4" />
-                                <span>Profile</span>
-                                <CommandShortcut>⌘P</CommandShortcut>
-                            </CommandItem>
-                            <CommandItem>
-                                <CreditCard className="mr-2 h-4 w-4" />
-                                <span>Billing</span>
-                                <CommandShortcut>⌘B</CommandShortcut>
-                            </CommandItem>
-                            <CommandItem>
-                                <Settings className="mr-2 h-4 w-4" />
-                                <span>Settings</span>
-                                <CommandShortcut>⌘S</CommandShortcut>
-                            </CommandItem>
-                        </CommandGroup> */}
-            </CommandList>
+        ))}
+      </Flex>
+
+      <div
+        ref={list}
+        className={clsx('overflow-y-auto px-2 py-1.5', isSmallScreen ? 'flex-1' : 'h-[min(460px,55vh)]')}
+        data-testid="search-results"
+      >
+        {rows.length > 0 && !input.trim() && (
+          <Text size="xs" fw={500} c="chatbox-tertiary" px={10} py={6}>
+            {t('Recent')}
+          </Text>
+        )}
+        <div role="listbox" id="search-results" aria-label={t('Search Results') ?? 'Search Results'}>
+          {rows.map((row, i) => (
+            <Row
+              key={row.key}
+              id={`search-result-${i}`}
+              row={row}
+              on={i === index}
+              when={row.at > 0 ? when(row.at) : ''}
+              onOpen={() => openRow(row)}
+              onPoint={() => setChosen(row.key)}
+            />
+          ))}
+        </div>
+        {/* a chat says itself how many more it has; this is for a list that was cut */}
+        {rows.length >= RESULTS_SHOWN && result.total > rows.length && !result.running && (
+          <Text size="xs" c="chatbox-tertiary" px={10} py={6}>
+            {t('The best {{shown}} of {{total}} are shown.', { shown: rows.length, total: result.total })}
+          </Text>
+        )}
+        {rows.length === 0 && result.running && (
+          <Text size="sm" c="chatbox-tertiary" ta="center" pt={60}>
+            {t('Searching…')}
+          </Text>
+        )}
+        {rows.length === 0 && !input.trim() && scope === 'chat' && (
+          <Text size="sm" c="chatbox-tertiary" ta="center" pt={60}>
+            {t('Type what to find in this chat.')}
+          </Text>
+        )}
+        {nothing && (
+          <div className="text-center pt-14 px-5">
+            <Text fw={500}>{t('Nothing found')}</Text>
+            <Text size="sm" c="chatbox-tertiary" mt={4}>
+              {scope === 'chat'
+                ? t('All the messages of this chat were looked through. Try fewer words.')
+                : scope === 'fragments'
+                  ? t('All the fragments were looked through. Try fewer words.')
+                  : t('All the chats and fragments were looked through. Try fewer words.')}
+            </Text>
+          </div>
+        )}
+      </div>
+
+      {result.noModel && words && rows.length < ENOUGH && (
+        <div className="flex-none px-4 py-3 border-0 border-t border-solid border-chatbox-border-primary">
+          <GetLocalModel onInstalled={() => setModelNonce((n) => n + 1)} />
+        </div>
+      )}
+      {!isSmallScreen && (
+        <Flex
+          gap="md"
+          px="md"
+          py={8}
+          wrap="wrap"
+          className="flex-none border-0 border-t border-solid border-chatbox-border-primary"
+        >
+          {[t('↑↓ choose'), t('Enter open'), t('Tab where to search'), t('#tag inside a topic')].map((hint) => (
+            <Text key={hint} size="xs" c="chatbox-tertiary">
+              {hint}
+            </Text>
+          ))}
+        </Flex>
+      )}
+    </Modal>
+  )
+}
+
+function Row(props: {
+  id: string
+  row: FoundItem
+  on: boolean
+  when: string
+  onOpen: () => void
+  onPoint: () => void
+}) {
+  const { row, on } = props
+  const { t } = useTranslation()
+  const Icon = ICONS[row.kind]
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the field keeps the focus and has the keys (a combobox)
+    // biome-ignore lint/a11y/useFocusableInteractive: the same
+    <div
+      id={props.id}
+      role="option"
+      aria-selected={on}
+      data-key={row.key}
+      data-kind={row.kind}
+      onClick={props.onOpen}
+      // moved, not entered: a list that scrolls under a still pointer does not change the choice
+      onMouseMove={() => !on && props.onPoint()}
+      className={clsx('flex gap-3 px-2.5 py-2 rounded-md cursor-pointer', on && 'bg-[var(--rebox-hover)]')}
+    >
+      <Icon size={16} className="flex-none mt-[3px] text-chatbox-tint-tertiary" />
+      <div className="flex-1 min-w-0">
+        <Flex align="baseline" gap="xs">
+          <Text size="sm" fw={500} truncate="end" className="min-w-0">
+            <Marked parts={row.titleParts} />
+          </Text>
+          {row.near && (
+            <Text size="xs" c="chatbox-tertiary" className="flex-none">
+              {t('by meaning')}
+            </Text>
           )}
-          {mode === 'search-result' && loading && (
-            <div className="flex justify-center items-center">
-              <Loader2 className="animate-spin" />
-            </div>
+          {!!row.more && (
+            <Text size="xs" c="chatbox-tertiary" className="flex-none">
+              {t('{{n}} more in this chat', { n: row.more })}
+            </Text>
           )}
-          {mode === 'search-result' && !loading && (
-            <BlockCodeCollapsedStateProvider defaultCollapsed={true}>
-              <Mark marks={[searchInput]}>
-                <CommandList>
-                  {meaning.status !== 'running' && <CommandEmpty>{t('No results found')}</CommandEmpty>}
-                  {searchResult.map((result, i) => (
-                    <CommandGroup
-                      key={i}
-                      heading={`${t('Chat')} "${result.name}":`}
-                      className={cn('[&_[cmdk-group-heading]]:font-bold', '[&_[cmdk-group-heading]]:opacity-50')}
-                    >
-                      {result.messages.map((message, j) => (
-                        <CommandItem
-                          key={`${i}-${j}`}
-                          value={`result-${i}-${j}`}
-                          className={cn(
-                            theme.palette.mode === 'dark' ? 'bg-slate-600' : 'bg-slate-50',
-                            theme.palette.mode === 'dark' ? 'aria-selected:bg-slate-500' : 'aria-selected:bg-slate-200',
-                            'my-1',
-                            'cursor-pointer',
-                            'bg-opacity-50'
-                          )}
-                          onSelect={() => jumpTo(result.id, message.id)}
-                        >
-                          {/* 下面这个隐藏元素，是为了避免这个问题：
-                                                        当搜索结果列表中出现重复的元素（相同的消息），此时键盘上下键选中第二条重复消息，继续按向下键会错误切换到第一条重复消息；并且当选中其中一条消息时，重复的消息同样会有选中的显示样式。
-                                                        这些异常都会影响使用。我猜测可能和默认行为是根据元素内容进行判断的，因此加上这个唯一的隐藏元素可以规避问题。 */}
-                          <span className="hidden">
-                            {result.id}-{message.id}-{i}-{j}
-                          </span>
-                          <Message
-                            id={message.id}
-                            key={'msg-' + message.id}
-                            sessionId={result.id}
-                            sessionType={result.type || 'chat'}
-                            msg={message}
-                            className="w-full"
-                            buttonGroup="none"
-                            small
-                            assistantAvatarKey={result.assistantAvatarKey}
-                            sessionPicUrl={result.picUrl}
-                          />
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  ))}
-                  {meaning.hits.length > 0 && (
-                    <CommandGroup
-                      heading={t('Found by meaning')}
-                      className={cn(
-                        'no-mark [&_[cmdk-group-heading]]:font-bold',
-                        '[&_[cmdk-group-heading]]:opacity-50'
-                      )}
-                    >
-                      {meaning.hits.map((hit) => (
-                        <CommandItem
-                          key={`${hit.session.id}:${hit.message.id}`}
-                          value={`meaning-${hit.session.id}-${hit.message.id}`}
-                          className={cn(
-                            theme.palette.mode === 'dark' ? 'bg-slate-600' : 'bg-slate-50',
-                            theme.palette.mode === 'dark' ? 'aria-selected:bg-slate-500' : 'aria-selected:bg-slate-200',
-                            'my-1 cursor-pointer flex-col items-stretch bg-opacity-50'
-                          )}
-                          onSelect={() => jumpTo(hit.session.id, hit.message.id)}
-                        >
-                          <div className="no-mark-text text-xs opacity-60" data-testid="meaning-hit">
-                            {t('Chat')} "{hit.session.name}" · {Math.round(hit.similarity * 100)}%
-                          </div>
-                          {/* the part of the message that matched, not the whole of it */}
-                          <Message
-                            id={hit.message.id}
-                            key={`meaning-${hit.message.id}`}
-                            sessionId={hit.session.id}
-                            sessionType={hit.session.type || 'chat'}
-                            msg={{ ...hit.message, contentParts: [{ type: 'text', text: hit.passage }] }}
-                            className="w-full"
-                            buttonGroup="none"
-                            small
-                            assistantAvatarKey={hit.session.assistantAvatarKey}
-                            sessionPicUrl={hit.session.picUrl}
-                          />
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  )}
-                  {meaning.status === 'running' && (
-                    <div className="flex items-center justify-center gap-2 py-2 text-xs opacity-60">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      {t('Searching by meaning…')}
-                    </div>
-                  )}
-                  {meaning.status === 'no-model' && (
-                    <div className="px-2 py-2 text-xs opacity-60">
-                      {t('Install the local embedding model (Settings → Knowledge Base) to search by meaning too.')}
-                    </div>
-                  )}
-                </CommandList>
-              </Mark>
-            </BlockCodeCollapsedStateProvider>
-          )}
-        </Command>
-      </DialogContent>
-    </Dialog>
+          <Text size="xs" c="chatbox-tertiary" className="flex-none ml-auto">
+            {props.when}
+          </Text>
+        </Flex>
+        {row.line.length > 0 && (
+          <Text size="sm" c="chatbox-secondary" truncate="end">
+            <Marked parts={row.line} />
+          </Text>
+        )}
+      </div>
+    </div>
   )
 }

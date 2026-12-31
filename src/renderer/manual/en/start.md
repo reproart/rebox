@@ -40,7 +40,7 @@ Press **New Chat**, type in the box at the bottom and press **Enter**. The row o
 | lightbulb | how hard the model thinks: Model default, Off, Low, Medium, High (only for models that can reason) |
 | double check | second pass for the **next message only**: a fresh run of the same model checks the answer against sources ([Agent, expert, second pass](#agent)) |
 
-Under **Settings → Keyboard Shortcuts** you can see and change the keys. By default: `Ctrl/Cmd+N` new chat, `Ctrl/Cmd+K` search, `Ctrl/Cmd+E` web search on or off, `Ctrl/Cmd+I` focus the input, `Ctrl+Enter` send without asking for a reply.
+Under **Settings → Keyboard Shortcuts** you can see and change the keys. By default: `Ctrl/Cmd+N` new chat, `Ctrl/Cmd+K` search chats and fragments, `Ctrl/Cmd+F` find in the open chat, `Ctrl/Cmd+E` web search on or off, `Ctrl/Cmd+I` focus the input, `Ctrl+Enter` send without asking for a reply.
 
 ## The start screen
 

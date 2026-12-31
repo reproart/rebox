@@ -111,6 +111,17 @@ export default function useShortcut() {
       }
     }
 
+    // find in this chat: only where a chat is, and not under a window
+    if (e.code === 'KeyF' && ctrlKey && !shift && !e.altKey) {
+      const holder = document.querySelector('[data-testid="input-box-holder"]')
+      const sessionId = getDefaultStore().get(currentSessionIdAtom)
+      if (holder && sessionId && !uiStore.getState().openSearchDialog) {
+        e.preventDefault()
+        uiStore.getState().openChatFind(sessionId)
+      }
+      return
+    }
+
     if (e.key === 'k' && ctrlKey) {
       const openSearchDialog = uiStore.getState().openSearchDialog
       if (openSearchDialog) {

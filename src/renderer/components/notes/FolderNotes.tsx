@@ -32,7 +32,14 @@ const EMPTY: FolderNoteList = { notes: [], total: 0, truncated: false, tags: [] 
  * which reads the files (a big folder takes a while, which the page says); the page holds only the names and the
  * start of each file, and reads a note when it is opened.
  */
-export function FolderNotes({ open }: { /** the file to open at once */ open?: string } = {}) {
+export function FolderNotes({
+  open,
+  at,
+}: {
+  /** the file to open at once; the same one is opened again when `at` changes */
+  open?: string
+  at?: number
+} = {}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const ai = useNoteAi()
@@ -110,6 +117,7 @@ export function FolderNotes({ open }: { /** the file to open at once */ open?: s
     void refresh()
   }, [refresh, folder])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `at` asks for the same file again
   useEffect(() => {
     if (!open) return
     let alive = true
@@ -123,7 +131,7 @@ export function FolderNotes({ open }: { /** the file to open at once */ open?: s
     return () => {
       alive = false
     }
-  }, [open])
+  }, [open, at])
 
   // the files change outside the app (iA Writer, a sync): the list is read again when the window comes back
   useEffect(() => {

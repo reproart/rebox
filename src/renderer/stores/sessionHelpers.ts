@@ -10,8 +10,6 @@ import type {
   Settings,
 } from '@shared/types'
 import type { DocumentParserConfig } from '@shared/types/settings'
-import { getMessageText, migrateMessage } from '@shared/utils/message'
-import { isTelegramMessage, parseTelegramTag } from '@shared/telegram-tag'
 import { pick } from 'lodash'
 import i18n from '@/i18n'
 import { formatChatAsHtml, formatChatAsMarkdown, formatChatAsTxt } from '@/lib/format-chat'
@@ -23,8 +21,6 @@ import { estimateTokens } from '@/packages/token'
 import platform from '@/platform'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
-import { getMetaStorage } from '@/stores/chatStore'
-import { migrateSession } from '@/utils/session-utils'
 import * as defaults from '../../shared/defaults'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../shared/session-attachment-rag/logging'
 import { createMessage, type Message, SessionSettingsSchema, TOKEN_CACHE_KEYS } from '../../shared/types'
@@ -642,100 +638,6 @@ export function getSessionMeta(session: SessionMeta) {
     'backgroundImage',
     'type',
   ])
-}
-
-/**
- * `regexp` null: any text. `onlyTelegram`: only the messages with the tag #telegram (see shared/telegram-tag.ts), which
- * the search box takes from "#telegram" among the words.
- */
-function _searchSessions(regexp: RegExp | null, s: Session, onlyTelegram = false) {
-  const session = migrateSession(s)
-  const matchedMessages: Message[] = []
-  const matches = (messages: Message[], i: number) =>
-    (!onlyTelegram || isTelegramMessage(messages[i], messages[i - 1])) &&
-    (!regexp || regexp.test(getMessageText(messages[i])))
-  for (let i = session.messages.length - 1; i >= 0; i--) {
-    if (matches(session.messages, i)) {
-      matchedMessages.push(session.messages[i])
-    }
-  }
-  // 搜索会话的历史主题
-  if (session.threads) {
-    for (let i = session.threads.length - 1; i >= 0; i--) {
-      const thread = session.threads[i]
-      for (let j = thread.messages.length - 1; j >= 0; j--) {
-        if (matches(thread.messages, j)) {
-          matchedMessages.push(thread.messages[j])
-        }
-      }
-    }
-  }
-  return matchedMessages.map((m) => migrateMessage(m))
-}
-
-/** Every message of a chat and of its earlier chapters that a search looks at */
-export const searchableMessages = (session: Session, onlyTelegram = false) =>
-  _searchSessions(null, session, onlyTelegram)
-
-const SEARCH_PAGE_SIZE = 30
-const SEARCH_RESULT_LIMIT = 50
-
-export async function searchSessions(searchInput: string, sessionId?: string, onResult?: (result: Session[]) => void) {
-  // "#telegram" among the words: only what came from or went to Telegram, and the other words (if any) in it
-  const { text, telegram } = parseTelegramTag(searchInput)
-  const safeInput = text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')
-  const regexp = safeInput ? new RegExp(safeInput, 'i') : null
-  let matchedMessageTotal = 0
-
-  const emitBatch = (batch: Session[]) => {
-    if (batch.length === 0) {
-      return
-    }
-    onResult?.(batch)
-  }
-
-  if (sessionId) {
-    const session = await storage.getItem<Session | null>(StorageKeyGenerator.session(sessionId), null)
-    if (session) {
-      const matchedMessages = _searchSessions(regexp, session, telegram)
-      matchedMessageTotal += matchedMessages.length
-      emitBatch([{ ...session, messages: matchedMessages }])
-    }
-    return
-  }
-
-  const metaStorage = await getMetaStorage()
-  let cursor: number | null = 0
-
-  while (cursor !== null) {
-    const page = await metaStorage.getPage(cursor, SEARCH_PAGE_SIZE)
-
-    // Load full sessions for this page in parallel to amortize I/O latency.
-    const sessions = await Promise.all(
-      page.items.map((meta) => storage.getItem<Session | null>(StorageKeyGenerator.session(meta.id), null))
-    )
-
-    const batch: Session[] = []
-    for (const session of sessions) {
-      if (!session) continue
-      const messages = _searchSessions(regexp, session, telegram)
-      if (messages.length === 0) continue
-      matchedMessageTotal += messages.length
-      batch.push({ ...session, messages })
-    }
-    emitBatch(batch)
-
-    if (matchedMessageTotal >= SEARCH_RESULT_LIMIT) {
-      break
-    }
-
-    cursor = page.nextCursor
-    if (cursor !== null) {
-      // Yield to the event loop so the UI can render progressive results
-      // before we start scanning the next page.
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    }
-  }
 }
 
 /** When a chapter began: the time of its first message (an archived thread's own `createdAt` is when it was archived) */

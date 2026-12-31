@@ -40,7 +40,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
   const isSmallScreen = useIsSmallScreen()
   const isLargeScreen = useIsLargeScreen()
 
-  const setOpenSearchDialog = useUIStore((s) => s.setOpenSearchDialog)
+  const openChatFind = useUIStore((s) => s.openChatFind)
   const setThreadHistoryDrawerOpen = useSetAtom(atoms.showThreadHistoryDrawerAtom)
   const widthFull = useUIStore((s) => s.widthFull)
   const panel = useArtifactPanel()
@@ -74,8 +74,14 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
 
   return !isSmallScreen ? (
     <Flex align="center" gap={4} className="controls">
-      <Tooltip label={t('Search')} withArrow>
-        <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" onClick={() => setOpenSearchDialog(true)}>
+      <Tooltip label={t('Find in this chat')} withArrow>
+        <ActionIcon
+          variant="subtle"
+          size={ICON_BOX}
+          color="chatbox-tertiary"
+          aria-label={t('Find in this chat') ?? 'Find in this chat'}
+          onClick={() => openChatFind(sessionId)}
+        >
           <ScalableIcon icon={IconSearch} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
         </ActionIcon>
       </Tooltip>
@@ -196,7 +202,13 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
     </Flex>
   ) : (
     <Flex align="center" gap="xs">
-      <ActionIcon variant="subtle" size={24} color="chatbox-secondary" onClick={() => setOpenSearchDialog(true)}>
+      <ActionIcon
+        variant="subtle"
+        size={24}
+        color="chatbox-secondary"
+        aria-label={t('Find in this chat') ?? 'Find in this chat'}
+        onClick={() => openChatFind(sessionId)}
+      >
         <IconSearch strokeWidth={1.8} />
       </ActionIcon>
       <ActionMenu

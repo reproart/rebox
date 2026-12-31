@@ -7,6 +7,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
+import { ChatFindBar } from '@/components/chat/ChatFindBar'
 import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { WelcomeCard } from '@/components/common/WelcomeCard'
@@ -77,6 +78,9 @@ function RouteComponent() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's id is the trigger
   useEffect(() => {
     uiStore.getState().closeSelectionSearch()
+    // so does the search in it; one that was opened together with the chat stays
+    const { chatFind, closeChatFind } = uiStore.getState()
+    if (chatFind && chatFind.sessionId !== currentSessionId) closeChatFind()
   }, [currentSessionId])
 
   // the reading mode (the input box folded away, see InputBoxFold) belongs to the chat being read: another chat, or
@@ -96,6 +100,8 @@ function RouteComponent() {
 
   useEffect(() => {
     setTimeout(() => {
+      // a chat opened from the search is shown at what was found
+      if (uiStore.getState().chatFind || scrollActions.isJumping()) return
       scrollActions.scrollToBottom('auto') // 每次启动时自动滚动到底部
     }, 200)
   }, [])
@@ -243,6 +249,7 @@ function RouteComponent() {
   return currentSession ? (
     <div className="flex flex-col h-full">
       <Header session={currentSession} />
+      <ChatFindBar session={currentSession} />
 
       <div className="flex flex-1 min-h-0">
         <div className="flex flex-col flex-1 min-w-0 min-h-0">

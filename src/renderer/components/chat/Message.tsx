@@ -581,7 +581,7 @@ const _Message: FC<Props> = (props) => {
                     <ReasoningContentUI message={msg} part={item} onCopyReasoningContent={onCopyReasoningContent} />
                   </div>
                 ) : item.type === 'text' ? (
-                  <div key={`text-${msg.id}-${index}`}>
+                  <div key={`text-${msg.id}-${index}`} data-message-text>
                     {enableMarkdownRendering && !isCollapsed ? (
                       <Markdown
                         uniqueId={`${msg.id}-${index}`}
