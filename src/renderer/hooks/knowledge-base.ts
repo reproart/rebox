@@ -1,15 +1,22 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import platform from '@/platform'
+import { uiStore } from '@/stores/uiStore'
 
 const useKnowledgeBases = () => {
   const fetchKnowledgeBases = async () => {
     const knowledgeBaseController = platform.getKnowledgeBaseController()
     return knowledgeBaseController.list()
   }
-  return useQuery({
+  const query = useQuery({
     queryKey: ['knowledge-bases'],
     queryFn: fetchKnowledgeBases,
   })
+  const { data } = query
+  useEffect(() => {
+    if (data) uiStore.getState().keepKnowledgeBases(data.map((kb) => kb.id))
+  }, [data])
+  return query
 }
 
 /** There are no knowledge bases on Windows ARM: the database has no build for it. True until it is known. */

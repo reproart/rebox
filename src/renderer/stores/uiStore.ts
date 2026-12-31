@@ -303,7 +303,25 @@ export const uiStore = createStore(
           set((state) => {
             const newMap = { ...state.sessionKnowledgeBaseMap }
             delete newMap[sessionId]
-            return { sessionKnowledgeBaseMap: newMap }
+            const sessionZimMap = { ...state.sessionZimMap }
+            delete sessionZimMap[sessionId]
+            return { sessionKnowledgeBaseMap: newMap, sessionZimMap }
+          })
+        },
+
+        /** Rebox: the chats remember their bases after a restart; one that was deleted leaves all of them */
+        keepKnowledgeBases: (ids: number[]) => {
+          set((state) => {
+            const known = new Set(ids)
+            const entries = Object.entries(state.sessionKnowledgeBaseMap)
+            if (entries.every(([, list]) => (list ?? []).every((kb) => known.has(kb.id)))) return state
+            return {
+              sessionKnowledgeBaseMap: Object.fromEntries(
+                entries
+                  .map(([id, list]) => [id, (list ?? []).filter((kb) => known.has(kb.id))] as const)
+                  .filter(([, list]) => list.length > 0)
+              ),
+            }
           })
         },
 
@@ -413,6 +431,8 @@ export const uiStore = createStore(
         overheadBySetup: state.overheadBySetup,
         seenRuns: state.seenRuns,
         sessionWebBrowsingMap: state.sessionWebBrowsingMap,
+        sessionKnowledgeBaseMap: state.sessionKnowledgeBaseMap,
+        sessionZimMap: state.sessionZimMap,
       }),
       storage: safeStorage,
     }

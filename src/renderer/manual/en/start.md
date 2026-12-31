@@ -56,6 +56,34 @@ A tag only gathers things. It **does not open** folders or notes to the model: *
 
 The input box at the bottom starts a new chat. **New Chat** still opens a clean page, and *About* opens with the **i** icon at the bottom of the sidebar.
 
+### Projects
+
+A project is a **pinned tag**. Choose a tag on the start screen and press **Pin as a project**: it gets a name, a goal, instructions for the model and a to-do list, and stands first in the row with the number of things left to do. Nothing has to be moved: the project holds all that has its tag, and one thing can be in several projects.
+
+The whole project is one **fragment** with the tag `#project` and the tag it is about. You can write it yourself, also as a file in the notes folder:
+
+```
+# Home
+
+Finish the bathroom by March.
+
+## Instructions
+
+We measure in centimetres.
+
+## To do
+
+- [ ] choose the tiles
+
+#project #home
+```
+
+- The **goal** is the text under the name. The **instructions** are the section *Instructions*. **Things to do** are the lines `- [ ]`.
+- Tick and add things to do right on the project's screen. In a chat of the project select a part of an answer and press **To do**: it goes on the list.
+- A **new chat** begun from the project's screen gets the tag, the goal and the instructions (you see them as the first message of the chat). The to-do list is not sent to the model. When you change the project later, chats that have begun stay as they are.
+- The project only offers **sources**: a knowledge base with the tag in its name (*Estimates #home*) appears above the input box as a question, "Search in … too?". You switch it on.
+- **Unpin** takes the tag `#project` away; the fragment and all the rest stay.
+
 ## Where things are
 
 | I want to… | Go to |

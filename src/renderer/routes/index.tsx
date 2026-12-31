@@ -3,6 +3,7 @@ import { ActionIcon, Avatar, Box, Button, Divider, Flex, ScrollArea, Space, Stac
 import type { ThinkingLevel } from '@shared/models/thinking'
 import { cleanSkills, type Skill } from '@shared/skills'
 import { cleanStarter, fillTemplate } from '@shared/starter'
+import { projectPrompt, withSystemText } from '@shared/projects'
 import { withTags } from '@shared/tags'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
 import { IconBook2, IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
@@ -20,9 +21,11 @@ import { ImageInStorage } from '@/components/Image'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
 import HomepageIcon from '@/components/icons/HomepageIcon'
 import { HomeScreen } from '@/components/home/HomeScreen'
+import { NewChatLine } from '@/components/home/NewChatLine'
 import Page from '@/components/layout/Page'
 import { useKnowledgeBases } from '@/hooks/knowledge-base'
 import { useMyCopilots, useRemoteCopilotsByCursor } from '@/hooks/useCopilots'
+import { useProjects } from '@/hooks/useProjects'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { useZimLibrary } from '@/hooks/zim'
@@ -61,6 +64,8 @@ function Index() {
   const { t } = useTranslation()
   const { home, tag } = Route.useSearch()
   const navigate = Route.useNavigate()
+  const { projects } = useProjects()
+  const project = home && tag ? projects.find((p) => p.tag === tag) : undefined
   const isSmallScreen = useIsSmallScreen()
   const messageLayout = useSettingsStore((s) => s.messageLayout)
   const [tempMessageLayout, setTempMessageLayout] = useState<'left' | 'bubble' | undefined>(undefined)
@@ -210,7 +215,8 @@ function Index() {
         assistantAvatarKey: session.assistantAvatarKey,
         picUrl: session.picUrl,
         backgroundImage: session.backgroundImage,
-        messages: session.messages,
+        // ...and the project's own words, if the tag is one
+        messages: project ? withSystemText(session.messages, projectPrompt(project)) : session.messages,
         copilotId: session.copilotId,
         skills: session.skills,
         starter: session.starter,
@@ -263,6 +269,7 @@ function Index() {
       clearSessionWebBrowsing,
       home,
       tag,
+      project,
     ]
   )
 
@@ -458,9 +465,11 @@ function Index() {
 
           {home && tag && (
             <Box px="md">
-              <Text size="xs" c="chatbox-tertiary" className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}>
-                {t('A new chat gets the tag #{{tag}}', { tag })}
-              </Text>
+              <NewChatLine
+                tag={tag}
+                project={project}
+                className={widthFull ? 'w-full' : 'w-full max-w-narrow mx-auto'}
+              />
             </Box>
           )}
 

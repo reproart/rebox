@@ -2,7 +2,7 @@ import { UnstyledButton } from '@mantine/core'
 import clsx from 'clsx'
 
 /** One of a few quiet choices in a row: a tag of the start screen, a kind of fragment */
-export function Chip(props: { label: string; on?: boolean; onClick: () => void }) {
+export function Chip(props: { label: string; on?: boolean; count?: number; strong?: boolean; onClick: () => void }) {
   return (
     <UnstyledButton
       // without `on` it is not a choice but a button ("All tags")
@@ -12,10 +12,13 @@ export function Chip(props: { label: string; on?: boolean; onClick: () => void }
         'h-8 px-3 rounded-full text-sm transition-colors',
         props.on
           ? 'bg-chatbox-background-brand-secondary text-chatbox-tint-primary'
-          : 'text-chatbox-tint-tertiary hover:bg-[var(--rebox-hover)]'
+          : props.strong
+            ? 'text-chatbox-tint-primary hover:bg-[var(--rebox-hover)]'
+            : 'text-chatbox-tint-tertiary hover:bg-[var(--rebox-hover)]'
       )}
     >
       {props.label}
+      {!!props.count && <span className="ml-1.5 text-xs text-chatbox-tint-brand">{props.count}</span>}
     </UnstyledButton>
   )
 }

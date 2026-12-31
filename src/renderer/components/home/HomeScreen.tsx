@@ -10,6 +10,7 @@ import {
   unseenRuns,
   whereStopped,
 } from '@shared/home'
+import { isProjectTag } from '@shared/projects'
 import { displayName } from '@shared/tags'
 import type { SessionMetaRecord } from '@shared/types'
 import { getMessageText } from '@shared/utils/message'
@@ -20,6 +21,7 @@ import {
   IconFileText,
   IconMessage,
   IconNote,
+  IconVocabulary,
   type TablerIcon,
 } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
@@ -28,9 +30,12 @@ import clsx from 'clsx'
 import { type FC, type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Chip } from '@/components/common/Chip'
+import { useKnowledgeBases } from '@/hooks/knowledge-base'
 import { useNotes } from '@/hooks/useNotes'
+import { type StoredProject, useProjects } from '@/hooks/useProjects'
 import { useSeenRuns } from '@/hooks/useSeenRuns'
 import { useTasks } from '@/hooks/useTasks'
+import { navigateToSettings } from '@/modals/Settings'
 import { notesFolder } from '@/packages/notes-folder'
 import { runTaskNow } from '@/packages/tasks'
 import platform from '@/platform'
@@ -40,6 +45,7 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
 import { activityGroup } from '@/utils/session-groups'
+import { ProjectView } from './ProjectView'
 
 const TAGS_SHOWN = 10
 const ITEMS_SHOWN = 30
@@ -115,19 +121,34 @@ export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty
     placeholderData: (before) => before,
   })
 
+  const { data: bases } = useKnowledgeBases()
+  const { projects } = useProjects()
+  // #project only says that another tag is one
   const tags = useMemo(
-    () => homeTags({ chats: chats ?? [], notes, tasks, folderTags: files?.tags ?? [] }),
-    [chats, notes, tasks, files]
+    () =>
+      homeTags({ chats: chats ?? [], notes, tasks, folderTags: files?.tags ?? [], bases }).filter(
+        (x) => !isProjectTag(x.tag)
+      ),
+    [chats, notes, tasks, files, bases]
   )
+  const project = projects.find((p) => p.tag === tag)
   // the chats are read in a moment: until then neither a list nor a greeting is right
   if (!chats) return null
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto" data-testid="home-screen">
       <Stack gap="xl" className="w-full max-w-narrow mx-auto min-h-full" px="md" py="lg">
-        {tags.length > 0 && <Tags tags={tags} chosen={tag} onTag={onTag} />}
+        {tags.length > 0 && <Tags tags={tags} projects={projects} chosen={tag} onTag={onTag} />}
         {tag ? (
-          <Tagged tag={tag} items={taggedItems(tag, { chats, notes, tasks, files: files?.notes ?? [] })} />
+          <ProjectView tag={tag} project={project}>
+            <Tagged
+              tag={tag}
+              items={taggedItems(tag, { chats, notes, tasks, files: files?.notes ?? [], bases }).filter(
+                // the text of the project is what stands beside the list
+                (x) => !(project && x.kind === project.from.kind && x.id === project.from.id)
+              )}
+            />
+          </ProjectView>
         ) : (
           <Overview chats={chats} tasks={tasks} notes={notes} books={books} empty={empty} />
         )}
@@ -136,19 +157,33 @@ export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty
   )
 }
 
-const Tags: FC<{ tags: { tag: string }[]; chosen?: string; onTag: (tag?: string) => void }> = ({
-  tags,
-  chosen,
-  onTag,
-}) => {
+const Tags: FC<{
+  tags: { tag: string }[]
+  projects: StoredProject[]
+  chosen?: string
+  onTag: (tag?: string) => void
+}> = ({ tags: every, projects, chosen, onTag }) => {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
+  // the projects come first, under their names, with how much is left to do
+  const tags = every.filter((x) => !projects.some((p) => p.tag === x.tag))
   const first = tags.slice(0, TAGS_SHOWN)
   // the chosen one is always there
-  const shown = all ? tags : first.some((x) => x.tag === chosen) || !chosen ? first : [...first, { tag: chosen }]
+  const known = !chosen || projects.some((p) => p.tag === chosen) || first.some((x) => x.tag === chosen)
+  const shown = all ? tags : known ? first : [...first, { tag: chosen }]
   return (
     <Flex wrap="wrap" gap={4} role="group" aria-label={t('Tags') ?? 'Tags'} data-testid="home-tags">
       <Chip label={t('Everything') ?? ''} on={!chosen} onClick={() => onTag(undefined)} />
+      {projects.map((p) => (
+        <Chip
+          key={p.tag}
+          label={p.name}
+          strong
+          count={p.tasks.filter((x) => !x.done).length}
+          on={p.tag === chosen}
+          onClick={() => onTag(p.tag === chosen ? undefined : p.tag)}
+        />
+      ))}
       {shown.map(({ tag }) => (
         <Chip key={tag} label={`#${tag}`} on={tag === chosen} onClick={() => onTag(tag === chosen ? undefined : tag)} />
       ))}
@@ -336,6 +371,7 @@ const ICONS: Record<TaggedItem['kind'], TablerIcon> = {
   note: IconNote,
   file: IconFileText,
   task: IconCalendarClock,
+  base: IconVocabulary,
 }
 
 const Tagged: FC<{ tag: string; items: TaggedItem[] }> = ({ tag, items }) => {
@@ -343,16 +379,14 @@ const Tagged: FC<{ tag: string; items: TaggedItem[] }> = ({ tag, items }) => {
   const navigate = useNavigate()
   const when = useWhen()
   const setNotesSource = useUIStore((s) => s.setNotesSource)
-  const setTagFilter = useUIStore((s) => s.setTagFilter)
   const [all, setAll] = useState(false)
   const open = (item: TaggedItem) => {
     if (item.kind === 'chat') switchCurrentSession(item.id)
     else if (item.kind === 'task') void navigate({ to: '/tasks' })
+    else if (item.kind === 'base') navigateToSettings('/knowledge-base')
     else {
       setNotesSource(item.kind === 'file' ? 'folder' : 'rebox')
-      // the page of the folder has no address for one note: it opens with the notes of this tag
-      if (item.kind === 'file') setTagFilter([tag])
-      void navigate({ to: '/notes', search: item.kind === 'note' ? { open: item.id } : {} })
+      void navigate({ to: '/notes', search: { open: item.id } })
     }
   }
   return (

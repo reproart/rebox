@@ -1,5 +1,6 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { Flex, Menu, Switch, Text, UnstyledButton } from '@mantine/core'
+import { displayName } from '@shared/tags'
 import type { KnowledgeBase, Session } from '@shared/types'
 import type { SessionZimBook, ZimBook } from '@shared/zim'
 import {
@@ -191,12 +192,12 @@ export const SourcesMenu: FC<{
             icon: IconVocabulary,
             on: knowledgeBases.length > 0,
             none: t('not chosen'),
-            detail: knowledgeBases.map((kb) => kb.name).join(', '),
+            detail: knowledgeBases.map((kb) => displayName(kb.name)).join(', '),
             items: (allBases ?? []).map((kb) => {
               const on = knowledgeBases.some((x) => x.id === kb.id)
               return {
                 id: String(kb.id),
-                name: kb.name,
+                name: displayName(kb.name),
                 on,
                 pick: () =>
                   onKnowledgeBasesChange(

@@ -1,11 +1,15 @@
-import { IconArrowBackUp, IconNotes, IconSearch } from '@tabler/icons-react'
+import { excerpt } from '@shared/home'
+import { addTask } from '@shared/projects'
+import { extractTags } from '@shared/tags'
+import { IconArrowBackUp, IconListCheck, IconNotes, IconSearch } from '@tabler/icons-react'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { saveNoteToCurrentSource } from '@/packages/notes-folder'
 import { domToMarkdown } from '@/utils/dom-to-markdown'
 import { cleanSearchQuery } from '@/utils/selection-search'
-import { getSession } from '@/stores/chatStore'
+import { useProjects } from '@/hooks/useProjects'
+import { getSession, useSession } from '@/stores/chatStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
 
@@ -25,7 +29,8 @@ export function formatSelectionQuote(selected: string): string {
 
 const MESSAGE_BODY = '.msg-content'
 const PILL_HEIGHT = 36
-const PILL_WIDTH = 240
+/** with the to-do button, which is there in a chat of a project */
+const PILL_WIDTH = 340
 const GAP = 6
 
 /** The element of a message body a selection node is in */
@@ -77,6 +82,11 @@ export const SelectionReply: FC = () => {
     messageId?: string
   } | null>(null)
   const pillRef = useRef<HTMLDivElement>(null)
+  // the project the chat belongs to: its tag is in the chat's name
+  const { projects, change } = useProjects()
+  const { session } = useSession(pill?.sessionId ?? null)
+  const tags = pill && session ? extractTags(session.name) : []
+  const project = projects.find((p) => tags.includes(p.tag))
 
   useEffect(() => {
     // after the mouse button or the key is released: not while the selection is still being dragged
@@ -135,6 +145,20 @@ export const SelectionReply: FC = () => {
     if (saved) toastActions.add(t('Saved to notes'), 2000)
   }, [pill, t])
 
+  const addToProject = useCallback(async () => {
+    if (!pill || !project) return
+    const what = excerpt(pill.text, 300)
+    const saved = await change(project, (text) => addTask(text, what)).catch(() => false)
+    window.getSelection()?.removeAllRanges()
+    setPill(null)
+    toastActions.add(
+      saved
+        ? t('To do in "{{name}}": {{what}}', { name: project.name, what: excerpt(what, 60) })
+        : t('The text of the project has changed meanwhile; look at it and try again.'),
+      3000
+    )
+  }, [pill, project, change, t])
+
   if (!pill) return null
   const buttonClass =
     'flex items-center gap-1.5 bg-transparent border-0 px-3 text-sm text-chatbox-secondary hover:bg-chatbox-background-secondary cursor-pointer h-full'
@@ -160,6 +184,20 @@ export const SelectionReply: FC = () => {
         {t('Note')}
         <IconNotes size={16} />
       </button>
+      {project && (
+        <>
+          <span className="self-stretch w-px bg-chatbox-border-primary" />
+          <button
+            type="button"
+            onClick={() => void addToProject()}
+            className={buttonClass}
+            title={t('Put it on the to-do list of "{{name}}"', { name: project.name }) ?? undefined}
+          >
+            {t('To do')}
+            <IconListCheck size={16} />
+          </button>
+        </>
+      )}
       <span className="self-stretch w-px bg-chatbox-border-primary" />
       <button
         type="button"

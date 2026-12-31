@@ -1942,5 +1942,18 @@
   "Several messages, one a line, run one after another and keep the state between them.": "Several messages, one a line, run one after another and keep the state between them.",
   "Message {{n}}": "Message {{n}}",
   "given": "given",
-  "The state must be a JSON object, like {\"on\": true}.": "The state must be a JSON object, like {\"on\": true}."
+  "The state must be a JSON object, like {\"on\": true}.": "The state must be a JSON object, like {\"on\": true}.",
+  "Pin as a project": "Pin as a project",
+  "With a goal, instructions for the model and a to-do list. They are one fragment.": "With a goal, instructions for the model and a to-do list. They are one fragment.",
+  "Unpin": "Unpin",
+  "It is a tag again. The fragment stays.": "It is a tag again. The fragment stays.",
+  "No goal yet: press Edit and write it under the name.": "No goal yet: press Edit and write it under the name.",
+  "To do": "To do",
+  "New task…": "New task…",
+  "The text of the project has changed meanwhile; look at it and try again.": "The text of the project has changed meanwhile; look at it and try again.",
+  "A new chat gets the tag #{{tag}}, the goal and the instructions of the project": "A new chat gets the tag #{{tag}}, the goal and the instructions of the project",
+  "Searches in {{name}}": "Searches in {{name}}",
+  "Search in {{name}} too?": "Search in {{name}} too?",
+  "To do in \"{{name}}\": {{what}}": "To do in \"{{name}}\": {{what}}",
+  "Put it on the to-do list of \"{{name}}\"": "Put it on the to-do list of \"{{name}}\""
 }

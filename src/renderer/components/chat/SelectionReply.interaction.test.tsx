@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 const saveNote = vi.fn(async (text: string, _source?: unknown) => ({ id: 'n', text, createdAt: 1 }))
 vi.mock('@/hooks/useNotes', () => ({ saveNote: (text: string, source?: unknown) => saveNote(text, source as never) }))
+const HOME = '# Home\n- [ ] tiles\n#project #home'
+const change = vi.fn(async (_p: unknown, edit: (text: string) => string | null) => edit(HOME) !== null)
+vi.mock('@/hooks/useProjects', async () => {
+  const { parseProject } = await import('@shared/projects')
+  return { useProjects: () => ({ projects: [parseProject('# Home\n- [ ] tiles\n#project #home')], change }) }
+})
 vi.mock('@/stores/chatStore', () => ({
+  useSession: (id: string | null) => ({ session: id === 's2' ? { id, name: 'Tiles #home' } : null }),
   getSession: async (id: string) => (id === 's1' ? { id, name: 'My chat' } : null),
 }))
 const toasts: string[] = []
@@ -46,6 +53,22 @@ afterEach(() => {
 })
 
 describe('SelectionReply', () => {
+  it('puts the selection on the to-do list of the project, and only in a chat of one', async () => {
+    render(<SelectionReply />)
+    select('Call the **electrician**', 'data-session-id="s1"')
+    await released()
+    expect(screen.queryByText('To do')).toBeNull()
+    document.body.querySelector('.msg-content')?.remove()
+    select('Call the **electrician**', 'data-session-id="s2"')
+    await released()
+    await act(async () => {
+      fireEvent.click(screen.getByText('To do').closest('button') as HTMLButtonElement)
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    expect(change.mock.calls[0][1](HOME)).toBe('# Home\n- [ ] tiles\n- [ ] Call the electrician\n#project #home')
+    expect(toasts).toEqual(['To do in "{{name}}": {{what}}'])
+  })
+
   it('shows Reply for a selection in a message and puts it into the input box as a quote', async () => {
     render(<SelectionReply />)
     expect(screen.queryByText('Reply')).toBeNull()

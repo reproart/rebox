@@ -1942,5 +1942,18 @@
   "Several messages, one a line, run one after another and keep the state between them.": "Несколько сообщений, по одному в строке, выполняются подряд, и state между ними сохраняется.",
   "Message {{n}}": "Сообщение {{n}}",
   "given": "подставлено",
-  "The state must be a JSON object, like {\"on\": true}.": "state должен быть объектом JSON, например {\"on\": true}."
+  "The state must be a JSON object, like {\"on\": true}.": "state должен быть объектом JSON, например {\"on\": true}.",
+  "Pin as a project": "Закрепить как проект",
+  "With a goal, instructions for the model and a to-do list. They are one fragment.": "С целью, указаниями для модели и списком дел. Всё это один фрагмент.",
+  "Unpin": "Открепить",
+  "It is a tag again. The fragment stays.": "Теперь это снова просто тег. Фрагмент остался.",
+  "No goal yet: press Edit and write it under the name.": "Цели пока нет: нажмите «Редактировать» и впишите её под названием.",
+  "To do": "Дела",
+  "New task…": "Новое дело…",
+  "The text of the project has changed meanwhile; look at it and try again.": "Текст проекта за это время изменился. Посмотрите на него и попробуйте ещё раз.",
+  "A new chat gets the tag #{{tag}}, the goal and the instructions of the project": "Новый чат получит тег #{{tag}}, цель и указания проекта",
+  "Searches in {{name}}": "Ищет в базе «{{name}}»",
+  "Search in {{name}} too?": "Искать и в базе «{{name}}»?",
+  "To do in \"{{name}}\": {{what}}": "В дела «{{name}}»: {{what}}",
+  "Put it on the to-do list of \"{{name}}\"": "В список дел проекта «{{name}}»"
 }

@@ -40,7 +40,7 @@ The icons next to the button show what is on. If the system asked about a folder
 
 **New base from files…** in the *Knowledge bases* line makes a base without the settings: choose the files, correct the name, and the base is on in this chat at once (its files are read in the background). If the offline model is not downloaded yet, the window offers to download it or to choose a provider's model; in the second case the text of the files is sent to that provider.
 
-Under *Knowledge bases* tick one or several bases (ZIM libraries have a line of their own). The menu stays open; a click on a ticked one takes it off. The model searches them and says which document the answer comes from.
+Under *Knowledge bases* tick one or several bases (ZIM libraries have a line of their own). The menu stays open; a click on a ticked one takes it off. A chat remembers its bases and libraries after a restart too. The model searches them and says which document the answer comes from.
 
 With several knowledge bases the model's search looks in all of them at once and each result says which one it is from (a few best results of each, so one large knowledge base does not crowd out the others); the model can also search one by name, and it reads a file from the knowledge base the result names. The model sees the list of files of every attached knowledge base, so each costs a little of the context: attach what the question needs.
 

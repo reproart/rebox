@@ -97,11 +97,13 @@ export function homeTags(data: {
   notes: Note[]
   tasks: ScheduledTask[]
   folderTags: { tag: string; count: number }[]
+  bases?: { name: string }[]
 }): { tag: string; count: number }[] {
   const own = tagCounts([
     ...data.chats.map((c) => nameForTags(c)),
     ...data.notes.map((n) => n.text),
     ...data.tasks.map((t) => t.name),
+    ...(data.bases ?? []).map((b) => b.name),
   ])
   const counts = new Map(own.map(({ tag, count }) => [tag, count]))
   for (const { tag, count } of data.folderTags) counts.set(tag, (counts.get(tag) ?? 0) + count)
@@ -136,6 +138,7 @@ export type TaggedItem =
   | { kind: 'note'; id: string; title: string; at: number }
   | { kind: 'file'; id: string; title: string; at: number }
   | { kind: 'task'; id: string; title: string; at: number | null }
+  | { kind: 'base'; id: string; title: string; at: null }
 
 /** Everything with the tag: chats and notes, the newest first, then the tasks; of a task's runs only the last */
 export function taggedItems(
@@ -146,6 +149,8 @@ export function taggedItems(
     tasks: ScheduledTask[]
     /** the notes of the folder that have the tag */
     files: { id: string; name: string; mtimeMs: number }[]
+    /** knowledge bases, with tags in their names as chats have */
+    bases?: { id: number; name: string }[]
   }
 ): TaggedItem[] {
   const dated = [
@@ -167,6 +172,9 @@ export function taggedItems(
         title: nameWithoutTags(t.name) || t.name,
         at: t.enabled ? t.nextRunAt : null,
       })),
+    ...(data.bases ?? [])
+      .filter((b) => hasAllTags(b.name, [tag]))
+      .map((b) => ({ kind: 'base' as const, id: String(b.id), title: nameWithoutTags(b.name) || b.name, at: null })),
   ]
 }
 
