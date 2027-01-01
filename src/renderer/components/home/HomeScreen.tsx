@@ -46,9 +46,9 @@ import { switchCurrentSession } from '@/stores/sessionActions'
 import { useSettingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { useUIStore } from '@/stores/uiStore'
+import { HomeTags } from './HomeTags'
 import { ProjectView } from './ProjectView'
 
-const TAGS_SHOWN = 10
 /** Of each kind; the rest comes with a click */
 const ITEMS_SHOWN = 10
 
@@ -127,7 +127,9 @@ export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty
   return (
     <div className="flex-1 min-h-0 overflow-y-auto" data-testid="home-screen">
       <Stack gap="xl" className="w-full max-w-narrow mx-auto min-h-full" px="md" py="lg">
-        {tags.length > 0 && <Tags tags={tags} projects={projects} chosen={tag} onTag={onTag} />}
+        {(tags.length > 0 || projects.length > 0) && (
+          <HomeTags tags={tags} projects={projects} chosen={tag} onTag={onTag} />
+        )}
         {tag ? (
           <ProjectView tag={tag} project={project}>
             <Tagged
@@ -144,41 +146,6 @@ export const HomeScreen: FC<{ tag?: string; onTag: (tag?: string) => void; empty
         )}
       </Stack>
     </div>
-  )
-}
-
-const Tags: FC<{
-  tags: { tag: string }[]
-  projects: StoredProject[]
-  chosen?: string
-  onTag: (tag?: string) => void
-}> = ({ tags: every, projects, chosen, onTag }) => {
-  const { t } = useTranslation()
-  const [all, setAll] = useState(false)
-  // the projects come first, under their names, with how much is left to do
-  const tags = every.filter((x) => !projects.some((p) => p.tag === x.tag))
-  const first = tags.slice(0, TAGS_SHOWN)
-  // the chosen one is always there
-  const known = !chosen || projects.some((p) => p.tag === chosen) || first.some((x) => x.tag === chosen)
-  const shown = all ? tags : known ? first : [...first, { tag: chosen }]
-  return (
-    <Flex wrap="wrap" gap={4} role="group" aria-label={t('Tags') ?? 'Tags'} data-testid="home-tags">
-      <Chip label={t('Everything') ?? ''} on={!chosen} onClick={() => onTag(undefined)} />
-      {projects.map((p) => (
-        <Chip
-          key={p.tag}
-          label={p.name}
-          strong
-          count={p.tasks.filter((x) => !x.done).length}
-          on={p.tag === chosen}
-          onClick={() => onTag(p.tag === chosen ? undefined : p.tag)}
-        />
-      ))}
-      {shown.map(({ tag }) => (
-        <Chip key={tag} label={`#${tag}`} on={tag === chosen} onClick={() => onTag(tag === chosen ? undefined : tag)} />
-      ))}
-      {tags.length > TAGS_SHOWN && !all && <Chip label={t('All tags') ?? ''} onClick={() => setAll(true)} />}
-    </Flex>
   )
 }
 

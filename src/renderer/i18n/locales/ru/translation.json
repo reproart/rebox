@@ -2084,5 +2084,7 @@
   "PDF and Office files are read by": "Чем читать PDF и файлы Office",
   "The files you attach are uploaded to MinerU, a cloud service of another company. It needs a token.": "Приложенные файлы отправляются в MinerU, облачный сервис другой компании. Нужен токен.",
   "This computer": "Этот компьютер",
-  "Attached files": "Приложенные файлы"
+  "Attached files": "Приложенные файлы",
+  "Fold": "Свернуть",
+  "Projects": "Проекты"
 }

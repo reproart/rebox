@@ -2084,5 +2084,7 @@
   "PDF and Office files are read by": "PDF and Office files are read by",
   "The files you attach are uploaded to MinerU, a cloud service of another company. It needs a token.": "The files you attach are uploaded to MinerU, a cloud service of another company. It needs a token.",
   "This computer": "This computer",
-  "Attached files": "Attached files"
+  "Attached files": "Attached files",
+  "Fold": "Fold",
+  "Projects": "Projects"
 }

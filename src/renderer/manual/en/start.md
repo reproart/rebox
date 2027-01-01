@@ -50,7 +50,7 @@ Click the **name of the app** above the chat list. The screen shows what the lis
 - **Pick up where you left off:** the last chat with the words you stopped at, the book you have not finished, and the last note.
 - **Next:** the nearest task.
 
-At the top is a row of **tags** from the names of chats and tasks and from the text of notes (the notes folder counts too). Choose a tag, and the screen gathers everything that carries it: chats, notes, files, tasks. Of the chats a task makes at each run only the last is shown. A new chat begun from here gets the tag by itself.
+At the top is a line of **projects**, and under it a line of **tags** in the order of the alphabet: the most used, as many as fit. **All tags** unfolds the others; the list folds by itself when you have chosen a tag. The tags are taken from the names of chats and tasks and from the text of notes (the notes folder counts too). Choose a tag, and the screen gathers everything that carries it: chats, notes, files, tasks. Of the chats a task makes at each run only the last is shown. A new chat begun from here gets the tag by itself.
 
 A tag only gathers things. It **does not open** folders or notes to the model: **Sources** are for that.
 
@@ -58,7 +58,7 @@ The input box at the bottom starts a new chat. **New Chat** still opens a clean 
 
 ### Projects
 
-A project is a **pinned tag**. Choose a tag on the start screen and press **Pin as a project**: it gets a name, a goal, instructions for the model and a to-do list, and stands first in the row with the number of things left to do. Nothing has to be moved: the project holds all that has its tag, and one thing can be in several projects.
+A project is a **pinned tag**. Choose a tag on the start screen and press **Pin as a project**: it gets a name, a goal, instructions for the model and a to-do list, and stands in the line above the tags with the number of things left to do. Nothing has to be moved: the project holds all that has its tag, and one thing can be in several projects.
 
 The whole project is one **fragment** with the tag `#project` and the tag it is about. You can write it yourself, also as a file in the notes folder:
 

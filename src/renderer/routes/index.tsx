@@ -368,7 +368,7 @@ function Index() {
                 <Text size="xs" c="chatbox-secondary">
                   {t('You can change this setting later in Settings → ')}
                   <a className="cursor-pointer !text-chatbox-tint-brand" onClick={() => navigateToSettings('chat')}>
-                    {t('Conversation Settings')}
+                    {t('Chat Settings')}
                   </a>
                 </Text>
               </Stack>

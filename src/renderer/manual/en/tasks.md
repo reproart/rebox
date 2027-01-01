@@ -63,7 +63,7 @@ You can also ask in a chat: "when the kitchen is above 28 degrees, tell me in Te
 
 ## Connection
 
-**MQTT connection** at the top of the tab: the broker's address (`mqtt://192.168.1.10:1883` at home, `mqtts://` encrypted, `ws://`/`wss://` through WebSocket), a user and password if the broker wants them (the password is kept encrypted), and **Rebox may publish to**: the topics Rebox may write to, one a line. While that list is empty, Rebox publishes nowhere. It never publishes to a topic that starts a reaction: that would loop.
+**MQTT connection** at the top of the tab. The switch on the right connects and disconnects, with the state beside it; it stays as you left it after a restart. Inside: the broker's address (`mqtt://192.168.1.10:1883` at home, `mqtts://` encrypted, `ws://`/`wss://` through WebSocket), a user and password if the broker wants them (the password is kept encrypted), and **Rebox may publish to**: the topics Rebox may write to, one a line. While that list is empty, Rebox publishes nowhere. It never publishes to a topic that starts a reaction: that would loop.
 
 A second list, **Only after you confirm**, is for topics where a mistake costs something (a lock, the heating): the model in a chat may publish there only after you say yes, each time. A topic in both lists needs the yes. Under the fields, **Published lately** shows the last 30 messages Rebox sent: from where, to which topic, what, and whether it worked.
 

@@ -1,4 +1,16 @@
-import { Badge, Button, Collapse, Flex, Paper, PasswordInput, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import {
+  Button,
+  Collapse,
+  Flex,
+  Paper,
+  PasswordInput,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+  UnstyledButton,
+} from '@mantine/core'
 import type { MqttSettings, MqttStatus, PublishLogEntry } from '@shared/reactions'
 import { IconChevronDown, IconChevronRight, IconDeviceFloppy } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -31,7 +43,7 @@ export function MqttConnection(props: { status?: MqttStatus }) {
   }, [])
 
   const state = props.status?.state ?? 'off'
-  const color = state === 'connected' ? 'green' : state === 'error' ? 'red' : state === 'connecting' ? 'yellow' : 'gray'
+  const color = state === 'connected' ? 'green' : state === 'error' ? 'red' : 'chatbox-tertiary'
   const label =
     state === 'connected'
       ? t('Connected')
@@ -53,21 +65,60 @@ export function MqttConnection(props: { status?: MqttStatus }) {
       enabled,
     })
     setSaving(false)
-    if (!result.ok) return setError(result.error)
+    if (!result.ok) {
+      setError(result.error)
+      // the words are beside the address
+      return setOpen(true)
+    }
     setSettings(result.settings)
     setPassword('')
   }
 
+  /** On: as "Save and connect". Off: with what is saved, so that what is being typed is neither kept nor lost. */
+  const toggle = async (on: boolean) => {
+    if (on) {
+      if (!url.trim()) return setOpen(true)
+      return save(true)
+    }
+    if (!settings) return
+    setSaving(true)
+    const { url: saved, username: user, publishAllowed, publishConfirm = [] } = settings
+    const result = await reactionsApi.saveMqtt({
+      url: saved,
+      username: user,
+      publishAllowed,
+      publishConfirm,
+      enabled: false,
+    })
+    setSaving(false)
+    if (result.ok) setSettings(result.settings)
+  }
+
   return (
     <Paper withBorder radius="md" p="sm" data-testid="mqtt-connection">
-      <Flex align="center" gap="xs" className="cursor-pointer" onClick={() => setOpen((o) => !o)}>
-        <ScalableIcon icon={open ? IconChevronDown : IconChevronRight} size={14} />
-        <Text fw={600} size="sm" flex={1}>
-          {t('MQTT connection')}
-        </Text>
-        <Badge size="sm" variant="light" color={color}>
-          {label}
-        </Badge>
+      <Flex align="center" gap="sm">
+        <UnstyledButton className="flex-1 min-w-0" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <Flex align="center" gap="xs">
+            <ScalableIcon icon={open ? IconChevronDown : IconChevronRight} size={14} />
+            <Text fw={600} size="sm">
+              {t('MQTT connection')}
+            </Text>
+          </Flex>
+        </UnstyledButton>
+        <Switch
+          size="sm"
+          labelPosition="left"
+          label={
+            <Text span size="xs" c={color} data-testid="mqtt-state">
+              {label}
+            </Text>
+          }
+          aria-label={`${t('MQTT connection')}: ${label}`}
+          checked={settings?.enabled === true}
+          disabled={!settings || saving}
+          onChange={(e) => void toggle(e.currentTarget.checked)}
+          data-testid="mqtt-switch"
+        />
       </Flex>
       {state === 'error' && props.status?.error && (
         <Text size="xs" c="red" mt={4}>
@@ -140,11 +191,6 @@ export function MqttConnection(props: { status?: MqttStatus }) {
             >
               {t('Save and connect')}
             </Button>
-            {settings?.enabled && (
-              <Button size="compact-sm" variant="subtle" onClick={() => void save(false)}>
-                {t('Disconnect')}
-              </Button>
-            )}
           </Flex>
           <Text size="xs" c="chatbox-tertiary">
             {t(
