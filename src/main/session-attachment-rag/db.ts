@@ -6,6 +6,7 @@ import { app } from 'electron'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../shared/session-attachment-rag/logging'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { dropVectorIndexes } from '../vector-table'
 
 const log = getLogger('session-attachment-rag:db')
 
@@ -255,6 +256,10 @@ async function createVectorStoreWithHealthCheck(): Promise<LibSQLVector> {
     connectionUrl: `file:${vectorDbPath}`,
   })
   await store.listIndexes()
+  // biome-ignore lint/suspicious/noExplicitAny: access internal property
+  await dropVectorIndexes((store as any).turso).catch((e) =>
+    log.warn(`${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [DB] Unused vector indexes stay`, e)
+  )
   return store
 }
 

@@ -5,12 +5,13 @@ import {
   KNOWLEDGE_BASE_MAX_PARSED_CONTENT_SIZE,
   KNOWLEDGE_BASE_PARSED_CONTENT_TOO_LARGE_ERROR,
 } from '../../shared/knowledge-base'
-import { LOCAL_EMBEDDING_MODEL_STRING } from '../../shared/local-embeddings'
+import { batchPauseMs, LOCAL_EMBEDDING_MODEL_STRING } from '../../shared/local-embeddings'
 import { ChatboxAIAPIError } from '../../shared/models/errors'
 import { rerank } from '../../shared/models/rerank'
 import type { DocumentParserConfig } from '../../shared/types/settings'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { ensureVectorTable, nearestVectors } from '../vector-table'
 import { chunkDocument } from './chunker'
 import { checkProcessingTimeouts, getDatabase, getVectorStore } from './db'
 import {
@@ -220,7 +221,7 @@ export async function processFileWithMastra(
       // Embeddings are billable; network-error retries could double-charge.
       maxRetries: 0,
     })
-    await vectorStore.createIndex({ indexName, dimension: firstEmbedding.embeddings[0].length })
+    await ensureVectorTable(vectorDb, indexName, firstEmbedding.embeddings[0].length)
 
     for (let i = 0; i < remainingChunks.length; i += BATCH_SIZE) {
       // Check if file has been paused before processing each batch
@@ -277,9 +278,8 @@ export async function processFileWithMastra(
 
       log.debug(`[FILE] Updated chunk count to ${newChunkCount} for file ${fileMeta.fileId}`)
 
-      // Small delay between batches to avoid overwhelming the API
       if (i + BATCH_SIZE < remainingChunks.length) {
-        await setTimeout(100) // 100ms delay between batches
+        await setTimeout(batchPauseMs(embeddingInstance))
       }
     }
 
@@ -504,14 +504,13 @@ export async function searchKnowledgeBase(kbId: number, query: string) {
       // Embeddings are billable; network-error retries could double-charge.
       maxRetries: 0,
     })
-    const vectorStore = getVectorStore()
-    const indexName = `kb_${kbId}`
     const topK = DEFAULT_TOP_K
-    const vectorResults = await vectorStore.query({
-      indexName,
-      queryVector: embedding.embeddings[0],
-      topK: topK * CANDIDATE_FACTOR * 2,
-    })
+    const vectorResults = await nearestVectors(
+      (getVectorStore() as any).turso as VectorDb,
+      `kb_${kbId}`,
+      embedding.embeddings[0],
+      topK * CANDIDATE_FACTOR * 2
+    )
     const { corpus, ids, bm25 } = await loadCorpus(kbId)
     const vectorHits = vectorResults
       .map((r) => ({ doc: ids.get(String(r.id)) ?? -1, cosine: r.score }))

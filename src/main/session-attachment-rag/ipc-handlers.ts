@@ -15,6 +15,7 @@ import {
 } from '../knowledge-base/hybrid-search'
 import { isLocalEmbeddingInstalled } from '../local-embeddings'
 import { getLogger } from '../util'
+import { nearestVectors } from '../vector-table'
 import {
   cleanupOrphanAttachments,
   clearAllSessionAttachments,
@@ -262,7 +263,8 @@ export function registerSessionAttachmentRagHandlers() {
         maxRetries: 0,
       })
 
-      const vectorStore = getVectorStore()
+      // biome-ignore lint/suspicious/noExplicitAny: access internal property
+      const vectorDb = (getVectorStore() as any).turso
       const queryVector = embedding.embeddings[0]
       const plan = normalizeQueryPlan(params.plan)
       log.debug(
@@ -271,11 +273,7 @@ export function registerSessionAttachmentRagHandlers() {
       const results = await Promise.all(
         readyAttachments.map(async (attachment) => {
           try {
-            const hits = await vectorStore.query({
-              indexName: `sa_${attachment.id}`,
-              queryVector,
-              topK: plan.recallTopK,
-            })
+            const hits = await nearestVectors(vectorDb, `sa_${attachment.id}`, queryVector, plan.recallTopK)
             return hits.filter((hit) => !!hit.metadata)
           } catch (error) {
             log.warn(`${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [IPC] Failed to query attachment ${attachment.id}:`, error)

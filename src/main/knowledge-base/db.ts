@@ -5,8 +5,10 @@ import { LibSQLVector } from '@mastra/libsql'
 import { app } from 'electron'
 import { sentry } from '../adapters/sentry'
 import { getLogger } from '../util'
+import { dropVectorIndexes } from '../vector-table'
 import { reindexForNewEmbeddingSpace } from './embedding-space'
 import { initSourceSchema } from './source-schema'
+import type { VectorDb } from './vector-swap'
 
 const log = getLogger('knowledge-base:db')
 
@@ -127,6 +129,9 @@ export async function initializeDatabase() {
     // biome-ignore lint/suspicious/noExplicitAny: access internal property
     db = (vectorStore as any).turso
     await initDB(db)
+    await dropVectorIndexes(db as unknown as VectorDb)
+      .then((n) => n > 0 && log.info(`[DB] Took ${n} unused vector indexes off`))
+      .catch((e) => log.warn('[DB] Unused vector indexes stay', e))
 
     // the built-in model gives other vectors than before: its knowledge bases are indexed again
     await reindexForNewEmbeddingSpace(db)

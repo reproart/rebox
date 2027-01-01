@@ -23,3 +23,10 @@ export interface LocalEmbeddingsStatus {
  * 1 = before the exact tokenizer; 2 = reference tokenizer + 512-token limit.
  */
 export const LOCAL_EMBEDDING_SPACE = 2
+
+/**
+ * How long to wait between two batches of an indexing. A provider should not be overwhelmed; the built-in model only
+ * has to let the window have its turn.
+ */
+export const batchPauseMs = (model: unknown) =>
+  (model as { provider?: unknown } | null)?.provider === LOCAL_EMBEDDING_PROVIDER_ID ? 5 : 100

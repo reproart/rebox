@@ -1,10 +1,12 @@
 import { setTimeout } from 'node:timers/promises'
 import { APICallError, type EmbeddingModel, embedMany } from 'ai'
+import { batchPauseMs } from '../../shared/local-embeddings'
 import { ApiError, NetworkError } from '../../shared/models/errors'
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../shared/session-attachment-rag/logging'
 import { sentry } from '../adapters/sentry'
 import { getStoreBlob } from '../store-node'
 import { getLogger } from '../util'
+import { ensureVectorTable } from '../vector-table'
 import { buildAttachmentChunks, buildEmbeddedText, selectAttachmentChunkingPipeline } from './chunking'
 import {
   deleteAttachmentGraph,
@@ -166,10 +168,8 @@ async function processAttachment(attachmentId: number) {
     `${SESSION_ATTACHMENT_RAG_LOG_PREFIX} [FILE] Embedding initialized: attachmentId=${attachment.id}, dimension=${firstEmbedding.embeddings[0].length}, totalChunks=${embeddedTexts.length}`
   )
   await runVectorWrite(() =>
-    getVectorStore().createIndex({
-      indexName,
-      dimension: firstEmbedding.embeddings[0].length,
-    })
+    // biome-ignore lint/suspicious/noExplicitAny: access internal property
+    ensureVectorTable((getVectorStore() as any).turso, indexName, firstEmbedding.embeddings[0].length)
   )
 
   for (let index = 0; index < embeddedTexts.length; index += BATCH_SIZE) {
@@ -215,7 +215,7 @@ async function processAttachment(attachmentId: number) {
     )
 
     if (index + BATCH_SIZE < embeddedTexts.length) {
-      await setTimeout(100)
+      await setTimeout(batchPauseMs(embeddingModel))
     }
   }
 

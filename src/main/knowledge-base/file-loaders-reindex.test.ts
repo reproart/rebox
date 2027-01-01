@@ -11,11 +11,6 @@ const fakeStore = () => ({
   get turso() {
     return db
   },
-  async createIndex({ indexName }: { indexName: string; dimension: number }) {
-    await db.execute(
-      `CREATE TABLE IF NOT EXISTS ${indexName} (id INTEGER PRIMARY KEY, vector_id TEXT UNIQUE NOT NULL, embedding BLOB, metadata TEXT DEFAULT '{}')`
-    )
-  },
   async upsert({
     indexName,
     vectors,
@@ -27,7 +22,7 @@ const fakeStore = () => ({
   }) {
     for (let i = 0; i < vectors.length; i++) {
       await db.execute({
-        sql: `INSERT INTO ${indexName} (vector_id, embedding, metadata) VALUES (?, x'00', ?)`,
+        sql: `INSERT INTO ${indexName} (vector_id, embedding, metadata) VALUES (?, vector32('[1,0,0]'), ?)`,
         args: [`${indexName}-${Math.random()}`, JSON.stringify(metadata[i])],
       })
     }
