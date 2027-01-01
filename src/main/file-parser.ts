@@ -84,9 +84,8 @@ export async function parseFile(filePath: string, options: { pdfOcr?: PdfOcrOpti
 
   if (isOfficeFilePath(filePath)) {
     try {
-      const officeParser = await import('officeparser')
-      const data = await officeParser.default.parseOfficeAsync(filePath)
-      return data
+      const { officeText } = await import('./workers/office')
+      return await officeText(filePath)
     } catch (error) {
       log.error(error)
       throw error

@@ -7,6 +7,7 @@ import type { Plugin } from 'vite'
 import { BRAND } from './src/shared/brand'
 import { withCsp } from './src/shared/csp'
 import packageJson from './release/app/package.json'
+import { workerSource } from './scripts/vite-worker-source'
 /**
  * Vite plugin to inject platform-appropriate viewport meta content.
  * Desktop builds omit `height=device-height` and `viewport-fit=cover` which trigger
@@ -71,6 +72,7 @@ export default defineConfig(({ mode }) => {
   return {
     main: {
       plugins: [
+        workerSource({ minify: isProduction }),
         ...(isProduction
           ? [
               visualizer({

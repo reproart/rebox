@@ -1,8 +1,10 @@
 import path from 'node:path'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { workerSource } from './scripts/vite-worker-source'
 
 export default defineConfig(({ mode }) => ({
+  plugins: [workerSource()],
   test: {
     globals: true,
     environment: 'node',
