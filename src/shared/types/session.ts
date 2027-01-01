@@ -180,6 +180,24 @@ const CancelFunctionSchema = z.custom<(() => void) | undefined>(
   { message: 'Must be a function or undefined' }
 )
 
+const AnswerCostSchema = z.object({
+  usd: z.number(),
+  fresh: z.number().optional(),
+  cached: z.number().optional(),
+  output: z.number().optional(),
+  uncached: z.number().optional(),
+  tokens: z
+    .object({ input: z.number(), cached: z.number(), written: z.number(), output: z.number(), reasoning: z.number() })
+    .optional(),
+  helpers: z.number().optional(),
+  helperCalls: z.number().optional(),
+  exact: z.boolean().optional(),
+  peak: z.boolean().optional(),
+  price: z.object({ input: z.number(), output: z.number() }).optional(),
+  none: z.enum(['free', 'subscription', 'unknown']).optional(),
+  cut: z.boolean().optional(),
+})
+
 const MessageUsageSchema = z.object({
   inputTokens: z.number().optional().catch(undefined),
   /**
@@ -311,6 +329,8 @@ export const MessageSchema = z.object({
   tokenCount: z.number().optional(), // output token count
   tokensUsed: z.number().optional(), // deprecated, use `usage` instead
   usage: MessageUsageSchema.optional().catch(undefined),
+  // Rebox: on an answer, what it cost by the prices of its moment (see shared/spending.ts)
+  cost: AnswerCostSchema.optional().catch(undefined),
   timestamp: z.number().optional(),
   firstTokenLatency: z.number().optional(),
   finishReason: z.string().optional(),

@@ -1,4 +1,5 @@
 import { PROVIDER_ID_MAP, REVERSE_PROVIDER_MAP } from './provider-mapping'
+import type { ModelPrice } from '../spending'
 import type {
   ModelMetadata,
   ModelRegistryData,
@@ -6,6 +7,27 @@ import type {
   ModelsDevResponse,
   ProviderModelRegistry,
 } from './types'
+
+/** Undefined when the catalogue does not say: that is not the same as free */
+function transformPrice(cost: ModelsDevModelEntry['cost'] | undefined): ModelPrice | undefined {
+  if (typeof cost?.input !== 'number' || typeof cost.output !== 'number') return undefined
+  const cache = (c: { cache_read?: number; cache_write?: number }) => ({
+    ...(typeof c.cache_read === 'number' ? { cacheRead: c.cache_read } : {}),
+    ...(typeof c.cache_write === 'number' ? { cacheWrite: c.cache_write } : {}),
+  })
+  const tiers = (cost.tiers ?? []).flatMap((t) =>
+    t.tier?.type === 'context' && typeof t.tier.size === 'number'
+      ? [{ over: t.tier.size, input: t.input, output: t.output, ...cache(t) }]
+      : []
+  )
+  return {
+    input: cost.input,
+    output: cost.output,
+    ...cache(cost),
+    ...(typeof cost.reasoning === 'number' && cost.reasoning !== cost.output ? { reasoning: cost.reasoning } : {}),
+    ...(tiers.length > 0 ? { tiers } : {}),
+  }
+}
 
 /**
  * Transform a single models.dev model entry into our internal ModelMetadata format.
@@ -32,6 +54,8 @@ export function transformModelEntry(entry: ModelsDevModelEntry): ModelMetadata {
     type = 'rerank'
   }
 
+  const price = transformPrice(entry.cost)
+
   return {
     modelId: entry.id,
     name: entry.name,
@@ -39,8 +63,7 @@ export function transformModelEntry(entry: ModelsDevModelEntry): ModelMetadata {
     capabilities,
     contextWindow: entry.limit?.context ?? 0,
     maxOutput: entry.limit?.output ?? 0,
-    costInput: entry.cost?.input,
-    costOutput: entry.cost?.output,
+    ...(price ? { price } : {}),
     family: entry.family,
     releaseDate: entry.release_date,
     status: entry.status,

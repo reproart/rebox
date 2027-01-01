@@ -51,6 +51,8 @@ export interface CallChatCompletionOptions<Tools extends ToolSet = ToolSet> {
   /** unified reasoning level; auto/undefined sends nothing */
   thinkingLevel?: ThinkingLevel
   maxSteps?: number
+  /** whom the cost of this call goes to (renderer/packages/spending); the model only hands it on */
+  meter?: unknown
 }
 
 export interface ResultChange {
@@ -74,6 +76,7 @@ export interface ChatStreamOptions {
   providerOptions?: ProviderOptions
   thinkingLevel?: ThinkingLevel
   maxSteps?: number
+  meter?: unknown
 }
 
 export type ModelStatus = MessageStatus

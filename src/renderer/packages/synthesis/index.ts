@@ -52,7 +52,9 @@ export async function runSynthesis(
   const model: ModelInterface = await createModel(
     expert?.provider && expert.model
       ? getModelSettings(settings, expert.provider, expert.model)
-      : ({ ...settings, ...session.settings } as never)
+      : ({ ...settings, ...session.settings } as never),
+    undefined,
+    { purpose: 'agent', sessionId }
   )
   const synthesizer = (expert && expertDisplayName(settings)) || model.modelId
   const { system, user } = buildSynthesisMessages(versions.question, versions.answers)

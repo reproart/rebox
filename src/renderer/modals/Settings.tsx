@@ -21,6 +21,7 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { router } from '@/router'
 import { RouteComponent as SettingsChatRouteComponent } from '@/routes/settings/chat'
 import { RouteComponent as SettingsDefaultModelsRouteComponent } from '@/routes/settings/default-models'
+import { RouteComponent as SettingsSpendingRouteComponent } from '@/routes/settings/spending'
 import { RouteComponent as SettingsDocumentParserRouteComponent } from '@/routes/settings/document-parser'
 import { RouteComponent as SettingsGeneralRouteComponent } from '@/routes/settings/general'
 import { RouteComponent as SettingsHotkeysRouteComponent } from '@/routes/settings/hotkeys'
@@ -211,6 +212,12 @@ const SettingsDefaultModelsRoute = createRoute({
   getParentRoute: () => RootRoute,
 })
 
+const SettingsSpendingRoute = createRoute({
+  component: SettingsSpendingRouteComponent,
+  path: '/settings/spending',
+  getParentRoute: () => RootRoute,
+})
+
 const SettingsProviderRouteRoute = createRoute({
   component: SettingsProviderRouteRouteComponent,
   path: '/settings/provider',
@@ -243,6 +250,7 @@ const routeTree = RootRoute.addChildren([
   SettingsVoiceRoute,
   SettingsLocalApiRoute,
   SettingsHotkeysRoute,
+  SettingsSpendingRoute,
   SettingsDefaultModelsRoute,
   SettingsProviderRouteRoute,
 ])

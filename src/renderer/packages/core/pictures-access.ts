@@ -8,6 +8,7 @@ import { setUpProviders } from '@/hooks/useProviders'
 import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 import { chatPictureModel, imageModelGroups } from '../image-models'
+import { recordPictures } from '../spending'
 import type { PicturesAccess } from '../model-calls/toolsets/pictures'
 
 export const DRAW_PICTURE_MODAL_ID = 'draw-picture'
@@ -120,6 +121,7 @@ export function picturesAccessFor(sessionId: string, before: Message[]): Picture
             },
             signal
           )
+          if (made) recordPictures({ provider: chosen.provider, modelId: chosen.model }, 1, sessionId)
           if (!made) return { status: 'error', message: `${chosen.name} answered without a picture` }
           const dataUrl = await asDataUrl(made, signal)
           const storageKey = await dependencies.storage.saveImage(`chat:${sessionId}`, dataUrl)

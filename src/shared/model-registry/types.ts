@@ -1,3 +1,5 @@
+import type { ModelPrice } from '../spending'
+
 // ===== Raw models.dev API response types =====
 
 export interface ModelsDevModelEntry {
@@ -21,6 +23,17 @@ export interface ModelsDevModelEntry {
   cost: {
     input: number // per 1M tokens
     output: number // per 1M tokens
+    cache_read?: number
+    cache_write?: number
+    reasoning?: number
+    /** dearer when the context is over `size` tokens */
+    tiers?: {
+      input: number
+      output: number
+      cache_read?: number
+      cache_write?: number
+      tier?: { type?: string; size?: number }
+    }[]
   }
   release_date: string
   last_updated?: string
@@ -52,8 +65,8 @@ export interface ModelMetadata {
   capabilities: ('vision' | 'reasoning' | 'tool_use' | 'web_search')[]
   contextWindow: number
   maxOutput: number
-  costInput?: number // per 1M tokens
-  costOutput?: number // per 1M tokens
+  /** unset: not known */
+  price?: ModelPrice
   family?: string
   releaseDate?: string
   status?: string

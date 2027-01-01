@@ -50,7 +50,7 @@ async function _generateName(sessionId: string, modifyName: (sessionId: string, 
       : {}),
   }
   try {
-    const model = await createModel(settings)
+    const model = await createModel(settings, undefined, { purpose: 'service', sessionId })
     const result = await generateText(
       model,
       promptFormat.nameConversation(

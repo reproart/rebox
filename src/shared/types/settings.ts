@@ -44,6 +44,11 @@ export const ProviderModelInfoSchema = z.object({
     .catch([]),
   contextWindow: z.number().optional().catch(undefined),
   maxOutput: z.number().optional().catch(undefined),
+  /** what the user says it costs, in dollars for a million tokens; before the catalogue's price (see shared/spending.ts) */
+  price: z
+    .object({ input: z.number(), output: z.number(), cacheRead: z.number().optional() })
+    .optional()
+    .catch(undefined),
 })
 
 export const OAuthCredentialsSchema = z.object({
@@ -423,6 +428,8 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   showWordCount: z.boolean().optional().catch(undefined),
   showTokenCount: z.boolean().optional().catch(undefined),
   showTokenUsed: z.boolean().optional().catch(undefined),
+  /** what an answer and the chat cost; unset: shown */
+  showCost: z.boolean().optional().catch(undefined),
   showModelName: z.boolean().optional().catch(undefined),
   showMessageTimestamp: z.boolean().optional().catch(undefined),
   showFirstTokenLatency: z.boolean().optional().catch(undefined),

@@ -7,6 +7,8 @@ import { createModelDependencies } from '@/adapters'
 import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import { AdaptiveModal } from '@/components/common/AdaptiveModal'
 import platform from '@/platform'
+import { getRegistrySync } from '@/packages/model-registry'
+import { findPriced } from '@/packages/spending/billing'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { type ModelTestState, testModelCapabilities } from '@/utils/model-tester'
 
@@ -26,6 +28,8 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
   const [type, setType] = useState<ProviderModelInfo['type']>(props.model?.type || 'chat')
   const [contextWindow, setContextWindow] = useState<number | undefined>(props.model?.contextWindow)
   const [maxOutput, setMaxOutput] = useState<number | undefined>(props.model?.maxOutput)
+  const [price, setPrice] = useState<Partial<NonNullable<ProviderModelInfo['price']>>>(props.model?.price ?? {})
+  const known = props.providerId ? findPriced(modelId, getRegistrySync()[props.providerId])?.price : undefined
   const [testState, setTestState] = useState<ModelTestState>({
     testing: false,
   })
@@ -44,6 +48,7 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
     setType(props.model?.type || 'chat')
     setContextWindow(props.model?.contextWindow)
     setMaxOutput(props.model?.maxOutput)
+    setPrice(props.model?.price ?? {})
     setTestState({ testing: false })
   }, [props])
 
@@ -86,6 +91,11 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
       capabilities,
       contextWindow,
       maxOutput,
+      // both are needed to work out a sum
+      price:
+        price.input !== undefined && price.output !== undefined
+          ? { input: price.input, output: price.output, cacheRead: price.cacheRead }
+          : undefined,
     })
     modal.hide()
   }
@@ -221,6 +231,42 @@ const ModelEdit = NiceModal.create((props: { model?: ProviderModelInfo; provider
             </Stack>
           </Flex>
         </Stack>
+
+        {type === 'chat' && (
+          <Stack gap="xs">
+            <Text fw="600">{t('Price for a million tokens, $')}</Text>
+            <Flex gap="md">
+              {(
+                [
+                  ['input', t('Input')],
+                  ['output', t('Output')],
+                  ['cacheRead', t('From the cache')],
+                ] as const
+              ).map(([key, label]) => (
+                <NumberInput
+                  key={key}
+                  flex={1}
+                  size="sm"
+                  label={label}
+                  placeholder={known?.[key]?.toString() ?? '–'}
+                  value={price[key] ?? ''}
+                  onChange={(v) => setPrice((p) => ({ ...p, [key]: typeof v === 'number' ? v : undefined }))}
+                  min={0}
+                  decimalScale={4}
+                  hideControls
+                  data-testid={`price-${key}`}
+                />
+              ))}
+            </Flex>
+            <Text size="xs" c="chatbox-tertiary">
+              {known
+                ? t('Empty: the price of the catalogue.')
+                : t(
+                    'The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.'
+                  )}
+            </Text>
+          </Stack>
+        )}
 
         <AdaptiveModal.Actions>
           {testState.basicTest?.status === 'success' ? (

@@ -132,6 +132,8 @@ import {
 } from './preprocessState'
 import { DeepSeekPriceBadge } from './DeepSeekPriceBadge'
 import { ThinkingLevelMenu } from './ThinkingLevelMenu'
+import { formatUsd } from '@shared/spending'
+import { useChatSums } from '@/components/spending/useChatSums'
 import TokenCountMenu from './TokenCountMenu'
 
 export type InputBoxPayload = {
@@ -397,6 +399,8 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
       () => ({ recent: recentCache(currentSession?.messages ?? []), drop: cacheDrop(currentSession?.messages ?? []) }),
       [currentSession?.messages]
     )
+    const showCost = useSettingsStore((s) => s.showCost !== false)
+    const chatSums = useChatSums(showCost ? currentSession : null)
     const { sessionSettings: currentSessionMergedSettings } = useSessionSettings(sessionId || null)
 
     // Get current messages for token counting - will only recalculate when stable messages actually change
@@ -2046,6 +2050,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   contextWindow={effectiveContextWindow ?? undefined}
                   cache={cacheStats.recent}
                   cacheDrop={cacheStats.drop}
+                  spent={chatSums}
                   currentMessageCount={(currentContextMessageIds?.length ?? 0) + carriedMessageCount}
                   maxContextMessageCount={currentSessionMergedSettings?.maxContextMessageCount}
                   onCompressClick={sessionId && !isNewSession ? () => setShowCompressionModal(true) : undefined}
@@ -2067,6 +2072,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       {isCalculating ? '~' : ''}
                       {formatNumber(totalTokens)}
                       {tokenPercentage !== null && tokenPercentage > 10 && ` (${tokenPercentage}%)`}
+                      {chatSums && chatSums.usd > 0 && ` · ${formatUsd(chatSums.usd)}`}
                     </Text>
                   </Flex>
                 </TokenCountMenu>

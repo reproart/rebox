@@ -151,6 +151,14 @@ function Root() {
       // Wait for stores to hydrate from persistent storage
       await Promise.all([initSettingsStore(), initOnboardingStore()])
       void prefetchModelRegistry({ network: settingsStore.getState().backgroundNetwork !== false })
+      void import('@/packages/spending/store').then(async (m) => {
+        await m.loadSpending()
+        // the sums of chats that were deleted, when the start is long over
+        setTimeout(async () => {
+          const { listAllSessionsMeta } = await import('@/stores/chatStore')
+          await m.forgetChats(new Set((await listAllSessionsMeta()).map((s) => s.id)))
+        }, 60_000)
+      })
       // Rebox: Telegram messages go into their chat from here on (desktop only; nothing happens without a bot)
       void import('@/packages/telegram')
         .then((m) => m.initTelegramBridge())

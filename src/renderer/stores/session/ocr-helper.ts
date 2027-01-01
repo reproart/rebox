@@ -6,6 +6,7 @@ import { getModelSettings } from '@shared/utils/model_settings'
 import type { ModelMessage } from 'ai'
 import pMap from 'p-map'
 import { createModelDependencies } from '@/adapters'
+import { metered } from '@/packages/spending'
 
 /**
  * The OCR model from the user's settings, or null when none is set (the caller decides how to
@@ -14,14 +15,20 @@ import { createModelDependencies } from '@/adapters'
 export function getOCRModel(
   globalSettings: Settings,
   configs: { uuid: string },
-  dependencies: ModelDependencies
+  dependencies: ModelDependencies,
+  sessionId?: string
 ): { model: ModelInterface; providerName: string } | null {
   // Only the OCR model the user chose (Settings → Default Models); no cloud fallback
   const ocr = globalSettings.ocrModel
   if (!ocr?.provider || !ocr.model) return null
   const modelSettings = getModelSettings(globalSettings, ocr.provider, ocr.model)
   return {
-    model: getModel(modelSettings, globalSettings, configs, dependencies),
+    model: getModel(
+      modelSettings,
+      globalSettings,
+      configs,
+      metered(dependencies, modelSettings, { purpose: 'service', sessionId })
+    ),
     providerName: ocr.provider,
   }
 }

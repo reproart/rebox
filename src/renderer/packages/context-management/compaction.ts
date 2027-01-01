@@ -233,6 +233,7 @@ async function runCompactionWithStreaming(sessionId: string): Promise<Compaction
         : currentContext.filter((m) => (positionInChat.get(m.id) ?? -1) < split.tailStart)
 
     const summaryResult = await generateSummaryWithStream({
+      sessionId,
       messages: summarized,
       sessionSettings: session.settings,
       messageNumbers: numberMessages(session.messages),

@@ -9,6 +9,7 @@ import {
   IconCategory,
   IconChevronLeft,
   IconChevronRight,
+  IconCoin,
   IconCircleDottedLetterM,
   IconFileText,
   IconInfoCircle,
@@ -39,6 +40,11 @@ const ITEMS = [
     key: 'default-models',
     label: 'Default Models',
     icon: <IconBox className="w-full h-full" />,
+  },
+  {
+    key: 'spending',
+    label: 'Spending',
+    icon: <IconCoin className="w-full h-full" />,
   },
   {
     key: 'web-search',

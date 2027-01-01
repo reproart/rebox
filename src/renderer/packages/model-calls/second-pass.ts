@@ -1,3 +1,4 @@
+import type { Meter } from '@/packages/spending'
 import type { ModelInterface } from '@shared/models/types'
 import { isSecondPassPart } from '@shared/second-pass'
 import type { Message, MessageContentParts } from '@shared/types'
@@ -96,10 +97,14 @@ export function runSecondPass(
   agentInstructions: string,
   history: Message[],
   draft: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  meter?: Meter
 ): AsyncGenerator<AgentResult> {
   const { task, context } = buildReviewInput(history, draft)
-  return runAgent(model, reviewerTools(agentTools), agentInstructions, { task, context }, signal, { reviewer: true })
+  return runAgent(model, reviewerTools(agentTools), agentInstructions, { task, context }, signal, {
+    reviewer: true,
+    meter,
+  })
 }
 
 export { isSecondPassPart }

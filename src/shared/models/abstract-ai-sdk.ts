@@ -438,6 +438,8 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       // could double-charge if the server processed the request before the connection died.
       // Kept last so provider `callSettings` cannot accidentally re-enable retries.
       maxRetries: 0,
+      // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
+      onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
     })
 
     const streamIterator = result.fullStream[Symbol.asyncIterator]()
@@ -861,6 +863,8 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       // processed the request before the connection died.
       // Kept last so provider `callSettings` cannot accidentally re-enable retries.
       maxRetries: 0,
+      // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
+      onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
     })
 
     const contentParts: MessageContentParts = []

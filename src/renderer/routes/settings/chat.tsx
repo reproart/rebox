@@ -70,6 +70,7 @@ function View() {
   const under: { label: string; key: keyof Settings }[] = [
     { label: t('model'), key: 'showModelName' },
     { label: t('tokens'), key: 'showTokenUsed' },
+    { label: t('cost'), key: 'showCost' },
     { label: t('time'), key: 'showMessageTimestamp' },
     { label: t('words'), key: 'showWordCount' },
     { label: t('delay'), key: 'showFirstTokenLatency' },
@@ -110,8 +111,9 @@ function View() {
           name={t('Shown under a message')}
           options={under.map(({ label, key }) => ({
             label,
-            on: !!settings[key],
-            onToggle: () => setSettings({ [key]: !settings[key] }),
+            // the cost is shown until it is switched off
+            on: key === 'showCost' ? settings[key] !== false : !!settings[key],
+            onToggle: () => setSettings({ [key]: key === 'showCost' ? settings[key] === false : !settings[key] }),
           }))}
         />
       </Part>

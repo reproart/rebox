@@ -31,6 +31,9 @@ import { useTranslation } from 'react-i18next'
 import { trackJkClickEvent } from '@/analytics/jk'
 import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import Markdown from '@/components/Markdown'
+import { AnswerCostTip, costLabel } from '@/components/spending/AnswerCostTip'
+import { useModelRegistryVersion } from '@/packages/model-registry'
+import { answerCost } from '@/packages/spending/billing'
 import { PictureGallery } from './PictureGallery'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { cn } from '@/lib/utils'
@@ -106,6 +109,7 @@ const _Message: FC<Props> = (props) => {
     showTokenCount,
     showWordCount,
     showTokenUsed,
+    showCost,
     showFirstTokenLatency,
     enableMarkdownRendering,
     enableLaTeXRendering,
@@ -251,7 +255,9 @@ const _Message: FC<Props> = (props) => {
 
   // Units like "tokens", "words", "tkn", "s" are intentionally kept as hardcoded English
   // because they are technical/universal abbreviations that remain readable across all locales.
-  const tips: { label: string; tooltip?: string }[] = []
+  // the prices may come after the chat is opened (an answer from before the counting is worked out from them)
+  useModelRegistryVersion()
+  const tips: { label: string; tooltip?: string; cost?: ReturnType<typeof answerCost> }[] = []
   if (props.sessionType === 'chat' || !props.sessionType) {
     if (showModelName && props.msg.role === 'assistant') {
       tips.push({ label: shortModelName(props.msg.model), tooltip: (props.msg.model || t('Model')) as string })
@@ -270,6 +276,11 @@ const _Message: FC<Props> = (props) => {
           }) as string,
         })
       }
+    }
+    if (showCost !== false && msg.role === 'assistant' && !msg.generating) {
+      const cost = answerCost(msg)
+      const label = costLabel(cost, t)
+      if (cost && label) tips.push({ label, cost })
     }
     if (showWordCount && !msg.generating) {
       const wc = msg.wordCount !== undefined ? msg.wordCount : countWord(getMessageText(msg))
@@ -701,6 +712,7 @@ const _Message: FC<Props> = (props) => {
     !msg.generating &&
     tips.length > 0 &&
     tips.map((tip, i) => {
+      if (tip.cost) return <AnswerCostTip key={i} cost={tip.cost} label={tip.label} first={i === 0} />
       const text = (
         <Text key={i} size="11px" c="chatbox-tertiary" ff="monospace" lh={1.4} className="whitespace-nowrap">
           {i > 0 ? `· ${tip.label}` : tip.label}

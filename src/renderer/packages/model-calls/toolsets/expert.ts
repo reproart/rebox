@@ -5,6 +5,7 @@ import { type ModelMessage, tool } from 'ai'
 import { z } from 'zod'
 import { createModel } from '@/adapters'
 import { requestToolApproval } from '@/packages/mcp/approval'
+import { helperMeter, type Meter } from '@/packages/spending'
 import { settingsStore } from '@/stores/settingsStore'
 
 /**
@@ -53,11 +54,16 @@ export function expertDisplayName(settings: Settings): string | null {
 async function askExpert(
   settings: Settings,
   input: { question: string; context?: string },
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  meter?: Meter
 ): Promise<string> {
   const ref = settings.expertModel
   if (!ref) throw new Error('No expert model is set')
-  const model: ModelInterface = await createModel(getModelSettings(settings, ref.provider, ref.model))
+  const model: ModelInterface = await createModel(
+    getModelSettings(settings, ref.provider, ref.model),
+    undefined,
+    helperMeter(meter)
+  )
   const user = input.context ? `${input.question}\n\n<context>\n${input.context}\n</context>` : input.question
   const messages: ModelMessage[] = model.isSupportSystemMessage()
     ? [
@@ -74,7 +80,7 @@ async function askExpert(
 }
 
 /** The ask_expert tool, or null when no expert model is set or the model cannot call tools */
-export function getExpertToolSet(model: ModelInterface) {
+export function getExpertToolSet(model: ModelInterface, meter?: Meter) {
   const settings = settingsStore.getState().getSettings()
   const name = expertDisplayName(settings)
   if (!name || !model.isSupportToolUse()) return null
@@ -122,7 +128,7 @@ ask_expert consults a stronger model (${name}) that has knowledge, not fresh dat
         }
         callsThisAnswer++
         recordCall()
-        const answer = await askExpert(current, input, options?.abortSignal)
+        const answer = await askExpert(current, input, options?.abortSignal, meter)
         return { expert: name, answer: answer || '(the expert returned an empty answer)' }
       },
     }),

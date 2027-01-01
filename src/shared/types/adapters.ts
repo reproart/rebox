@@ -37,6 +37,8 @@ export interface ModelDependencies {
   sentry: SentryAdapter
   getRemoteConfig(): any
   oauth?: OAuthAdapter
+  /** Called when a step of any call of the model ends; `meter` is what the caller gave with the call */
+  onStep?: (step: { usage?: unknown; providerMetadata?: unknown }, meter?: unknown) => void
   /** Current platform type, used for OAuth auth resolution */
   platformType?: 'desktop' | 'web' | 'mobile'
 }

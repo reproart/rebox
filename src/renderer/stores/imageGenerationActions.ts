@@ -10,6 +10,7 @@ import {
   pollTaskUntilComplete,
   submitImageGeneration,
 } from '@/packages/remote'
+import { recordPictures } from '@/packages/spending'
 import platform from '@/platform'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
@@ -299,6 +300,8 @@ async function generateImagesDirect(recordId: string, params: GenerateImageParam
         }
       }
     )
+
+    recordPictures(params.model, resultDataUrls.length)
 
     // Final status based on how many images we got
     if (resultDataUrls.length > 0) {

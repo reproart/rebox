@@ -13,6 +13,8 @@ export interface SummaryGeneratorOptions {
   messages: Message[]
   language?: Language
   sessionSettings?: SessionSettings
+  /** the chat, for its costs */
+  sessionId?: string
   /** Chat numbers of the messages (shared/chat-history.ts) for the summary to cite */
   messageNumbers?: Map<string, number>
 }
@@ -37,7 +39,7 @@ export async function generateSummary(options: SummaryGeneratorOptions): Promise
   const settings = buildModelSettings(globalSettings, sessionSettings)
 
   try {
-    const model = await createModel(settings)
+    const model = await createModel(settings, undefined, { purpose: 'service', sessionId: options.sessionId })
 
     const promptMessages = promptFormat.summarizeConversation(messages, languageName, options.messageNumbers)
     const result = await generateText(model, promptMessages)
@@ -136,7 +138,7 @@ export async function generateSummaryWithStream(options: StreamingSummaryOptions
   const settings = buildModelSettings(globalSettings, sessionSettings)
 
   try {
-    const model = await createModel(settings)
+    const model = await createModel(settings, undefined, { purpose: 'service', sessionId: options.sessionId })
 
     const promptMessages = promptFormat.summarizeConversation(messages, languageName, options.messageNumbers)
     const coreMessages = await convertToModelMessages(promptMessages, { modelSupportVision: model.isSupportVision() })

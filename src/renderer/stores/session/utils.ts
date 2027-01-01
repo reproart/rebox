@@ -115,6 +115,7 @@ export async function initializeTargetMessage(
     errorExtra: undefined,
     status: [],
     firstTokenLatency: undefined,
+    cost: undefined,
     isStreamingMode: settings.stream !== false,
   }
 }

@@ -1,9 +1,11 @@
 import { Flex, Loader, Menu, Switch, Text, Tooltip } from '@mantine/core'
+import type { ChatSums } from '@shared/spending'
 import { formatNumber } from '@shared/utils'
 import { IconFileZip } from '@tabler/icons-react'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { ChatSumsRows } from '../spending/ChatSumsRows'
 import { ScalableIcon } from '../common/ScalableIcon'
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   /** the provider's prompt cache over the last answers, and a fall of it (see shared/cache-stats.ts); unset: the provider says nothing */
   cache?: { percent: number; answers: number } | null
   cacheDrop?: { before: number; after: number } | null
+  /** what the chat cost (see shared/spending.ts) */
+  spent?: { usd: number; sums: ChatSums } | null
   currentMessageCount?: number
   maxContextMessageCount?: number
   children?: React.ReactNode
@@ -46,6 +50,7 @@ const TokenCountMenu: FC<Props> = ({
   contextWindow,
   cache,
   cacheDrop,
+  spent,
   currentMessageCount,
   maxContextMessageCount,
   children,
@@ -234,6 +239,15 @@ const TokenCountMenu: FC<Props> = ({
               </Text>
             )}
           </Menu.Item>
+        )}
+
+        {spent && (
+          <>
+            <Menu.Divider />
+            <div className="px-3 py-1">
+              <ChatSumsRows {...spent} />
+            </div>
+          </>
         )}
 
         {autoCompactionToggle && (

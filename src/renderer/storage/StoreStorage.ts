@@ -11,6 +11,7 @@ export enum StorageKey {
   MyCopilots = 'myCopilots',
   Notes = 'notes',
   Tasks = 'tasks',
+  Spending = 'spending',
   BookMarks = 'book-marks',
   RecentBooks = 'recent-books',
   ConfigVersion = 'configVersion',

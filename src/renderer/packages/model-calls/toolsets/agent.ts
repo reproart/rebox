@@ -6,6 +6,7 @@ import { type ModelMessage, type ToolSet, tool } from 'ai'
 import { z } from 'zod'
 import { createModel } from '@/adapters'
 import storage, { StorageKey } from '@/storage'
+import { helperMeter, type Meter } from '@/packages/spending'
 import { settingsStore } from '@/stores/settingsStore'
 import { formatNow } from '@/packages/model-calls/tail-context'
 import { composeWorkingRules } from '../working-rules'
@@ -130,9 +131,10 @@ export async function* runAgent(
   input: { task: string; context?: string },
   signal?: AbortSignal,
   /** `reviewer`: the second pass, which runs on the chat model itself and also works without tool use */
-  options?: { reviewer?: boolean }
+  options?: { reviewer?: boolean; meter?: Meter }
 ): AsyncGenerator<AgentResult> {
   const reviewer = options?.reviewer === true
+  const meter = helperMeter(options?.meter)
   const ui: AgentRunUi = { status: 'running', model: '', steps: [] }
   const snapshot = (): AgentResult => ({ [TOOL_RESULT_UI_KEY]: { ...ui, steps: ui.steps.map((s) => ({ ...s })) } })
   let model: ModelInterface
@@ -177,7 +179,7 @@ export async function* runAgent(
   let lastYield = 0
 
   try {
-    const streamOptions = useTools ? { tools, maxSteps: AGENT_MAX_STEPS, signal } : { signal }
+    const streamOptions = useTools ? { tools, maxSteps: AGENT_MAX_STEPS, signal, meter } : { signal, meter }
     for await (const chunk of model.chatStream(messages, streamOptions)) {
       let changed = false
       switch (chunk.type) {
@@ -240,7 +242,7 @@ export async function* runAgent(
             content: `You ran out of steps. Here is what you did:\n${log.join('\n')}\n\nWrite the final report now from these results, and say what is left undone.`,
           },
         ],
-        { signal }
+        { signal, meter }
       )
       report = (result.contentParts ?? [])
         .filter((p) => p.type === 'text')
@@ -259,7 +261,7 @@ export async function* runAgent(
 }
 
 /** delegate_task over the given tools; null when there is nothing worth delegating to */
-export function getAgentToolSet(chatModel: ModelInterface, tools: ToolSet, toolInstructions: string) {
+export function getAgentToolSet(chatModel: ModelInterface, tools: ToolSet, toolInstructions: string, meter?: Meter) {
   // the expert, a calculator or re-reading results is no reason for an agent: it needs tools that bring in data
   const helpers = new Set(['ask_expert', 'calculate', 'read_tool_result'])
   const working = Object.keys(tools).filter((name) => !helpers.has(name))
@@ -280,7 +282,7 @@ delegate_task hands bulky, self-contained work (many files or searches) to an ag
           context: z.string().optional().describe('Anything else the agent needs: paths, names, data, constraints'),
         }),
         execute: (input: { task: string; context?: string }, options?: { abortSignal?: AbortSignal }) =>
-          runAgent(chatModel, tools, toolInstructions, input, options?.abortSignal),
+          runAgent(chatModel, tools, toolInstructions, input, options?.abortSignal, { meter }),
         toModelOutput: ({ output }) => {
           const result = output as AgentResult | undefined
           return result?.error

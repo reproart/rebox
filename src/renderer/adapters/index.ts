@@ -10,6 +10,7 @@ import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import * as settingActions from '@/stores/settingActions'
 import { settingsStore } from '@/stores/settingsStore'
+import { type Meter, metered } from '@/packages/spending'
 import { apiRequest } from '@/utils/request'
 import { RendererSentryAdapter } from './sentry'
 
@@ -123,10 +124,12 @@ export async function createModelDependencies(): Promise<ModelDependencies> {
 
 export async function createModel(
   settings: SessionSettings,
-  dependencies?: ModelDependencies
+  dependencies?: ModelDependencies,
+  /** whom its calls are counted to; unset: the app's own small calls */
+  meter?: Meter
 ): Promise<ModelInterface> {
   const globalSettings = settingsStore.getState().getSettings()
   const configs = await platform.getConfig()
   const modelDependencies = dependencies ?? (await createModelDependencies())
-  return getModel(settings, globalSettings, configs, modelDependencies)
+  return getModel(settings, globalSettings, configs, metered(modelDependencies, settings, meter))
 }

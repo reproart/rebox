@@ -43,6 +43,7 @@ import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
 import { appRecallDeps, findRecall } from '@/packages/recall'
+import { AnswerMeter } from '@/packages/spending'
 import { keepRequest } from '@/packages/request-snapshots'
 import { estimateTokensFromMessages } from '@/packages/token'
 import platform from '@/platform'
@@ -178,10 +179,12 @@ export async function orchestrateGeneration(
   let toolsSent = false
   // the message this answer is for (set once the history is known); the Telegram bridge reads it when the answer ends
   let answeredUserMessage: Message | undefined
+  // counts the steps of this answer and of all that works for it
+  const meter = new AnswerMeter(sessionId, settings, session, answered?.scheduled ? 'task' : 'answer')
 
   try {
     const dependencies = await createModelDependencies()
-    const model = await createModel(settings, dependencies)
+    const model = await createModel(settings, dependencies, meter)
     const { knowledgeBases, zimBooks, webBrowsing } = resourcesForCall(copilotCall, {
       knowledgeBases: uiStore.getState().sessionKnowledgeBaseMap[sessionId],
       zimBooks: uiStore.getState().sessionZimMap[sessionId],
@@ -239,7 +242,7 @@ export async function orchestrateGeneration(
       !model.isSupportVision() &&
       promptMsgs.some((m) => m.contentParts.some((c) => c.type === 'image' && !c.ocrResult))
     ) {
-      const ocrResult = getOCRModel(globalSettings, configs, dependencies)
+      const ocrResult = getOCRModel(globalSettings, configs, dependencies, sessionId)
       if (!ocrResult) {
         throw ChatboxAIAPIError.fromCodeName('model_not_support_image_2', 'model_not_support_image_2')
       }
@@ -377,6 +380,7 @@ export async function orchestrateGeneration(
         answeredUserMessage?.telegram?.restricted === true ||
         answeredUserMessage?.scheduled?.restricted === true ||
         answeredUserMessage?.api?.restricted === true,
+      meter,
     })
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
@@ -649,7 +653,8 @@ export async function orchestrateGeneration(
           agentInstructions,
           messagesForPrompt,
           draft.text,
-          controller.signal
+          controller.signal,
+          meter
         )) {
           last = r
           show([...draftParts, passPart('call', r)])
@@ -721,6 +726,8 @@ export async function orchestrateGeneration(
       status: [],
       finishReason: processorState.finishReason,
       usage: processorState.usage,
+      // a stream that was stopped ends without an error
+      cost: meter.finish(controller.signal.aborted),
     }
     // a number of an earlier answer's source is kept with what it means
     targetMsg = { ...targetMsg, sources: sources?.takenBy(targetMsg) }
@@ -736,6 +743,7 @@ export async function orchestrateGeneration(
         generating: false,
         cancel: undefined,
         status: [],
+        cost: meter.finish(true),
       }
       await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
       notifyReplyDone({ sessionId, userMessage: answeredUserMessage, message: targetMsg, status: 'aborted' })
@@ -754,7 +762,10 @@ export async function orchestrateGeneration(
       return orchestrateGeneration(sessionId, originalTargetMsg, { ...options, toolsUnsupportedRetry: true })
     }
 
-    targetMsg = handleGenerationError(err, targetMsg, settings)
+    targetMsg = {
+      ...handleGenerationError(err, targetMsg, settings),
+      cost: meter.finish(getMessageText(targetMsg).length > 0),
+    }
     await persistStreamingMessage(sessionId, targetMsg, { refreshCounting: true })
     notifyReplyDone({ sessionId, userMessage: answeredUserMessage, message: targetMsg, status: 'error' })
   }

@@ -32,6 +32,7 @@ import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-resul
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getWebOfferToolSet } from '@/packages/model-calls/toolsets/web-offer'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
+import type { Meter } from '@/packages/spending'
 import { canReadPages } from '@/packages/web-search'
 import platform from '@/platform'
 import * as settingActions from '@/stores/settingActions'
@@ -101,6 +102,8 @@ export interface BuildToolsOptions {
    * come from Telegram, which nobody watches at the computer.
    */
   readOnlyTools?: boolean
+  /** whom the agent's and the expert's work is counted to */
+  meter?: Meter
 }
 
 export interface BuildToolsResult {
@@ -164,6 +167,7 @@ export async function buildToolsForSession(
     pictures: picturesAccess,
     mqtt: mqttAccess,
     readOnlyTools,
+    meter,
   } = options
 
   const hasInlineFileOrLink = messages.some(
@@ -249,7 +253,7 @@ export async function buildToolsForSession(
         : null
   const skillsToolSet = toolsOk && skills?.length ? getSkillsToolSet(skills, scriptRunners, skillsSource) : null
 
-  const expertToolSet = getExpertToolSet(model)
+  const expertToolSet = getExpertToolSet(model, meter)
 
   let instructions = ''
   if (chatHistoryToolSet?.description) {
@@ -414,7 +418,7 @@ export async function buildToolsForSession(
   for (const set of [artifactsToolSet, helpToolSet, tasksToolSet, reactionsToolSet, picturesToolSet, mqttToolSet]) {
     if (set) agentInstructions = agentInstructions.replace(set.description, '')
   }
-  const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions)
+  const agentToolSet = getAgentToolSet(model, agentTools, agentInstructions, meter)
   if (agentToolSet) {
     instructions += agentToolSet.description
     tools = { ...tools, ...agentToolSet.tools }
