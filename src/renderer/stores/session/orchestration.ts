@@ -1,3 +1,4 @@
+import { groupsRead, unmediated, usesToolsOnDemand } from '@shared/tools-on-demand'
 import { switchedOff, toolServers } from '@shared/tool-servers'
 import { currentChapterNumber, getHiddenHistory, memoryParts, otherChapters, searchParts } from '@shared/chat-history'
 import { buildContext } from '@shared/context'
@@ -11,7 +12,14 @@ import { summarizeRequest } from '@shared/request-summary'
 import { SECOND_PASS_TOOL } from '@shared/second-pass'
 import { mergeSkills } from '@shared/skills'
 import { TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
-import { type Message, type MessageContentParts, type MessageToolCallPart, ModelProviderEnum } from '@shared/types'
+import {
+  type Message,
+  type MessageContentParts,
+  type MessageToolCallPart,
+  ModelProviderEnum,
+  ModelProviderType,
+  type Settings,
+} from '@shared/types'
 import { cancelUnfinishedToolCalls, getMessageText, sequenceMessages } from '@shared/utils/message'
 import type { ToolSet } from 'ai'
 import { t } from 'i18next'
@@ -43,6 +51,8 @@ import { composeVisualHints } from '@/packages/model-calls/visual-hints'
 import { applyUserPrompt, composeWorkingRules } from '@/packages/model-calls/working-rules'
 import { folderNotesAccess, notesProtocolFor } from '@/packages/notes-folder'
 import { appRecallDeps, findRecall } from '@/packages/recall'
+import { resolver } from '@/packages/model-calls/toolsets/on-demand'
+import { isOwnComputer } from '@/packages/spending/billing'
 import { AnswerMeter } from '@/packages/spending'
 import { keepRequest } from '@/packages/request-snapshots'
 import { estimateTokensFromMessages } from '@/packages/token'
@@ -133,6 +143,17 @@ async function refreshSessionAttachmentStatuses(messages: Message[]): Promise<Me
     return { ...message, files }
   })
 }
+
+/** A call through call_tool as a call of the tool itself */
+function asMeant(chunk: ModelStreamPart<ToolSet>, resolve: (name: string) => string | undefined) {
+  if (chunk.type !== 'tool-call') return chunk
+  const { args, ...meant } = unmediated(chunk.toolName, chunk.input, resolve)
+  return { ...chunk, ...meant, input: args } as ModelStreamPart<ToolSet>
+}
+
+const isGemini = (provider: string | undefined, settings: Settings) =>
+  provider === ModelProviderEnum.Gemini ||
+  settings.customProviders?.some((p) => p.id === provider && p.type === ModelProviderType.Gemini) === true
 
 export async function orchestrateGeneration(
   sessionId: string,
@@ -270,123 +291,140 @@ export async function orchestrateGeneration(
 
     // a picture in a tool's result goes as a picture only where the provider takes it and the model sees it
     const toolMedia: 'media' | 'note' = model.isSupportVision() && model.isSupportToolResultMedia?.() ? 'media' : 'note'
-    const { tools, instructions, agentTools, agentInstructions, sources } = await buildToolsForSession(model, {
-      webBrowsing,
-      // under the answer to a message typed in the window (see shared/web-offer.ts)
-      offerWebSearch:
-        !answeredUserMessage?.telegram &&
-        !answeredUserMessage?.scheduled &&
-        !answeredUserMessage?.api &&
-        copilotCall?.profile?.webBrowsing === undefined,
-      knowledgeBases,
-      zimBooks,
-      book: session.book,
-      messages: promptMsgs,
-      history: {
-        // the numbers the model sees (#1, #2…) are those of the chapter: the carried exchanges are not part of it
+    const toolsOnDemand =
+      model.isSupportToolUse() &&
+      usesToolsOnDemand({
+        chat: settings.toolsOnDemand,
+        app: globalSettings.mcp?.toolsOnDemand,
+        provider: settings.provider,
+        ownComputer: isOwnComputer(settings.provider ?? ''),
         messages: messages.slice(0, targetMsgIx),
-        compactionPoints: session.compactionPoints,
-        contextMessages: promptMsgs,
-        sessionId: session.id,
-        // the other chapters of this chat are outside the context, and can be searched
-        chapters: otherChapters(session, promptMsgs),
-        currentChapter: (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined,
-      },
-      // a copilot's profile may set both for its chats
-      chatMemory: untrustedEvent ? 'chat' : (settings.chatMemory ?? globalSettings.chatMemory ?? 'chat'),
-      mcpServers: settings.mcpServers,
-      toolMedia,
-      // the copilot's skills: the chat's own, and those of a copilot called for this message
-      skills: mergeSkills(session.skills, copilotCall?.skills),
-      // the user's notes, when they allowed the model to search them
-      notes: globalSettings.notesForModel === true && !untrustedEvent ? getNotes : undefined,
-      // ...and the files of the notes folder, when one is chosen; it may change them only for a message someone watches
-      folderNotes:
-        globalSettings.notesForModel === true && !untrustedEvent
-          ? folderNotesAccess(
-              !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api
-            )
+      })
+    const callForm = toolsOnDemand && isGemini(settings.provider, globalSettings) ? 'text' : toolsOnDemand
+    const { tools, toolNames, instructions, agentTools, agentInstructions, sources } = await buildToolsForSession(
+      model,
+      {
+        webBrowsing,
+        // under the answer to a message typed in the window (see shared/web-offer.ts)
+        offerWebSearch:
+          !answeredUserMessage?.telegram &&
+          !answeredUserMessage?.scheduled &&
+          !answeredUserMessage?.api &&
+          copilotCall?.profile?.webBrowsing === undefined,
+        knowledgeBases,
+        zimBooks,
+        book: session.book,
+        messages: promptMsgs,
+        history: {
+          // the numbers the model sees (#1, #2…) are those of the chapter: the carried exchanges are not part of it
+          messages: messages.slice(0, targetMsgIx),
+          compactionPoints: session.compactionPoints,
+          contextMessages: promptMsgs,
+          sessionId: session.id,
+          // the other chapters of this chat are outside the context, and can be searched
+          chapters: otherChapters(session, promptMsgs),
+          currentChapter: (session.threads?.length ?? 0) > 0 ? currentChapterNumber(session) : undefined,
+        },
+        // a copilot's profile may set both for its chats
+        chatMemory: untrustedEvent ? 'chat' : (settings.chatMemory ?? globalSettings.chatMemory ?? 'chat'),
+        mcpServers: settings.mcpServers,
+        toolMedia,
+        // the copilot's skills: the chat's own, and those of a copilot called for this message
+        skills: mergeSkills(session.skills, copilotCall?.skills),
+        // the user's notes, when they allowed the model to search them
+        notes: globalSettings.notesForModel === true && !untrustedEvent ? getNotes : undefined,
+        // ...and the files of the notes folder, when one is chosen; it may change them only for a message someone watches
+        folderNotes:
+          globalSettings.notesForModel === true && !untrustedEvent
+            ? folderNotesAccess(
+                !answeredUserMessage?.telegram && !answeredUserMessage?.scheduled && !answeredUserMessage?.api
+              )
+            : undefined,
+        // ...or, when asked for, the shared-notes protocol over the notes folder (for a model trained on it)
+        notesProtocol: untrustedEvent ? undefined : notesProtocolFor(globalSettings),
+        // Core: artifacts, shown in a panel (nobody sees one in Telegram)
+        artifacts:
+          coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
+            ? artifactsAccessFor(session.id)
+            : undefined,
+        // Core: the manual of the app, for any message
+        appHelp: coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers)
+          ? { search: (query) => helpForModel(query), contents: contentsFor }
           : undefined,
-      // ...or, when asked for, the shared-notes protocol over the notes folder (for a model trained on it)
-      notesProtocol: untrustedEvent ? undefined : notesProtocolFor(globalSettings),
-      // Core: artifacts, shown in a panel (nobody sees one in Telegram)
-      artifacts:
-        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) && !answeredUserMessage?.telegram
-          ? artifactsAccessFor(session.id)
-          : undefined,
-      // Core: the manual of the app, for any message
-      appHelp: coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers)
-        ? { search: (query) => helpForModel(query), contents: contentsFor }
-        : undefined,
-      // Core: maps of long documents (files of the shared folders, written only where the user allowed changes; and the
-      // attachments of this chat, kept in the chat), none written for a message that nobody watches
-      docMaps: untrustedEvent
-        ? undefined
-        : docMapAccessFor({
-            enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
-            chatServers: settings.mcpServers,
-            folders: globalSettings.mcp?.fileAccess?.folders,
-            allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
-            restricted: !!(answeredUserMessage?.telegram || answeredUserMessage?.scheduled || answeredUserMessage?.api),
-            desktop: platform.type === 'desktop',
-            sessionId: session.id,
-            messages,
-          }),
-      // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
-      tasks:
-        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
-        !answeredUserMessage?.telegram &&
-        !answeredUserMessage?.scheduled &&
-        !answeredUserMessage?.api
-          ? tasksAccess()
-          : undefined,
-      // Core: reactions to events, on the same terms (and only on the desktop, where the main process runs them)
-      reactions:
-        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
-        platform.type === 'desktop' &&
-        !answeredUserMessage?.telegram &&
-        !answeredUserMessage?.scheduled &&
-        !answeredUserMessage?.api
-          ? reactionsAccess()
-          : undefined,
-      // Core: pictures by the user's picture model, for their yes (each costs money): only where they are there to give it
-      pictures:
-        coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
-        !answeredUserMessage?.telegram &&
-        !answeredUserMessage?.scheduled &&
-        !answeredUserMessage?.api
-          ? picturesAccessFor(session.id, [
-              ...(session.threads ?? []).flatMap((thread) => thread.messages),
-              ...messages.slice(0, targetMsgIx),
-            ])
-          : undefined,
-      // MQTT: while connected and some topic is allowed; never for a reaction (its scripts publish); from Telegram, a
-      // task or the API without the topics that need the user's yes (nobody is there to give it)
-      mqtt:
-        platform.type === 'desktop' && mqttToolsAvailable() && !answeredUserMessage?.scheduled?.event
-          ? mqttAccess(
-              answeredUserMessage?.telegram
-                ? 'telegram'
-                : answeredUserMessage?.scheduled
-                  ? 'task'
-                  : answeredUserMessage?.api
-                    ? 'api'
-                    : 'chat',
-              session.id
-            )
-          : undefined,
-      skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
-      readOnlyTools:
-        answeredUserMessage?.telegram?.restricted === true ||
-        answeredUserMessage?.scheduled?.restricted === true ||
-        answeredUserMessage?.api?.restricted === true,
-      meter,
-    })
+        // Core: maps of long documents (files of the shared folders, written only where the user allowed changes; and the
+        // attachments of this chat, kept in the chat), none written for a message that nobody watches
+        docMaps: untrustedEvent
+          ? undefined
+          : docMapAccessFor({
+              enabledBuiltinServers: globalSettings.mcp?.enabledBuiltinServers,
+              chatServers: settings.mcpServers,
+              folders: globalSettings.mcp?.fileAccess?.folders,
+              allowWrite: globalSettings.mcp?.fileAccess?.allowWrite,
+              restricted: !!(
+                answeredUserMessage?.telegram ||
+                answeredUserMessage?.scheduled ||
+                answeredUserMessage?.api
+              ),
+              desktop: platform.type === 'desktop',
+              sessionId: session.id,
+              messages,
+            }),
+        // Core: tasks that the model makes need the user's yes, and not from a message that no one is there to watch
+        tasks:
+          coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+          !answeredUserMessage?.telegram &&
+          !answeredUserMessage?.scheduled &&
+          !answeredUserMessage?.api
+            ? tasksAccess()
+            : undefined,
+        // Core: reactions to events, on the same terms (and only on the desktop, where the main process runs them)
+        reactions:
+          coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+          platform.type === 'desktop' &&
+          !answeredUserMessage?.telegram &&
+          !answeredUserMessage?.scheduled &&
+          !answeredUserMessage?.api
+            ? reactionsAccess()
+            : undefined,
+        // Core: pictures by the user's picture model, for their yes (each costs money): only where they are there to give it
+        pictures:
+          coreEnabled(globalSettings.mcp?.enabledBuiltinServers, settings.mcpServers) &&
+          !answeredUserMessage?.telegram &&
+          !answeredUserMessage?.scheduled &&
+          !answeredUserMessage?.api
+            ? picturesAccessFor(session.id, [
+                ...(session.threads ?? []).flatMap((thread) => thread.messages),
+                ...messages.slice(0, targetMsgIx),
+              ])
+            : undefined,
+        // MQTT: while connected and some topic is allowed; never for a reaction (its scripts publish); from Telegram, a
+        // task or the API without the topics that need the user's yes (nobody is there to give it)
+        mqtt:
+          platform.type === 'desktop' && mqttToolsAvailable() && !answeredUserMessage?.scheduled?.event
+            ? mqttAccess(
+                answeredUserMessage?.telegram
+                  ? 'telegram'
+                  : answeredUserMessage?.scheduled
+                    ? 'task'
+                    : answeredUserMessage?.api
+                      ? 'api'
+                      : 'chat',
+                session.id
+              )
+            : undefined,
+        skillsSource: copilotCall?.name ?? (session.copilotId ? session.name : undefined),
+        readOnlyTools:
+          answeredUserMessage?.telegram?.restricted === true ||
+          answeredUserMessage?.scheduled?.restricted === true ||
+          answeredUserMessage?.api?.restricted === true,
+        onDemand: toolsOnDemand ? { read: groupsRead(promptMsgs), argumentsAsText: callForm === 'text' } : undefined,
+        meter,
+      }
+    )
 
     // Everything that changes between requests goes into the tail (see tail-context.ts),
     // so the system prompt and history stay byte-identical and the prompt cache holds.
     const { toolResults } = toolHistory
-    const toolNames = Object.keys(tools)
     const servers = toolServers(toolNames)
     const workingRules = globalSettings.workingRules !== false ? composeWorkingRules(toolNames) : ''
     // not for a Telegram reply: tables render there, diagrams and pictures from the app's own scheme do not
@@ -457,6 +495,7 @@ export async function orchestrateGeneration(
       toolMedia,
       preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
       toolResults,
+      toolsOnDemand: callForm,
     })
 
     // what really goes to the model, for the debug endpoint of the local API (nothing is built unless it is on)
@@ -514,6 +553,7 @@ export async function orchestrateGeneration(
         recall: answeredUserMessage?.recall ? recallMark(allowedHits(answeredUserMessage.recall.hits, access)) : [],
         toolCount: toolNames.length,
         servers,
+        onDemand: toolsOnDemand,
         webSearch: webBrowsing,
         tokens: {
           text: conversationTokens,
@@ -555,8 +595,11 @@ export async function orchestrateGeneration(
       },
     }
 
+    const resolveTool = resolver(toolNames)
     const consume = async (parts: AsyncGenerator<ModelStreamPart<ToolSet>>) => {
-      for await (const chunk of parts) {
+      for await (const sent of parts) {
+        // the chat keeps the tool that was meant, not the one that called it
+        const chunk = toolsOnDemand ? asMeant(sent, resolveTool) : sent
         const result = await processStreamChunk(chunk, processorState, streamCallbacks)
         processorState = result.state
 
@@ -613,6 +656,7 @@ export async function orchestrateGeneration(
         modelSupportVision: model.isSupportVision(),
         toolMedia,
         preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
+        toolsOnDemand: callForm,
       })
       processorState = {
         ...processorState,
@@ -685,6 +729,7 @@ export async function orchestrateGeneration(
           modelSupportVision: model.isSupportVision(),
           toolMedia,
           preserveReasoning: settings.provider === ModelProviderEnum.DeepSeek,
+          toolsOnDemand: callForm,
         })
         await consume(
           model.chatStream([...coreMessages, ...continuation], chatOptions) as AsyncGenerator<ModelStreamPart<ToolSet>>

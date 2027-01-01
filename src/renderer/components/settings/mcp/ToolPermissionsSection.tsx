@@ -107,6 +107,21 @@ export const ToolPermissionsSection: FC = () => {
         }}
       />
 
+      <Switch
+        label={t('Descriptions of tools on request')}
+        description={t(
+          'For strong models. The model gets a short list of the connected tools and reads what they take when it needs them. Switching tools on and off then leaves the cache of the provider alone, and the model has less to attend to. It costs one more step at the first use. For new chats; not for models on your own computer. A chat can be changed in its settings.'
+        )}
+        checked={mcp.toolsOnDemand === true}
+        onChange={(e) => {
+          const on = e.currentTarget.checked
+          setSettings((draft) => {
+            draft.mcp.toolsOnDemand = on
+          })
+        }}
+        data-testid="tools-on-demand"
+      />
+
       <div>
         <Text size="sm" mb={6}>
           {t('Always allowed tools')}

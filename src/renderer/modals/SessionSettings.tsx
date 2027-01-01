@@ -51,6 +51,8 @@ import { StorageKeyGenerator } from '@/storage/StoreStorage'
 import { updateSession } from '@/stores/chatStore'
 import { threadNameAfterRename } from '@/utils/session-utils'
 import { getSessionMeta, mergeSettings } from '@/stores/sessionHelpers'
+import { usesToolsOnDemand } from '@shared/tools-on-demand'
+import { isOwnComputer } from '@/packages/spending/billing'
 import { settingsStore, useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
 import { getMessageText } from '../../shared/utils/message'
@@ -266,6 +268,7 @@ const SessionSettingsModal = NiceModal.create(
                 {isChatSession(session) && (
                   <ChatConfig
                     settings={editingData.settings}
+                    messages={editingData.messages}
                     onSettingsChange={(d) =>
                       setEditingData((_data) => {
                         if (_data) {
@@ -753,13 +756,26 @@ function GoogleProviderConfig({
 
 export function ChatConfig({
   settings,
+  messages = [],
   onSettingsChange,
 }: {
   settings: Session['settings']
+  /** of the chat: how its last answer was made */
+  messages?: Session['messages']
   onSettingsChange: (data: Session['settings']) => void
 }) {
   const { t } = useTranslation()
   const globalSettingsStream = useSettingsStore((s) => s.stream)
+  const appOnDemand = useSettingsStore((s) => s.mcp.toolsOnDemand)
+  const defaultProvider = useSettingsStore((s) => s.defaultChatModel?.provider)
+  const provider = settings?.provider ?? defaultProvider
+  const onDemand = usesToolsOnDemand({
+    chat: settings?.toolsOnDemand,
+    app: appOnDemand,
+    provider,
+    ownComputer: isOwnComputer(provider ?? ''),
+    messages,
+  })
 
   return (
     <Stack gap="md">
@@ -855,6 +871,25 @@ export function ChatConfig({
           </Flex>
         </Stack>
       )}
+
+      <Stack gap={2} py="xs">
+        <Flex align="center" justify="space-between" gap="xs">
+          <Text size="sm" fw="600">
+            {t('Tool descriptions on request')}
+          </Text>
+          <Switch
+            checked={onDemand}
+            onChange={(v) => onSettingsChange({ toolsOnDemand: v.target.checked })}
+            aria-label={t('Tool descriptions on request') ?? undefined}
+            data-testid="chat-tools-on-demand"
+          />
+        </Flex>
+        {messages.some((m) => m.role === 'assistant') && (
+          <Text size="xs" c="chatbox-tertiary">
+            {t('In a chat with answers a change makes the provider read it anew once.')}
+          </Text>
+        )}
+      </Stack>
 
       {settings?.provider === ModelProviderEnum.Claude && (
         <ClaudeProviderConfig settings={settings} onSettingsChange={onSettingsChange} />

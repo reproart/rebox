@@ -2075,5 +2075,10 @@
   "Input": "Вход",
   "Output": "Выход",
   "Empty: the price of the catalogue.": "Пусто: цена из каталога.",
-  "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.": "В каталоге нет цены этой модели. Укажите вход и выход, и под ответами появится стоимость."
+  "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.": "В каталоге нет цены этой модели. Укажите вход и выход, и под ответами появится стоимость.",
+  "Read what tools take": "Читаю параметры инструментов",
+  "Descriptions of tools on request": "Описания инструментов по запросу",
+  "For strong models. The model gets a short list of the connected tools and reads what they take when it needs them. Switching tools on and off then leaves the cache of the provider alone, and the model has less to attend to. It costs one more step at the first use. For new chats; not for models on your own computer. A chat can be changed in its settings.": "Для сильных моделей. Модель получает короткий список подключённых инструментов и читает их параметры, когда они понадобятся. Тогда включение и выключение инструментов не сбивает кэш провайдера, а внимание модели не расходуется на лишнее. Цена: один лишний шаг при первом обращении. Действует для новых чатов и не для моделей на вашем компьютере. Отдельный чат можно переключить в его настройках.",
+  "Tool descriptions on request": "Описания инструментов по запросу",
+  "In a chat with answers a change makes the provider read it anew once.": "В чате с ответами смена режима один раз заставит провайдера прочитать его заново."
 }

@@ -31,6 +31,7 @@ import { getTasksToolSet, TASK_TOOLS, type TasksAccess } from '@/packages/model-
 import { addToolResultReading } from '@/packages/model-calls/toolsets/tool-results'
 import { getToolSetDescription, parseLinkTool, webSearchTool } from '@/packages/model-calls/toolsets/web-search'
 import { getWebOfferToolSet } from '@/packages/model-calls/toolsets/web-offer'
+import { putOnDemand } from '@/packages/model-calls/toolsets/on-demand'
 import { getZimToolSet, type SessionZimBook } from '@/packages/model-calls/toolsets/zim'
 import type { Meter } from '@/packages/spending'
 import { canReadPages } from '@/packages/web-search'
@@ -102,12 +103,16 @@ export interface BuildToolsOptions {
    * come from Telegram, which nobody watches at the computer.
    */
   readOnlyTools?: boolean
+  /** the descriptions come on request (see shared/tools-on-demand.ts); unset: all tools are declared */
+  onDemand?: { read: Set<string>; argumentsAsText?: boolean }
   /** whom the agent's and the expert's work is counted to */
   meter?: Meter
 }
 
 export interface BuildToolsResult {
   tools: ToolSet
+  /** the tools the model can use, declared or behind call_tool */
+  toolNames: string[]
   instructions: string
   /** What a sub-agent gets: the same tools without the ones that need the conversation or an agent */
   agentTools: ToolSet
@@ -167,6 +172,7 @@ export async function buildToolsForSession(
     pictures: picturesAccess,
     mqtt: mqttAccess,
     readOnlyTools,
+    onDemand,
     meter,
   } = options
 
@@ -383,7 +389,8 @@ export async function buildToolsForSession(
   }
 
   // A code tool for exact calculations, unless the Files server's run_script is already here
-  if (model.isSupportToolUse() && !Object.keys(tools).some((name) => name.endsWith('run_script'))) {
+  // (on request it is always declared: what is declared must not change with the Files server)
+  if (model.isSupportToolUse() && (onDemand || !Object.keys(tools).some((name) => name.endsWith('run_script')))) {
     const calculateToolSet = getCalculateToolSet()
     if (calculateToolSet) {
       instructions += calculateToolSet.description
@@ -394,7 +401,7 @@ export async function buildToolsForSession(
   // Very large results reach the model cut; read_tool_result reads any saved result in full.
   // Only when some tool can bring one (arithmetic alone does not), or the chat has one from a tool that is off now.
   const saved = history?.messages ?? messages
-  if (model.isSupportToolUse() && (hasLongResultTools(Object.keys(tools)) || hasLongToolResults(saved))) {
+  if (model.isSupportToolUse() && (onDemand || hasLongResultTools(Object.keys(tools)) || hasLongToolResults(saved))) {
     const reading = addToolResultReading(tools, saved)
     tools = reading.tools
     instructions += reading.description
@@ -424,5 +431,12 @@ export async function buildToolsForSession(
     tools = { ...tools, ...agentToolSet.tools }
   }
 
-  return { tools, instructions, agentTools, agentInstructions, ...(kbToolSet ? { sources } : {}) }
+  const toolNames = Object.keys(tools)
+  if (onDemand && toolsOk) {
+    const put = await putOnDemand(tools, onDemand)
+    tools = put.tools
+    instructions += put.list
+  }
+
+  return { tools, toolNames, instructions, agentTools, agentInstructions, ...(kbToolSet ? { sources } : {}) }
 }

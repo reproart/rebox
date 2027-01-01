@@ -65,7 +65,7 @@ describe('tool results in history', () => {
       }
     )
     const first = toolOutputs(out)[0]
-    expect(first.type).toBe('json')
+    expect(first.type).toBe('text')
     expect(String(first.value)).toContain('Report style')
   })
 
@@ -150,5 +150,56 @@ describe('the second pass card in history', () => {
     expect(sent).not.toContain('REPORT')
     expect(sent).not.toContain('DRAFT')
     expect(out.some((m) => m.role === 'tool')).toBe(false)
+  })
+
+  it('sends a call in the form of call_tool when the descriptions come on request, and its result under that name', async () => {
+    const message = {
+      id: 'a',
+      role: 'assistant',
+      contentParts: [
+        {
+          type: 'tool-call',
+          state: 'result',
+          toolCallId: 'c',
+          toolName: 'web_search',
+          args: { query: 'q' },
+          result: 'found',
+        },
+        {
+          type: 'tool-call',
+          state: 'result',
+          toolCallId: 'd',
+          toolName: 'calculate',
+          args: { code: '1' },
+          result: '1',
+        },
+      ],
+    } as unknown as Message
+    const sent = await convertToModelMessages([message], { modelSupportVision: false, toolsOnDemand: true })
+    expect(sent).toMatchObject([
+      { content: [{ toolName: 'call_tool', input: { name: 'web_search', arguments: { query: 'q' } } }] },
+      { content: [{ toolName: 'call_tool', output: { type: 'text', value: 'found' } }] },
+      { content: [{ toolName: 'calculate', input: { code: '1' } }] },
+      { content: [{ toolName: 'calculate' }] },
+    ])
+  })
+
+  it('gives a result later in the form it had in its own turn', async () => {
+    const later = async (toolName: string, result: unknown) => {
+      const message = {
+        id: 'a',
+        role: 'assistant',
+        contentParts: [{ type: 'tool-call', state: 'result', toolCallId: 'c', toolName, args: {}, result }],
+      } as unknown as Message
+      return toolOutputs(await convertToModelMessages([message], { modelSupportVision: false }))[0]
+    }
+    expect(await later('delegate_task', { report: 'done' })).toEqual({ type: 'text', value: 'done' })
+    expect(await later('delegate_task', { error: 'no' })).toEqual({ type: 'error-text', value: 'no' })
+    expect(await later('mcp__x__y', { isError: true, content: [{ type: 'text', text: 'no' }] })).toEqual({
+      type: 'content',
+      value: [{ type: 'text', text: 'no' }],
+    })
+    // a tool of the app that happens to have a content of its own
+    expect(await later('artifact_read', { content: ['a'] })).toEqual({ type: 'json', value: { content: ['a'] } })
   })
 })

@@ -85,6 +85,7 @@ export async function processStreamChunk(
         toolCallId: chunk.toolCallId,
         toolName: chunk.toolName,
         args,
+        ...('calledAs' in chunk && typeof chunk.calledAs === 'string' ? { calledAs: chunk.calledAs } : {}),
       }
       contentParts.push(toolCallPart)
       break

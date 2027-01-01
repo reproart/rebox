@@ -33,6 +33,7 @@ export interface RequestSetup {
       enabledBuiltinServers?: string[]
       servers?: { id: string; enabled?: boolean }[]
       fileAccess?: { folders?: string[]; allowWrite?: boolean }
+      toolsOnDemand?: boolean
     }
     notesForModel?: boolean
     notesProtocol?: boolean
@@ -68,6 +69,7 @@ export function requestSetupKey({ settings, ...setup }: RequestSetup): string {
     settings.injectDefaultMetadata !== false,
     settings.toolResultsInHistory === 'always',
     settings.picturesInChat !== false,
+    settings.mcp?.toolsOnDemand === true,
   ])
   // short, because it is kept with every answer (FNV-1a)
   let hash = 0x811c9dc5

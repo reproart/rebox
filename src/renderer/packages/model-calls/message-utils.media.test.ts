@@ -76,6 +76,7 @@ describe('a saved tool result with a picture, in the history sent to the model',
     const messages = chat()
     ;(messages[1].contentParts?.[0] as { result: unknown }).result = { content: [{ type: 'text', text: 'plain' }] }
     const out = toolOutput(await convertToModelMessages(messages, { modelSupportVision: true }))
-    expect(out).toEqual({ type: 'json', value: { content: [{ type: 'text', text: 'plain' }] } })
+    // as it went in its own turn (the MCP client's own form): the provider's cache holds only then
+    expect(out).toEqual({ type: 'content', value: [{ type: 'text', text: 'plain' }] })
   })
 })

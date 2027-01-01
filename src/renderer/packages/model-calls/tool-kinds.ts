@@ -6,6 +6,8 @@
 const HELPER_TOOLS = new Set([
   'calculate',
   'read_tool_result',
+  // what the tools on request take (see shared/tools-on-demand.ts)
+  'tool_help',
   'search_chat_history',
   'read_chat_history',
   'search_other_chats',

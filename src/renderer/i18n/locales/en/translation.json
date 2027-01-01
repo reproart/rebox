@@ -2075,5 +2075,10 @@
   "Input": "Input",
   "Output": "Output",
   "Empty: the price of the catalogue.": "Empty: the price of the catalogue.",
-  "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.": "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost."
+  "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.": "The catalogue has no price for this model. Give the input and the output, and the answers will show what they cost.",
+  "Read what tools take": "Read what tools take",
+  "Descriptions of tools on request": "Descriptions of tools on request",
+  "For strong models. The model gets a short list of the connected tools and reads what they take when it needs them. Switching tools on and off then leaves the cache of the provider alone, and the model has less to attend to. It costs one more step at the first use. For new chats; not for models on your own computer. A chat can be changed in its settings.": "For strong models. The model gets a short list of the connected tools and reads what they take when it needs them. Switching tools on and off then leaves the cache of the provider alone, and the model has less to attend to. It costs one more step at the first use. For new chats; not for models on your own computer. A chat can be changed in its settings.",
+  "Tool descriptions on request": "Tool descriptions on request",
+  "In a chat with answers a change makes the provider read it anew once.": "In a chat with answers a change makes the provider read it anew once."
 }

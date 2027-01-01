@@ -23,6 +23,7 @@ export function getToolName(toolName: string): string {
     ask_expert: t('Expert'),
     calculate: t('Calculate'),
     read_tool_result: t('Read tool result'),
+    tool_help: t('Read what tools take'),
     doc_map_read: t('Read document map'),
     doc_map_list: t('List document maps'),
     doc_map_write: t('Write document map'),

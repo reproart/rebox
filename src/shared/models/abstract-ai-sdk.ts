@@ -13,6 +13,7 @@ import {
   stepCountIs,
   streamText,
   type TextStreamPart,
+  type ToolCallRepairFunction,
   type ToolSet,
   type TypedToolCall,
   type TypedToolError,
@@ -29,6 +30,7 @@ import type {
   StreamTextResult,
 } from '../types'
 import type { ModelDependencies } from '../types/adapters'
+import { argumentsOf, CALL_TOOL } from '../tools-on-demand'
 import { openAIImageSize } from '../providers/definitions/image-models'
 import { ApiError, ChatboxAIAPIError, NetworkError } from './errors'
 import {
@@ -163,6 +165,19 @@ function replaceEffort(
   }
   return out
 }
+
+/**
+ * With the descriptions on request (see shared/tools-on-demand.ts) a model may call a tool from the list by its own name,
+ * as if it were declared: the call is meant, so it is put through.
+ */
+export const throughCallTool: ToolCallRepairFunction<ToolSet> = async ({ toolCall, tools }) =>
+  toolCall.toolName in tools || !(CALL_TOOL in tools)
+    ? null
+    : {
+        ...toolCall,
+        toolName: CALL_TOOL,
+        input: JSON.stringify({ name: toolCall.toolName, arguments: argumentsOf(toolCall.input) }),
+      }
 
 export default abstract class AbstractAISDKModel implements ModelInterface {
   public name = 'AI SDK Model'
@@ -440,6 +455,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       maxRetries: 0,
       // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
       onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
+      experimental_repairToolCall: throughCallTool,
     })
 
     const streamIterator = result.fullStream[Symbol.asyncIterator]()
@@ -865,6 +881,7 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       maxRetries: 0,
       // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
       onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
+      experimental_repairToolCall: throughCallTool,
     })
 
     const contentParts: MessageContentParts = []

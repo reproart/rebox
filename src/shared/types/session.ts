@@ -131,6 +131,8 @@ export const MessageToolCallPartSchema = z.object({
   toolName: z.string(),
   args: z.unknown(),
   result: z.unknown().optional(),
+  /** the shorter name the model gave to call_tool: its call goes back to it word for word (see shared/tools-on-demand.ts) */
+  calledAs: z.string().optional(),
 })
 
 export const MessageContentPartSchema = z.discriminatedUnion('type', [
@@ -296,6 +298,8 @@ export const RequestSummarySchema = z.object({
   tools: z.number(),
   /** the groups they are of: tool servers, the web, the knowledge base (see shared/tool-servers.ts) */
   servers: z.array(z.string()).optional(),
+  /** their descriptions came on request (see shared/tools-on-demand.ts): the chat goes on in the same way */
+  onDemand: z.boolean().optional(),
   webSearch: z.boolean(),
   /** `tail`: of standing and once, what stands at the end for one turn; the rest is the tools, in front */
   tokens: z.object({

@@ -28,7 +28,13 @@ export function findPriced(modelId: string, registry: ProviderModelRegistry | un
   return best
 }
 
-const ownComputer = new Set<string>([ModelProviderEnum.Ollama, ModelProviderEnum.LMStudio])
+const ownServers = new Set<string>([ModelProviderEnum.Ollama, ModelProviderEnum.LMStudio])
+
+/** The model runs on the user's own computer or network */
+export function isOwnComputer(provider: string): boolean {
+  const host = settingsStore.getState().providers?.[provider]?.apiHost
+  return ownServers.has(provider) || (!!host && isLocalHost(host))
+}
 
 /** What a step of this model costs at this moment, or why there is no price */
 export function billingFor(provider: string, modelId: string, at = Date.now()): Billing {
@@ -37,7 +43,7 @@ export function billingFor(provider: string, modelId: string, at = Date.now()): 
   if (set && isUsingOAuth(set, platform.type)) return { kind: 'subscription' }
   const own = set?.models?.find((m) => m.modelId === modelId)?.price
   const price = own ?? findPriced(modelId, getRegistrySync()[provider])?.price
-  if (!own && (ownComputer.has(provider) || (set?.apiHost && isLocalHost(set.apiHost)))) return { kind: 'free' }
+  if (!own && isOwnComputer(provider)) return { kind: 'free' }
   if (!price) return { kind: 'unknown' }
   if (price.input === 0 && price.output === 0) return { kind: 'free' }
   // the catalogue has DeepSeek's price outside the peak hours; in them it is double (see shared/deepseek-pricing.ts)

@@ -160,6 +160,8 @@ export const SessionSettingsSchema = GlobalSessionSettingsSchema.extend({
   // and the tool servers (by id) this chat uses; unset: as the app's settings say
   chatMemory: z.enum(['off', 'chat', 'all']).optional().catch(undefined),
   mcpServers: z.array(z.string()).optional().catch(undefined),
+  // the descriptions of the tools come on request in this chat; unset: as it began, or as the app's settings say
+  toolsOnDemand: z.boolean().optional().catch(undefined),
 })
 
 const UnifiedTokenUsageDetailSchema = z.object({
@@ -312,6 +314,8 @@ const MCPSettingsSchema = z.object({
   autoApproveAll: z.boolean().optional().catch(undefined),
   // Run tools the server marks as read-only (readOnlyHint) without asking. Default: true
   autoApproveReadOnly: z.boolean().optional().catch(undefined),
+  // Descriptions of the tools on request (see shared/tools-on-demand.ts), for new chats. Default: off
+  toolsOnDemand: z.boolean().optional().catch(undefined),
   // Max model steps (tool call rounds) per reply. Default: DEFAULT_MAX_TOOL_STEPS
   maxToolSteps: z.number().int().min(1).max(500).optional().catch(undefined),
   // Built-in Files server (see shared/mcp-files.ts): folders shared with the model; writes still ask for approval

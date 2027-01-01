@@ -265,7 +265,7 @@ export const mcpController = {
               try {
                 return await rawExecute?.(args, options)
               } catch (err) {
-                return err
+                return failedResult(err)
               }
             }
             const decision = await requestToolApproval({
@@ -284,7 +284,7 @@ export const mcpController = {
               return moveUndoToUi(await rawExecute?.(args, options))
             } catch (err) {
               // 返回而非抛出，否则会导致流程中断
-              return err
+              return failedResult(err)
             }
           },
         }
@@ -292,6 +292,14 @@ export const mcpController = {
     }
     return toolSet
   },
+}
+
+/** An error as a result of the tool: an Error itself goes to the model, and into the chat, as an empty object */
+export function failedResult(err: unknown) {
+  return {
+    isError: true,
+    content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }],
+  }
 }
 
 /**

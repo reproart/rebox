@@ -1,5 +1,6 @@
 import { isSecondPassPart } from '../second-pass'
 import { hasMedia, resultWithNotes } from '../tool-media'
+import { TOOL_HELP } from '../tools-on-demand'
 import { stripToolResultUi } from '../tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '../types'
 
@@ -33,14 +34,16 @@ export const NOT_CUT_TOOLS = new Set([
   'read_tool_result',
   'read_chat_history',
   'load_skill',
+  TOOL_HELP,
 ])
 
 /**
  * An agent's report and an expert's answer are already condensed, so they stay in later turns.
  * A loaded skill stays too: it is the instructions the model works by, and is short (see shared/skills.ts), and so
+ * do the parameters of tools (see shared/tools-on-demand.ts), which are read once for the whole chat, and so
  * does a document map (see shared/doc-maps.ts): notes that are the memory of a long read, kept short on purpose.
  */
-const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill', 'doc_map_read'])
+const CONDENSED_RESULT_TOOLS = new Set(['delegate_task', 'ask_expert', 'load_skill', 'doc_map_read', TOOL_HELP])
 
 /** Large results of earlier turns: 'current-turn' replaces them with a note, 'all' sends them */
 export type ToolResultsMode = 'all' | 'current-turn'

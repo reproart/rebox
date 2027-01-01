@@ -45,6 +45,16 @@ Two servers decide on their own: every **change to a file** and every **Shell co
 
 A very large result (a long log, a big file) reaches the model as its beginning and end with a note on what is hidden. The model reads or searches the rest with **read_tool_result** instead of running the tool again. Results from earlier turns are replaced with a short note that says how to get them back.
 
+## Descriptions on request
+
+A provider puts the descriptions of the tools at the very start of a request. So to switch a tool on or off in the middle of a chat is to make it read the whole chat anew, and the descriptions take room and attention, needed or not. **Settings → Tools (MCP) → Descriptions of tools on request** changes that:
+
+- Four small tools stay at the start, the same for the whole chat. What is connected now is a **short list at the end of the request**; switching changes only that list, and the cache of the provider holds.
+- What a simple tool takes is in the list itself. For the others the model reads the parameters of a group once (the line *Read what tools take* among the steps of the answer), and they stay in the chat. That is **one more step** at the first use.
+- The cards of the steps have the real name of the tool; the questions before an action and the limits are the same. A tool that is switched off does not run, even when the model has read about it.
+- It is **for strong models**, and off until you switch it on. It works for **new chats**, and not for models on your own computer. A chat stays as it began; you can change it in its conversation settings, and the provider then reads it anew once.
+- Whether it is better is seen under an answer, the share of the cache and the cost, and in **What the model saw**.
+
 ## Unknown parameters
 
 If a model names a parameter wrongly (`lineOffset` instead of `offset`), Rebox accepts the usual other names. For any other unknown name the call is **not run**; the model gets a message with the real parameter names and tries again, instead of silently reading the wrong part of a file.

@@ -2,8 +2,9 @@ import type { JSONValue } from '@ai-sdk/provider'
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import { resultStandIn, unfinishedReplyIndex } from '@shared/context/tool-history'
 import { isSecondPassPart } from '@shared/second-pass'
-import { isDrawing } from '@shared/pictures'
-import { hasMedia, type MediaModelOutput, mediaModelOutput } from '@shared/tool-media'
+import { DRAW_PICTURE_TOOL, isDrawing } from '@shared/pictures'
+import { hasMedia, type MediaModelOutput, mediaModelOutput, mediaModelOutputSync } from '@shared/tool-media'
+import { mediated } from '@shared/tools-on-demand'
 import { stripToolResultUi, TOOL_RESULT_UI_KEY } from '@shared/tool-result-ui'
 import type { Message, MessageContentParts, MessageToolCallPart } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
@@ -84,7 +85,7 @@ async function convertUserContentParts(
 async function convertAssistantContentParts(
   contentParts: MessageContentParts,
   dependencies: ModelDependencies,
-  options?: { preserveReasoning?: boolean }
+  options?: { preserveReasoning?: boolean; toolsOnDemand?: boolean | 'text' }
 ): Promise<Array<TextPart | FilePart | ToolCallPart | ReasoningPart>> {
   const results: Array<TextPart | FilePart | ToolCallPart | ReasoningPart | null> = await Promise.all(
     contentParts.map(async (c) => {
@@ -93,8 +94,9 @@ async function convertAssistantContentParts(
         return {
           type: 'tool-call' as const,
           toolCallId: c.toolCallId,
-          toolName: c.toolName,
-          input: c.args,
+          ...(options?.toolsOnDemand
+            ? mediated(c, options.toolsOnDemand === 'text')
+            : { toolName: c.toolName, input: c.args }),
         } satisfies ToolCallPart
       }
       if (c.type === 'text') {
@@ -152,6 +154,27 @@ export async function findRevertedToolCalls(messages: Message[]): Promise<Set<st
 }
 
 /**
+ * A result of an earlier turn in the form it had in its own (the toModelOutput of its tool, or the SDK's own rule): a
+ * provider's cache reaches up to the first difference, so a result that came as text and went back as JSON made it read
+ * all that follows anew.
+ */
+function laterOutput(
+  toolName: string,
+  result: unknown
+): { type: 'text' | 'error-text'; value: string } | { type: 'json'; value: JSONValue } | MediaModelOutput {
+  if (typeof result === 'string') return { type: 'text', value: result }
+  if (toolName === 'delegate_task') {
+    const { report, error } = (result ?? {}) as { report?: string; error?: string }
+    return error ? { type: 'error-text', value: error } : { type: 'text', value: report ?? '(no report)' }
+  }
+  if (toolName === DRAW_PICTURE_TOOL) return mediaModelOutputSync(result, 'note')
+  // an MCP result: its parts as they are, text by text
+  if (toolName.startsWith('mcp__') && Array.isArray((result as { content?: unknown } | null)?.content))
+    return mediaModelOutputSync(result, 'media')
+  return { type: 'json', value: (result ?? null) as JSONValue }
+}
+
+/**
  * Split assistant contentParts into segments around tool-call boundaries and emit
  * the correct message sequence: assistant(pre-tool + tool-call) → tool(result) → assistant(post-tool).
  * This preserves the ordering that providers expect for multi-turn tool use.
@@ -165,6 +188,7 @@ async function emitAssistantMessages(
     omitLargeToolResults?: boolean
     revertedToolCalls?: Set<string>
     toolMedia?: 'media' | 'note'
+    toolsOnDemand?: boolean | 'text'
   }
 ): Promise<void> {
   const toolCallIndices = contentParts
@@ -209,7 +233,7 @@ async function emitAssistantMessages(
                 options?.toolMedia === 'media' && !options.omitLargeToolResults && !isDrawing(tc) ? 'media' : 'note',
                 async (key) => (await resolveImageData(key, dependencies))?.base64Data ?? null
               )
-            : { type: 'json' as const, value: (result ?? null) as JSONValue }
+            : laterOutput(tc.toolName, result)
     if (options?.revertedToolCalls?.has(tc.toolCallId)) {
       const before =
         toolOutput.type === 'json'
@@ -225,7 +249,7 @@ async function emitAssistantMessages(
         {
           type: 'tool-result' as const,
           toolCallId: tc.toolCallId,
-          toolName: tc.toolName,
+          toolName: options?.toolsOnDemand ? mediated(tc).toolName : tc.toolName,
           output: toolOutput,
         },
       ],
@@ -258,6 +282,8 @@ export async function convertToModelMessages(
     revertedToolCalls?: Set<string>
     /** A picture in a saved tool result goes as a picture ('media', the newest results only) or as a note (default) */
     toolMedia?: 'media' | 'note'
+    /** the calls go in the form of call_tool (see shared/tools-on-demand.ts) */
+    toolsOnDemand?: boolean | 'text'
   }
 ): Promise<ModelMessage[]> {
   const dependencies = await createModelDependencies()
@@ -293,6 +319,7 @@ export async function convertToModelMessages(
             omitLargeToolResults: options?.toolResults === 'current-turn' && index !== keepResultsIdx,
             revertedToolCalls: options?.revertedToolCalls,
             toolMedia: options?.toolMedia,
+            toolsOnDemand: options?.toolsOnDemand,
           }
         )
         break
