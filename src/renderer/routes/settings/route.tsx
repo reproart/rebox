@@ -11,7 +11,6 @@ import {
   IconChevronRight,
   IconCoin,
   IconCircleDottedLetterM,
-  IconFileText,
   IconInfoCircle,
   IconKeyboard,
   IconMessages,
@@ -69,11 +68,6 @@ const ITEMS = [
         },
       ]
     : []),
-  {
-    key: 'document-parser',
-    label: 'Document Parser',
-    icon: <IconFileText className="w-full h-full" />,
-  },
   {
     key: 'chat',
     label: 'Chat Settings',
@@ -156,7 +150,9 @@ export function RouteComponent() {
 export function SettingsRoot() {
   const { t } = useTranslation()
   const routerState = useRouterState()
-  const key = routerState.location.pathname.split('/')[2]
+  const page = routerState.location.pathname.split('/')[2]
+  // a part of the chat settings
+  const key = page === 'document-parser' ? 'chat' : page
   const isSmallScreen = useIsSmallScreen()
   const { providers: availableProviders } = useProviders()
   const isChatboxAIActivated = availableProviders.some((p) => p.id === 'chatbox-ai')

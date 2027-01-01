@@ -37,6 +37,6 @@ If the chat model sees images, the image is sent to it. If it does not, the **OC
 
 ## When something does not work
 
-- *This file type requires a document parser*: check **Settings → Document Parser** (the local parser is the default and needs no setup).
+- *This file type requires a document parser*: check **Chat Settings → Answers → Attached files** at the end of the page. This computer reads the files by default, and there is seldom a reason to change that. MinerU, a cloud service with your token, can be chosen instead; the files are then **uploaded** to it.
 - *This model may not be able to read the uploaded document*: the model has no tool use or vision; try another model.
 - *Too large*: put the document in a [knowledge base](#knowledge).

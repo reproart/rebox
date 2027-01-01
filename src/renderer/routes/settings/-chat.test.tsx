@@ -17,10 +17,13 @@ vi.mock('@/components/common/Avatar', () => ({ AssistantAvatar: () => null, User
 vi.mock('@/packages/books', () => ({ books: { chooseFolder: async () => ({ canceled: false, path: '/books' }) } }))
 vi.mock('@/packages/notes-folder', () => ({ notesFolder: { choose: async () => ({ canceled: true }) } }))
 vi.mock('@/stores/toastActions', () => ({ add: vi.fn() }))
-vi.mock('@/stores/settingsStore', () => ({ useSettingsStore: (pick: (s: unknown) => unknown) => pick(h.settings) }))
+vi.mock('@/stores/settingsStore', () => ({
+  useSettingsStore: (pick: (s: unknown) => unknown) => pick(h.settings),
+  getPlatformDefaultDocumentParser: () => ({ type: 'local' }),
+}))
 vi.mock('@/stores/uiStore', () => ({ useUIStore: (pick: (s: unknown) => unknown) => pick(h.ui) }))
 
-const { RouteComponent } = await import('./chat')
+const { ChatSettings, RouteComponent } = await import('./chat')
 
 const note = (what: string) => (value: unknown) => h.changed.push(typeof value === 'object' ? value : [what, value])
 const show = (tab?: string) => {
@@ -101,5 +104,32 @@ describe('the settings of chats', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All chats' }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Choose a folder' })[1])
     await vi.waitFor(() => expect(h.changed).toEqual([{ chatMemory: 'all' }, { booksFolder: '/books' }]))
+  })
+})
+
+describe('how attached files are read', () => {
+  const PLACE = 'PDF and Office files are read by'
+  it('is folded away, and says so of the upload when the cloud is chosen', () => {
+    show('Answers')
+    expect(screen.queryByRole('group', { name: PLACE })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Attached files/ }))
+    expect(screen.getByRole('group', { name: PLACE })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'MinerU' }))
+    expect(h.changed).toEqual([{ extension: { documentParser: { type: 'mineru' } } }])
+  })
+  it('is open when a file could not be read, with the token that was given', () => {
+    h.settings.extension = { webSearch: 1, documentParser: { type: 'mineru', mineru: { apiToken: 'abc' } } }
+    render(
+      <MantineProvider>
+        <ChatSettings toFiles />
+      </MantineProvider>
+    )
+    expect(screen.getByText(/are uploaded to MinerU/)).toBeTruthy()
+    expect((screen.getByLabelText('MinerU API Token') as HTMLInputElement).value).toBe('abc')
+    fireEvent.click(screen.getByRole('button', { name: 'This computer' }))
+    // the token stays for the next time
+    expect(h.changed).toEqual([
+      { extension: { webSearch: 1, documentParser: { type: 'local', mineru: { apiToken: 'abc' } } } },
+    ])
   })
 })

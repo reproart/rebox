@@ -1,7 +1,7 @@
 import { Button, Flex, Group, Slider, Stack, Switch, Text, Tooltip, UnstyledButton } from '@mantine/core'
 import { IconChevronRight, IconInfoCircle } from '@tabler/icons-react'
 import clsx from 'clsx'
-import { type FC, type ReactNode, useId, useState } from 'react'
+import { type FC, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Chip } from '@/components/common/Chip'
 
 /**
@@ -176,10 +176,20 @@ export const Part: FC<{ name: string; children: ReactNode }> = ({ name, children
 )
 
 /** What is seldom changed: folded, with the names of what is inside beside its own */
-export const Fold: FC<{ name: string; inside: string[]; children: ReactNode }> = ({ name, inside, children }) => {
-  const [open, setOpen] = useState(false)
+export const Fold: FC<{
+  name: string
+  inside: string[]
+  /** someone was sent to what is in it */
+  startOpen?: boolean
+  children: ReactNode
+}> = ({ name, inside, startOpen = false, children }) => {
+  const [open, setOpen] = useState(startOpen)
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (startOpen) section.current?.scrollIntoView?.({ block: 'center' })
+  }, [startOpen])
   return (
-    <section aria-label={name} className="border-0 border-t border-solid border-chatbox-border-primary">
+    <section ref={section} aria-label={name} className="border-0 border-t border-solid border-chatbox-border-primary">
       <UnstyledButton
         aria-expanded={open}
         onClick={() => setOpen(!open)}

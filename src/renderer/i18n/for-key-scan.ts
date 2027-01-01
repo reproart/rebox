@@ -164,16 +164,13 @@ function _otherI18nKeys(t: (key: string) => string) {
   t('All chapters')
   t('Current chapter')
 
-  // src/renderer/components/settings/DocumentParserSettings.tsx
-  t('Text Only')
+  // src/renderer/components/knowledge-base/KnowledgeBaseForm.tsx (the readers of documents)
   t('Local')
   t('MinerU')
   t(
     'Only supports basic text files (.txt, .md, .json, code files, etc.). For PDF and Office files, please switch to Chatbox AI.'
   )
-  t(
-    'Uses built-in document parsing feature, supports common file types. Free usage, no compute points will be consumed.'
-  )
+  t('Reads the common file types on this computer, for free.')
   t(
     'Cloud-based document parsing service, supports PDF, Office files, EPUB and many other file types. Consumes compute points.'
   )

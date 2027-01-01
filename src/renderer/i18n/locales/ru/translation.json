@@ -1061,7 +1061,6 @@
   "User Avatar": "Аватар пользователя",
   "User Skills": "Пользовательские навыки",
   "User Terms": "Условия использования",
-  "Uses built-in document parsing feature, supports common file types. Free usage, no compute points will be consumed.": "Использует встроенную функцию анализа документов, поддерживает распространенные типы файлов. Бесплатное использование, вычислительные баллы не расходуются.",
   "Using OAuth": "Использование OAuth",
   "Verification Code": "Код подтверждения",
   "Verification failed": "Ошибка верификации",
@@ -2080,5 +2079,10 @@
   "Descriptions of tools on request": "Описания инструментов по запросу",
   "For strong models. The model gets a short list of the connected tools and reads what they take when it needs them. Switching tools on and off then leaves the cache of the provider alone, and the model has less to attend to. It costs one more step at the first use. For new chats; not for models on your own computer. A chat can be changed in its settings.": "Для сильных моделей. Модель получает короткий список подключённых инструментов и читает их параметры, когда они понадобятся. Тогда включение и выключение инструментов не сбивает кэш провайдера, а внимание модели не расходуется на лишнее. Цена: один лишний шаг при первом обращении. Действует для новых чатов и не для моделей на вашем компьютере. Отдельный чат можно переключить в его настройках.",
   "Tool descriptions on request": "Описания инструментов по запросу",
-  "In a chat with answers a change makes the provider read it anew once.": "В чате с ответами смена режима один раз заставит провайдера прочитать его заново."
+  "In a chat with answers a change makes the provider read it anew once.": "В чате с ответами смена режима один раз заставит провайдера прочитать его заново.",
+  "Reads the common file types on this computer, for free.": "Читает обычные типы файлов на этом компьютере, бесплатно.",
+  "PDF and Office files are read by": "Чем читать PDF и файлы Office",
+  "The files you attach are uploaded to MinerU, a cloud service of another company. It needs a token.": "Приложенные файлы отправляются в MinerU, облачный сервис другой компании. Нужен токен.",
+  "This computer": "Этот компьютер",
+  "Attached files": "Приложенные файлы"
 }

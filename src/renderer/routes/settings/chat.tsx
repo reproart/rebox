@@ -11,6 +11,7 @@ import MaxContextMessageCountSlider from '@/components/common/MaxContextMessageC
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import SliderWithInput from '@/components/common/SliderWithInput'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
+import { AttachedFilesReading, canChooseReading } from '@/components/settings/AttachedFilesReading'
 import { AnyOfRow, ChoiceRow, Fold, FolderRow, OtherRow, Part, SliderRow, SwitchRow } from '@/components/settings/rows'
 import { books } from '@/packages/books'
 import { notesFolder } from '@/packages/notes-folder'
@@ -32,11 +33,16 @@ export const Route = createFileRoute('/settings/chat')({
  * may look up. What is seldom changed is folded at the end of its part.
  */
 export function RouteComponent() {
+  return <ChatSettings />
+}
+
+/** `toFiles`: opened at how attached files are read (a file could not be) */
+export function ChatSettings({ toFiles = false }: { toFiles?: boolean }) {
   const { t } = useTranslation()
   return (
     <Stack gap="md" p="md" maw={820}>
       <Title order={5}>{t('Chat Settings')}</Title>
-      <Tabs defaultValue="view" keepMounted={false}>
+      <Tabs defaultValue={toFiles ? 'answers' : 'view'} keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="view">{t('Appearance')}</Tabs.Tab>
           <Tabs.Tab value="answers">{t('Answers')}</Tabs.Tab>
@@ -46,7 +52,7 @@ export function RouteComponent() {
           <View />
         </Tabs.Panel>
         <Tabs.Panel value="answers">
-          <Answers />
+          <Answers toFiles={toFiles} />
         </Tabs.Panel>
         <Tabs.Panel value="memory">
           <Memory />
@@ -225,7 +231,7 @@ function View() {
   )
 }
 
-function Answers() {
+function Answers({ toFiles }: { toFiles: boolean }) {
   const { t } = useTranslation()
   const settings = useSettingsStore((s) => s)
   const { setSettings } = settings
@@ -350,6 +356,11 @@ function Answers() {
           onChange={(stream) => setSettings({ stream })}
         />
       </Fold>
+      {canChooseReading() && (
+        <Fold name={t('Attached files')} inside={[t('PDF and Office files are read by')]} startOpen={toFiles}>
+          <AttachedFilesReading />
+        </Fold>
+      )}
     </Stack>
   )
 }

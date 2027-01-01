@@ -220,8 +220,7 @@ const PARSER_OPTIONS: { value: DocumentParserType; label: string; description: s
   {
     value: 'local',
     label: 'Local',
-    description:
-      'Uses built-in document parsing feature, supports common file types. Free usage, no compute points will be consumed.',
+    description: 'Reads the common file types on this computer, for free.',
   },
   {
     value: 'mineru',
