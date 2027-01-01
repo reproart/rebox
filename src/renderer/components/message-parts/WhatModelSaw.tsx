@@ -1,5 +1,6 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { Anchor, Text } from '@mantine/core'
+import { cacheShare } from '@shared/cache-stats'
 import type { Message, RequestSummary } from '@shared/types'
 import { type FC, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +47,7 @@ export const WhatModelSaw: FC<{
     beginning: t('its beginning, the rest on request'),
     search: t('by search'),
   }
+  const cache = cacheShare(message)
   const full = open ? keptRequest(message.id) : undefined
 
   return (
@@ -105,21 +107,37 @@ export const WhatModelSaw: FC<{
         )}
         <Line name={t('Tools')}>{`${seen.tools}, ${seen.webSearch ? t('web search on') : t('web search off')}`}</Line>
         <Line name={t('Tokens')}>
-          {[
-            `${t('conversation')} ${about(seen.tokens.conversation)}`,
-            `${t('rules and tools')} ${about(seen.tokens.standing)}`,
-            seen.tokens.once > 0 ? `${t('for this message only')} ${about(seen.tokens.once)}` : undefined,
-          ]
+          {(seen.tokens.tail !== undefined
+            ? [
+                // in the order of the request
+                `${t('tools, at the start')} ${about(Math.max(0, seen.tokens.standing + seen.tokens.once - seen.tokens.tail))}`,
+                `${t('conversation')} ${about(seen.tokens.conversation)}`,
+                `${t('at the end, for one turn')} ${about(seen.tokens.tail)}`,
+              ]
+            : [
+                `${t('conversation')} ${about(seen.tokens.conversation)}`,
+                `${t('rules and tools')} ${about(seen.tokens.standing)}`,
+                seen.tokens.once > 0 ? `${t('for this message only')} ${about(seen.tokens.once)}` : undefined,
+              ]
+          )
             .filter(Boolean)
             .join(' · ')}
         </Line>
+        {cache ? (
+          <Line name={t('From the cache of the provider')}>
+            {t('{{cached}} of {{total}} tokens', {
+              cached: cache.cached.toLocaleString(i18n.language),
+              total: cache.input.toLocaleString(i18n.language),
+            })}
+          </Line>
+        ) : null}
         <Text component="div" size="xs" c="chatbox-tertiary" lh="22px" mt={4}>
           {full ? (
             <Anchor
               component="button"
               type="button"
               inherit
-              onClick={() => void NiceModal.show('content-viewer', { title: t('What the model saw'), content: full })}
+              onClick={() => void NiceModal.show('request-viewer', { parts: full })}
             >
               {t('Show the whole request')}
             </Anchor>

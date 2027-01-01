@@ -515,6 +515,7 @@ export async function orchestrateGeneration(
           text: conversationTokens,
           standing: requestOverhead,
           once: tokensAround - requestOverhead,
+          tail: roughTokens(tailBlock),
         },
       }),
     }

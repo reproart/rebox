@@ -88,7 +88,9 @@ describe('runAgent', () => {
     await collect(runAgent(model, {}, '', { task: 'summarise part 2', context: 'The document: ...' }))
     const [a, b] = seen.map((m) => m[1].content)
     expect(a.startsWith('<context>\nThe document: ...\n</context>')).toBe(true)
-    expect(a.endsWith('summarise part 1')).toBe(true)
+    // the date stands after all else: in the system prompt it would end the cache of every agent once a day
+    expect(a).toMatch(/summarise part 1\n\nCurrent date: \w+, \d{4}-\d\d-\d\d$/)
+    expect(seen[0][0].content).not.toContain('Current date')
     // the same start for both: what differs (the task) comes last
     expect(a.slice(0, a.indexOf('summarise'))).toBe(b.slice(0, b.indexOf('summarise')))
     const plain = fakeModel([{ type: 'text-delta', text: 'ok' }])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cleanToolCalls, toolHistoryFor } from './context/tool-history'
-import { requestAsText, type SummarizeRequestInput, summarizeRequest } from './request-summary'
+import { type SummarizeRequestInput, summarizeRequest } from './request-summary'
 import type { Message, MessageToolCallPart } from './types'
 
 const PROVIDER = 'openai'
@@ -89,31 +89,5 @@ describe('summarizeRequest', () => {
   it('holds no text of the messages or files', () => {
     const secret = user('u', { contentParts: [{ type: 'text', text: 'the secret plan' }] })
     expect(JSON.stringify(summarize([secret]))).not.toContain('secret')
-  })
-})
-
-describe('requestAsText', () => {
-  it('is the request in order, with pictures named and not shown', () => {
-    const text = requestAsText({
-      tools: [{ name: 'calculate', description: 'Run JavaScript' }],
-      messages: [
-        { role: 'system', content: 'Be brief.' },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'look' },
-            { type: 'image', image: 'AAAA'.repeat(1000), mediaType: 'image/png' },
-          ],
-        },
-        { role: 'assistant', content: [{ type: 'tool-call', toolName: 'calculate', input: { code: '1+1' } }] },
-        { role: 'tool', content: [{ type: 'tool-result', output: { type: 'json', value: { result: 2 } } }] },
-      ],
-    })
-    expect(text).toContain('- calculate: Run JavaScript')
-    expect(text.indexOf('Be brief.')).toBeLessThan(text.indexOf('look'))
-    expect(text).toContain('[image: image/png]')
-    expect(text).not.toContain('AAAA')
-    expect(text).toContain('→ calculate(')
-    expect(text).toContain('"result": 2')
   })
 })

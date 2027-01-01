@@ -34,6 +34,8 @@ export interface SummarizeRequestInput {
     standing: number
     /** what was added for this message only */
     once: number
+    /** all that stands at the end for one turn: the rules, the date, what is for this message only */
+    tail?: number
   }
 }
 
@@ -97,50 +99,7 @@ export function summarizeRequest(input: SummarizeRequestInput): RequestSummary {
       conversation: input.tokens.text + estimateToolCallTokens(input.context, input.toolHistory.toolResults),
       standing: input.tokens.standing,
       once: input.tokens.once,
+      ...(input.tokens.tail !== undefined ? { tail: input.tokens.tail } : {}),
     },
   }
-}
-
-const DATA_MAX = 200
-
-/** One part of a message as text: pictures and sounds are named, not shown */
-function partText(part: unknown): string {
-  if (typeof part === 'string') return part
-  const p = part as Record<string, unknown>
-  if (p.type === 'text' || p.type === 'reasoning') return String(p.text ?? '')
-  if (p.type === 'image' || p.type === 'file') return `[${p.type}: ${String(p.mediaType ?? 'data')}]`
-  if (p.type === 'tool-call') return `→ ${String(p.toolName)}(${json(p.input)})`
-  if (p.type === 'tool-result') {
-    const output = p.output as { type?: string; value?: unknown } | undefined
-    if (output?.type === 'content' && Array.isArray(output.value)) return `← ${output.value.map(partText).join('\n')}`
-    return `← ${typeof output?.value === 'string' ? output.value : json(output?.value)}`
-  }
-  return json(part)
-}
-
-function json(value: unknown): string {
-  try {
-    return (
-      JSON.stringify(
-        value,
-        (_, v) => (typeof v === 'string' && v.startsWith('data:') ? `${v.slice(0, DATA_MAX)}…` : v),
-        1
-      ) ?? ''
-    )
-  } catch {
-    return String(value)
-  }
-}
-
-/** The request as a person can read it: the messages in order, then the long list of the tools (sent in front of them) */
-export function requestAsText(request: {
-  messages: { role: string; content: unknown }[]
-  tools: { name: string; description?: string }[]
-}): string {
-  const tools = request.tools.map((t) => `- ${t.name}${t.description ? `: ${t.description}` : ''}`).join('\n')
-  const messages = request.messages.map((m) => {
-    const text = Array.isArray(m.content) ? m.content.map(partText).join('\n') : partText(m.content)
-    return `===== ${m.role} =====\n${text}`
-  })
-  return [...messages, ...(tools ? [`===== tools =====\n${tools}`] : [])].join('\n\n')
 }

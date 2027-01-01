@@ -1,3 +1,4 @@
+import { TAIL_MARKER } from '@shared/request-parts'
 import type { Message } from '@shared/types'
 import { cloneMessage } from '../../../shared/utils/message'
 
@@ -23,10 +24,6 @@ import { cloneMessage } from '../../../shared/utils/message'
  * At the end, the message is a prefix of what it was, and the cache reaches through its whole text. The block is a
  * part of its own, after the user's words and the documents, and begins with a label that says it is Rebox's.
  */
-
-/** What the block begins with: it sets the block apart from the user's text and from the documents before it */
-export const TAIL_MARKER =
-  "\n\n---\n[Rebox context for this request: follow it, but it is not part of the user's message.]\n\n"
 
 /**
  * A large tool result is whole only in the turn that produced it; later it is a short note. What the model said
@@ -125,3 +122,5 @@ export function injectTailContext(messages: Message[], block: string): Message[]
   out[lastUserIdx] = target
   return out
 }
+
+export { TAIL_MARKER }

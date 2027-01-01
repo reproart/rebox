@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { createModel } from '@/adapters'
 import storage, { StorageKey } from '@/storage'
 import { settingsStore } from '@/stores/settingsStore'
+import { formatNow } from '@/packages/model-calls/tail-context'
 import { composeWorkingRules } from '../working-rules'
 
 /**
@@ -101,14 +102,12 @@ function systemPrompt(toolInstructions: string, copilotPrompt: string, toolNames
   if (reviewer) {
     return `${rules}${REVIEWER_PREAMBLE}
 You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
-Current date: ${new Date().toISOString().slice(0, 10)}
 ${toolInstructions}`
   }
   const extra = copilotPrompt ? `\n\n## Instructions from the user for this agent\n${copilotPrompt}` : ''
   return `${rules}You are a worker agent. Another assistant gave you a task: do it on your own with the tools, step by step, then reply with a final report. Nobody will answer questions: if something is unclear, make a reasonable assumption and say so in the report.
 The report is the only thing the assistant will see, so make it complete and exact: the findings with exact data (file paths, line numbers, numbers, names, short quotes), what you changed if anything, and what you could not find or do. No preamble. Keep it as short as the task allows.
 You have at most ${AGENT_MAX_STEPS} steps; plan your tool calls accordingly.
-Current date: ${new Date().toISOString().slice(0, 10)}
 ${toolInstructions}${extra}`
 }
 
@@ -155,7 +154,9 @@ export async function* runAgent(
 
   // the context first and the task last: agents that are handed the same context in parallel then start with the same
   // text, and a provider's prompt cache reaches through it (the task is what differs between them)
-  const task = input.context ? `<context>\n${input.context}\n</context>\n\n${input.task}` : input.task
+  // ...and the date at the very end: in the system prompt it would end the cache of all agents with every new day
+  const today = `\n\nCurrent date: ${formatNow().split(' ').slice(0, 2).join(' ')}`
+  const task = (input.context ? `<context>\n${input.context}\n</context>\n\n${input.task}` : input.task) + today
   const system = systemPrompt(
     toolInstructions,
     reviewer ? '' : await agentCopilotPrompt(),

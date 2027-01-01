@@ -6,6 +6,7 @@ import AttachLink from './AttachLink'
 import ClearSessionList from './ClearSessionList'
 import ContentViewer from './ContentViewer'
 import DrawPicture from './DrawPicture'
+import RequestViewer from './RequestViewer'
 import EdgeOneDeploySuccess from './EdgeOneDeploySuccess'
 import ExportChat from './ExportChat'
 import FileParseError from './FileParseError'
@@ -30,6 +31,7 @@ NiceModal.register('notes-access', NotesAccess)
 NiceModal.register('new-knowledge-base', NewKnowledgeBase)
 NiceModal.register('export-chat', ExportChat)
 NiceModal.register('message-edit', MessageEdit)
+NiceModal.register('request-viewer', RequestViewer)
 NiceModal.register('json-viewer', JsonViewer)
 NiceModal.register('draw-picture', DrawPicture)
 NiceModal.register('mcp-tool-approval', MCPToolApproval)

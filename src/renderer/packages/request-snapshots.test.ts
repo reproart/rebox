@@ -7,7 +7,7 @@ describe('request snapshots', () => {
       keepRequest(`m${i}`, { tools: [], messages: [{ role: 'user', content: `question ${i}` }] })
     }
     expect(keptRequest('m0')).toBeUndefined()
-    expect(keptRequest('m1')).toContain('question 1')
-    expect(keptRequest(`m${SNAPSHOTS_KEPT}`)).toContain(`question ${SNAPSHOTS_KEPT}`)
+    expect(keptRequest('m1')?.[0].text).toContain('question 1')
+    expect(keptRequest(`m${SNAPSHOTS_KEPT}`)?.[0].text).toContain(`question ${SNAPSHOTS_KEPT}`)
   })
 })
