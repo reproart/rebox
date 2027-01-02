@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Gallery, Item } from 'react-photoswipe-gallery'
 import { cn } from '@/lib/utils'
+import { drawDiagram } from '@/packages/mermaid/draw'
 import { copyToClipboard } from '@/packages/navigator'
 import * as picUtils from '@/packages/pic_utils'
 import platform from '@/platform'
@@ -13,6 +14,7 @@ import * as toastActions from '../stores/toastActions'
 
 export function MessageMermaid(props: { source: string; theme: 'light' | 'dark'; generating?: boolean }) {
   const { source, theme, generating } = props
+  const { t } = useTranslation()
 
   const [image, setImage] = useState<MermaidImage | null>(null)
   const [failed, setFailed] = useState(false)
@@ -43,7 +45,14 @@ export function MessageMermaid(props: { source: string; theme: 'light' | 'dark';
     return <Loading />
   }
   if (failed) {
-    return <pre className="whitespace-pre-wrap text-xs">{source}</pre>
+    return (
+      <div className="my-2">
+        <div className="text-xs text-chatbox-tint-tertiary mb-1" style={{ fontFamily: 'var(--rebox-font-sans)' }}>
+          {t('This diagram has a mistake in it and could not be drawn. Here is its text:')}
+        </div>
+        <pre className="whitespace-pre-wrap text-xs">{source}</pre>
+      </div>
+    )
   }
   if (!image) {
     return <Loading />
@@ -188,8 +197,5 @@ export function SVGPreview(props: { xmlCode: string; className?: string; generat
 }
 
 async function mermaidCodeToImage(source: string, theme: 'light' | 'dark'): Promise<MermaidImage> {
-  mermaid.initialize({ theme: theme === 'light' ? 'default' : 'dark', securityLevel: 'strict' })
-  const id = 'mermaidtmp' + Math.random().toString(36).substring(2, 15)
-  const result = await mermaid.render(id, source)
-  return picUtils.svgMarkupToImage(result.svg)
+  return picUtils.svgMarkupToImage(await drawDiagram(mermaid, source, theme))
 }
