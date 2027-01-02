@@ -20,8 +20,9 @@ If a key is missing, Rebox tells you in the chat and links to the setting.
 
 ## Reading pages
 
-By default the **page is downloaded by Rebox itself**, straight from the site, and handed to the model as Markdown: headings, lists, tables, code and links. PDF, Word, Excel, PowerPoint and EPUB links are read too. Long pages come in parts.
+By default the **page is downloaded by Rebox itself**, straight from the site, and handed to the model as Markdown: headings, lists, tables, code and links. PDF, Word, Excel, PowerPoint and EPUB links are read too. Long pages come in parts of up to 36,000 characters, and the model is told how long the whole is: ask it to read to the end when all of it matters.
 
+- **Discussions of Hacker News** are read whole: the question, the points and every comment with its author, set in under the one it answers.
 - Only **public sites** are read. Local and private addresses (`localhost`, `192.168.*`) are refused, also after redirects.
 - A page download is limited to 5 MB (a document to 50 MB) and uses the right character set (windows-1251 and others).
 - If a site refuses a plain download (error 403, 429, 503) or the page has no text because JavaScript builds it (also when only the menus of the site are in its HTML, as on a talk page whose transcript loads later), Rebox opens it in a **hidden, sandboxed browser window**: no access to your chats or logins, an in-memory session wiped afterwards, local addresses blocked, images and media skipped, closed right after reading. The window waits until the page's scripts have finished loading its data (up to about 9 seconds). A transcript with a time stamp on every line comes as paragraphs, each marked with its start (`[00:05] …`). Turn this off with **Open pages that need JavaScript in a hidden browser window**.

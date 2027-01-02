@@ -1,5 +1,6 @@
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
+import { readDiscussion } from './hacker-news'
 
 type Node_ = {
   nodeType: number
@@ -216,7 +217,7 @@ function renderTable(table: Node_, base: string): string {
         const cells: string[] = []
         for (const cell of Array.from(child.childNodes)) {
           const cn = cell.nodeName.toLowerCase()
-          if (cn === 'td' || cn === 'th') cells.push(inline(cell, base).replace(/\|/g, '\\|'))
+          if (cn === 'td' || cn === 'th') cells.push(tidy(children(cell, base, { list: 0, pre: false })))
         }
         if (cells.some(Boolean)) rows.push(cells)
       } else if (name === 'thead' || name === 'tbody' || name === 'tfoot') {
@@ -226,8 +227,15 @@ function renderTable(table: Node_, base: string): string {
   }
   collect(table)
   if (rows.length === 0) return ''
+  // never two things side by side: the table only places the text (old pages, the comments of Hacker News)
+  if (rows.every((r) => r.filter(Boolean).length === 1)) {
+    const parts = rows.map((r) => r.join(''))
+    // rows of several paragraphs are posts: where one ends must be seen
+    return `\n\n${parts.join(parts.some((p) => p.includes('\n')) ? '\n\n---\n\n' : '\n\n')}\n\n`
+  }
   const width = Math.max(...rows.map((r) => r.length))
-  const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? '').join(' | ')} |`
+  const inLine = (cell = '') => cell.replace(/\n+/g, ' ').replace(/\|/g, '\\|')
+  const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => inLine(r[i])).join(' | ')} |`
   const out = [line(rows[0]), `| ${Array(width).fill('---').join(' | ')} |`, ...rows.slice(1).map(line)]
   return `\n\n${out.join('\n')}\n\n`
 }
@@ -262,6 +270,8 @@ function extract(source: string, baseUrl: string, images: boolean): ExtractedPag
   // a bare fragment (an RFC is one <pre> with no <html> or <body>) would become the document element itself
   const html = /<(html|body)[\s>]/i.test(source) ? source : `<html><body>${source}</body></html>`
   const { document } = parseHTML(html)
+  const discussion = readDiscussion(document as never, baseUrl, htmlFragmentToMarkdown)
+  if (discussion) return discussion
   const docTitle = document.querySelector('title')?.textContent?.trim() || ''
 
   let article: { title?: string | null; content?: string | null } | null = null

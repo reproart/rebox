@@ -1,4 +1,10 @@
-import { cutLongText, IN_TURN_MAX_CHARS, NOT_CUT_TOOLS, toolResultText } from '@shared/context/tool-history'
+import {
+  cutLongText,
+  IN_TURN_MAX_CHARS,
+  NOT_CUT_TOOLS,
+  readableResult,
+  toolResultText,
+} from '@shared/context/tool-history'
 import { stripToolResultUi } from '@shared/tool-result-ui'
 import type { Message, MessageToolCallPart } from '@shared/types'
 import { type Tool, type ToolSet, tool } from 'ai'
@@ -15,6 +21,16 @@ import { z } from 'zod'
 const READ_DEFAULT_LINES = 200
 const READ_MAX_CHARS = 20_000
 const SEARCH_MAX_MATCHES = 50
+const MATCH_CHARS = 300
+/** Of a long line, this much stands before the text that was found */
+const BEFORE_MATCH_CHARS = 100
+
+function aroundMatch(line: string, at: number): string {
+  if (line.length <= MATCH_CHARS) return line
+  const from = Math.max(0, Math.min(at - BEFORE_MATCH_CHARS, line.length - MATCH_CHARS))
+  const to = from + MATCH_CHARS
+  return `${from > 0 ? '…' : ''}${line.slice(from, to)}${to < line.length ? '…' : ''}`
+}
 
 type ModelOutput =
   | { type: 'text' | 'error-text'; value: string }
@@ -27,7 +43,7 @@ function outputText(output: ModelOutput): string | null {
     return output.value.every((p) => p.type === 'text') ? output.value.map((p) => p.text ?? '').join('\n') : null
   }
   try {
-    return JSON.stringify(output.value, null, 2) ?? ''
+    return readableResult(output.value)
   } catch {
     return null
   }
@@ -101,10 +117,10 @@ export function addToolResultReading(tools: ToolSet, history: Message[]): { tool
         const hits: string[] = []
         let total = 0
         lines.forEach((line, i) => {
-          if (!line.toLowerCase().includes(needle)) return
+          const at = line.toLowerCase().indexOf(needle)
+          if (at < 0) return
           total++
-          if (hits.length < SEARCH_MAX_MATCHES)
-            hits.push(`${i + 1}: ${line.length > 300 ? `${line.slice(0, 300)}…` : line}`)
+          if (hits.length < SEARCH_MAX_MATCHES) hits.push(`${i + 1}: ${aroundMatch(line, at)}`)
         })
         if (!total) return `No line contains "${query}" (${lines.length} lines in all).`
         return `${hits.join('\n')}${total > hits.length ? `\n… ${total - hits.length} more matching lines` : ''}`

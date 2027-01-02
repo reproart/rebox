@@ -164,6 +164,27 @@ export function omittedToolResultNote(toolName: string, chars: number, toolCallI
   return `[Result of ${toolName} from an earlier turn omitted to save context (${chars} chars). ${how}]`
 }
 
+/** A text in a field of a result from this length on is written as it is, and not as a JSON string */
+const LONG_FIELD_CHARS = 1000
+
+/**
+ * A result as text that can be cut, read by lines and searched. In JSON a whole page is one line with `\n` in it: cut at
+ * line breaks nothing of it was left, and a search showed how it begins. So a long text goes under the name of its
+ * field with its own lines, after the short fields (how long the page is, where to go on), which a cut then keeps.
+ */
+export function readableResult(value: unknown): string {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const fields = Object.entries(value).filter(([, v]) => v !== undefined)
+    const isLong = (v: unknown): v is string => typeof v === 'string' && v.length >= LONG_FIELD_CHARS
+    if (fields.some(([, v]) => isLong(v))) {
+      const short = fields.filter(([, v]) => !isLong(v)).map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+      const long = fields.filter(([, v]) => isLong(v)).map(([k, v]) => `${k}:\n${v}`)
+      return [short.join('\n'), ...long].filter(Boolean).join('\n\n')
+    }
+  }
+  return JSON.stringify(value, null, 2) ?? ''
+}
+
 /** The text the model would see for a tool result (MCP content parts joined) */
 export function toolResultText(result: unknown): string {
   const value = stripToolResultUi(result)
@@ -174,7 +195,7 @@ export function toolResultText(result: unknown): string {
     if (texts.length === content.length) return texts.join('\n')
   }
   try {
-    return JSON.stringify(value, null, 2) ?? ''
+    return readableResult(value)
   } catch {
     return String(value)
   }

@@ -1,3 +1,4 @@
+import { IN_TURN_MAX_CHARS, toolResultText } from '@shared/context/tool-history'
 import { ChatboxAIAPIError } from '@shared/models/errors'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -98,6 +99,7 @@ describe('parseLinkTool', () => {
         title: 'Tavily Title',
         content: 'Extracted page content.',
         originalLength: 'Extracted page content.'.length,
+        offset: 0,
         truncated: false,
       })
     })
@@ -145,6 +147,19 @@ describe('parseLinkTool', () => {
       expect(result.originalLength).toBe(15_000)
       expect(result.truncated).toBe(true)
     })
+
+    it('gives at most what reaches the model whole, and where to go on', async () => {
+      getParseLinkProviderMock.mockReturnValue({
+        parseLink: vi
+          .fn()
+          .mockResolvedValue({ url: 'https://example.com', title: 't', content: 'line\n'.repeat(30_000) }),
+      })
+
+      const result = await execParseLink({ url: 'https://example.com', maxLength: 50_000, offset: 12_000 })
+
+      expect(result).toMatchObject({ offset: 12_000, nextOffset: 48_000, originalLength: 150_000, truncated: true })
+      expect(toolResultText(result).length).toBeLessThan(IN_TURN_MAX_CHARS)
+    })
   })
   describe('local page reader (any search provider)', () => {
     beforeEach(() => {
@@ -165,6 +180,7 @@ describe('parseLinkTool', () => {
         title: 'T',
         content: 'Local text',
         originalLength: 10,
+        offset: 0,
         truncated: false,
       })
     })

@@ -14,7 +14,7 @@ Search the web when the question benefits from fresh, real-time, or source-speci
 
 const parseLinkDescription = `
 ## parse_link
-Read the content of a specific URL — typically one the user shared or that a prior search returned. Returns Markdown; long pages are returned in parts: pass 'offset' (the 'nextOffset' of the previous call) to continue. Only public sites can be read. If a page fails or is empty, try another source instead of retrying.
+Read the content of a specific URL — typically one the user shared or that a prior search returned. Returns Markdown; long pages are returned in parts: pass 'offset' (the 'nextOffset' of the previous call) to continue. 'originalLength' is the length of the whole page: when you have read only a part, say so. Only public sites can be read. If a page fails or is empty, try another source instead of retrying.
 `
 
 export function getToolSetDescription(options: { includeParseLink: boolean }) {
@@ -32,6 +32,8 @@ export const webSearchTool = tool({
 })
 
 const DEFAULT_PARSE_LINK_MAX_CHARS = 12_000
+/** A part must reach the model whole: a result over IN_TURN_MAX_CHARS (40 000) is cut in the middle */
+const MAX_PARSE_LINK_CHARS = 36_000
 
 export const parseLinkTool = tool({
   description: 'Read the content of a web page by its URL.',
@@ -41,9 +43,10 @@ export const parseLinkTool = tool({
       .number()
       .int()
       .min(500)
-      .max(50_000)
       .optional()
-      .describe('Optional maximum number of characters to return from the parsed content.'),
+      .describe(
+        `Optional maximum number of characters to return, default ${DEFAULT_PARSE_LINK_MAX_CHARS}, at most ${MAX_PARSE_LINK_CHARS}.`
+      ),
     offset: z
       .number()
       .int()
@@ -56,7 +59,7 @@ export const parseLinkTool = tool({
     { abortSignal }: { abortSignal?: AbortSignal }
   ) => {
     const maxLength = input.maxLength ?? DEFAULT_PARSE_LINK_MAX_CHARS
-    const normalizedMaxLength = Math.min(Math.max(maxLength, 500), 50_000)
+    const normalizedMaxLength = Math.min(Math.max(maxLength, 500), MAX_PARSE_LINK_CHARS)
 
     const searchProvider = settingActions.getExtensionSettings().webSearch.provider
 
@@ -83,10 +86,12 @@ export const parseLinkTool = tool({
     return {
       url: result.url,
       title: result.title,
-      content: part,
+      // before the text: what is said of it must not be lost when the result is shortened
       originalLength: result.content.length,
+      offset,
       truncated: end < result.content.length,
       ...(end < result.content.length ? { nextOffset: end } : {}),
+      content: part,
     }
   },
 })

@@ -96,3 +96,52 @@ describe('large tool results', () => {
     expect(cutLongText(log, 'z')).toContain('lines ')
   })
 })
+
+describe('a result with a long text in a field', () => {
+  const page = Array.from({ length: 900 }, (_, i) => `Comment ${i + 1}: ${'words '.repeat(9)}`).join('\n\n')
+  const result = { title: 'A page', originalLength: 150_000, nextOffset: 62_000, content: page }
+  const reading = () =>
+    addToolResultReading({ parse_link: tool({ inputSchema: z.object({}), execute: () => result }) }, []).tools
+
+  it('is cut between its lines: the model gets its text, and what is said of it', () => {
+    expect(page.length).toBeGreaterThan(IN_TURN_MAX_CHARS)
+    const shown = modelOutput(reading().parse_link, 'c', result).value as string
+    expect(shown).toMatch(/^title: "A page"\noriginalLength: 150000\nnextOffset: 62000\n\ncontent:\nComment 1: words/)
+    expect(shown).toContain('Comment 900:')
+    expect(shown.length).toBeGreaterThan(20_000)
+  })
+
+  it('is searched by its lines, in this turn and in a later one', async () => {
+    const tools = reading()
+    modelOutput(tools.parse_link, 'c', result)
+    const hit = await call(tools.read_tool_result, { id: 'c', query: 'comment 457:' })
+    expect(hit).toMatch(/^\d+: Comment 457: words/)
+    const history = [
+      {
+        id: 'm',
+        role: 'assistant',
+        contentParts: [
+          { type: 'tool-call', state: 'result', toolCallId: 'c', toolName: 'parse_link', args: {}, result },
+        ],
+      },
+    ] as unknown as Message[]
+    const later = addToolResultReading({}, history).tools
+    expect(await call(later.read_tool_result, { id: 'c', query: 'comment 457:' })).toBe(hit)
+  })
+
+  it('shows the place in a long line, not its beginning', async () => {
+    const line = `${'a'.repeat(5000)} needle ${'b'.repeat(5000)}`
+    const tools = addToolResultReading({ get: tool({ inputSchema: z.object({}), execute: () => line }) }, [
+      {
+        id: 'm',
+        role: 'assistant',
+        contentParts: [
+          { type: 'tool-call', state: 'result', toolCallId: 'l', toolName: 'get', args: {}, result: line },
+        ],
+      },
+    ] as unknown as Message[]).tools
+    const hit = (await call(tools.read_tool_result, { id: 'l', query: 'needle' })) as string
+    expect(hit).toContain('needle')
+    expect(hit.length).toBeLessThan(320)
+  })
+})
