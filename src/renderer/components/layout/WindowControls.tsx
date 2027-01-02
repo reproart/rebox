@@ -53,7 +53,7 @@ const ControlButton: FC<ControlButtonProps> = ({ label, icon, onClick, ...props 
         onClick={onClick}
         {...props}
       >
-        <ScalableIcon icon={icon} size={16} strokeWidth={1.5} />
+        <ScalableIcon icon={icon} size={16} />
       </ActionIcon>
     </Tooltip>
   )

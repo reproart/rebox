@@ -26,7 +26,7 @@ export const SessionSettingsButton = forwardRef<HTMLButtonElement, SessionSettin
     return (
       <Tooltip label={tooltipLabel} withArrow position="top-start">
         <ActionIcon ref={ref} {...actionIconProps} disabled={disabled || !onClick} onClick={onClick}>
-          <ScalableIcon icon={IconAdjustmentsHorizontal} size={22} strokeWidth={1.8} />
+          <ScalableIcon icon={IconAdjustmentsHorizontal} size={22} />
         </ActionIcon>
       </Tooltip>
     )

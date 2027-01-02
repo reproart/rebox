@@ -61,7 +61,7 @@ export const VoiceInputButton: FC<{
         ) : phase === 'recording' ? (
           <ScalableIcon icon={IconPlayerStopFilled} size={14} />
         ) : (
-          <ScalableIcon icon={IconMicrophone} size={18} strokeWidth={1.8} />
+          <ScalableIcon icon={IconMicrophone} size={18} />
         )}
       </ActionIcon>
     </span>

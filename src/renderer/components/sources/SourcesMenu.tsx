@@ -339,7 +339,6 @@ export const SourcesMenu: FC<{
           >
             <IconStack2
               size={props.iconSize}
-              strokeWidth={1.5}
               className={active.length > 0 ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
             />
             {!isSmallScreen &&

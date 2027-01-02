@@ -96,7 +96,7 @@ const ProviderSpotlight: FC<{
       shortcut={null}
       classNames={{ actionsList: classes.actionsList }}
       searchProps={{
-        leftSection: <ScalableIcon icon={IconSearch} size={20} stroke={1.5} />,
+        leftSection: <ScalableIcon icon={IconSearch} size={20} />,
         placeholder: String(t('Search providers...')),
       }}
     />

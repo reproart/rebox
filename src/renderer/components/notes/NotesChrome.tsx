@@ -51,7 +51,7 @@ export function NotesTitle(props: { onNew: () => void }) {
           aria-label={t('New note') ?? 'New note'}
           onClick={props.onNew}
         >
-          <ScalableIcon icon={IconPlus} size={16} strokeWidth={2} />
+          <ScalableIcon icon={IconPlus} size={16} />
         </ActionIcon>
       </Tooltip>
       {hasFolder && (
@@ -119,7 +119,7 @@ export function NotesControls(props: {
             setSearching(!searching)
           }}
         >
-          <ScalableIcon icon={IconSearch} size={18} strokeWidth={1.5} />
+          <ScalableIcon icon={IconSearch} size={18} />
         </ActionIcon>
       </Tooltip>
       {props.extra}
@@ -129,7 +129,7 @@ export function NotesControls(props: {
           <Tooltip label={t('Tags')} withArrow>
             <Indicator label={tagFilter.length} size={14} offset={4} disabled={tagFilter.length === 0}>
               <ActionIcon variant="subtle" size={26} color="chatbox-tertiary" aria-label={t('Tags') ?? 'Tags'}>
-                <ScalableIcon icon={IconTag} size={18} strokeWidth={1.5} />
+                <ScalableIcon icon={IconTag} size={18} />
               </ActionIcon>
             </Indicator>
           </Tooltip>
@@ -175,7 +175,7 @@ export function NotesControls(props: {
           aria-label={t('Text width') ?? 'Text width'}
           onClick={() => setWidthFull(!widthFull)}
         >
-          <ScalableIcon icon={widthFull ? IconViewportNarrow : IconViewportWide} size={18} strokeWidth={1.5} />
+          <ScalableIcon icon={widthFull ? IconViewportNarrow : IconViewportWide} size={18} />
         </ActionIcon>
       )}
     </Flex>

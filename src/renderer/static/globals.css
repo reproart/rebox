@@ -330,3 +330,14 @@ div[data-vaul-overlay] {
 div[data-vaul-drawer] {
   z-index: 2000;
 }
+
+/*
+ * The icons are all of one set (Tabler), and their lines are of one weight at every size: the line of an icon is part of
+ * its drawing, so that a small one came out thin and a large one heavy, side by side. Filled icons have no lines.
+ */
+svg.tabler-icon:not([stroke="none"]) {
+  stroke-width: 1.25px;
+}
+svg.tabler-icon:not([stroke="none"]) > * {
+  vector-effect: non-scaling-stroke;
+}

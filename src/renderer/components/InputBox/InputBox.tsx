@@ -1898,7 +1898,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       >
                         <IconHammer
                           size={toolbarIconSize}
-                          strokeWidth={1.5}
                           className={enabledTools > 0 ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                         />
                         {enabledTools > 0 && (
@@ -1913,7 +1912,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                 {featureFlags.mcp && autoApproveAll && (
                   <Tooltip label={t('Tools of your MCP servers run without asking (Settings → MCP)')} withArrow>
                     <span className="flex items-center text-orange-500" data-testid="auto-approve-hint">
-                      <IconShieldOff size={toolbarIconSize - 2} strokeWidth={1.5} />
+                      <IconShieldOff size={toolbarIconSize - 2} />
                     </span>
                   </Tooltip>
                 )}
@@ -1955,7 +1954,6 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                   >
                     <IconChecks
                       size={toolbarIconSize}
-                      strokeWidth={1.5}
                       className={secondPassNext ? 'text-[var(--chatbox-tint-brand)]' : 'text-[var(--rebox-icon)]'}
                     />
                   </UnstyledButton>
@@ -1969,11 +1967,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         onClick={rollbackThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
                       >
-                        <IconArrowBackUp
-                          size={toolbarIconSize}
-                          strokeWidth={1.5}
-                          className="text-[var(--rebox-icon)]"
-                        />
+                        <IconArrowBackUp size={toolbarIconSize} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Tooltip>
                   ) : (
@@ -1984,7 +1978,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         disabled={!onStartNewThread}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
                       >
-                        <IconPin size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
+                        <IconPin size={toolbarIconSize} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Tooltip>
                   ))}
@@ -1997,11 +1991,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                       disabled={!onClickSessionSettings}
                       className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors disabled:opacity-50"
                     >
-                      <IconAdjustmentsHorizontal
-                        size={toolbarIconSize}
-                        strokeWidth={1.5}
-                        className="text-[var(--rebox-icon)]"
-                      />
+                      <IconAdjustmentsHorizontal size={toolbarIconSize} className="text-[var(--rebox-icon)]" />
                     </UnstyledButton>
                   </Tooltip>
                 )}
@@ -2023,7 +2013,7 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
                         aria-label={t('More') ?? ''}
                         className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
                       >
-                        <IconSettings size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
+                        <IconSettings size={toolbarIconSize} className="text-[var(--rebox-icon)]" />
                       </UnstyledButton>
                     </Menu.Target>
                     <Menu.Dropdown>
@@ -2219,7 +2209,7 @@ const AttachmentMenu: React.FC<{
           aria-label={t('Attach a file, image or link')}
           className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-[var(--chatbox-background-tertiary)] transition-colors"
         >
-          <IconCirclePlus size={toolbarIconSize} strokeWidth={1.5} className="text-[var(--rebox-icon)]" />
+          <IconCirclePlus size={toolbarIconSize} className="text-[var(--rebox-icon)]" />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>

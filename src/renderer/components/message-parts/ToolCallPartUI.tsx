@@ -456,7 +456,7 @@ export const ReasoningContentUI: FC<{
 
   return (
     <QuietRow
-      icon={<IconBulb size={14} strokeWidth={1.6} />}
+      icon={<IconBulb size={14} />}
       label={label}
       status={isThinking ? 'running' : 'done'}
       expanded={isExpanded}

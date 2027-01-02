@@ -1,5 +1,5 @@
 import { Avatar, type AvatarProps, type PolymorphicComponentProps } from '@mantine/core'
-import { IconMessageCircle, IconPhoto, IconSettingsFilled, IconUser } from '@tabler/icons-react'
+import { IconMessageCircle, IconPhoto, IconSettings, IconUser } from '@tabler/icons-react'
 import clsx from 'clsx'
 import type { FC } from 'react'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -28,7 +28,7 @@ export const SystemAvatar: FC<SystemAvatarProps> = ({ size = 'md', className, ..
       bg={'chatbox-warning'}
       {...avatarProps}
     >
-      <ScalableIcon icon={IconSettingsFilled} size={iconSize} className="!text-inherit" />
+      <ScalableIcon icon={IconSettings} size={iconSize} className="!text-inherit" />
     </Avatar>
   )
 }
@@ -113,14 +113,14 @@ export const AssistantAvatar: FC<AssistantAvatarProps> = ({
           <ImageInStorage storageKey={defaultAssistantAvatarKey} className="object-cover object-center w-full h-full" />
         ) : sessionType === 'picture' ? (
           type === 'chat' ? (
-            <ScalableIcon icon={IconPhoto} size={realSize} className="!text-inherit" strokeWidth={1.5} />
+            <ScalableIcon icon={IconPhoto} size={realSize} className="!text-inherit" />
           ) : (
-            <ScalableIcon icon={IconPhoto} size={iconSize} className="!text-white" strokeWidth={1.5} />
+            <ScalableIcon icon={IconPhoto} size={iconSize} className="!text-white" />
           )
         ) : type === 'chat' ? (
-          <ScalableIcon icon={IconMessageCircle} size={realSize} className="!text-inherit" strokeWidth={1.5} />
+          <ScalableIcon icon={IconMessageCircle} size={realSize} className="!text-inherit" />
         ) : (
-          <ScalableIcon icon={Robot} size={iconSize} className="!text-white" strokeWidth={1.5} />
+          <ScalableIcon icon={Robot} size={iconSize} className="!text-white" />
         )
       ) : null}
     </Avatar>

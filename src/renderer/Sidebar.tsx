@@ -13,7 +13,7 @@ import {
   IconPhotoPlus,
   IconRefresh,
   IconSearch,
-  IconSettingsFilled,
+  IconSettings,
   IconX,
 } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
@@ -298,7 +298,7 @@ export default function Sidebar() {
               // the label gives way to the icons: it is shown whole or not at all. The empty box before it lets a
               // label that does not fit go to the next line, which the height of one line hides.
               classNames={{ body: "h-5 leading-5 before:inline-block before:w-px before:content-['']" }}
-              leftSection={<ScalableIcon icon={IconSettingsFilled} size={18} />}
+              leftSection={<ScalableIcon icon={IconSettings} size={18} />}
               onClick={() => {
                 navigateToSettings()
                 if (isSmallScreen) setShowSidebar(false)

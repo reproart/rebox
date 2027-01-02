@@ -1,5 +1,4 @@
-import DataObjectIcon from '@mui/icons-material/DataObject'
-import { ChartBarStacked } from 'lucide-react'
+import { IconCode, IconSchema } from '@tabler/icons-react'
 import mermaid from 'mermaid'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -63,7 +62,7 @@ export function MessageMermaid(props: { source: string; theme: 'light' | 'dark';
 export function Loading() {
   return (
     <div className="inline-flex items-center gap-2 border border-solid border-gray-500 rounded-md p-2 my-2">
-      <ChartBarStacked size={30} strokeWidth={1} />
+      <IconSchema size={30} />
       <span>Loading...</span>
     </div>
   )
@@ -95,7 +94,7 @@ function MermaidImagePreview(props: { image: MermaidImage; mermaidCode: string; 
                 copyToClipboard(mermaidCode)
                 toastActions.add(t('copied to clipboard'))
               },
-              icon: <DataObjectIcon />,
+              icon: <IconCode size={24} />,
             },
           ],
         })

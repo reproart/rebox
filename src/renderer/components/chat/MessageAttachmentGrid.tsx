@@ -1,6 +1,6 @@
 import type { MessageFile, MessageLink } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import platform from '@/platform'
@@ -198,12 +198,12 @@ export function MessageAttachmentGrid({ files, links, align = 'start' }: Message
         >
           {expanded ? (
             <>
-              <ChevronUp className="w-3.5 h-3.5" />
+              <IconChevronUp className="w-3.5 h-3.5" />
               {t('Collapse attachments')}
             </>
           ) : (
             <>
-              <ChevronDown className="w-3.5 h-3.5" />
+              <IconChevronDown className="w-3.5 h-3.5" />
               {t('Show all attachments')} ({totalCount})
             </>
           )}

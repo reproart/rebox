@@ -7,6 +7,7 @@ import {
   IconDots,
   IconHistory,
   IconLayoutSidebarRight,
+  IconList,
   IconSearch,
   IconTrash,
   IconViewportNarrow,
@@ -24,12 +25,10 @@ import { artifactPanelStore, useArtifactPanel } from '@/stores/artifactPanelStor
 import { useUIStore } from '@/stores/uiStore'
 import ActionMenu from '../ActionMenu'
 import { ScalableIcon } from '../common/ScalableIcon'
-import Broom from '../icons/Broom'
 
 // Rebox: the header's icons are small and light, so that the title bar does not compete with the text
 const ICON_BOX = 26
 const ICON_SIZE = 18
-const ICON_STROKE = 1.5
 
 /**
  * 顶部标题工具栏（右侧）
@@ -82,7 +81,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
           aria-label={t('Find in this chat') ?? 'Find in this chat'}
           onClick={() => openChatFind(sessionId)}
         >
-          <ScalableIcon icon={IconSearch} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+          <ScalableIcon icon={IconSearch} size={ICON_SIZE} />
         </ActionIcon>
       </Tooltip>
 
@@ -97,7 +96,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
               artifactsOpen ? artifactPanelStore.getState().hide() : artifactPanelStore.getState().show(sessionId, null)
             }
           >
-            <ScalableIcon icon={IconLayoutSidebarRight} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+            <ScalableIcon icon={IconLayoutSidebarRight} size={ICON_SIZE} />
           </ActionIcon>
         </Tooltip>
       )}
@@ -111,11 +110,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
             aria-label={t('Text width') ?? ''}
             onClick={() => setWidthFull(!widthFull)}
           >
-            <ScalableIcon
-              icon={widthFull ? IconViewportNarrow : IconViewportWide}
-              size={ICON_SIZE}
-              strokeWidth={ICON_STROKE}
-            />
+            <ScalableIcon icon={widthFull ? IconViewportNarrow : IconViewportWide} size={ICON_SIZE} />
           </ActionIcon>
         </Tooltip>
       )}
@@ -128,25 +123,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
           aria-label={t('Chapters') ?? ''}
           onClick={() => setThreadHistoryDrawerOpen(true)}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width={ICON_SIZE}
-            height={ICON_SIZE}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={ICON_STROKE}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="lucide lucide-table-of-contents-icon lucide-table-of-contents"
-          >
-            <path d="M16 5H3" />
-            <path d="M16 12H3" />
-            <path d="M16 19H3" />
-            <path d="M21 5h.01" />
-            <path d="M21 12h.01" />
-            <path d="M21 19h.01" />
-          </svg>
+          <ScalableIcon icon={IconList} size={ICON_SIZE} />
         </ActionIcon>
       </Tooltip>
 
@@ -178,7 +155,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
                   color: 'chatbox-error',
                 },
                 text: t('Clear All Messages'),
-                icon: Broom,
+                icon: IconClearAll,
                 color: 'chatbox-primary',
                 onClick: handleSessionClean,
               },
@@ -194,7 +171,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
             ]}
           >
             <ActionIcon variant="subtle" size={ICON_BOX} color="chatbox-tertiary" aria-label={t('More') ?? ''}>
-              <ScalableIcon icon={IconDots} size={ICON_SIZE} strokeWidth={ICON_STROKE} />
+              <ScalableIcon icon={IconDots} size={ICON_SIZE} />
             </ActionIcon>
           </ActionMenu>
         </div>
@@ -209,7 +186,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
         aria-label={t('Find in this chat') ?? 'Find in this chat'}
         onClick={() => openChatFind(sessionId)}
       >
-        <IconSearch strokeWidth={1.8} />
+        <IconSearch />
       </ActionIcon>
       <ActionMenu
         position="bottom-end"
@@ -258,7 +235,7 @@ export default function Toolbar({ sessionId, artifactCount = 0 }: { sessionId: s
         ]}
       >
         <ActionIcon variant="subtle" size={24} color="chatbox-secondary">
-          <IconDots strokeWidth={1.8} />
+          <IconDots />
         </ActionIcon>
       </ActionMenu>
     </Flex>

@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react'
+import { IconFileText } from '@tabler/icons-react'
 import mdIcon from '../static/icons/icons8-markdown-48.png'
 import htmlIcon from '../static/icons/icons8-html-48.png'
 import docxIcon from '../static/icons/icons8-word-file-48.png'
@@ -78,6 +78,6 @@ export default function FileIcon(props: { filename: string; className?: string }
   if (src) {
     return <img src={src} className={className} />
   } else {
-    return <FileText className={className} strokeWidth={1} />
+    return <IconFileText className={className} />
   }
 }

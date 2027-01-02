@@ -1,7 +1,6 @@
-import CloseIcon from '@mui/icons-material/Close'
-import SaveIcon from '@mui/icons-material/Save'
 import { Fab, useTheme } from '@mui/material'
 import type { MessagePicture } from '@shared/types'
+import { IconDeviceFloppy, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect } from 'react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { Img } from '@/components/Image'
@@ -135,7 +134,7 @@ function _PictureDialog(props: {
             onSaveDefault()
           }}
         >
-          <SaveIcon />
+          <IconDeviceFloppy size={24} />
         </Fab>
         <Fab
           aria-label="close"
@@ -145,7 +144,7 @@ function _PictureDialog(props: {
             onClose()
           }}
         >
-          <CloseIcon />
+          <IconX size={24} />
         </Fab>
       </div>
       {url && (

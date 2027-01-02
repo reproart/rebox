@@ -64,7 +64,7 @@ const ServerRegistrySpotlight: FC<{
       maxHeight={600}
       shortcut={null}
       searchProps={{
-        leftSection: <ScalableIcon icon={IconSearch} size={20} stroke={1.5} />,
+        leftSection: <ScalableIcon icon={IconSearch} size={20} />,
         placeholder: t('Search...')!,
       }}
     />

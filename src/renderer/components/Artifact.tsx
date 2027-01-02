@@ -1,8 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
-import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
-import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined'
 import { ButtonGroup, IconButton } from '@mui/material'
 import type { Message } from '@shared/types/session'
+import { IconChevronRight, IconMaximize, IconPlayerPlayFilled, IconPlayerStop, IconReload } from '@tabler/icons-react'
 import { debounce } from 'lodash'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,8 +9,6 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { cn } from '@/lib/utils'
 import { getMessageThreadContext } from '@/stores/sessionActions'
 import { getMessageText } from '../../shared/utils/message'
-import ArrowRightIcon from './icons/ArrowRightIcon'
-import FullscreenIcon from './icons/FullscreenIcon'
 
 const RENDERABLE_CODE_LANGUAGES = ['html'] as const
 export type RenderableCodeLanguage = (typeof RENDERABLE_CODE_LANGUAGES)[number]
@@ -100,25 +97,14 @@ export function ArtifactWithButtons(props: {
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center space-x-3">
             <div className="w-7 h-7 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-white"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <IconPlayerPlayFilled size={14} className="text-white" />
             </div>
             <span className="text-lg font-semibold text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
               {t('Preview')}
             </span>
           </div>
           <div className="flex items-center justify-center">
-            <FullscreenIcon
+            <IconMaximize
               className="mr-1 hover:bg-white hover:rounded  hover:text-gray-500
                             p-1 w-8 h-8 text-gray-400 dark:text-gray-500 group-hover:text-blue-500 dark:group-hover:text-blue-400"
               onClick={(e) => {
@@ -127,7 +113,7 @@ export function ArtifactWithButtons(props: {
                 onOpenFullscreen()
               }}
             />
-            <ArrowRightIcon
+            <IconChevronRight
               className="hover:bg-white hover:rounded  hover:text-gray-500
                             p-1 w-8 h-8 text-gray-400 dark:text-gray-500 group-hover:text-blue-500 dark:group-hover:text-blue-400"
               onClick={() => setPreview(true)}
@@ -155,13 +141,13 @@ export function ArtifactWithButtons(props: {
         )}
       >
         <IconButton onClick={onReplay} color="primary">
-          <ReplayOutlinedIcon />
+          <IconReload size={20} />
         </IconButton>
         <IconButton onClick={onOpenFullscreen} color="primary">
-          <FullscreenIcon className="w-5 h-5" />
+          <IconMaximize size={20} />
         </IconButton>
         <IconButton onClick={onStopPreview} color="error">
-          <StopCircleOutlinedIcon />
+          <IconPlayerStop size={20} />
         </IconButton>
       </ButtonGroup>
     </div>

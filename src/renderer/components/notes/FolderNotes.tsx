@@ -322,7 +322,7 @@ export function FolderNotes({
                 if (!byMeaning) setSearching(true)
               }}
             >
-              <ScalableIcon icon={IconSparkles} size={18} strokeWidth={1.5} />
+              <ScalableIcon icon={IconSparkles} size={18} />
             </ActionIcon>
           </Tooltip>
           <Tooltip label={t('Refresh')} withArrow>
@@ -333,7 +333,7 @@ export function FolderNotes({
               aria-label={t('Refresh') ?? 'Refresh'}
               onClick={() => void refresh()}
             >
-              <ScalableIcon icon={IconRefresh} size={18} strokeWidth={1.5} />
+              <ScalableIcon icon={IconRefresh} size={18} />
             </ActionIcon>
           </Tooltip>
         </>

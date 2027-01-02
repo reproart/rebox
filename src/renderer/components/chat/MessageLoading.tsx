@@ -2,7 +2,7 @@ import { Typography } from '@mui/material'
 import { REBOX_HELP_URL } from '@shared/rebox-links'
 import type { Message } from '@shared/types'
 import { useAtomValue } from 'jotai'
-import { Loader } from 'lucide-react'
+import { IconLoader2 } from '@tabler/icons-react'
 import { Trans, useTranslation } from 'react-i18next'
 import * as atoms from '@/stores/atoms'
 import LinkTargetBlank from '../common/Link'
@@ -88,7 +88,7 @@ function RetryingIndicator(props: { attempt: number; maxAttempts: number }) {
   const { t } = useTranslation()
   return (
     <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mb-1">
-      <Loader className="w-3 h-3 animate-spin" />
+      <IconLoader2 className="w-3 h-3 animate-spin" />
       <span>{t('Retrying {{attempt}}/{{maxAttempts}}', { attempt, maxAttempts })}</span>
     </div>
   )
@@ -104,7 +104,7 @@ export function LoadingBubble(props: { children: React.ReactNode }) {
                                                     bg-blue-100
                                                     "
       >
-        <Loader className="w-6 h-6 ml-1 mr-2 text-black animate-spin" />
+        <IconLoader2 className="w-6 h-6 ml-1 mr-2 text-black animate-spin" />
         <span className="mr-4 animate-pulse font-bold text-gray-800/70">{children}</span>
       </div>
     </div>

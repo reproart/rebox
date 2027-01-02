@@ -2,7 +2,15 @@ import NiceModal from '@ebay/nice-modal-react'
 import { Tooltip, Typography } from '@mui/material'
 import { ChatboxAIAPIError } from '@shared/models/errors'
 import type { SessionAttachmentIndexingStage } from '@shared/types'
-import { AlertCircle, CheckCircle, Eye, Link, Link2, Loader2, RotateCw, Trash2 } from 'lucide-react'
+import {
+  IconAlertCircle,
+  IconCircleCheck,
+  IconEye,
+  IconLink,
+  IconLoader2,
+  IconRotateClockwise,
+  IconTrash,
+} from '@tabler/icons-react'
 import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -87,7 +95,7 @@ export function ImageMiniCard(props: { storageKey: string; onDelete: () => void 
             onDelete()
           }}
         >
-          <Trash2 size="22" strokeWidth={2} />
+          <IconTrash size="22" />
         </MiniButton>
       )}
     </div>
@@ -160,7 +168,7 @@ export function FileMiniCard(props: {
           </Typography>
           {displayedStatusText && (
             <div className="mt-1 flex items-center justify-center gap-1 w-full min-w-0">
-              {status === 'processing' && <Loader2 size="12" className="animate-spin text-blue-500 shrink-0" />}
+              {status === 'processing' && <IconLoader2 size="12" className="animate-spin text-blue-500 shrink-0" />}
               <Typography
                 className={
                   status === 'error'
@@ -182,9 +190,9 @@ export function FileMiniCard(props: {
       {/* Status indicator */}
       {status && (
         <div className="absolute top-1.5 left-1.5">
-          {status === 'processing' && !statusText && <Loader2 size="16" className="animate-spin text-blue-500" />}
-          {status === 'completed' && <CheckCircle size="16" className="text-green-500" />}
-          {status === 'error' && <AlertCircle size="16" className="text-red-500" />}
+          {status === 'processing' && !statusText && <IconLoader2 size="16" className="animate-spin text-blue-500" />}
+          {status === 'completed' && <IconCircleCheck size="16" className="text-green-500" />}
+          {status === 'error' && <IconAlertCircle size="16" className="text-red-500" />}
         </div>
       )}
       {status === 'processing' && clampedProgressValue !== undefined && (
@@ -202,7 +210,7 @@ export function FileMiniCard(props: {
             onDelete()
           }}
         >
-          <Trash2 size="18" strokeWidth={2} />
+          <IconTrash size="18" />
         </MiniButton>
       )}
     </div>
@@ -361,7 +369,7 @@ export function MessageAttachment(props: {
       >
         <div className="flex-none w-7 h-7 rounded-md bg-chatbox-background-primary flex items-center justify-center">
           {filename && <FileIcon filename={filename} className="w-4 h-4" />}
-          {url && !filename && <Link2 className="w-4 h-4 text-chatbox-secondary" strokeWidth={1.5} />}
+          {url && !filename && <IconLink className="w-4 h-4 text-chatbox-secondary" />}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
           <Typography className="text-xs leading-tight truncate" noWrap>
@@ -383,19 +391,19 @@ export function MessageAttachment(props: {
             </div>
           )}
         {showStatus && effectiveAvailability === 'blocked' && (
-          <AlertCircle className="flex-none w-3.5 h-3.5 text-amber-500" strokeWidth={1.5} />
+          <IconAlertCircle className="flex-none w-3.5 h-3.5 text-amber-500" />
         )}
         {showStatus && effectiveAvailability !== 'blocked' && effectiveIndexStatus === 'indexing' && (
-          <Loader2 className="flex-none w-3.5 h-3.5 text-blue-500 animate-spin" strokeWidth={1.5} />
+          <IconLoader2 className="flex-none w-3.5 h-3.5 text-blue-500 animate-spin" />
         )}
         {showStatus && effectiveAvailability !== 'blocked' && effectiveIndexStatus === 'pending' && (
-          <Loader2 className="flex-none w-3.5 h-3.5 text-blue-500 animate-spin" strokeWidth={1.5} />
+          <IconLoader2 className="flex-none w-3.5 h-3.5 text-blue-500 animate-spin" />
         )}
         {showStatus && effectiveAvailability !== 'blocked' && effectiveIndexStatus === 'ready' && (
-          <CheckCircle className="flex-none w-3.5 h-3.5 text-green-500" strokeWidth={1.5} />
+          <IconCircleCheck className="flex-none w-3.5 h-3.5 text-green-500" />
         )}
         {showStatus && effectiveAvailability !== 'blocked' && effectiveIndexStatus === 'failed' && (
-          <AlertCircle className="flex-none w-3.5 h-3.5 text-amber-500" strokeWidth={1.5} />
+          <IconAlertCircle className="flex-none w-3.5 h-3.5 text-amber-500" />
         )}
         {showStatus && effectiveAvailability !== 'blocked' && effectiveIndexStatus === 'failed' && onRetry && (
           <MiniButton
@@ -406,17 +414,14 @@ export function MessageAttachment(props: {
             }}
           >
             {retrying ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+              <IconLoader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <RotateCw className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <IconRotateClockwise className="w-3.5 h-3.5" />
             )}
           </MiniButton>
         )}
         {isClickable && (
-          <Eye
-            className="flex-none w-3.5 h-3.5 text-chatbox-tertiary opacity-0 group-hover/attachment:opacity-100 transition-opacity"
-            strokeWidth={1.5}
-          />
+          <IconEye className="flex-none w-3.5 h-3.5 text-chatbox-tertiary opacity-0 group-hover/attachment:opacity-100 transition-opacity" />
         )}
       </div>
     </Tooltip>
@@ -453,7 +458,7 @@ export function LinkMiniCard(props: {
     >
       <Tooltip title={status === 'error' && translatedError ? translatedError : url}>
         <div className="flex flex-col justify-center items-center">
-          <Link className="w-8 h-8 text-black" strokeWidth={1} />
+          <IconLink className="w-8 h-8 text-black" />
           <Typography className="w-20 pt-1 text-black text-center" noWrap sx={{ fontSize: '10px' }}>
             {label}
           </Typography>
@@ -463,9 +468,9 @@ export function LinkMiniCard(props: {
       {/* Status indicator */}
       {status && (
         <div className="absolute bottom-1 left-1">
-          {status === 'processing' && <Loader2 size="16" className="animate-spin text-blue-500" />}
-          {status === 'completed' && <CheckCircle size="16" className="text-green-500" />}
-          {status === 'error' && <AlertCircle size="16" className="text-red-500" />}
+          {status === 'processing' && <IconLoader2 size="16" className="animate-spin text-blue-500" />}
+          {status === 'completed' && <IconCircleCheck size="16" className="text-green-500" />}
+          {status === 'error' && <IconAlertCircle size="16" className="text-red-500" />}
         </div>
       )}
 
@@ -478,7 +483,7 @@ export function LinkMiniCard(props: {
             onDelete()
           }}
         >
-          <Trash2 size="18" strokeWidth={2} />
+          <IconTrash size="18" />
         </MiniButton>
       )}
     </div>

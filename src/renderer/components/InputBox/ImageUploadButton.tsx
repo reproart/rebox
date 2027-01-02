@@ -24,7 +24,7 @@ export const ImageUploadButton = forwardRef<HTMLButtonElement, ImageUploadButton
     return (
       <Tooltip label={tooltipLabel} withArrow position="top-start">
         <ActionIcon ref={ref} {...actionIconProps} onClick={onClick}>
-          <IconPhoto strokeWidth={1.8} />
+          <IconPhoto />
         </ActionIcon>
       </Tooltip>
     )
