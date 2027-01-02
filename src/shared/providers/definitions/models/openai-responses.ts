@@ -4,6 +4,7 @@ import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
 import { fetchRemoteModels } from '../../../models/openai-compatible'
 import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions } from '../../../models/types'
+import { withCacheMarks } from '../../../models/openai-cache'
 import { createFetchWithProxy } from '../../../models/utils/fetch-proxy'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
@@ -51,7 +52,11 @@ export default class OpenAIResponses extends AbstractAISDKModel {
   }
 
   protected getCallSettings(options: CallChatCompletionOptions) {
-    const openaiProviderOptions = options.providerOptions?.openai
+    const openaiProviderOptions = {
+      ...options.providerOptions?.openai,
+      // requests of one chat to one machine, where its cache is
+      ...(options.sessionId && this.isOpenAI() ? { promptCacheKey: options.sessionId } : {}),
+    }
 
     return {
       temperature: this.options.temperature,
@@ -59,7 +64,7 @@ export default class OpenAIResponses extends AbstractAISDKModel {
       maxOutputTokens: this.options.maxOutputTokens,
       stream: this.options.stream,
       providerOptions:
-        openaiProviderOptions || this.options.forceStatelessResponses
+        Object.keys(openaiProviderOptions).length > 0 || this.options.forceStatelessResponses
           ? {
               openai: {
                 ...openaiProviderOptions,
@@ -68,6 +73,11 @@ export default class OpenAIResponses extends AbstractAISDKModel {
             }
           : undefined,
     }
+  }
+
+  /** OpenAI itself, by a key or an account, and not another server that speaks as it does */
+  private isOpenAI(): boolean {
+    return !!this.options.forceStatelessResponses || this.options.apiHost.startsWith('https://api.openai.com')
   }
 
   static isSupportTextEmbedding() {
@@ -94,11 +104,11 @@ export default class OpenAIResponses extends AbstractAISDKModel {
 
   protected getChatModel(options: CallChatCompletionOptions) {
     const { apiHost, apiPath } = this.options
-    const provider = this.getProvider(
-      options,
+    const send: FetchFunction =
       this.options.customFetch ||
-        ((_input, init) => createFetchWithProxy(this.options.useProxy, this.dependencies)(`${apiHost}${apiPath}`, init))
-    )
+      ((_input, init) => createFetchWithProxy(this.options.useProxy, this.dependencies)(`${apiHost}${apiPath}`, init))
+    const server = this.options.customFetch ? 'account' : apiHost
+    const provider = this.getProvider(options, this.isOpenAI() ? withCacheMarks(send, server) : send)
     return wrapLanguageModel({
       model: provider.responses(this.options.model.modelId),
       middleware: extractReasoningMiddleware({ tagName: 'think' }),

@@ -38,14 +38,23 @@ export function stepTokens(usage: unknown): StepTokens | null {
     cachedInputTokens?: number
     reasoningTokens?: number
     inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number }
-    raw?: { cache_creation?: { ephemeral_1h_input_tokens?: number } | null }
+    /** what the provider said itself: the SDK does not know all of it */
+    raw?: {
+      cache_creation?: { ephemeral_1h_input_tokens?: number } | null
+      input_tokens_details?: { cache_write_tokens?: number } | null
+      prompt_tokens_details?: { cache_write_tokens?: number } | null
+    }
     outputTokenDetails?: { reasoningTokens?: number }
   } | null
   const input = count(u?.inputTokens)
   const output = count(u?.outputTokens)
   if (!u || (input === 0 && output === 0)) return null
   const cached = Math.min(input, count(u.inputTokenDetails?.cacheReadTokens ?? u.cachedInputTokens))
-  const written = Math.min(input - cached, count(u.inputTokenDetails?.cacheWriteTokens))
+  const said =
+    u.inputTokenDetails?.cacheWriteTokens ??
+    u.raw?.input_tokens_details?.cache_write_tokens ??
+    u.raw?.prompt_tokens_details?.cache_write_tokens
+  const written = Math.min(input - cached, count(said))
   const writtenHour = Math.min(written, count(u.raw?.cache_creation?.ephemeral_1h_input_tokens))
   return {
     input,

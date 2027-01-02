@@ -174,6 +174,8 @@ export function createOpenAIOAuthFetch(
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
             const body = parsed as Record<string, unknown>
             if (body.store !== false) body.store = false
+            // with an account the cache is found by this header; the field alone does nothing (as Codex itself does)
+            if (typeof body.prompt_cache_key === 'string') headers.set('session-id', body.prompt_cache_key)
             if (typeof body.instructions !== 'string' || body.instructions.length === 0) {
               body.instructions = 'You are a helpful assistant.'
             }
@@ -181,7 +183,7 @@ export function createOpenAIOAuthFetch(
               body.stream = true
               needsBuffer = true
             }
-            patchedInit = { ...patchedInit, body: JSON.stringify(body) }
+            patchedInit = { ...patchedInit, body: JSON.stringify(body), headers: headersToRecord(headers) }
           }
         } catch {
           // Leave the request body unchanged if it isn't JSON.

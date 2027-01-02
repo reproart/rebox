@@ -76,4 +76,21 @@ describe('createOpenAIOAuthFetch', () => {
       stream: true,
     })
   })
+
+  it('names the chat in the header by which the cache of an account is found', async () => {
+    const { apiRequest, dependencies } = createDependencies()
+    const fetcher = createOpenAIOAuthFetch(dependencies, {
+      getCredential: vi.fn().mockResolvedValue({ accessToken: 'token' }),
+    } as never)
+    const ask = (body: object) =>
+      fetcher('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        body: JSON.stringify({ stream: true, ...body }),
+      })
+    await ask({ prompt_cache_key: 'chat-1' })
+    await ask({})
+    const headers = apiRequest.mock.calls.map((c) => c[0].headers as Record<string, string>)
+    expect(headers[0]['session-id']).toBe('chat-1')
+    expect(headers[1]).not.toHaveProperty('session-id')
+  })
 })

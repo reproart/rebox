@@ -169,3 +169,9 @@ describe('a dearer price for a long request', () => {
     expect(priceStepAhead(250_000, { input: 1, output: 1, tiers })).toMatchObject({ over: 200_000, times: 3 })
   })
 })
+
+it('what OpenAI wrote to its cache is found where the SDK does not look', () => {
+  const usage = { inputTokens: 1000, outputTokens: 1, raw: { input_tokens_details: { cache_write_tokens: 300 } } }
+  expect(stepTokens(usage)).toMatchObject({ input: 1000, cached: 0, written: 300 })
+  expect(stepTokens({ ...usage, inputTokenDetails: { cacheWriteTokens: 200 } })?.written).toBe(200)
+})

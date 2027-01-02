@@ -179,7 +179,10 @@ export async function* runAgent(
   let lastYield = 0
 
   try {
-    const streamOptions = useTools ? { tools, maxSteps: AGENT_MAX_STEPS, signal, meter } : { signal, meter }
+    // the chat it works for: its steps find the provider's cache by it
+    const sessionId = (meter as { sessionId?: string } | undefined)?.sessionId
+    const common = { signal, meter, ...(sessionId ? { sessionId } : {}) }
+    const streamOptions = useTools ? { ...common, tools, maxSteps: AGENT_MAX_STEPS } : common
     for await (const chunk of model.chatStream(messages, streamOptions)) {
       let changed = false
       switch (chunk.type) {

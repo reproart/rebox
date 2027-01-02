@@ -104,6 +104,14 @@ export default class OpenAI extends AbstractAISDKModel {
       }
     }
 
+    // requests of one chat to one machine, where its cache is; other servers of this kind may not know the field
+    if (options.sessionId && this.options.apiHost.startsWith('https://api.openai.com')) {
+      providerOptions = {
+        ...providerOptions,
+        openai: { ...options.providerOptions?.openai, promptCacheKey: options.sessionId },
+      }
+    }
+
     return {
       temperature: this.options.temperature,
       topP: this.options.topP,
