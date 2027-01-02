@@ -1,8 +1,10 @@
 import { ActionIcon, Button, Flex, Loader, ScrollArea, Text, TextInput, Tooltip } from '@mantine/core'
 import type { TagSuggestion } from '@shared/note-ai'
-import type { FolderNote } from '@shared/notes-folder'
+import { linkedNoteAt, linkNoteNames } from '@shared/note-links'
+import type { FolderNote, RelatedNotes } from '@shared/notes-folder'
 import { withoutTrailingTagLine } from '@shared/tags'
 import {
+  IconArrowLeft,
   IconCopy,
   IconExternalLink,
   IconFolderSearch,
@@ -21,6 +23,7 @@ import { useViewPaging } from '@/hooks/useViewPaging'
 import type { NoteAiApi } from '@/packages/note-ai/useNoteAi'
 import { useUIStore } from '@/stores/uiStore'
 import { readerShortcutLabel } from './DocumentReader'
+import { NoteRelations } from './NoteRelations'
 import { NoteText } from './NoteText'
 import { TagSuggestions } from './TagSuggestions'
 
@@ -43,13 +46,20 @@ function PaneIcon(props: { icon: typeof IconCopy; label: string; onClick: () => 
 /**
  * The note of the folder that is open beside the list: its name, what can be done with the file (open it in the notes
  * app, copy the text, show it in the folder) and with the note (ask about it, tags, rename, edit, delete), its tags,
- * and its text drawn as Markdown, all of it.
+ * and its text drawn as Markdown, all of it; under the text, the notes linked with it and those like it.
  */
 export function FolderNotePane(props: {
   note: FolderNote
   /** the whole text; null while it is being read */
   text: string | null
   ai?: NoteAiApi
+  /** the notes linked with this one and like it; null until they are known */
+  related: RelatedNotes | null
+  /** opens another note from a link; its id is enough */
+  onOpenNote: (id: string) => void
+  onLink: (note: FolderNote) => Promise<void>
+  /** to the note a link was followed from; undefined when this one was chosen in the list */
+  onBack?: () => void
   /** the scrolled element of the text, so that the reading mode can start where the page is, and give the place back */
   viewportRef?: Ref<HTMLDivElement>
   /** the reading mode (see DocumentReader) */
@@ -89,6 +99,8 @@ export function FolderNotePane(props: {
     }
   }
 
+  const names = props.related?.names.map((n) => n.name) ?? []
+
   // the column of the text, as in the chats and the app's notes: narrow or the whole pane, as the user chose
   const widthFull = useUIStore((s) => s.widthFull)
   const columnClass = widthFull ? 'w-full' : 'max-w-narrow mx-auto w-full'
@@ -103,6 +115,7 @@ export function FolderNotePane(props: {
   return (
     <div className="flex h-full min-w-0 flex-col" data-testid="folder-note-pane">
       <Flex align="center" gap="xs" px="md" py={10} wrap="wrap" className="flex-shrink-0">
+        {props.onBack && <PaneIcon icon={IconArrowLeft} label={t('To the previous note')} onClick={props.onBack} />}
         {renaming !== null ? (
           <TextInput
             size="xs"
@@ -251,8 +264,19 @@ export function FolderNotePane(props: {
               // a line of tags at the end of the text is shown once, as the tags above
               <NoteText
                 id={`file-${note.id}`}
-                text={withoutTrailingTagLine(props.text)}
+                text={linkNoteNames(withoutTrailingTagLine(props.text), names)}
                 onToggleTask={props.onToggleTask}
+                onInternalLink={(href) => {
+                  const to = props.related?.names[linkedNoteAt(href)]
+                  if (to) props.onOpenNote(to.id)
+                }}
+              />
+            )}
+            {props.text !== null && props.related && (
+              <NoteRelations
+                related={props.related}
+                onOpen={(other) => props.onOpenNote(other.id)}
+                onLink={props.onLink}
               />
             )}
           </div>

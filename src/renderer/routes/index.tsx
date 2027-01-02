@@ -6,7 +6,7 @@ import { cleanStarter, fillTemplate } from '@shared/starter'
 import { projectPrompt, withSystemText } from '@shared/projects'
 import { withTags } from '@shared/tags'
 import type { CopilotDetail, CopilotProfile, ImageSource, Session } from '@shared/types'
-import { IconBook2, IconChevronLeft, IconChevronRight, IconMessageCircle2Filled, IconX } from '@tabler/icons-react'
+import { IconBook2, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { zodValidator } from '@tanstack/zod-adapter'
 import clsx from 'clsx'
@@ -609,7 +609,6 @@ const CopilotPicker = ({ selectedId, onSelect }: { selectedId?: string; onSelect
             {showMoreButton && (
               <CopilotItem
                 name={t('View All Copilots')}
-                noAvatar={true}
                 selected={false}
                 onClick={() =>
                   router.navigate({
@@ -632,14 +631,12 @@ const CopilotItem = ({
   picUrl,
   selected,
   onClick,
-  noAvatar = false,
 }: {
   name: string
   avatar?: ImageSource
   picUrl?: string
   selected?: boolean
   onClick?(): void
-  noAvatar?: boolean
 }) => {
   const isSmallScreen = useIsSmallScreen()
   return (
@@ -656,32 +653,22 @@ const CopilotItem = ({
       )}
       onClick={onClick}
     >
-      {!noAvatar &&
-        (avatar?.type === 'storage-key' || avatar?.type === 'url' || picUrl ? (
-          <Avatar
-            src={avatar?.type === 'storage-key' ? '' : avatar?.url || picUrl}
-            alt={name}
-            size={isSmallScreen ? 20 : 24}
-            radius="xl"
-            className="flex-shrink-0 border border-solid border-chatbox-border-primary"
-          >
-            {avatar?.type === 'storage-key' ? (
-              <ImageInStorage storageKey={avatar.storageKey} className="object-cover object-center w-full h-full" />
-            ) : (
-              name?.charAt(0)?.toUpperCase()
-            )}
-          </Avatar>
-        ) : (
-          <Stack
-            w={isSmallScreen ? 20 : 24}
-            h={isSmallScreen ? 20 : 24}
-            align="center"
-            justify="center"
-            className="flex-shrink-0 rounded-full bg-chatbox-background-brand-secondary"
-          >
-            <ScalableIcon icon={IconMessageCircle2Filled} size={24} className="text-chatbox-tint-brand" />
-          </Stack>
-        ))}
+      {/* the default icon says nothing and takes room: only a picture of one's own is shown */}
+      {(avatar?.type === 'storage-key' || avatar?.type === 'url' || picUrl) && (
+        <Avatar
+          src={avatar?.type === 'storage-key' ? '' : avatar?.url || picUrl}
+          alt={name}
+          size={isSmallScreen ? 20 : 24}
+          radius="xl"
+          className="flex-shrink-0 border border-solid border-chatbox-border-primary"
+        >
+          {avatar?.type === 'storage-key' ? (
+            <ImageInStorage storageKey={avatar.storageKey} className="object-cover object-center w-full h-full" />
+          ) : (
+            name?.charAt(0)?.toUpperCase()
+          )}
+        </Avatar>
+      )}
       <Text fw="600" c={selected ? 'chatbox-brand' : 'chatbox-primary'} lineClamp={1}>
         {name}
       </Text>

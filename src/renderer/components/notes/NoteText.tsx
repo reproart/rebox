@@ -11,12 +11,19 @@ export function NoteText(props: {
   onBlockLines?: (lines: number[]) => void
   /** ticks or clears the box on this line of the text */
   onToggleTask?: (line: number) => void
+  /** a click on a link inside the app (`#…`) */
+  onInternalLink?: (href: string) => void
 }) {
   return (
     <KnownImagesProvider known={knownNothing}>
       <BlockCodeCollapsedStateProvider>
         <div className="msg-content break-words">
-          <Markdown uniqueId={`note-${props.id}`} onBlockLines={props.onBlockLines} onToggleTask={props.onToggleTask}>
+          <Markdown
+            uniqueId={`note-${props.id}`}
+            onBlockLines={props.onBlockLines}
+            onToggleTask={props.onToggleTask}
+            onInternalLink={props.onInternalLink}
+          >
             {props.text}
           </Markdown>
         </div>

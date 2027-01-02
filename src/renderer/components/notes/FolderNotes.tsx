@@ -2,6 +2,7 @@ import { ActionIcon, Flex, Loader, ScrollArea, Text, Tooltip } from '@mantine/co
 import { fragmentKind, promptText, toggleTaskLine } from '@shared/fragments'
 import { documentMarksKey } from '@shared/highlight-context'
 import { appendTags } from '@shared/note-ai'
+import { editAboveAnnotations } from '@shared/note-links'
 import type { FolderNote, FolderNoteFound, FolderNoteList } from '@shared/notes-folder'
 import { IconFileText, IconRefresh, IconSparkles } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
@@ -22,6 +23,7 @@ import { useUIStore } from '@/stores/uiStore'
 import { DocumentReader } from './DocumentReader'
 import { FolderNotePane } from './FolderNotePane'
 import { NoteEditor } from './NoteEditor'
+import { useRelatedNotes } from './NoteRelations'
 import { NotesControls, NotesTitle, useChosenTagList } from './NotesChrome'
 
 const EMPTY: FolderNoteList = { notes: [], total: 0, truncated: false, tags: [] }
@@ -60,6 +62,11 @@ export function FolderNotes({
   const [searchMode, setSearchMode] = useState<'meaning' | 'words' | null>(null)
   /** the note that is open on the right, and its whole text (null while it is read) */
   const [selected, setSelected] = useState<FolderNote | null>(null)
+  /** the notes that links were followed from, the last one at the end; a choice in the list starts over */
+  const [trail, setTrail] = useState<string[]>([])
+  const related = useRelatedNotes(selected)
+  const selectedId = useRef<string | undefined>(undefined)
+  selectedId.current = selected?.id
   const [text, setText] = useState<{ id: string; mtimeMs: number; text: string } | null>(null)
   /** the note the editor is open on: 'new', or a note read in full (with the time it had when it was read) */
   const [editing, setEditing] = useState<'new' | { id: string; text: string; mtimeMs: number } | null>(null)
@@ -96,11 +103,14 @@ export function FolderNotes({
         setSearchMode(null)
       }
       // the open note follows its file: a change outside shows at once, a note that is gone closes
-      setSelected((cur) => {
-        if (!cur) return cur
-        const now = list.notes.find((n) => n.id === cur.id)
-        return now ?? (list.total === 0 ? null : cur)
-      })
+      const openId = selectedId.current
+      if (openId) {
+        // one opened by a link may be outside the list (a search, a tag, the limit)
+        const now =
+          list.notes.find((n) => n.id === openId) ?? (list.total === 0 ? null : await notesFolder.entry(openId))
+        if (mine !== requestRef.current) return
+        setSelected((cur) => (cur?.id === openId ? now : cur))
+      }
       setError(null)
     } catch (e) {
       if (mine === requestRef.current) setError(e instanceof Error ? e.message : String(e))
@@ -156,6 +166,26 @@ export function FolderNotes({
   }, [openId, openTime])
 
   const tagList = useChosenTagList(data.tags)
+
+  /** a note chosen in the list (or by its order), not by a link */
+  const choose = (note: FolderNote | null) => {
+    setTrail([])
+    setSelected(note)
+  }
+  const follow = async (id: string, nextTrail: string[]) => {
+    try {
+      const note = await notesFolder.entry(id)
+      if (!note) {
+        toastActions.add(t('This note is no longer there.'), 3000)
+        void refresh()
+        return
+      }
+      setTrail(nextTrail)
+      setSelected(note)
+    } catch (e) {
+      report(e)
+    }
+  }
 
   const openEditor = async (note: FolderNote) => {
     try {
@@ -250,7 +280,7 @@ export function FolderNotes({
       const next = data.notes[at < 0 ? 0 : at + direction]
       if (!next) return
       movedByKeys.current = true
-      setSelected(next)
+      choose(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -266,7 +296,7 @@ export function FolderNotes({
   const stepTo = (d: -1 | 1) => {
     const next = data.notes[openIndex + d]
     if (!next) return
-    setSelected(next)
+    choose(next)
     setReading({ startAt: 0 })
   }
 
@@ -369,7 +399,7 @@ export function FolderNotes({
             data-testid="folder-note-row"
             data-active={active ? 'true' : undefined}
             title={note.id}
-            onClick={() => setSelected(note)}
+            onClick={() => choose(note)}
             className={`flex w-full cursor-pointer items-start gap-3 rounded-md border-0 px-3 py-2 text-left text-chatbox-primary ${active ? 'bg-chatbox-background-secondary' : 'bg-transparent hover:bg-chatbox-background-secondary'}`}
           >
             <ScalableIcon icon={IconFileText} size={18} className="mt-[2px] flex-shrink-0 text-chatbox-tertiary" />
@@ -453,9 +483,21 @@ export function FolderNotes({
                 note={selected}
                 text={openText}
                 ai={ai.modelName ? ai : undefined}
+                related={related}
+                onOpenNote={(id) => void follow(id, [...trail, selected.id])}
+                onBack={trail.length ? () => void follow(trail[trail.length - 1], trail.slice(0, -1)) : undefined}
+                onLink={async (other) => {
+                  try {
+                    const res = await notesFolder.link(selected.id, other.id)
+                    if (!res.ok) toastActions.add(t('This note was changed outside Rebox; try again.'), 4000)
+                    await refresh()
+                  } catch (e) {
+                    report(e)
+                  }
+                }}
                 viewportRef={paneViewport}
                 onRead={startReading}
-                onClose={() => setSelected(null)}
+                onClose={() => choose(null)}
                 onOpen={() => void notesFolder.open(selected.id).catch(report)}
                 onReveal={() => void notesFolder.reveal(selected.id).catch(report)}
                 onCopy={() => {
@@ -506,7 +548,11 @@ export function FolderNotes({
                   void (async () => {
                     try {
                       const { text: body, mtimeMs } = await notesFolder.read(selected.id)
-                      const res = await notesFolder.write(selected.id, appendTags(body, tags), mtimeMs)
+                      const res = await notesFolder.write(
+                        selected.id,
+                        editAboveAnnotations(body, (b) => appendTags(b, tags)),
+                        mtimeMs
+                      )
                       if (!res.ok) toastActions.add(t('This note was changed outside Rebox; try again.'), 4000)
                       void refresh()
                     } catch (e) {

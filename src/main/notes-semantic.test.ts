@@ -103,4 +103,30 @@ describe('NotesSearchIndex', () => {
     const index = new NotesSearchIndex(folder, async () => encoder)
     expect((await index.search('soup')).hits).toEqual([])
   })
+
+  it('knows what is linked with a note and what is like it, and follows the files', async () => {
+    await put('soup.md', 'борщ и суп')
+    await put('stew.md', 'суп')
+    await put('car.md', 'авто, рецепт в [[soup]]')
+    const index = new NotesSearchIndex(folder, async () => encoder)
+    expect(await index.related('soup.md')).toEqual({
+      linksTo: [],
+      linkedFrom: [{ id: 'car.md', text: 'авто, рецепт в [[soup]]' }],
+      names: [],
+      similar: ['stew.md'],
+    })
+    expect(await index.linkText('stew.md', 'soup.md')).toBe('[[stew]]')
+    // a linked note is known already: it is not proposed again
+    await put('soup.md', 'борщ и суп\n\n[[stew]]', 2000)
+    await rm(path.join(dir, 'car.md'))
+    expect(await index.related('soup.md')).toMatchObject({ linksTo: ['stew.md'], linkedFrom: [], similar: [] })
+    expect(await index.related('car.md')).toBeNull()
+  })
+
+  it('reads the links without the model, which likeness needs', async () => {
+    await put('a.md', '[[b]]')
+    await put('b.md', 'x')
+    const index = new NotesSearchIndex(folder, async () => null)
+    expect(await index.related('a.md')).toMatchObject({ linksTo: ['b.md'], similar: null })
+  })
 })

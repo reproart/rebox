@@ -43,13 +43,17 @@ export function tokenizeName(name: string): NameToken[] {
 const withoutCode = (text: string) =>
   text.includes('`') ? text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ') : text
 
+/** A link to a note "Plans #work" does not give its tag to the text it stands in */
+const withoutNoteLinks = (text: string) => (text.includes('[[') ? text.replace(/\[\[[^[\]\n]*\]\]/g, ' ') : text)
+
 /**
  * The tags of a name or of a text, lower case, each once, in the order they stand: not those inside code (a fence or
- * `inline`), and not the words that are code even outside it (`#include`)
+ * `inline`) or the name of a linked note, and not the words that are code even outside it (`#include`)
  */
 export function extractTags(name: string): string[] {
   const out: string[] = []
-  for (const t of tokenizeName(withoutCode(name))) if (t.type === 'tag' && !out.includes(t.tag)) out.push(t.tag)
+  for (const t of tokenizeName(withoutNoteLinks(withoutCode(name))))
+    if (t.type === 'tag' && !out.includes(t.tag)) out.push(t.tag)
   return out
 }
 

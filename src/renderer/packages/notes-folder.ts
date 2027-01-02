@@ -1,5 +1,12 @@
 import type { NoteSource } from '@shared/notes'
-import type { FolderNoteList, FolderNoteSearch, FolderNoteWrite, NotesFolderStatus } from '@shared/notes-folder'
+import type {
+  FolderNote,
+  FolderNoteList,
+  FolderNoteSearch,
+  FolderNoteWrite,
+  NotesFolderStatus,
+  RelatedNotes,
+} from '@shared/notes-folder'
 import type { FolderNotesAccess } from '@/packages/model-calls/toolsets/notes'
 import { requestToolApproval } from '@/packages/mcp/approval'
 import platform from '@/platform'
@@ -20,6 +27,11 @@ export const notesFolder = {
     call<FolderNoteSearch>('notes-folder:search', query, tags, limit),
   /** one tool of the shared-notes protocol (shared/notes-protocol.ts): its answer as the model sees it */
   protocol: (name: string, args: unknown) => call<string>('notes-folder:protocol', name, args),
+  /** the note as the list has it; null when it is gone */
+  entry: (id: string) => call<FolderNote | null>('notes-folder:entry', id),
+  related: (id: string) => call<RelatedNotes | null>('notes-folder:related', id),
+  /** writes a link to the note `to` at the end of the note `id` */
+  link: (id: string, to: string) => call<FolderNoteWrite>('notes-folder:link', id, to),
   rename: (id: string, name: string) => call<string>('notes-folder:rename', id, name),
   read: (id: string) => call<{ text: string; mtimeMs: number }>('notes-folder:read', id),
   write: (id: string, text: string, expectedMtimeMs?: number) =>

@@ -52,6 +52,17 @@ export interface FolderNoteFound {
   matchedBy: 'meaning' | 'words'
 }
 
+/** What is one step away from a note of the folder (see main/note-graph.ts) */
+export interface RelatedNotes {
+  linksTo: FolderNote[]
+  /** with the line the link stands in */
+  linkedFrom: { note: FolderNote; text: string }[]
+  /** notes about the same thing that are not linked yet, the closest first; null without the embedding model */
+  similar: FolderNote[] | null
+  /** the names in `[[…]]` of the text that lead to a note, and its id */
+  names: { name: string; id: string }[]
+}
+
 export interface FolderNoteSearch {
   results: FolderNoteFound[]
   /** 'words' when the embedding model is not installed: only words were compared */

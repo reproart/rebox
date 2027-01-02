@@ -1,15 +1,7 @@
 import NiceModal from '@ebay/nice-modal-react'
 import { ActionIcon, Avatar, Flex, Highlight, Stack, Text } from '@mantine/core'
 import type { CopilotDetail } from '@shared/types'
-import {
-  IconDots,
-  IconEdit,
-  IconFileExport,
-  IconMessageCircle2Filled,
-  IconStar,
-  IconStarFilled,
-  IconTrash,
-} from '@tabler/icons-react'
+import { IconDots, IconEdit, IconFileExport, IconStar, IconStarFilled, IconTrash } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -67,9 +59,9 @@ export function CopilotItem({ copilot, type = 'local', highlightTerm = '' }: Cop
         cursor-pointer
       "
       >
-        {/* Header: Avatar + Title */}
+        {/* Header: the picture, when it has one of its own, and the title */}
         <Flex align="center" gap="xs">
-          {avatar?.type === 'storage-key' || avatar?.type === 'url' || picUrl ? (
+          {(avatar?.type === 'storage-key' || avatar?.type === 'url' || picUrl) && (
             <Avatar
               src={avatar?.type === 'storage-key' ? '' : avatar?.url || picUrl}
               alt={name}
@@ -86,16 +78,6 @@ export function CopilotItem({ copilot, type = 'local', highlightTerm = '' }: Cop
                   ?.toUpperCase()
               )}
             </Avatar>
-          ) : (
-            <Stack
-              w={36}
-              h={36}
-              align="center"
-              justify="center"
-              className="flex-shrink-0 rounded-md bg-chatbox-background-brand-secondary"
-            >
-              <ScalableIcon icon={IconMessageCircle2Filled} size={20} className="text-chatbox-tint-brand" />
-            </Stack>
           )}
 
           <Highlight

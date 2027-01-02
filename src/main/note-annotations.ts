@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { ANNOTATION_BLOCK } from '../shared/note-links'
 
 /**
  * Markdown Annotations (https://github.com/iainc/Markdown-Annotations): who wrote which characters of a note, kept in
@@ -15,8 +16,6 @@ import { createHash } from 'node:crypto'
  * not (a program that does not know the block changed it), the ranges mean nothing and the note counts as the user's.
  */
 
-const BLOCK =
-  /(?:^|(?<=\n))---[ \t]*\r?\n(?<head>[^\r\n]*?):[ \t]*(?<covers>\d+(?:,\d+)?)[ \t]+SHA-256[ \t]+(?<hash>[0-9a-fA-F]{20,64})[ \t]*\r?\n(?<lines>(?:(?!\.\.\.)[^\r\n]*\r?\n)*)\.\.\.\s*$/
 const AUTHOR = /^(?<key>[@&*](?:\\.|[^:\\])*):(?<ranges>[ \t\d,]*)$/
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -35,7 +34,7 @@ export interface AnnotatedNote {
 }
 
 export function splitAnnotations(raw: string): AnnotatedNote {
-  const m = BLOCK.exec(raw)
+  const m = ANNOTATION_BLOCK.exec(raw)
   if (!m || m.index === undefined || !m.groups) return { text: raw, authors: graphemes(raw).map(() => null) }
   const before = raw.slice(0, m.index)
   const chars = graphemes(before)

@@ -1,7 +1,14 @@
 import { execFile } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { dialog, ipcMain, shell } from 'electron'
-import type { FolderNoteSearch, NotesFolderStatus } from '../shared/notes-folder'
+import { appendNoteLink } from '../shared/note-links'
+import type {
+  FolderNote,
+  FolderNoteSearch,
+  FolderNoteWrite,
+  NotesFolderStatus,
+  RelatedNotes,
+} from '../shared/notes-folder'
 import { extractTags } from '../shared/tags'
 import { getLocalEncoder } from './local-embeddings'
 import { NotesFolder } from './notes-folder'
@@ -47,6 +54,34 @@ async function searchNotes(query: string, tags: string[], limit: number): Promis
     })
   }
   return { results, mode }
+}
+
+/** More links than this are not shown: a note that lists all the others has no near ones */
+const MAX_LINKS = 30
+
+async function relatedNotes(id: string): Promise<RelatedNotes | null> {
+  const folder = need()
+  const found = await searchIndex(folder).related(id)
+  if (!found) return null
+  const entries = async (ids: string[]) =>
+    (await Promise.all(ids.map((other) => folder.entryById(other)))).filter((n): n is FolderNote => n !== null)
+  const from = found.linkedFrom.slice(0, MAX_LINKS)
+  const sources = await entries(from.map((l) => l.id))
+  return {
+    linksTo: await entries(found.linksTo.slice(0, MAX_LINKS)),
+    linkedFrom: sources.map((note) => ({ note, text: from.find((l) => l.id === note.id)?.text ?? '' })),
+    similar: found.similar && (await entries(found.similar)),
+    names: found.names,
+  }
+}
+
+/** Writes a link to the note `to` at the end of the note `id`; refused when the file is changed meanwhile */
+async function linkNotes(id: string, to: string): Promise<FolderNoteWrite> {
+  const folder = need()
+  await folder.resolve(to)
+  const link = await searchIndex(folder).linkText(to, id)
+  const { text, mtimeMs } = await folder.read(id)
+  return folder.write(id, appendNoteLink(text, link), mtimeMs)
 }
 
 /** iA Writer when it is there (macOS), the system's own program for the file otherwise */
@@ -98,6 +133,9 @@ export function registerNotesFolderHandlers() {
     const folder = need()
     return notesProtocolCall(folder, searchIndex(folder), String(name ?? ''), args)
   })
+  ipcMain.handle('notes-folder:entry', (_e, id: unknown) => need().entryById(String(id ?? '')))
+  ipcMain.handle('notes-folder:related', (_e, id: unknown) => relatedNotes(String(id ?? '')))
+  ipcMain.handle('notes-folder:link', (_e, id: unknown, to: unknown) => linkNotes(String(id ?? ''), String(to ?? '')))
   ipcMain.handle('notes-folder:rename', (_e, id: unknown, name: unknown) => need().rename(id, name))
   ipcMain.handle('notes-folder:read', (_e, id: unknown) => need().read(id))
   ipcMain.handle('notes-folder:write', (_e, id: unknown, text: unknown, expected: unknown) => {

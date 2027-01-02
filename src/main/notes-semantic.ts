@@ -8,9 +8,14 @@ import {
   expandToSections,
   fuseRankings,
   gateHybrid,
+  isInformative,
+  stemWord,
 } from './knowledge-base/hybrid-search'
 import { chunkDocument } from './knowledge-base/chunker'
+import { parseNoteLinks, type NoteLink } from '../shared/note-links'
 import { splitAnnotations } from './note-annotations'
+import { NoteGraph } from './note-graph'
+import { alikeNotes, meanVector } from './note-likeness'
 import type { NotesFolder } from './notes-folder'
 
 /** A note larger than this is indexed by its first part only */
@@ -49,6 +54,35 @@ interface IndexedFile {
   size: number
   tags: string[]
   chunks: Chunk[]
+  title: string
+  links: NoteLink[]
+  /** the whole note as one vector; null without the model */
+  vec: Float32Array | null
+  words: () => Map<string, number>
+}
+
+/** A file with its vector: what the notes are compared by */
+type Placed = IndexedFile & { vec: Float32Array }
+
+/** Stems by word: stemming is slow, and notes say the same words again and again */
+const stems = new Map<string, string>()
+const MAX_STEMS = 200_000
+
+/** The words of a note that say something, with how many times each is there */
+function wordsOf(name: string, chunks: Chunk[]): Map<string, number> {
+  const words = new Map<string, number>()
+  for (const piece of [name, ...chunks.map((c) => c.text)]) {
+    for (const word of piece.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
+      let stem = stems.get(word)
+      if (stem === undefined) {
+        if (stems.size >= MAX_STEMS) stems.clear()
+        stem = isInformative(word) ? stemWord(word) : ''
+        stems.set(word, stem)
+      }
+      if (stem) words.set(stem, (words.get(stem) ?? 0) + 1)
+    }
+  }
+  return words
 }
 
 const dot = (a: Float32Array, b: Float32Array) => {
@@ -74,6 +108,10 @@ export class NotesSearchIndex {
     bm25: Bm25Index
   } | null = null
   private building: Promise<void> | null = null
+  private graph: NoteGraph | null = null
+  /** in how many notes a word stands, and what each note is usually like to the others (see note-likeness.ts) */
+  private readonly wordCounts = new Map<string, number>()
+  private usual = new Map<Placed, number>()
 
   constructor(
     private readonly folder: NotesFolder,
@@ -86,6 +124,10 @@ export class NotesSearchIndex {
     const { files } = await this.folder.scanFiles()
     const alive = new Set<string>()
     let n = 0
+    const changed = () => {
+      this.graph = null
+      this.usual = new Map()
+    }
     for (const file of files) {
       alive.add(file.abs)
       if (++n % YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve))
@@ -115,7 +157,9 @@ export class NotesSearchIndex {
         chunkIndex: i,
         vec: encoder ? encoder(c.embedText) : null,
       }))
-      this.files.set(file.abs, {
+      if (known) this.countWords(known, -1)
+      const { title, links } = parseNoteLinks(text)
+      const entry: IndexedFile = {
         id: file.id,
         name,
         folder: slash < 0 ? '' : file.id.slice(0, slash),
@@ -123,9 +167,64 @@ export class NotesSearchIndex {
         size: st.size,
         tags: this.tagsOf(text),
         chunks,
-      })
+        title,
+        links,
+        vec: encoder && chunks.length ? meanVector(chunks.map((c) => c.vec as Float32Array)) : null,
+        words: () => wordsOf(name, chunks),
+      }
+      this.countWords(entry, 1)
+      this.files.set(file.abs, entry)
+      changed()
     }
-    for (const key of [...this.files.keys()]) if (!alive.has(key)) this.files.delete(key)
+    for (const [key, file] of [...this.files]) {
+      if (alive.has(key)) continue
+      this.countWords(file, -1)
+      this.files.delete(key)
+      changed()
+    }
+  }
+
+  private countWords(file: IndexedFile, by: 1 | -1): void {
+    if (!file.vec) return // only notes with a vector are compared
+    for (const word of file.words().keys()) {
+      const n = (this.wordCounts.get(word) ?? 0) + by
+      if (n > 0) this.wordCounts.set(word, n)
+      else this.wordCounts.delete(word)
+    }
+  }
+
+  private graphOf(): NoteGraph {
+    this.graph ??= new NoteGraph(this.files.values())
+    return this.graph
+  }
+
+  /** How a link to the note `to` is written in the note `from` */
+  async linkText(to: string, from: string): Promise<string> {
+    await this.ensure(await this.getEncoder())
+    return this.graphOf().linkText(to, from)
+  }
+
+  /** What is one step away from a note, by ids; `similar` is null without the model. Null when the note is not there */
+  async related(id: string, limit = 5) {
+    const encoder = await this.getEncoder()
+    await this.ensure(encoder)
+    const all = [...this.files.values()]
+    const own = all.find((f) => f.id === id)
+    if (!own) return null
+    const graph = this.graphOf()
+    const { ids: linksTo, names } = graph.linksFrom(id)
+    const linkedFrom = graph.linksTo(id)
+    let similar: string[] | null = encoder ? [] : null
+    if (encoder && own.vec) {
+      const known = new Set([...linksTo, ...linkedFrom.map((l) => l.id)])
+      const comparable = all.filter((f): f is Placed => f.vec !== null)
+      // the linked ones are known already: this is for the links nobody has written
+      similar = alikeNotes(own as Placed, comparable, this.wordCounts, this.usual, limit + known.size)
+        .map((f) => f.id)
+        .filter((other) => !known.has(other))
+        .slice(0, limit)
+    }
+    return { linksTo, linkedFrom, names, similar }
   }
 
   /** Reads what changed since the last search; one run at a time */
