@@ -4,7 +4,7 @@ Rebox is a desktop client for AI models. It talks to the providers you set up yo
 
 ## First start: the welcome setup
 
-On a clean install Rebox opens a short **welcome setup**. Every step can be skipped, nothing is required, and a step you finish is saved at once, so closing it half way loses nothing (it is offered once more at the next start). You can run it again any time from **Settings → General → Run the welcome setup**.
+On a clean install Rebox opens a short **welcome setup**. Every step can be skipped, nothing is required, and a step you finish is saved at once, so closing it half way loses nothing (it is offered once more at the next start). You can run it again any time from **Settings → General Settings → Data → If something is wrong → Run the welcome setup**.
 
 1. **Restore from a backup** (on the first screen), if you are moving from another install.
 2. **Your keys**: DeepSeek and OpenRouter. Each key is checked with a request that costs nothing, so a wrong key is told at once. With a DeepSeek key Rebox sets the fast model (`deepseek-flash`) as the default and for naming chats, DeepSeek as the web search, and web search on in new chats, but only where you have not chosen anything yet; the last screen lists what it set.
@@ -92,7 +92,7 @@ We measure in centimetres.
 | change the model, add a provider | Settings → Model Provider |
 | let the model read files in a folder | **Sources** under the input box → Folders ([Files](#files)) |
 | search my notes and documents | **Sources** → Knowledge bases → New base from files ([Knowledge bases](#knowledge)) |
-| keep a backup | Settings → General → Data Backup ([Backups](#backup)) |
+| keep a backup | Settings → General Settings → Data ([Backups](#backup)) |
 | see what Rebox sends over the network | [Privacy and network](#privacy) |
 | create reusable instructions | the *My Copilots* icon in the sidebar ([Chats](#chats)) |
 | generate pictures | ask in a chat (see [Core](#core)) or the image button next to **New Chat** (needs an image model in a provider) |
@@ -100,4 +100,4 @@ We measure in centimetres.
 
 ## Updates
 
-Rebox checks this project's releases page once a day and shows a banner in the sidebar when a new version is out. Downloading and installing is up to you (**About → Download**). The download is checked against the checksum that GitHub publishes; without one Rebox installs nothing itself and opens the page of the release. You can turn the check off in **Settings → General**.
+Rebox checks this project's releases page once a day and shows a banner in the sidebar when a new version is out. Downloading and installing is up to you (**About → Download**). The download is checked against the checksum that GitHub publishes; without one Rebox installs nothing itself and opens the page of the release. You can turn the check off in **Settings → General Settings → Work and network**.

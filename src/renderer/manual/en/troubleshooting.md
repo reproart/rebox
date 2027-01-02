@@ -67,4 +67,4 @@ The installer is not code-signed: **More info → Run anyway**.
 
 ## Logs and reports
 
-**Settings → General → Export Logs** saves the log file. Tool arguments and results are not written to it.
+**Settings → General Settings → Data → If something is wrong → Export Logs** saves the log file. Tool arguments and results are not written to it.

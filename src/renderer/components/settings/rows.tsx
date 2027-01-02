@@ -78,12 +78,17 @@ export function ChoiceRow<T extends string>({
   options,
   onChange,
   ...text
-}: RowText & { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+}: RowText & {
+  value: T
+  /** `font`: the label shows what is chosen */
+  options: { value: T; label: string; font?: string }[]
+  onChange: (value: T) => void
+}) {
   return (
     <Row {...text}>
       <Flex wrap="wrap" gap={4} role="group" aria-label={text.name}>
         {options.map((o) => (
-          <Chip key={o.value} label={o.label} on={o.value === value} onClick={() => onChange(o.value)} />
+          <Chip key={o.value} label={o.label} font={o.font} on={o.value === value} onClick={() => onChange(o.value)} />
         ))}
       </Flex>
     </Row>

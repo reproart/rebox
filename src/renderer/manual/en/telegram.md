@@ -57,5 +57,5 @@ A message from Telegram is read on a phone, and Telegram cannot draw everything 
 
 - *Telegram does not accept this token*: copy it again from @BotFather (`/mybots`).
 - *Another program is reading this bot*: only one program can poll a bot. Stop the other one, or make a second bot.
-- *The bot does not answer*: check that Rebox is running, the status in **Settings → Telegram** says *Connected*, and **Background network requests** is on in **Settings → General** (the connector needs it).
+- *The bot does not answer*: check that Rebox is running, the status in **Settings → Telegram** says *Connected*, and **Background network requests** is on in **Settings → General Settings → Work and network** (the connector needs it).
 - Messages wait for the window: open Rebox; they are delivered in order.

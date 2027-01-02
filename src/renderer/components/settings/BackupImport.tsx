@@ -173,7 +173,13 @@ export const BackupImport: FC<{ disabled?: boolean; onBusyChange?: (busy: boolea
     <Stack gap="sm">
       <FileButton accept=".zip,.json,application/zip,application/json" onChange={onPick} disabled={disabled || busy}>
         {(props) => (
-          <Button {...props} className="self-start" disabled={disabled || busy} loading={busy && !preview}>
+          <Button
+            {...props}
+            className="self-start"
+            variant="light"
+            disabled={disabled || busy}
+            loading={busy && !preview}
+          >
             {busy && !preview ? t('Checking...') : t('Import and Restore')}
           </Button>
         )}

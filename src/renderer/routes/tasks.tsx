@@ -136,7 +136,7 @@ function TasksPage() {
           </>
         )}
         <Divider mt="md" />
-        <BackgroundSwitches size="xs" />
+        <BackgroundSwitches />
       </Stack>
     </Page>
   )

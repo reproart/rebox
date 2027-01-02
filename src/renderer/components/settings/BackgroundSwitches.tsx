@@ -1,14 +1,14 @@
 import type { BackgroundStatus, OnClose } from '@shared/background'
-import { Stack, Switch } from '@mantine/core'
 import { type FC, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SwitchRow } from '@/components/settings/rows'
 import { useSettingsStore } from '@/stores/settingsStore'
 
 /**
  * What lets tasks, reactions, Telegram and the local API work while nobody looks: the window that is only hidden when it
  * is closed (see shared/background.ts), and starting with the computer. In the general settings and on the tasks page.
  */
-export const BackgroundSwitches: FC<{ size?: 'xs' | 'sm' }> = ({ size = 'sm' }) => {
+export const BackgroundSwitches: FC = () => {
   const { t } = useTranslation()
   const autoLaunch = useSettingsStore((s) => s.autoLaunch)
   const setSettings = useSettingsStore((s) => s.setSettings)
@@ -32,31 +32,30 @@ export const BackgroundSwitches: FC<{ size?: 'xs' | 'sm' }> = ({ size = 'sm' }) 
       ?.then(setStatus)
       .catch(() => {})
   return (
-    <Stack gap={size === 'xs' ? 'xs' : 'xl'}>
+    <div>
       {status && (
-        <Switch
-          size={size}
-          label={t('Go on working when the window is closed')}
-          description={
+        <SwitchRow
+          name={t('Go on working when the window is closed')}
+          hint={
             status.asks
               ? t('Not chosen yet: closing the window will ask, if there is anything to go on with.')
-              : t(
-                  'Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.'
-                )
+              : undefined
           }
-          checked={status.stay}
-          onChange={(e) => choose(e.currentTarget.checked ? 'stay' : 'quit')}
-          data-testid="background-stay"
+          more={t(
+            'Only if there are tasks, reactions, Telegram or the local API: the window is hidden then. Without them it closes as usual.'
+          )}
+          on={status.stay}
+          onChange={(stay) => choose(stay ? 'stay' : 'quit')}
+          testId="background-stay"
         />
       )}
-      <Switch
-        size={size}
-        label={t('Launch at system startup')}
-        description={t('Started so, with something to work on, it does not bring up the window.')}
-        checked={autoLaunch}
-        onChange={(e) => setSettings({ autoLaunch: e.currentTarget.checked })}
-        data-testid="background-startup"
+      <SwitchRow
+        name={t('Launch at system startup')}
+        more={t('Started so, with something to work on, it does not bring up the window.')}
+        on={!!autoLaunch}
+        onChange={(on) => setSettings({ autoLaunch: on })}
+        testId="background-startup"
       />
-    </Stack>
+    </div>
   )
 }

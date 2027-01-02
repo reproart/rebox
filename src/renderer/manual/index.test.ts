@@ -63,7 +63,9 @@ describe('manual', () => {
       'Allow changes',
       'Update automatically',
       'Watch for changes',
-      'Show copies',
+      'Automatic copies of settings',
+      'Work and network',
+      'If something is wrong',
       'Import and Restore',
       'Export Selected Data',
     ]

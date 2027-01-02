@@ -1,6 +1,6 @@
 # Backups
 
-**Settings → General → Data Backup** saves your chats, settings, My Copilots and your highlights and bookmarks to one file, and brings them back on another computer or after a reinstall.
+**Settings → General Settings → Data** saves your chats, settings, My Copilots and your highlights and bookmarks to one file, and brings them back on another computer or after a reinstall.
 
 ## Export
 
@@ -31,7 +31,7 @@ Unknown entries in a file are not written to your profile.
 
 ## Automatic copies of settings
 
-Rebox also keeps copies of your **settings and My Copilots** by itself (every few hours, up to 30 days). **Show copies** lists them with what is in each. **Restore** asks in a system window, saves the current settings as a new copy first (so a restore can be undone), then restarts. These copies do **not** contain chats: use Export for those.
+Rebox also keeps copies of your **settings and My Copilots** by itself (every few hours, up to 30 days). **Automatic copies of settings**, folded at the end of the page, lists them with what is in each. **Restore** asks in a system window, saves the current settings as a new copy first (so a restore can be undone), then restarts. These copies do **not** contain chats: use Export for those.
 
 ## Where the data is
 

@@ -138,7 +138,11 @@ export function RouteComponent() {
 
       {networkOff && (
         <Alert color="red" variant="light">
-          <Text size="sm">{t('Background network is off (Settings → General). The Telegram connector needs it.')}</Text>
+          <Text size="sm">
+            {t(
+              'Background network is off (Settings → General Settings → Work and network). The Telegram connector needs it.'
+            )}
+          </Text>
         </Alert>
       )}
 

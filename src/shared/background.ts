@@ -96,7 +96,7 @@ const TEXTS = {
     question: `Keep ${BRAND.name} working without the window?`,
     stay: 'Keep working',
     quit: 'Quit',
-    detail: `They need ${BRAND.name} running. To get the window back, start ${BRAND.name} again or use its tray icon. You can change this in Settings → General.`,
+    detail: `They need ${BRAND.name} running. To get the window back, start ${BRAND.name} again or use its tray icon. You can change this in Settings → General Settings → Work and network.`,
   },
   ru: {
     show: 'Показать/скрыть',

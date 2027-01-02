@@ -2,12 +2,20 @@ import { UnstyledButton } from '@mantine/core'
 import clsx from 'clsx'
 
 /** One of a few quiet choices in a row: a tag of the start screen, a kind of fragment */
-export function Chip(props: { label: string; on?: boolean; count?: number; strong?: boolean; onClick: () => void }) {
+export function Chip(props: {
+  label: string
+  on?: boolean
+  count?: number
+  strong?: boolean
+  font?: string
+  onClick: () => void
+}) {
   return (
     <UnstyledButton
       // without `on` it is not a choice but a button ("All tags")
       aria-pressed={props.on}
       onClick={props.onClick}
+      style={props.font ? { fontFamily: props.font } : undefined}
       className={clsx(
         'h-8 px-3 rounded-full text-sm transition-colors',
         props.on

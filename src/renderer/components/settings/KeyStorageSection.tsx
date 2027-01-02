@@ -1,7 +1,8 @@
-import { Alert, Stack, Text, Title } from '@mantine/core'
-import { IconLock, IconLockOpen } from '@tabler/icons-react'
+import { Alert, Text } from '@mantine/core'
+import { IconLockOpen } from '@tabler/icons-react'
 import { type FC, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { OtherRow, Part } from '@/components/settings/rows'
 
 interface SecretsStatus {
   encrypted: boolean
@@ -35,19 +36,21 @@ export const KeyStorageSection: FC = () => {
         : t('the system keyring')
 
   return (
-    <Stack gap="xs">
-      <Title order={5}>{t('API key storage')}</Title>
+    <Part name={t('API keys')}>
       {status.encrypted ? (
-        <Alert color="green" variant="light" icon={<IconLock size={16} />}>
-          <Text size="sm">
-            {t(
-              'Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.',
-              { store }
-            )}
+        <OtherRow
+          name={t('API key storage')}
+          more={t(
+            'Keys of providers and services (and tokens of MCP servers) are kept encrypted in the settings file, with {{store}}. The app itself uses them in the clear while it runs.',
+            { store }
+          )}
+        >
+          <Text size="sm" c="chatbox-tertiary">
+            {t('encrypted, with {{store}}', { store })}
           </Text>
-        </Alert>
+        </OtherRow>
       ) : (
-        <Alert color="yellow" variant="light" icon={<IconLockOpen size={16} />}>
+        <Alert color="yellow" variant="light" title={t('API key storage')} icon={<IconLockOpen size={16} />}>
           <Text size="sm">
             {t(
               'Keys are kept in the settings file as they are: no system keyring was found (on Linux, install and unlock GNOME Keyring or KWallet and restart Rebox to have them encrypted). The file can be read by your user only.'
@@ -55,6 +58,6 @@ export const KeyStorageSection: FC = () => {
           </Text>
         </Alert>
       )}
-    </Stack>
+    </Part>
   )
 }

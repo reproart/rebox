@@ -152,7 +152,7 @@ export class TelegramConnector {
   start() {
     if (!this.persisted.enabled || !this.token) return
     if (!this.deps.networkAllowed()) {
-      this.setState('off', 'Background network is off in Settings → General')
+      this.setState('off', 'Background network is off in Settings → General Settings → Work and network')
       return
     }
     this.api = this.deps.createApi(this.token)
@@ -162,7 +162,8 @@ export class TelegramConnector {
 
   /** Links the bot behind `token` to a chat. Throws when Telegram refuses the token. */
   async connect(input: { token: string; sessionId: string; sessionName?: string }): Promise<TelegramStatus> {
-    if (!this.deps.networkAllowed()) throw new Error('Background network is off in Settings → General')
+    if (!this.deps.networkAllowed())
+      throw new Error('Background network is off in Settings → General Settings → Work and network')
     const token = input.token.trim()
     const api = this.deps.createApi(token)
     let me: Awaited<ReturnType<ApiLike['getMe']>>
