@@ -91,9 +91,11 @@ export const protocolNfc = (text: string) => text.normalize('NFC')
 /** case, ё/е and the Unicode form do not matter */
 export const protocolFold = (text: string) => protocolNfc(text).toLowerCase().replace(/ё/g, 'е')
 
-// #tags as the protocol reads them (Hermes' rules): lowercased, not in code, not all digits
+// #tags as the protocol reads them (Hermes' rules): lowercased, not in code, not in the name of a linked note, not all
+// digits
 const TAG_FENCE = /^[ \t]*(```|~~~)/
 const INLINE_CODE = /`[^`\n]*`/g
+const NOTE_LINK = /\[\[[^[\]\n]*\]\]/g
 const TAG = /(?:^|[\s([{"'«„—-])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu
 
 export function protocolTags(text: string): Set<string> {
@@ -105,7 +107,7 @@ export function protocolTags(text: string): Set<string> {
       continue
     }
     if (fenced) continue
-    for (const m of line.replace(INLINE_CODE, ' ').matchAll(TAG)) {
+    for (const m of line.replace(INLINE_CODE, ' ').replace(NOTE_LINK, ' ').matchAll(TAG)) {
       const tag = m[1].replace(/[-/]+$/, '').toLowerCase()
       if (tag && !/^\d+$/.test(tag)) found.add(tag)
     }

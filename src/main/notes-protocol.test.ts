@@ -166,6 +166,8 @@ describe('read_note', () => {
 describe('the parts', () => {
   it('tags as the protocol reads them', () => {
     expect([...protocolTags('#a b #c-d `#code` #12 (#e)\n```\n#fenced\n```')].sort()).toEqual(['a', 'c-d', 'e'])
+    // the tag in the name of a linked note is that note's own
+    expect([...protocolTags('see [[Политика #personal]] #work')]).toEqual(['work'])
   })
 
   it('an authorship block whose hash does not match counts as the user’s, and is still cut', () => {
