@@ -27,8 +27,8 @@ export function buildCsp(inlineScripts: string[] = []): string {
     // 'wasm-unsafe-eval': the code highlighter is WebAssembly (not eval of text)
     'script-src': ["'self'", "'wasm-unsafe-eval'", ...inlineScripts.map(sha256Source)],
     'style-src': ["'self'", "'unsafe-inline'"],
-    // pictures come from anywhere (links in answers), from attachments (data, blob) and from the disk (file)
-    'img-src': ['*', `${IMAGE_SCHEME}:`, 'data:', 'blob:', 'file:', 'about:'],
+    // pictures come from anywhere (links in answers) and from attachments (data, blob); of files only the app's own
+    'img-src': ["'self'", '*', `${IMAGE_SCHEME}:`, 'data:', 'blob:', 'about:'],
     'font-src': ["'self'", 'data:'],
     'media-src': ["'self'", 'data:', 'blob:'],
     // providers, local model servers, MCP servers: the user's choice

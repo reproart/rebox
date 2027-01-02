@@ -39,6 +39,7 @@ import * as autoLauncher from './autoLauncher'
 import { registerBackupHandlers } from './backup/ipc'
 import { registerConfigBackupHandlers } from './config-backups'
 import { handleDeepLink } from './deeplinks'
+import { guardFiles } from './file-guard'
 import { parseFile } from './file-parser'
 import { grantPath } from './granted-paths'
 import { registerKnowledgeBaseSourceHandlers } from './knowledge-base/source-ipc'
@@ -471,7 +472,9 @@ async function createWindow() {
     icon: getAssetPath('icon.png'),
     webPreferences: {
       spellcheck: true,
-      webSecurity: false, // 其中一个作用是解决跨域问题
+      // Providers and local servers are asked by the page itself, and not all of them allow a web page to. Today `true`
+      // would change nothing: a page from a file may do all this anyway (see file-guard.ts, which refuses it the disk)
+      webSecurity: false,
       allowRunningInsecureContent: false,
       // Electron's defaults today, written down so that they stay: the page has no Node, and the preload's
       // contextBridge is the only way out of it
@@ -483,6 +486,8 @@ async function createWindow() {
         : path.join(__dirname, '../../out/preload/index.js'),
     },
   })
+
+  guardFiles(mainWindow.webContents.session)
 
   // Load the local URL for development or the local
   // html file for production
