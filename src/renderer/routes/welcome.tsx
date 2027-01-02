@@ -20,6 +20,8 @@ import {
 } from '@mantine/core'
 import { VOICE_LANGUAGES } from '@shared/voice'
 import {
+  CHATGPT_PROVIDER,
+  chatgptSignInPatch,
   deepseekKeyPatch,
   type ModelChoice,
   OPENROUTER_PROVIDER,
@@ -34,6 +36,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useTranslation } from 'react-i18next'
 import WindowControls from '@/components/layout/WindowControls'
 import { BackupImport } from '@/components/settings/BackupImport'
+import { ChatGptSignIn } from '@/components/welcome/ChatGptSignIn'
 import { addSharedFolder, removeSharedFolder } from '@/packages/mcp/files'
 import { applyWelcomePatch, currentWelcomeView } from '@/packages/welcome/apply'
 import { checkKey, fetchOpenRouterModels, type KeyCheck } from '@/packages/welcome/keys'
@@ -58,6 +61,13 @@ export const Route = createFileRoute('/welcome')({
 })
 
 type StepId = 'welcome' | 'keys' | 'model' | 'test' | 'resources' | 'tools' | 'done'
+
+const PROVIDER_NAMES: Record<string, string> = {
+  deepseek: 'DeepSeek',
+  openrouter: 'OpenRouter',
+  [CHATGPT_PROVIDER]: 'ChatGPT',
+}
+const providerName = (id: string) => PROVIDER_NAMES[id] ?? id
 
 const KEY_PAGES = { deepseek: 'https://platform.deepseek.com/api_keys', openrouter: 'https://openrouter.ai/keys' }
 
@@ -232,13 +242,15 @@ function WelcomePage() {
   const appliedLine = (a: WelcomeApplied): string => {
     switch (a.kind) {
       case 'key':
-        return t('The {{provider}} key is saved.', { provider: a.provider === 'deepseek' ? 'DeepSeek' : 'OpenRouter' })
+        return t('The {{provider}} key is saved.', { provider: providerName(a.provider) })
+      case 'sign-in':
+        return t('Signed in with {{provider}}.', { provider: providerName(a.provider) })
       case 'default-model':
-        return t('Default model: {{model}} ({{provider}}).', { model: a.model, provider: a.provider })
+        return t('Default model: {{model}} ({{provider}}).', { model: a.model, provider: providerName(a.provider) })
       case 'title-model':
         return t('Chat titles are made by {{model}}.', { model: a.model })
       case 'web-search':
-        return t('Web search: {{provider}}.', { provider: a.provider === 'deepseek' ? 'DeepSeek' : a.provider })
+        return t('Web search: {{provider}}.', { provider: providerName(a.provider) })
       case 'new-chat-search':
         return t('Web search is on in new chats.')
     }
@@ -313,7 +325,7 @@ function WelcomePage() {
         <Stack gap="sm">
           <Text>
             {t(
-              'A short setup: your keys, a model, and the offline resources. Every step can be skipped, nothing is required, and you can run it again from Settings → General.'
+              'A short setup: a model to talk to, and the offline resources. Every step can be skipped, nothing is required, and you can run it again from Settings → General Settings → Data.'
             )}
           </Text>
           <Text size="sm" c="chatbox-tertiary">
@@ -334,9 +346,19 @@ function WelcomePage() {
       )
       break
     case 'keys':
-      title = t('Your keys')
+      title = t('Connect a model')
       body = (
         <Stack gap="sm">
+          <Text size="sm" c="chatbox-tertiary">
+            {t('One of these is enough; you can add the others any time.')}
+          </Text>
+          <ChatGptSignIn
+            onSignedIn={() => {
+              const patch = chatgptSignInPatch(currentWelcomeView())
+              applyWelcomePatch(patch)
+              record(patch.applied)
+            }}
+          />
           {keyField(
             'deepseek',
             'DeepSeek',
@@ -348,7 +370,7 @@ function WelcomePage() {
             t('One key for models of many vendors; you choose the model on the next step.')
           )}
           <Text size="xs" c="chatbox-tertiary">
-            {t('Other providers (OpenAI, Anthropic, local models…) are in Settings → Model Provider.')}{' '}
+            {t('Other providers (OpenAI with a key, Anthropic, local models…) are in Settings → Model Provider.')}{' '}
             <Anchor size="xs" onClick={() => navigateToSettings('/provider')}>
               {t('Open')}
             </Anchor>
@@ -414,7 +436,7 @@ function WelcomePage() {
         <Stack gap="sm">
           <Text size="sm">
             {t(
-              'Rebox will ask the model for a short greeting, in a chat of its own, to check the key, the model and the network.'
+              'Rebox will ask the model for a short greeting, in a chat of its own, to check the access, the model and the network.'
             )}
           </Text>
           <Flex gap="xs" align="center">

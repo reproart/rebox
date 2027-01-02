@@ -8,6 +8,9 @@ export const DEEPSEEK_PROVIDER = 'deepseek'
 export const OPENROUTER_PROVIDER = 'openrouter'
 /** The model that DeepSeek recommends for everyday use (api-docs.deepseek.com, "Models & Pricing") */
 export const DEEPSEEK_DEFAULT_MODEL = 'deepseek-flash'
+export const CHATGPT_PROVIDER = 'openai'
+/** Of the models behind a ChatGPT account, the one that the free plan has too (learn.chatgpt.com/docs/models) */
+export const CHATGPT_DEFAULT_MODEL = 'gpt-6-luna'
 /** What the web search settings hold until the user chooses another */
 export const FACTORY_SEARCH_PROVIDER = 'bing'
 
@@ -32,6 +35,7 @@ export interface WelcomePatch {
 
 export type WelcomeApplied =
   | { kind: 'key'; provider: string }
+  | { kind: 'sign-in'; provider: string }
   | { kind: 'default-model'; provider: string; model: string }
   | { kind: 'title-model'; provider: string; model: string }
   | { kind: 'web-search'; provider: string }
@@ -63,6 +67,24 @@ export function deepseekKeyPatch(current: WelcomeSettingsView, key: string): Wel
       patch.newChatsWebSearch = true
       patch.applied.push({ kind: 'new-chat-search' })
     }
+  }
+  return patch
+}
+
+/**
+ * The user signed in with ChatGPT: a model that every plan has becomes the default and the model that names chats, each
+ * only where nothing is chosen yet. So the app works at once, without a key.
+ */
+export function chatgptSignInPatch(current: WelcomeSettingsView): WelcomePatch {
+  const model = { provider: CHATGPT_PROVIDER, model: CHATGPT_DEFAULT_MODEL }
+  const patch: WelcomePatch = { applied: [{ kind: 'sign-in', provider: CHATGPT_PROVIDER }] }
+  if (!current.defaultChatModel) {
+    patch.defaultChatModel = model
+    patch.applied.push({ kind: 'default-model', ...model })
+  }
+  if (!current.threadNamingModel) {
+    patch.threadNamingModel = model
+    patch.applied.push({ kind: 'title-model', ...model })
   }
   return patch
 }

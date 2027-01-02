@@ -35,7 +35,7 @@ export async function sendTestMessage(timeoutMs = 60_000): Promise<TestResult> {
     void submitNewUserMessage(chat, { newUserMsg: message, needGenerating: true }).catch(() => undefined)
     const outcome = await reply
     if (outcome === 'timeout')
-      return { ok: false, error: 'No answer in a minute: check the network and the key.', chatId }
+      return { ok: false, error: 'No answer in a minute: check the network and the access to the model.', chatId }
     if (outcome.status !== 'done' || outcome.message.error || outcome.message.errorCode) {
       return { ok: false, error: outcome.message.error || 'The model did not answer.', chatId }
     }

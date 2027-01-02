@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { openaiProvider } from './providers/definitions/openai'
 import {
+  CHATGPT_DEFAULT_MODEL,
+  chatgptSignInPatch,
   DEEPSEEK_DEFAULT_MODEL,
   deepseekKeyPatch,
   isChatModel,
@@ -115,5 +118,22 @@ describe('speechLanguageFor', () => {
     expect(speechLanguageFor('zh-Hans', supported)).toBe('zh')
     expect(speechLanguageFor('pt-BR', supported)).toBe('pt')
     expect(speechLanguageFor('sv', supported)).toBe('')
+  })
+})
+
+describe('chatgptSignInPatch', () => {
+  it('sets a model that the free plan has, and no key', () => {
+    const patch = chatgptSignInPatch({})
+    expect(patch.apiKey).toBeUndefined()
+    expect(patch.defaultChatModel).toEqual({ provider: 'openai', model: CHATGPT_DEFAULT_MODEL })
+    expect(patch.threadNamingModel).toEqual(patch.defaultChatModel)
+    expect(patch.applied.map((a) => a.kind)).toEqual(['sign-in', 'default-model', 'title-model'])
+    // it is among the models of the provider
+    expect(openaiProvider.defaultSettings?.models?.map((m) => m.modelId)).toContain(CHATGPT_DEFAULT_MODEL)
+  })
+  it('leaves what was chosen', () => {
+    const own = { provider: 'deepseek', model: 'x' }
+    const patch = chatgptSignInPatch({ defaultChatModel: own, threadNamingModel: own })
+    expect(patch).toEqual({ applied: [{ kind: 'sign-in', provider: 'openai' }] })
   })
 })
