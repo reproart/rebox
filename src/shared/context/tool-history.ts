@@ -201,8 +201,44 @@ export function toolResultText(result: unknown): string {
   }
 }
 
+/** A line longer than this is given in pieces */
+export const MAX_LINE_CHARS = 2000
+/** A piece ends behind a comma, a bracket or a space when one stands near its end */
+const BREAK_WITHIN = 200
+
+/**
+ * The lines of a result as they are numbered, cut and read: a longer one in pieces, each of which is a line of its own.
+ * Many servers answer with JSON on a single line, and a line was always given whole: two million characters at once.
+ * `goesOn` says of a line that the next one is its next piece.
+ */
+export function readableLines(text: string): { lines: string[]; goesOn: boolean[] } {
+  const lines: string[] = []
+  const goesOn: boolean[] = []
+  for (const line of text.split('\n')) {
+    let at = 0
+    while (line.length - at > MAX_LINE_CHARS) {
+      let end = at + MAX_LINE_CHARS
+      for (let i = end; i > end - BREAK_WITHIN; i--) {
+        if (/[\s,;}\]]/.test(line[i - 1])) {
+          end = i
+          break
+        }
+      }
+      // not between the two halves of one character (an emoji)
+      if (/[\uD800-\uDBFF]/.test(line[end - 1])) end--
+      lines.push(line.slice(at, end))
+      goesOn.push(true)
+      at = end
+    }
+    lines.push(line.slice(at))
+    goesOn.push(false)
+  }
+  return { lines, goesOn }
+}
+
 /** Beginning and end of a long text, cut at line breaks, with how to read the rest */
-export function cutLongText(text: string, id: string): string {
+export function cutLongText(whole: string, id: string): string {
+  const text = readableLines(whole).lines.join('\n')
   const headEnd = Math.max(text.lastIndexOf('\n', HEAD_CHARS), 0) || HEAD_CHARS
   const tailStart = text.indexOf('\n', text.length - TAIL_CHARS) + 1 || text.length - TAIL_CHARS
   const lines = text.split('\n').length
@@ -210,7 +246,7 @@ export function cutLongText(text: string, id: string): string {
   const lastHidden = lines - text.slice(tailStart).split('\n').length
   return `${text.slice(0, headEnd)}
 
-[… lines ${firstHidden}–${lastHidden} of ${lines} (${text.length} characters in all) are not shown. Read them with read_tool_result(id: "${id}", offset: ${firstHidden}) or search them with read_tool_result(id: "${id}", query: "…") …]
+[… lines ${firstHidden}–${lastHidden} of ${lines} (${whole.length} characters in all) are not shown. Read them with read_tool_result(id: "${id}", offset: ${firstHidden}) or search them with read_tool_result(id: "${id}", query: "…") …]
 
 ${text.slice(tailStart)}`
 }

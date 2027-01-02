@@ -13,8 +13,8 @@ asarUnpack:
   - "**/node_modules/sherpa-onnx*/**"
 files:
   - "dist"
-  # - "!dist/**/*.map"
-  # - "!dist/**/stats.html"
+  - "!dist/**/*.map"
+  - "!dist/**/stats.html"
   - "node_modules"
   - "!node_modules/@types"
   - "!node_modules/undici-types"

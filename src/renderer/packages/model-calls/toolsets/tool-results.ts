@@ -2,6 +2,8 @@ import {
   cutLongText,
   IN_TURN_MAX_CHARS,
   NOT_CUT_TOOLS,
+  MAX_LINE_CHARS,
+  readableLines,
   readableResult,
   toolResultText,
 } from '@shared/context/tool-history'
@@ -111,16 +113,18 @@ export function addToolResultReading(tools: ToolSet, history: Message[]): { tool
         if (!part) return { error: `No tool result with id ${id} in this chat.` }
         text = toolResultText(part.result)
       }
-      const lines = text.split('\n')
+      const { lines, goesOn } = readableLines(text)
       if (query) {
         const needle = query.toLowerCase()
         const hits: string[] = []
         let total = 0
         lines.forEach((line, i) => {
-          const at = line.toLowerCase().indexOf(needle)
+          // what was looked for may begin at the end of one piece of a long line and go on in the next
+          const rest = goesOn[i] ? lines[i + 1].slice(0, needle.length - 1) : ''
+          const at = (line + rest).toLowerCase().indexOf(needle)
           if (at < 0) return
           total++
-          if (hits.length < SEARCH_MAX_MATCHES) hits.push(`${i + 1}: ${aroundMatch(line, at)}`)
+          if (hits.length < SEARCH_MAX_MATCHES) hits.push(`${i + 1}: ${aroundMatch(line + rest, at)}`)
         })
         if (!total) return `No line contains "${query}" (${lines.length} lines in all).`
         return `${hits.join('\n')}${total > hits.length ? `\n… ${total - hits.length} more matching lines` : ''}`
@@ -137,7 +141,10 @@ export function addToolResultReading(tools: ToolSet, history: Message[]): { tool
         chars += lines[i].length + 1
       }
       const more = i < lines.length ? ` Continue with offset: ${i + 1}.` : ''
-      return `${out.join('\n')}\n\n[Lines ${start}–${i} of ${lines.length}.${more}]`
+      const pieces = goesOn.slice(start - 1, i).some(Boolean)
+        ? ` Lines over ${MAX_LINE_CHARS} characters are given in pieces, each counted as a line.`
+        : ''
+      return `${out.join('\n')}\n\n[Lines ${start}–${i} of ${lines.length}.${pieces}${more}]`
     },
   })
 

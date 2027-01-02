@@ -35,6 +35,25 @@ export function brandName(): Plugin {
 }
 
 /**
+ * The pages for developers (/dev) are not part of the built app: they only open in development, and one of them brings
+ * a library of made-up names and texts that was loaded with every start.
+ */
+export function withoutDevPages(): Plugin {
+  return {
+    name: 'without-dev-pages',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      const page = /\/routes\/dev\/([\w-]+)\.tsx$/.exec(id.split(path.sep).join('/'))?.[1]
+      if (!page) return null
+      const route = page === 'route' ? '/dev' : page === 'index' ? '/dev/' : `/dev/${page}`
+      return `import { createFileRoute, redirect } from '@tanstack/react-router'
+export const Route = createFileRoute('${route}')({ beforeLoad: () => { throw redirect({ to: '/' }) } })`
+    },
+  }
+}
+
+/**
  * Puts the Content-Security-Policy (src/shared/csp.ts) into the built page. The page is loaded from a file,
  * where there is no HTTP header; the dev server's page is left alone (hot reload needs inline scripts).
  * Runs last, so that the hash of the inline script is the one of the final page.
@@ -68,6 +87,9 @@ export function dvhToVh(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
+  // what the bundles are made of (stats.html) and their source maps: BUILD_REPORT=1 pnpm run build. They are not for the
+  // app, which does not read them, and were a third of its size
+  const withReport = process.env.BUILD_REPORT === '1'
 
   return {
     main: {
@@ -75,11 +97,12 @@ export default defineConfig(({ mode }) => {
         workerSource({ minify: isProduction }),
         ...(isProduction
           ? [
-              visualizer({
-                filename: 'release/app/dist/main/stats.html',
-                open: false,
-                title: 'Main Process Dependency Analysis',
-              }),
+              withReport &&
+                visualizer({
+                  filename: 'release/app/dist/main/stats.html',
+                  open: false,
+                  title: 'Main Process Dependency Analysis',
+                }),
             ]
           : [externalizeDepsPlugin()]),
       ].filter(Boolean),
@@ -88,7 +111,7 @@ export default defineConfig(({ mode }) => {
         lib: {
           entry: resolve(__dirname, 'src/main/main.ts'),
         },
-        sourcemap: isProduction ? 'hidden' : true,
+        sourcemap: isProduction ? withReport && 'hidden' : true,
         minify: isProduction,
         rollupOptions: {
           external: Object.keys(packageJson.dependencies || {}),
@@ -128,18 +151,19 @@ export default defineConfig(({ mode }) => {
     },
     preload: {
       plugins: [
-        visualizer({
-          filename: 'release/app/dist/preload/stats.html',
-          open: false,
-          title: 'Preload Process Dependency Analysis',
-        }),
+        withReport &&
+          visualizer({
+            filename: 'release/app/dist/preload/stats.html',
+            open: false,
+            title: 'Preload Process Dependency Analysis',
+          }),
       ],
       build: {
         outDir: isProduction ? 'release/app/dist/preload' : undefined,
         lib: {
           entry: resolve(__dirname, 'src/preload/index.ts'),
         },
-        sourcemap: isProduction ? 'hidden' : true,
+        sourcemap: isProduction ? withReport && 'hidden' : true,
         minify: isProduction,
       },
       resolve: {
@@ -169,16 +193,18 @@ export default defineConfig(({ mode }) => {
         injectViewportContent(),
         brandName(),
         contentSecurityPolicy(),
-        visualizer({
-          filename: 'release/app/dist/renderer/stats.html',
-          open: false,
-          title: 'Renderer Process Dependency Analysis',
-        }),
+        withoutDevPages(),
+        withReport &&
+          visualizer({
+            filename: 'release/app/dist/renderer/stats.html',
+            open: false,
+            title: 'Renderer Process Dependency Analysis',
+          }),
       ].filter(Boolean),
       build: {
         outDir: isProduction ? 'release/app/dist/renderer' : undefined,
         target: 'es2020', // Avoid static initialization blocks for browser compatibility
-        sourcemap: isProduction ? 'hidden' : true,
+        sourcemap: isProduction ? withReport && 'hidden' : true,
         minify: isProduction ? 'esbuild' : false, // Use esbuild for faster, less memory-intensive minification
         rollupOptions: {
           output: {
@@ -209,13 +235,8 @@ export default defineConfig(({ mode }) => {
                 if (isNodeModulePackage('@mantine') || isNodeModulePackage('@tabler')) {
                   return 'vendor-ui'
                 }
-                if (
-                  isNodeModulePackage('mermaid') ||
-                  isNodeModulePackage('d3') ||
-                  /\/node_modules\/d3-[^/]+\//.test(normalizedId)
-                ) {
-                  return 'vendor-charts'
-                }
+                // Mermaid is left to split itself: a chunk of it here took in what the page shares with it, and so
+                // all the diagrams were loaded at every start
               }
             },
           },

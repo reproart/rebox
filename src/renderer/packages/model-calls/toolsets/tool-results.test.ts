@@ -145,3 +145,52 @@ describe('a result with a long text in a field', () => {
     expect(hit.length).toBeLessThan(320)
   })
 })
+
+describe('a result on one long line', () => {
+  const items = Array.from({ length: 30_000 }, (_, i) => ({ id: i, name: `item ${i}`, note: 'заметка 😀' }))
+  const json = JSON.stringify(items)
+  const tools = () => {
+    const made = addToolResultReading({ list: tool({ inputSchema: z.object({}), execute: () => json }) }, []).tools
+    return { read_tool_result: made.read_tool_result, shown: modelOutput(made.list, 'c', json).value as string }
+  }
+
+  it('is never given whole: a piece at a time, and nothing is lost between them', async () => {
+    const { read_tool_result } = tools()
+    expect(json.length).toBeGreaterThan(1_500_000)
+    let offset = 1
+    let all = ''
+    for (let n = 0; n < 200; n++) {
+      const part = (await call(read_tool_result, { id: 'c', offset })) as string
+      expect(part.length).toBeLessThan(21_000)
+      const [text, foot] = part.split('\n\n[Lines ')
+      expect(foot).toContain('given in pieces')
+      all += text.replaceAll('\n', '')
+      const next = /Continue with offset: (\d+)/.exec(foot)?.[1]
+      if (!next) break
+      offset = Number(next)
+    }
+    expect(all).toBe(json)
+  })
+
+  it('is shown in part with the number to go on from', async () => {
+    const { shown, read_tool_result } = tools()
+    expect(shown.length).toBeLessThan(IN_TURN_MAX_CHARS)
+    const from = Number(/offset: (\d+)/.exec(shown)?.[1])
+    const head = shown.split('\n\n[… lines')[0].replaceAll('\n', '')
+    const next = (await call(read_tool_result, { id: 'c', offset: from, limit: 1 })) as string
+    expect(json.startsWith(head + next.split('\n')[0])).toBe(true)
+  })
+
+  it('is searched, also where a piece ends in the middle of the words', async () => {
+    const { read_tool_result } = tools()
+    const hit = (await call(read_tool_result, { id: 'c', query: '"name":"item 29999"' })) as string
+    expect(hit).toContain('item 29999')
+    const line = `${'a'.repeat(1995)}needle here${'b'.repeat(3000)}`
+    const one = addToolResultReading(
+      { get: tool({ inputSchema: z.object({}), execute: () => line.repeat(9) }) },
+      []
+    ).tools
+    modelOutput(one.get, 'l', line.repeat(9))
+    expect(await call(one.read_tool_result, { id: 'l', query: 'needle here' })).toContain('needle here')
+  })
+})

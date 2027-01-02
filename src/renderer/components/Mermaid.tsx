@@ -1,5 +1,4 @@
 import { IconCode, IconSchema } from '@tabler/icons-react'
-import mermaid from 'mermaid'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Gallery, Item } from 'react-photoswipe-gallery'
@@ -196,5 +195,7 @@ export function SVGPreview(props: { xmlCode: string; className?: string; generat
 }
 
 async function mermaidCodeToImage(source: string, theme: 'light' | 'dark'): Promise<MermaidImage> {
+  // five megabytes that most chats never need: loaded with the first diagram
+  const { default: mermaid } = await import('mermaid')
   return picUtils.svgMarkupToImage(await drawDiagram(mermaid, source, theme))
 }
