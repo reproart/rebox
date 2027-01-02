@@ -2,7 +2,7 @@ import { type AnthropicProviderOptions, createAnthropic } from '@ai-sdk/anthropi
 import type { LanguageModelV3 } from '@ai-sdk/provider'
 import type { ModelMessage, ToolSet } from 'ai'
 import AbstractAISDKModel, { type CallSettings } from '../../../models/abstract-ai-sdk'
-import { addAnthropicCacheControl } from '../../../models/anthropic-cache'
+import { addAnthropicCacheControl, markLastMessage } from '../../../models/anthropic-cache'
 import { ApiError } from '../../../models/errors'
 import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions, ChatStreamOptions, ModelStreamPart } from '../../../models/types'
@@ -79,6 +79,10 @@ export default class CustomClaude extends AbstractAISDKModel {
     }
 
     return callSettings
+  }
+
+  protected stepMessages(messages: ModelMessage[]): ModelMessage[] {
+    return markLastMessage(messages)
   }
 
   public async chat(messages: ModelMessage[], options: CallChatCompletionOptions): Promise<StreamTextResult> {

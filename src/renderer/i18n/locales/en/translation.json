@@ -2112,5 +2112,10 @@
   "No key needed: sign in with your ChatGPT account, a free one will do. Answers count towards the limits of your plan.": "No key needed: sign in with your ChatGPT account, a free one will do. Answers count towards the limits of your plan.",
   "Finish signing in in your browser…": "Finish signing in in your browser…",
   "Sign in with ChatGPT": "Sign in with ChatGPT",
-  "This diagram has a mistake in it and could not be drawn. Here is its text:": "This diagram has a mistake in it and could not be drawn. Here is its text:"
+  "This diagram has a mistake in it and could not be drawn. Here is its text:": "This diagram has a mistake in it and could not be drawn. Here is its text:",
+  "A request over {{over}} tokens costs {{times}} times more, all of it: {{to}} instead of {{from}}.": "A request over {{over}} tokens costs {{times}} times more, all of it: {{to}} instead of {{from}}.",
+  "About {{left}} tokens are left.": "About {{left}} tokens are left.",
+  "With your sign-in you do not pay by tokens; how it counts towards the limits of the plan is not known.": "With your sign-in you do not pay by tokens; how it counts towards the limits of the plan is not known.",
+  "Click to compress the chat.": "Click to compress the chat.",
+  "near {{over}}": "near {{over}}"
 }

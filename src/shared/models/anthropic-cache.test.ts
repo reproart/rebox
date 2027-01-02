@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
-import { addAnthropicCacheControl } from './anthropic-cache'
+import { TAIL_MARKER } from '../request-parts'
+import { addAnthropicCacheControl, markLastMessage } from './anthropic-cache'
 
 const cacheControl = { type: 'ephemeral' as const }
 
@@ -102,5 +103,68 @@ describe('addAnthropicCacheControl', () => {
     const result = addAnthropicCacheControl(messages)
     // Only 1 breakpoint (last message = only user message)
     expect(hasCacheControl(result[0])).toBe(true)
+  })
+
+  const tail = { type: 'text' as const, text: `${TAIL_MARKER}Current date and time: now` }
+  const marks = (messages: ModelMessage[]) =>
+    messages.flatMap((m, i) => [
+      ...(hasCacheControl(m) ? [`${i}`] : []),
+      ...(typeof m.content === 'string'
+        ? []
+        : m.content.flatMap((p, k) => (hasCacheControl(p as unknown as ModelMessage) ? [`${i}.${k}`] : []))),
+    ])
+
+  it('keeps nothing of the tail: it is another one in the next request', () => {
+    const turn = (n: number): ModelMessage[] =>
+      Array.from({ length: n }, (_, i): ModelMessage[] => [
+        { role: 'user', content: [{ type: 'text', text: `question ${i}` }, ...(i === n - 1 ? [tail] : [])] },
+        ...(i === n - 1 ? [] : [{ role: 'assistant' as const, content: `answer ${i}` }]),
+      ]).flat()
+    expect(marks(addAnthropicCacheControl(turn(1)))).toEqual(['0.0'])
+    // the mark of the first turn is there to be read in the second
+    expect(marks(addAnthropicCacheControl(turn(2)))).toEqual(['0', '2.0'])
+    expect(marks(addAnthropicCacheControl(turn(3)))).toEqual(['2', '4.0'])
+  })
+
+  it('goes past a message that is nothing but the tail', () => {
+    const messages: ModelMessage[] = [
+      { role: 'user', content: [{ type: 'text', text: 'a' }] },
+      { role: 'assistant', content: 'b' },
+      { role: 'user', content: [tail] },
+    ]
+    expect(marks(addAnthropicCacheControl(messages))).toEqual(['0'])
+  })
+
+  it('marks the last of the system messages, and has the life that is asked for', () => {
+    const messages: ModelMessage[] = [
+      { role: 'system', content: 'who you are' },
+      { role: 'system', content: 'the prompt' },
+      { role: 'user', content: 'hello' },
+    ]
+    const result = addAnthropicCacheControl(messages, '1h')
+    expect(marks(result)).toEqual(['1', '2'])
+    expect(result[1].providerOptions).toEqual({ anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } })
+  })
+
+  it('has one mark left for the steps of an answer', () => {
+    const messages: ModelMessage[] = [
+      { role: 'system', content: 's' },
+      { role: 'user', content: 'a' },
+      { role: 'assistant', content: 'b' },
+      { role: 'user', content: [{ type: 'text', text: 'c' }, tail] },
+    ]
+    const step: ModelMessage[] = [
+      ...addAnthropicCacheControl(messages, '1h'),
+      { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 't', toolName: 'x', input: {} }] },
+      {
+        role: 'tool',
+        content: [{ type: 'tool-result', toolCallId: 't', toolName: 'x', output: { type: 'text', value: 'found' } }],
+      },
+    ]
+    const sent = markLastMessage(step)
+    expect(marks(sent)).toEqual(['0', '1', '3.0', '5'])
+    // a shorter life may not stand before a longer one
+    expect(sent[5].providerOptions).toEqual({ anthropic: { cacheControl: { type: 'ephemeral' } } })
+    expect(markLastMessage([])).toEqual([])
   })
 })

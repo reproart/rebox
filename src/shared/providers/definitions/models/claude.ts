@@ -1,13 +1,15 @@
 import { type AnthropicProviderOptions, createAnthropic } from '@ai-sdk/anthropic'
 import type { ModelMessage, ToolSet } from 'ai'
 import AbstractAISDKModel, { type CallSettings } from '../../../models/abstract-ai-sdk'
-import { addAnthropicCacheControl } from '../../../models/anthropic-cache'
+import { addAnthropicCacheControl, markLastMessage } from '../../../models/anthropic-cache'
 import { ApiError } from '../../../models/errors'
 import type { ThinkingFamily } from '../../../models/thinking'
 import type { CallChatCompletionOptions, ChatStreamOptions, ModelStreamPart } from '../../../models/types'
 import type { ProviderModelInfo, StreamTextResult } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeClaudeHost } from '../../../utils/llm_utils'
+
+const OAUTH_IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude."
 
 interface Options {
   claudeApiKey: string
@@ -86,23 +88,33 @@ export default class Claude extends AbstractAISDKModel {
       callSettings.topP = this.options.topP
     }
 
-    // Anthropic OAuth tokens require Claude Code identity passphrase as the first system block
-    if (this.options.isOAuth) {
-      callSettings.system = "You are Claude Code, Anthropic's official CLI for Claude."
-    }
-
     return callSettings
   }
 
+  /** The messages with the marks of the cache, and what an account signed in needs in front of them */
+  private prepared(messages: ModelMessage[]): ModelMessage[] {
+    // Anthropic OAuth tokens require Claude Code identity passphrase as the first system block
+    const all: ModelMessage[] = this.options.isOAuth
+      ? [{ role: 'system', content: OAUTH_IDENTITY }, ...messages]
+      : messages
+    // another server at this address may not know the longer life
+    const own = normalizeClaudeHost(this.options.claudeApiHost).apiHost.startsWith('https://api.anthropic.com')
+    return addAnthropicCacheControl(all, own ? '1h' : undefined)
+  }
+
+  protected stepMessages(messages: ModelMessage[]): ModelMessage[] {
+    return markLastMessage(messages)
+  }
+
   public async chat(messages: ModelMessage[], options: CallChatCompletionOptions): Promise<StreamTextResult> {
-    return super.chat(addAnthropicCacheControl(messages), options)
+    return super.chat(this.prepared(messages), options)
   }
 
   public async *chatStream<T extends ToolSet>(
     messages: ModelMessage[],
     options: ChatStreamOptions
   ): AsyncGenerator<ModelStreamPart<T>> {
-    yield* super.chatStream<T>(addAnthropicCacheControl(messages), options)
+    yield* super.chatStream<T>(this.prepared(messages), options)
   }
 
   // https://docs.anthropic.com/en/docs/api/models

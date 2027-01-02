@@ -82,3 +82,29 @@ export function cacheDrop(messages: CacheMessage[]): { before: number; after: nu
   if (prev !== undefined && now !== undefined && now - prev > CACHE_PAUSE_MS) return null
   return { before: was, after: last.share.percent }
 }
+
+/**
+ * How long the next request is at least, by what the provider counted for the last answer and not by our estimate, which
+ * can be a third too low. Only an answer of one step tells it (`usage` is the sum of the steps), and only one that is
+ * still in the context. Null when there is none.
+ */
+export function countedPrompt(
+  messages: (CacheMessage & {
+    id: string
+    contentParts?: { type: string }[]
+    isSummary?: boolean
+    usage?: { outputTokens?: number }
+  })[],
+  inContext: ReadonlySet<string>
+): number | null {
+  for (const m of [...messages].reverse()) {
+    if (m.role !== 'assistant' || m.generating) continue
+    if (!inContext.has(m.id)) return null
+    // the chat was compressed after it: the request was longer than the next one is
+    if (messages.some((x) => x.isSummary && (x.timestamp ?? 0) > (m.timestamp ?? 0))) return null
+    const input = m.usage?.inputTokens
+    if (typeof input !== 'number' || input <= 0 || m.contentParts?.some((p) => p.type === 'tool-call')) continue
+    return input + (m.usage?.outputTokens ?? 0)
+  }
+  return null
+}

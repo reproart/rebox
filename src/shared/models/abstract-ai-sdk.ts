@@ -342,6 +342,11 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
     }
   }
 
+  /** The messages of a further step of an answer: a provider may have something to say of its cache */
+  protected stepMessages(messages: ModelMessage[]): ModelMessage[] {
+    return messages
+  }
+
   public async chat(messages: ModelMessage[], options: CallChatCompletionOptions): Promise<StreamTextResult> {
     try {
       return await this._callChatCompletion(messages, options)
@@ -453,6 +458,8 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       // could double-charge if the server processed the request before the connection died.
       // Kept last so provider `callSettings` cannot accidentally re-enable retries.
       maxRetries: 0,
+      prepareStep: ({ stepNumber, messages }) =>
+        stepNumber > 0 ? { messages: this.stepMessages(messages) } : undefined,
       // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
       onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
       experimental_repairToolCall: throughCallTool,
@@ -879,6 +886,8 @@ export default abstract class AbstractAISDKModel implements ModelInterface {
       // processed the request before the connection died.
       // Kept last so provider `callSettings` cannot accidentally re-enable retries.
       maxRetries: 0,
+      prepareStep: ({ stepNumber, messages }) =>
+        stepNumber > 0 ? { messages: this.stepMessages(messages) } : undefined,
       // what the step used, for the spending (see shared/spending.ts): every call of every model passes here
       onStepFinish: (step) => this.dependencies.onStep?.(step, options.meter),
       experimental_repairToolCall: throughCallTool,

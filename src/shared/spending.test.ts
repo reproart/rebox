@@ -11,6 +11,8 @@ import {
   stepTokens,
   sumUsd,
   withStep,
+  priceStepAhead,
+  type StepTokens,
 } from './spending'
 
 const opus = { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 }
@@ -120,4 +122,50 @@ it('writes money so that it says something', () => {
     '$7.40',
     '$120.00',
   ])
+})
+
+describe('a cache kept for an hour', () => {
+  const price = {
+    input: 1,
+    output: 5,
+    cacheRead: 0.1,
+    cacheWrite: 1.25,
+    tiers: [{ over: 100_000, input: 5, output: 25, cacheWrite: 6.25 }],
+  }
+  const usage = (input: number, written: number, hour: number) => ({
+    inputTokens: input,
+    outputTokens: 0,
+    inputTokenDetails: { cacheReadTokens: 0, cacheWriteTokens: written },
+    raw: { cache_creation: { ephemeral_1h_input_tokens: hour } },
+  })
+  it('costs twice the input to write', () => {
+    const cost = (u: object) => stepCost(stepTokens(u) as StepTokens, price).total * 1e6
+    expect(cost(usage(1000, 1000, 0))).toBeCloseTo(1250)
+    expect(cost(usage(1000, 1000, 600))).toBeCloseTo(600 * 2 + 400 * 1.25)
+    expect(cost(usage(200_000, 200_000, 200_000))).toBeCloseTo(200_000 * 10)
+  })
+})
+
+describe('a dearer price for a long request', () => {
+  const haiku = { input: 0.1, output: 0.5, tiers: [{ over: 100_000, input: 0.5, output: 2.5 }] }
+  it('is told of when it is near, and when it is there', () => {
+    expect(priceStepAhead(79_999, haiku)).toBeUndefined()
+    expect(priceStepAhead(80_000, haiku)).toMatchObject({ state: 'near', over: 100_000, times: 5 })
+    expect(priceStepAhead(100_000, haiku)?.state).toBe('near')
+    expect(priceStepAhead(100_001, haiku)?.state).toBe('over')
+    expect(priceStepAhead(900_000, { input: 2, output: 10 })).toBeUndefined()
+    expect(priceStepAhead(900_000, undefined)).toBeUndefined()
+  })
+  it('names the one that holds when there are several', () => {
+    const tiers = [
+      { over: 200_000, input: 3, output: 1 },
+      { over: 100_000, input: 2, output: 1 },
+    ]
+    expect(priceStepAhead(150_000, { input: 1, output: 1, tiers })).toMatchObject({
+      state: 'over',
+      over: 100_000,
+      times: 2,
+    })
+    expect(priceStepAhead(250_000, { input: 1, output: 1, tiers })).toMatchObject({ over: 200_000, times: 3 })
+  })
 })

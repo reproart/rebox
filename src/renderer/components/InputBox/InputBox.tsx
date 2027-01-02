@@ -20,7 +20,7 @@ import {
   isSupportedFile,
 } from '@shared/file-extensions'
 import { KNOWLEDGE_BASE_MAX_FILE_SIZE, KNOWLEDGE_BASE_MAX_FILE_SIZE_LABEL } from '@shared/knowledge-base'
-import { cacheDrop, recentCache } from '@shared/cache-stats'
+import { cacheDrop, recentCache, countedPrompt } from '@shared/cache-stats'
 import { expectedOverhead, requestSetupKey } from '@shared/context/request-overhead'
 import { toolHistoryFor } from '@shared/context/tool-history'
 import type { ThinkingLevel } from '@shared/models/thinking'
@@ -131,6 +131,7 @@ import {
   storeLinkPromise,
 } from './preprocessState'
 import { DeepSeekPriceBadge } from './DeepSeekPriceBadge'
+import { LongPromptBadge } from './LongPromptBadge'
 import { ThinkingLevelMenu } from './ThinkingLevelMenu'
 import { formatUsd } from '@shared/spending'
 import { useChatSums } from '@/components/spending/useChatSums'
@@ -411,6 +412,11 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
       return getContextMessageIds(currentSession, currentSessionMergedSettings?.maxContextMessageCount)
     }, [isNewSession, currentSessionMergedSettings?.maxContextMessageCount, currentSession])
+
+    const countedTokens = useMemo(
+      () => countedPrompt(currentSession?.messages ?? [], new Set(currentContextMessageIds ?? [])),
+      [currentSession?.messages, currentContextMessageIds]
+    )
 
     const { knowledgeBases, setKnowledgeBases } = useKnowledgeBase({ isNewSession })
     const { zimBooks, setZimBooks } = useSessionZimBooks({ isNewSession })
@@ -2079,6 +2085,14 @@ const InputBox = forwardRef<InputBoxRef, InputBoxProps>(
 
                 {/* Model Selector (DeepSeek: with its price of the moment) */}
                 <Flex align="center" justify="flex-end" gap={4} className="min-w-0 flex-1">
+                  {model && (
+                    <LongPromptBadge
+                      provider={model.provider}
+                      modelId={model.modelId}
+                      tokens={Math.max(totalTokens, (countedTokens ?? 0) + currentInputTokens)}
+                      onCompress={sessionId && !isNewSession ? () => setShowCompressionModal(true) : undefined}
+                    />
+                  )}
                   {model?.provider === 'deepseek' && <DeepSeekPriceBadge />}
                   <Box className="min-w-0 max-w-[200px]">
                     <Tooltip

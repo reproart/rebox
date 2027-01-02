@@ -1,7 +1,7 @@
 import { isPeak } from '@shared/deepseek-pricing'
 import type { ModelMetadata, ProviderModelRegistry } from '@shared/model-registry/types'
 import { isUsingOAuth } from '@shared/oauth'
-import { type AnswerCost, type Billing, priceStep, withStep } from '@shared/spending'
+import { type AnswerCost, type Billing, priceStep, withStep, type ModelPrice } from '@shared/spending'
 import { type Message, ModelProviderEnum, type Session } from '@shared/types'
 import { isLocalHost } from '@shared/utils/network_utils'
 import { getRegistrySync } from '@/packages/model-registry'
@@ -36,13 +36,21 @@ export function isOwnComputer(provider: string): boolean {
   return ownServers.has(provider) || (!!host && isLocalHost(host))
 }
 
+const cataloguePrice = (provider: string, modelId: string) => findPriced(modelId, getRegistrySync()[provider])?.price
+
+/** The prices of a model by the million, also when the user pays otherwise (a subscription) */
+export function listPrice(provider: string, modelId: string): ModelPrice | undefined {
+  const own = settingsStore.getState().providers?.[provider]?.models?.find((m) => m.modelId === modelId)?.price
+  return own ?? (isOwnComputer(provider) ? undefined : cataloguePrice(provider, modelId))
+}
+
 /** What a step of this model costs at this moment, or why there is no price */
 export function billingFor(provider: string, modelId: string, at = Date.now()): Billing {
   const settings = settingsStore.getState()
   const set = settings.providers?.[provider]
   if (set && isUsingOAuth(set, platform.type)) return { kind: 'subscription' }
   const own = set?.models?.find((m) => m.modelId === modelId)?.price
-  const price = own ?? findPriced(modelId, getRegistrySync()[provider])?.price
+  const price = own ?? cataloguePrice(provider, modelId)
   if (!own && isOwnComputer(provider)) return { kind: 'free' }
   if (!price) return { kind: 'unknown' }
   if (price.input === 0 && price.output === 0) return { kind: 'free' }

@@ -2112,5 +2112,10 @@
   "No key needed: sign in with your ChatGPT account, a free one will do. Answers count towards the limits of your plan.": "Ключ не нужен: войдите в свой аккаунт ChatGPT, подойдёт и бесплатный. Ответы расходуют лимиты вашего тарифа.",
   "Finish signing in in your browser…": "Завершите вход в браузере…",
   "Sign in with ChatGPT": "Войти через ChatGPT",
-  "This diagram has a mistake in it and could not be drawn. Here is its text:": "В этой схеме ошибка, нарисовать её не удалось. Вот её текст:"
+  "This diagram has a mistake in it and could not be drawn. Here is its text:": "В этой схеме ошибка, нарисовать её не удалось. Вот её текст:",
+  "A request over {{over}} tokens costs {{times}} times more, all of it: {{to}} instead of {{from}}.": "Запрос длиннее {{over}} токенов стоит в {{times}} раз дороже, причём весь целиком: {{to}} вместо {{from}}.",
+  "About {{left}} tokens are left.": "Осталось около {{left}} токенов.",
+  "With your sign-in you do not pay by tokens; how it counts towards the limits of the plan is not known.": "При входе через аккаунт вы не платите за токены; как это учитывается в лимитах тарифа, неизвестно.",
+  "Click to compress the chat.": "Нажмите, чтобы сжать чат.",
+  "near {{over}}": "скоро {{over}}"
 }

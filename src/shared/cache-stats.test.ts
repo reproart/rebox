@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type CacheMessage, cacheDrop, cacheShare, recentCache } from './cache-stats'
+import { type CacheMessage, cacheDrop, cacheShare, recentCache, countedPrompt } from './cache-stats'
 
 const answer = (input: number, cached: number | undefined, timestamp = 0): CacheMessage => ({
   role: 'assistant',
@@ -85,5 +85,25 @@ describe('cacheDrop', () => {
   it('is quiet with too little to compare, or when the last answer carries no numbers', () => {
     expect(cacheDrop([user, answer(4000, 0), user, answer(4200, 100)])).toBeNull()
     expect(cacheDrop([...good, user, answer(4800, undefined)])).toBeNull()
+  })
+})
+
+describe('countedPrompt', () => {
+  const answer = (id: string, inputTokens?: number, tool = false) => ({
+    id,
+    role: 'assistant',
+    usage: { inputTokens, outputTokens: 10 },
+    contentParts: tool ? [{ type: 'tool-call' }, { type: 'text' }] : [{ type: 'text' }],
+  })
+  const all = new Set(['a', 'b', 'c'])
+  it('is that of the last answer of one step: the sum of several steps says nothing', () => {
+    expect(countedPrompt([answer('a', 500), answer('b', 900)], all)).toBe(910)
+    expect(countedPrompt([answer('a', 500), answer('b', 9000, true)], all)).toBe(510)
+    expect(countedPrompt([answer('a')], all)).toBeNull()
+  })
+  it('does not count what the model does not see any more', () => {
+    const summary = { id: 'c', role: 'assistant', isSummary: true, timestamp: 9 }
+    expect(countedPrompt([{ ...answer('a', 500), timestamp: 5 }, summary], all)).toBeNull()
+    expect(countedPrompt([answer('a', 500), answer('b', 900)], new Set(['a']))).toBeNull()
   })
 })

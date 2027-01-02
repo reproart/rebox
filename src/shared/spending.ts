@@ -21,6 +21,8 @@ export interface StepTokens {
   input: number
   cached: number
   written: number
+  /** of the written: kept for an hour, which costs more (Claude) */
+  writtenHour?: number
   output: number
   /** of the output */
   reasoning: number
@@ -36,16 +38,20 @@ export function stepTokens(usage: unknown): StepTokens | null {
     cachedInputTokens?: number
     reasoningTokens?: number
     inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number }
+    raw?: { cache_creation?: { ephemeral_1h_input_tokens?: number } | null }
     outputTokenDetails?: { reasoningTokens?: number }
   } | null
   const input = count(u?.inputTokens)
   const output = count(u?.outputTokens)
   if (!u || (input === 0 && output === 0)) return null
   const cached = Math.min(input, count(u.inputTokenDetails?.cacheReadTokens ?? u.cachedInputTokens))
+  const written = Math.min(input - cached, count(u.inputTokenDetails?.cacheWriteTokens))
+  const writtenHour = Math.min(written, count(u.raw?.cache_creation?.ephemeral_1h_input_tokens))
   return {
     input,
     cached,
-    written: Math.min(input - cached, count(u.inputTokenDetails?.cacheWriteTokens)),
+    written,
+    ...(writtenHour > 0 ? { writtenHour } : {}),
     output,
     reasoning: Math.min(output, count(u.outputTokenDetails?.reasoningTokens ?? u.reasoningTokens)),
   }
@@ -62,13 +68,38 @@ export interface StepCost {
 
 const M = 1_000_000
 
+/**
+ * How near a request is to a dearer price, or how far over it: the whole request then costs more, what is taken from the
+ * cache included. Undefined when it is not near, or the model has one price for all lengths.
+ */
+export function priceStepAhead(
+  tokens: number,
+  price: ModelPrice | undefined
+): { state: 'near' | 'over'; over: number; times: number; from: ModelPrice; to: ModelPrice } | undefined {
+  if (!price?.tiers?.length) return undefined
+  const tiers = [...price.tiers].sort((a, b) => a.over - b.over)
+  const passed = tiers.filter((x) => tokens > x.over).at(-1)
+  const next = tiers.find((x) => tokens <= x.over && tokens >= x.over * 0.8)
+  const tier = passed ?? next
+  if (!tier || price.input <= 0 || tier.input <= price.input) return undefined
+  return {
+    state: passed ? 'over' : 'near',
+    over: tier.over,
+    times: Math.round((10 * tier.input) / price.input) / 10,
+    from: price,
+    to: tier,
+  }
+}
+
 /** `factor`: the time of the day at a provider that has one (DeepSeek's peak hours) */
 export function stepCost(t: StepTokens, price: ModelPrice, factor = 1): StepCost {
   const tier = [...(price.tiers ?? [])].sort((a, b) => b.over - a.over).find((x) => t.input > x.over)
   const p = tier ?? price
   const k = factor / M
   const plain = t.input - t.cached - t.written
-  const fresh = k * (plain * p.input + t.written * (p.cacheWrite ?? p.input))
+  const hour = t.writtenHour ?? 0
+  // the catalogue has the price of five minutes; an hour is twice the input
+  const fresh = k * (plain * p.input + (t.written - hour) * (p.cacheWrite ?? p.input) + hour * 2 * p.input)
   const cached = k * t.cached * (p.cacheRead ?? p.input)
   const thinking = tier ? p.output : (price.reasoning ?? p.output)
   const output = k * ((t.output - t.reasoning) * p.output + t.reasoning * thinking)
@@ -113,6 +144,9 @@ const addTokens = (a: StepTokens, b: StepTokens): StepTokens => ({
   input: a.input + b.input,
   cached: a.cached + b.cached,
   written: a.written + b.written,
+  ...((a.writtenHour ?? 0) + (b.writtenHour ?? 0) > 0
+    ? { writtenHour: (a.writtenHour ?? 0) + (b.writtenHour ?? 0) }
+    : {}),
   output: a.output + b.output,
   reasoning: a.reasoning + b.reasoning,
 })
