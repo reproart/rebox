@@ -1,3 +1,4 @@
+import { withCacheMarks } from '../../../models/openai-cache'
 import { withoutResponseFormat } from '../image-models'
 import { createOpenAI } from '@ai-sdk/openai'
 import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
@@ -80,8 +81,14 @@ export default class OpenAI extends AbstractAISDKModel {
     })
   }
 
+  /** OpenAI itself: other servers of this kind may not know what it takes for its cache */
+  private isOpenAI(): boolean {
+    return this.options.apiHost.startsWith('https://api.openai.com')
+  }
+
   protected getChatModel() {
-    const provider = this.getProvider()
+    const send = this.options.customFetch || createFetchWithProxy(this.options.useProxy, this.dependencies)
+    const provider = this.providerWith(this.isOpenAI() ? withCacheMarks(send, 'chat completions') : send)
     return wrapLanguageModel({
       model: provider.chat(this.options.model.modelId),
       middleware: extractReasoningMiddleware({ tagName: 'think' }),
@@ -104,8 +111,8 @@ export default class OpenAI extends AbstractAISDKModel {
       }
     }
 
-    // requests of one chat to one machine, where its cache is; other servers of this kind may not know the field
-    if (options.sessionId && this.options.apiHost.startsWith('https://api.openai.com')) {
+    // requests of one chat to one machine, where its cache is
+    if (options.sessionId && this.isOpenAI()) {
       providerOptions = {
         ...providerOptions,
         openai: { ...options.providerOptions?.openai, promptCacheKey: options.sessionId },

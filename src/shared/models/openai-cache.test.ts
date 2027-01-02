@@ -40,6 +40,12 @@ describe('marks of the cache', () => {
     const picture = user({ type: 'input_image', image_url: 'data:' }, tail)
     expect(marks(markedInput([picture, call, user(tail)]))).toEqual([])
   })
+  it('are of the other name in Chat Completions', () => {
+    const part = (t: string) => ({ type: 'text', text: t })
+    const out = markedInput([{ role: 'system', content: 's' }, user(part('a'), part(tail.text))], 'text')
+    expect(marks(out)).toEqual(['0.0', '1.0'])
+    expect((out[0] as { content: object[] }).content[0]).toMatchObject({ type: 'text', text: 's' })
+  })
   it('are for the models that know them', () => {
     expect(['gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.6-sol', 'gpt-10'].every(takesMarks)).toBe(true)
     expect(['gpt-5.5', 'gpt-5', 'gpt-4.1', 'o3-pro', 'deepseek-flash', ''].some(takesMarks)).toBe(false)
@@ -64,6 +70,14 @@ describe('a server that refuses them', () => {
     const other = vi.fn(async () => new Response('ok'))
     await withCacheMarks(other, 'two')('https://x', request)
     expect(sent(other)).toEqual([true])
+  })
+  it('gets them in the messages of Chat Completions too, and an older model none', async () => {
+    const send = vi.fn(async () => new Response('ok'))
+    const fetch = withCacheMarks(send, 'four')
+    const messages = [{ role: 'user', content: 'a' }]
+    await fetch('https://x', { method: 'POST', body: JSON.stringify({ model: 'gpt-6-luna', messages }) })
+    await fetch('https://x', { method: 'POST', body: JSON.stringify({ model: 'gpt-5.5', messages }) })
+    expect(sent(send)).toEqual([true, false])
   })
   it('of another mistake is not asked twice', async () => {
     const send = vi.fn().mockRejectedValue(new ApiError('Status Code 400', 'bad picture', 400))

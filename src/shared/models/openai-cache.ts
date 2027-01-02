@@ -26,15 +26,17 @@ export function takesMarks(modelId: string): boolean {
   return Number(v[1]) > 5 || (Number(v[1]) === 5 && Number(v[2] ?? 0) >= 6)
 }
 
+/** A text is called otherwise in each of the two APIs */
+type TextType = 'input_text' | 'text'
+
 const isTail = (p: Part) => !!p.text?.startsWith(TAIL_MARKER)
 
 /** The item with a mark behind its last lasting text; itself when it has none */
-function marked(item: Item): Item {
-  const parts: Part[] =
-    typeof item.content === 'string' ? [{ type: 'input_text', text: item.content }] : (item.content ?? [])
+function marked(item: Item, type: TextType): Item {
+  const parts: Part[] = typeof item.content === 'string' ? [{ type, text: item.content }] : (item.content ?? [])
   const tail = parts.findIndex(isTail)
   const at = (tail === -1 ? parts.length : tail) - 1
-  if (parts[at]?.type !== 'input_text') return item
+  if (parts[at]?.type !== type) return item
   return {
     ...item,
     content: parts.map((p, i) => (i === at ? { ...p, prompt_cache_breakpoint: { mode: 'explicit' } } : p)),
@@ -42,18 +44,18 @@ function marked(item: Item): Item {
 }
 
 /**
- * The `input` of a request with its marks: behind the system prompt, and in the last two messages of the user (that of
+ * The `input` of a request (`messages` in Chat Completions) with its marks: behind the system prompt, and in the last two messages of the user (that of
  * the turn before is where the cache is found, that of this turn is where it is written). With the mark that OpenAI sets
  * at the end by itself these are the four it takes; that one serves the steps of an answer.
  */
-export function markedInput(input: unknown[]): unknown[] {
+export function markedInput(input: unknown[], type: TextType = 'input_text'): unknown[] {
   const out = [...input] as Item[]
   const first = out.findIndex((x) => x.role !== 'system' && x.role !== 'developer')
-  if (first > 0) out[first - 1] = marked(out[first - 1])
+  if (first > 0) out[first - 1] = marked(out[first - 1], type)
   let left = 2
   for (let i = out.length - 1; i >= 0 && left > 0; i--) {
     if (out[i].role !== 'user') continue
-    out[i] = marked(out[i])
+    out[i] = marked(out[i], type)
     left--
   }
   return out
@@ -65,15 +67,18 @@ const refusing = new Set<string>()
 const refusedMarks = (status: number | undefined, body: string | undefined) =>
   status === 400 && /prompt_cache_breakpoint/.test(body ?? '')
 
-/** Puts the marks into the requests of the Responses API; where they are refused, they are left out from then on */
+/** Puts the marks into the requests of both APIs; where they are refused, they are left out from then on */
 export function withCacheMarks(send: typeof globalThis.fetch, server: string): typeof globalThis.fetch {
   return async (url, init) => {
     if (refusing.has(server) || typeof init?.body !== 'string') return send(url, init)
     let body: string | undefined
     try {
-      const json = JSON.parse(init.body) as { model?: string; input?: unknown }
-      if (Array.isArray(json.input) && takesMarks(json.model ?? ''))
-        body = JSON.stringify({ ...json, input: markedInput(json.input) })
+      const json = JSON.parse(init.body) as { model?: string; input?: unknown; messages?: unknown }
+      if (takesMarks(json.model ?? '')) {
+        if (Array.isArray(json.input)) body = JSON.stringify({ ...json, input: markedInput(json.input) })
+        else if (Array.isArray(json.messages))
+          body = JSON.stringify({ ...json, messages: markedInput(json.messages, 'text') })
+      }
     } catch {
       // not JSON: as it is
     }
