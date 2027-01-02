@@ -31,7 +31,8 @@ vi.mock('@/hooks/useProviders', () => ({
 }))
 vi.mock('@shared/providers', () => ({ getModel: () => ({ paint: h.paint }) }))
 
-import { failureText, picturesAccessFor } from './pictures-access'
+import { failureText } from '@/utils/failure-text'
+import { picturesAccessFor } from './pictures-access'
 
 const PNG = 'data:image/png;base64,AAAA'
 const attached = { id: 'u', role: 'user', contentParts: [{ type: 'image', storageKey: 'mine' }] } as unknown as Message

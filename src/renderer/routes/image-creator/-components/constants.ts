@@ -15,7 +15,9 @@ export const HISTORY_IMAGE_MODEL_DISPLAY_NAMES: Record<string, string> = {
   'gemini-3.1-flash-image': 'Nano Banana 2',
   'gpt-image-1': 'GPT Image 1',
   'gpt-image-1.5': 'GPT Image 1.5',
+  'gpt-image-1-mini': 'GPT Image 1 Mini',
   'gpt-image-2': 'GPT Image 2',
+  'chatgpt-image': 'ChatGPT',
 }
 
 export function blobToDataUrl(blob: string): string {

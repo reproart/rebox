@@ -55,7 +55,7 @@ async function doRequest(url: string, options: RequestOptions): Promise<Response
     const res = await fetch(requestUrl, { method, headers, body, signal })
     if (!res.ok) {
       const err = await res.text().catch(() => null)
-      throw new ApiError(`Status Code ${res.status}`, err ?? undefined)
+      throw new ApiError(`Status Code ${res.status}`, err ?? undefined, res.status)
     }
     return res
   }

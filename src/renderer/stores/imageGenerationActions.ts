@@ -14,6 +14,7 @@ import { recordPictures } from '@/packages/spending'
 import platform from '@/platform'
 import storage from '@/storage'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
+import { failureText } from '@/utils/failure-text'
 import { trackEvent } from '@/utils/track'
 import {
   addGeneratedImage,
@@ -49,7 +50,8 @@ function getErrorRecordUpdate(
   const normalizedError = error instanceof Error ? error : new Error(`${error}`)
   return {
     status: 'error',
-    error: normalizedError.message,
+    // with what the server said, not its status alone
+    error: failureText(normalizedError),
     errorCode: error instanceof BaseError ? error.code : undefined,
     errorItemUuid: undefined,
   }

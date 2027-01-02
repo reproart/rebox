@@ -14,13 +14,35 @@ export function getImageModelFamily(modelId: string): ImageModelFamily | 'defaul
   return 'default'
 }
 
+/** The picture model of an account signed in with ChatGPT: which one draws is up to ChatGPT (models/chatgpt-images.ts) */
+export const CHATGPT_IMAGE_MODEL = 'chatgpt-image'
+
+/**
+ * GPT Image always answers with the picture itself and refuses a request that asks for it (`response_format`). The SDK
+ * leaves that out only for the models it knew when it was made.
+ */
+export function withoutResponseFormat(send: typeof globalThis.fetch): typeof globalThis.fetch {
+  return (input, init) => {
+    if (typeof init?.body !== 'string') return send(input, init)
+    try {
+      const { response_format, ...body } = JSON.parse(init.body) as Record<string, unknown>
+      if (response_format !== undefined && getImageModelFamily(String(body.model)) === 'openai') {
+        return send(input, { ...init, body: JSON.stringify(body) })
+      }
+    } catch {
+      // not JSON: as it is
+    }
+    return send(input, init)
+  }
+}
+
 export function isGeminiImageModel(modelId: string): boolean {
   return getImageModelFamily(modelId) === 'gemini'
 }
 
 /** GPT Image takes a size, not a ratio; undefined (the model chooses) for "auto" and for models of other makers */
 export function openAIImageSize(modelId: string, ratio: string | undefined): `${number}x${number}` | undefined {
-  if (getImageModelFamily(modelId) !== 'openai') return undefined
+  if (getImageModelFamily(modelId) !== 'openai' && modelId !== CHATGPT_IMAGE_MODEL) return undefined
   return ratio === '1:1' ? '1024x1024' : ratio === '3:2' ? '1536x1024' : ratio === '2:3' ? '1024x1536' : undefined
 }
 

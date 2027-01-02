@@ -49,6 +49,13 @@ function extractAccountIdFromToken(token: string): string | undefined {
   return undefined
 }
 
+/** The plan of the account as its token names it: "free", "plus", "pro"… */
+export function chatGptPlan(token: string | undefined): string | undefined {
+  const auth = token ? decodeJwtPayload(token)?.['https://api.openai.com/auth'] : undefined
+  const plan = auth && typeof auth === 'object' ? (auth as Record<string, unknown>).chatgpt_plan_type : undefined
+  return typeof plan === 'string' ? plan : undefined
+}
+
 async function bufferCodexStream(response: Response): Promise<Record<string, unknown>> {
   const text = await response.text()
   const lines = text.split('\n')

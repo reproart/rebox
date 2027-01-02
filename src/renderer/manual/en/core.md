@@ -21,7 +21,7 @@ Ask in words: "draw…", "make the sky lighter". The chat model writes the descr
 - **You are asked first:** the window shows the description, the picture that is to be changed, if there is one, and the model, which you can change there. The provider charges for each picture. *Do not ask again in this chat* holds until the app is restarted.
 - **What can be changed:** the pictures drawn here (each has its name under it: p1, p2…) and the last one you attached yourself. The earlier one stays in the chat.
 - **Press a picture** to see it whole; the button to save it is there. The line under it opens the description. A picture is kept, exported and deleted with its chat; it is not on the page of pictures.
-- **Which model draws:** **Settings → Default Models → Picture model for chats**; drawing is switched off there too. OpenAI and Gemini have such a model with their key; with OpenRouter or a server of your own, add a model of the type "image". Whether a server can change a picture depends on it.
+- **Which model draws:** **Settings → Default Models → Picture model for chats**; drawing is switched off there too. OpenAI and Gemini have such a model with their key; signed in with ChatGPT instead of a key, ChatGPT draws by itself, within the limits of a paid plan (the free one has no pictures here); with OpenRouter or a server of your own, add a model of the type "image". Whether a server can change a picture depends on it.
 - **At most 4 pictures** in one answer. There is no drawing for messages from Telegram, tasks and the local API: nobody is there to agree.
 - The chat model does not see the picture itself, it only knows what it asked for.
 

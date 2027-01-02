@@ -1,3 +1,4 @@
+import { withoutResponseFormat } from '../image-models'
 import { createOpenAI } from '@ai-sdk/openai'
 import { extractReasoningMiddleware, wrapLanguageModel } from 'ai'
 import AbstractAISDKModel from '../../../models/abstract-ai-sdk'
@@ -53,6 +54,10 @@ export default class OpenAI extends AbstractAISDKModel {
   }
 
   protected getProvider() {
+    return this.providerWith(this.options.customFetch || createFetchWithProxy(this.options.useProxy, this.dependencies))
+  }
+
+  private providerWith(send: typeof globalThis.fetch) {
     let headers: Record<string, string> | undefined
     if (this.options.extraHeaders && Object.keys(this.options.extraHeaders).length > 0) {
       headers = this.options.extraHeaders
@@ -70,7 +75,7 @@ export default class OpenAI extends AbstractAISDKModel {
     return createOpenAI({
       apiKey: this.options.apiKey,
       baseURL: this.options.apiHost,
-      fetch: this.options.customFetch || createFetchWithProxy(this.options.useProxy, this.dependencies),
+      fetch: send,
       headers,
     })
   }
@@ -84,9 +89,10 @@ export default class OpenAI extends AbstractAISDKModel {
   }
 
   protected getImageModel(modelId?: string) {
-    const provider = this.getProvider()
-    const imageModelId = modelId || this.options.model.modelId || 'gpt-image-1'
-    return provider.image(imageModelId)
+    const provider = this.providerWith(
+      withoutResponseFormat(this.options.customFetch || createFetchWithProxy(this.options.useProxy, this.dependencies))
+    )
+    return provider.image(modelId || this.options.model.modelId)
   }
 
   protected getCallSettings(options: CallChatCompletionOptions) {

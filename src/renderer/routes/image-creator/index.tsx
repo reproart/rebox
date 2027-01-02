@@ -272,7 +272,8 @@ function ImageCreatorPage() {
     const selectedOption = selectedGroup?.models.find((model) => model.modelId === selectedModel)
     if (selectedOption) return
 
-    const firstGroup = imageModelGroups.find((group) => group.models.length > 0)
+    // of the same provider, if it can still draw: its models come and go
+    const firstGroup = selectedGroup ?? imageModelGroups.find((group) => group.models.length > 0)
     const firstModel = firstGroup?.models[0]
     if (!firstGroup || !firstModel) return
 

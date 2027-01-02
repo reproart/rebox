@@ -149,7 +149,8 @@ export function metered(
 
 /** Pictures have no price that is known for sure (the catalogue has that of text): they are counted, not summed */
 export function recordPictures(ref: { provider: string; modelId: string }, pictures: number, sessionId?: string) {
-  if (pictures <= 0 || billingFor(ref.provider, ref.modelId).kind === 'free') return
+  // what a subscription covers costs nothing more
+  if (pictures <= 0 || ['free', 'subscription'].includes(billingFor(ref.provider, ref.modelId).kind)) return
   void record(
     { at: Date.now(), sessionId, purpose: 'answer', pictures },
     sessionId ? () => savedCostOf(sessionId) : undefined

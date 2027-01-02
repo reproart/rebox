@@ -1,6 +1,6 @@
+import { failureText } from '@/utils/failure-text'
 import NiceModal from '@ebay/nice-modal-react'
 import { ATTACHED_PICTURE, attachedPicture, drawnPictures, nextPictureId } from '@shared/pictures'
-import { ApiError } from '@shared/models/errors'
 import { getModel } from '@shared/providers'
 import type { Message } from '@shared/types'
 import { createModelDependencies } from '@/adapters'
@@ -69,20 +69,6 @@ async function asDataUrl(picture: string, signal?: AbortSignal): Promise<string>
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(blob)
   })
-}
-
-/** Why it failed, in the provider's own words where it gave them ("rejected by the safety system" is one to know) */
-export function failureText(err: unknown): string {
-  const text = err instanceof Error ? err.message : String(err)
-  const body = err instanceof ApiError ? err.responseBody : undefined
-  let said: unknown = body
-  try {
-    const json = JSON.parse(body ?? '') as { error?: { message?: unknown } | string; message?: unknown }
-    said = (typeof json.error === 'object' ? json.error?.message : json.error) ?? json.message ?? body
-  } catch {
-    /* not JSON: as it is */
-  }
-  return (typeof said === 'string' && said && !text.includes(said) ? `${text}: ${said}` : text).slice(0, 500)
 }
 
 /** Drawing for one answer; undefined when it is off or there is no picture model */

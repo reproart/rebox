@@ -8,6 +8,7 @@ import { createFetchWithProxy } from '../../../models/utils/fetch-proxy'
 import type { ProviderModelInfo } from '../../../types'
 import type { ModelDependencies } from '../../../types/adapters'
 import { normalizeOpenAIResponsesHostAndPath } from '../../../utils/llm_utils'
+import { drawWithChatGPT } from './chatgpt-images'
 
 interface Options {
   apiKey: string
@@ -130,5 +131,22 @@ export default class OpenAIResponses extends AbstractAISDKModel {
 
   protected getImageModel() {
     return null
+  }
+
+  public async paint(
+    params: { prompt: string; images?: { imageUrl: string }[]; num: number; aspectRatio?: string },
+    signal?: AbortSignal,
+    callback?: (picBase64: string) => void | Promise<void>
+  ): Promise<string[]> {
+    const { customFetch, forceStatelessResponses } = this.options
+    // only an account signed in with ChatGPT draws in this way
+    if (!customFetch || !forceStatelessResponses) return super.paint(params, signal, callback)
+    const pictures: string[] = []
+    for (let i = 0; i < Math.max(1, params.num); i++) {
+      const picture = await drawWithChatGPT(customFetch, params, signal)
+      pictures.push(picture)
+      await callback?.(picture)
+    }
+    return pictures
   }
 }

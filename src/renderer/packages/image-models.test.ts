@@ -25,4 +25,21 @@ describe('the picture models', () => {
     expect(chatPictureModel(groups, { provider: 'gone', model: 'flux' })?.provider).toBe('openai')
     expect(chatPictureModel([], { provider: 'own', model: 'flux' })).toBeUndefined()
   })
+  it('of an account signed in with ChatGPT are not those of the API, and none on the free plan', () => {
+    const token = (plan: string) =>
+      ['h', btoa(JSON.stringify({ 'https://api.openai.com/auth': { chatgpt_plan_type: plan } })), 's'].join('.')
+    const signedIn = (accessToken: string, mode = 'oauth') =>
+      imageModelGroups([
+        provider('openai', { models: [image], activeAuthMode: mode, oauth: { accessToken } } as Partial<ProviderInfo>),
+      ])
+    expect(signedIn(token('plus'))[0].models).toEqual([{ modelId: 'chatgpt-image', displayName: 'ChatGPT' }])
+    expect(signedIn('not to be read')[0].models).toHaveLength(1)
+    expect(signedIn(token('free'))).toEqual([])
+    // with the key in use the account does not matter
+    expect(signedIn(token('free'), 'apikey')[0].models.map((m) => m.modelId)).toContain('flux')
+  })
+  it('that are gone give way to another of the same provider', () => {
+    const groups = imageModelGroups([provider('gemini'), provider('openai')])
+    expect(chatPictureModel(groups, { provider: 'openai', model: 'gpt-image-1-mini' })?.provider).toBe('openai')
+  })
 })
